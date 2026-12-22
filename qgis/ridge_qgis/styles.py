@@ -1364,17 +1364,34 @@ def weigh_clearing_limits(layer, project) -> None:
 
 
 def style_solar_banana(layer):
-    """The solar banana flat on the map (0.105.15): thin orange lines, dashed, each with its month or hour."""
-    layer.renderer().setSymbol(QgsLineSymbol.createSimple(
-        {"line_color": "255,184,25", "line_width": "0.35", "line_style": "dash"}
-    ))  # fmt: skip
+    """The solar banana flat on the map (0.105.15): thin lines, dashed, each with its month or hour. 0.105.20 (Fen
+    261222): a month's line in its month's color, summer to winter ("colour"), as Blender's banana; the labels along
+    the lines, as large as the clearing's Label size says ("size", times QGIS's usual 10 points)."""
+    from .compat import label_property, symbol_property
+
+    symbol = QgsLineSymbol.createSimple({"line_color": "255,184,25", "line_width": "0.35", "line_style": "dash"})
+    colour = QgsProperty.fromExpression("coalesce(\"colour\", '#FFB819')")
+    symbol.symbolLayer(0).setDataDefinedProperty(symbol_property("StrokeColor"), colour)
+    layer.renderer().setSymbol(symbol)
     pal = QgsPalLayerSettings()
     pal.fieldName = "label"
+    # (0.105.20: along each line. The default, round a point, drew none of the months and hours on a line layer:
+    # seen in QGIS 4.2's own renderer on the made-up site)
+    try:
+        pal.placement = Qgis.LabelPlacement.Line
+    except AttributeError:  # QGIS 3.34
+        pal.placement = QgsPalLayerSettings.Line
+    fmt = pal.format()
+    fmt.setSize(10.0)
+    pal.setFormat(fmt)
+    props = pal.dataDefinedProperties()
+    props.setProperty(label_property("Size"), QgsProperty.fromExpression('10 * coalesce("size", 1)'))
+    pal.setDataDefinedProperties(props)
     layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
     layer.setLabelsEnabled(True)
 
 
-style_solar_banana.version = 1
+style_solar_banana.version = 2
 
 
 def style_buildings(layer):

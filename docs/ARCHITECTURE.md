@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.19 | 22 Dec 2026 (261222) | covers Ridge 0.105.19
+Regenerative Design Group | v0.105.20 | 22 Dec 2026 (261222) | covers Ridge 0.105.20
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.19, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.20, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1680,9 +1680,10 @@ day wanted (on average over those months, over all of it; 80% of it until 0.105.
 - **Time-of-day window** (`FromHour`, `ToHour`, solar time): only that sun counts, everywhere the sun is read.
 - **What is drawn** (display only, both apps unless said): the **limit of clearing** (`clearing.limits`: round the
   clearing and the trees it cuts; round the points it takes out of the clouds, read at work-out and kept as
-  `CloudLimit`); the **solar banana** when asked for (`ShowBanana`): Blender, the sky's arcs a month, lines an hour
-  and rays from the outline's corners, labelled as text over the view (`solar_view.py`, `solarclearing.banana`);
-  QGIS, the same flat on the map for a tree of `TreeHeight` (400 ft unless set; `banana_plan`).
+  `CloudLimit`); the **solar banana** when asked for (`ShowBanana`): Blender, the sun's path as a see-through shape
+  colored by month, its arcs a month, lines an hour and a few rays from the outline's corners, labelled as text over
+  the view (`solar_view.py`, `solarclearing.banana`; 0.105.20, below); QGIS, the same flat on the map, or for a tree
+  of `TreeHeight` when set (`banana_plan`). Its look and its reach are under Advanced (Clearing).
 - **Outlines** are drawn corner by corner or taken from a selected shape in both apps, and reshaped after: QGIS, the
   Clearings layer edited as any other (`reconcile._apply_clearing_edits`); Blender, Tab on the outline.
 
@@ -1708,10 +1709,27 @@ each other both filled, a hollow kept), even-odd otherwise. A plant is not slice
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
 
+**0.105.20** (Fen 261222, Site E: "the mesh for the banana could be cleaned up ... cleanly fit between the wireframe of
+the actual data"; "Could we have the linework and the mesh be the same"): the banana is **worked out, not sampled**.
+The path is every ray from the clearing within the reach (the outline on its plane, swept along the sun's directions),
+so its outside is made of three parts (`SunPath.surface`): the **far face**, over each of the sun's directions the
+outline's hull corner farthest along it plus the reach (`far`, `support`), a grid of the months and the hours; the
+**sides**, along the edge of the directions (`_border`, each with its outward direction across the sky), the rays from
+the hull corner farthest out to that side, from the ground to the far face; and the **rims** between, on the far
+outline. Open only on the clearing's ground. The arcs, hour lines and the few lines that go up (the far face's
+corners and each end month's noon, up a side and along its rim) are points of that shape (`banana`), so the lines
+and the mesh are one. Each triangle has its month (`month_of_row`), colored from the clearing's summer to its winter
+color by how near its day's sun is to each solstice (`season`, `month_colour`; `clearing.banana_style`: summer,
+winter, label size, display only and not in `asks`). Blender draws a material a month (`solar_view._colour_by_month`)
+and lets sections, plans and work areas cut the shape as an open surface (`section_view.CUT_KINDS`, no outline:
+`section_solid.UNOUTLINED`); QGIS draws each month's line in its color and its labels at the clearing's Label size.
+The outline is taken by its convex hull for the drawing only: what is cut is still every ray from the outline itself
+(`holds`, `catches`). The reach not set is 750 ft (`REACH_DEFAULT_FT`; `RULE` 3).
+
 **0.105.19** (Fen 261222: "trees that land in it should be cut"): **one path of the sun**, `solarclearing.SunPath`: every
 point from which a ray of the hours wanted comes down inside the outline, as far as `reach` along the ray (`Reach`, or
-`reach_of`), the clearing's ground one plane fitted to it. The banana draws it (`surface`: over each point of its
-footprint, from the lowest to the highest a ray passes); a tree is cut when its crown is in it (`catches`: exact for
+`reach_of`), the clearing's ground one plane fitted to it. The banana draws it (`surface`; 0.105.20: worked out, above;
+until then over each point of its footprint, from the lowest to the highest a ray passes); a tree is cut when its crown is in it (`catches`: exact for
 each direction, the crown's shadow along it on the plane against the outline; points spread over a crown miss the
 thin sheet a low sun makes along a slope); a point cloud is cleared along the same directions and as far
 (`sun_bands`). The cubes (`_Grid`) are only for the hours of sun. A tree off the property is cut unless `KeepOff`.

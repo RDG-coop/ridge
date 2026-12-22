@@ -241,19 +241,29 @@ def test_the_solar_banana_of_a_clearing(flat):  # noqa: F811
     assert [a["name"] for a in b["arcs"]] == ["May", "Jun", "Jul", "Aug"]
     centre, reach = np.array(b["centre"]), b["reach"]
     assert centre.tolist() == [10.0, 15.0, 3.0] and reach == pytest.approx(solarclearing.reach(p, el))
-    for a in b["arcs"]:  # each arc on the dome, above the ground, from the east round by the south to the west
+    corners = np.array([(x, y, 3.0) for x, y in shapely.box(0, 0, 20, 30).exterior.coords[:-1]])
+    for a in b[
+        "arcs"
+    ]:  # each arc on the far face: the reach from one of the outline's corners; east to west by south
         pts = np.array(a["points"])
-        assert np.allclose(np.linalg.norm(pts - centre, axis=1), reach) and (pts[:, 2] > 3.0).all()
+        gap = np.abs(np.linalg.norm(pts[:, None] - corners[None], axis=2) - reach).min(axis=1)
+        assert gap.max() < 1e-6 and (pts[:, 2] > 3.0).all()
         assert pts[0, 0] > centre[0] and pts[-1, 0] < centre[0] and pts[len(pts) // 2, 1] < centre[1]
     june, aug = b["arcs"][1], b["arcs"][3]
     assert max(q[2] for q in june["points"]) > max(q[2] for q in aug["points"])  # (the sun higher in June)
     noon = next(h for h in b["hours"] if h["hour"] == 12)
     assert noon["label"] == "noon" and len(noon["points"]) == 4 and solarclearing.hour_text(15) == "3 pm"
-    assert all(abs(q[0] - centre[0]) < 1e-6 for q in noon["points"])  # (due south at solar noon)
-    # (0.105.19: its lines are the middle's, to each arc's two ends and noon, so all of them meet; the shape is what
-    # goes from every side of the outline)
-    assert len(b["rays"]) == 4 * 3 and all(r[0] == b["centre"] for r in b["rays"])
-    assert all(any(r[1] == q for a in b["arcs"] for q in a["points"]) for r in b["rays"])
+    assert all(abs(q[0] - centre[0]) < 10.0 + 1e-6 for q in noon["points"])  # (due south at noon: of a corner)
+    # 0.105.20 (Fen 261222: "Could we have the linework and the mesh be the same, but in terms of the lines that go
+    # up, keep them simplified"): six lines go up, from the outline's corners on the ground, up the shape's side and
+    # along its rim to an arc's own point; and the far face's two edges. Every line ends on another
+    ups, edges = b["rays"][:-2], b["rays"][-2:]
+    on_arcs = [q for a in b["arcs"] for q in a["points"]]
+    assert len(ups) == 6 and all(len(r) == 3 and r[-1] in on_arcs for r in ups)
+    assert all(np.abs(corners - r[0]).sum(axis=1).min() < 1e-6 for r in ups)
+    assert all(np.linalg.norm(np.subtract(r[1], r[0])) == pytest.approx(reach) for r in ups)
+    assert [e[0] for e in edges] == [b["arcs"][0]["points"][0], b["arcs"][0]["points"][-1]]
+    assert [e[-1] for e in edges] == [b["arcs"][-1]["points"][0], b["arcs"][-1]["points"][-1]]
     texts = [x["text"] for x in b["labels"]]
     assert texts[:4] == ["May", "Jun", "Jul", "Aug"] and {"9 am", "noon", "3 pm"} <= set(texts)
 
@@ -372,10 +382,12 @@ def test_the_solar_banana_flat_on_the_map(flat):  # noqa: F811
     assert [r["label"] for r in rows if r["kind"] == "month"] == ["May", "Jun", "Jul", "Aug"]
     assert {"9 am", "noon", "3 pm"} <= {r["label"] for r in rows if r["kind"] == "hour"}
     ft = solarclearing._ft(p)
-    for r in rows:  # (all of it south of the middle or level with it, never past the reach)
+    for r in rows:  # (never past the reach from the outline: 0.105.20, from its corner farthest along each ray)
         pts = np.array(r["line"])
         if r["kind"] != "sweep":
-            assert (np.hypot(pts[:, 0] - 10, pts[:, 1] - 15) <= solarclearing.reach(p, el) + 1e-6).all()
+            assert (np.hypot(pts[:, 0] - 10, pts[:, 1] - 15) <= solarclearing.reach(p, el) + 18.1).all()
+    colours = [r["colour"] for r in rows if r["kind"] == "month"]  # (0.105.20: each month's line its color)
+    assert colours[1] == solarclearing.SUMMER and len(set(colours)) == 4 and all(r["size"] == 1.0 for r in rows)
     june = np.array(next(r["line"] for r in rows if r["label"] == "Jun"))
     aug = np.array(next(r["line"] for r in rows if r["label"] == "Aug"))
     assert june[:, 1].min() > aug[:, 1].min()  # (the sun higher in June: its trees stand nearer)
@@ -858,9 +870,8 @@ def test_the_banana_is_the_hours_wanted_its_lines_meet_and_it_is_a_closed_shape(
         clearing.set_solar(p, el, key, value)
     b = solarclearing.banana(p, el)
     on_arcs = np.array([q for a in b["arcs"] for q in a["points"]])
-    for start, end in b["rays"]:
-        assert np.abs(on_arcs - np.asarray(end)).sum(axis=1).min() < 1e-6  # (ends on an arc's own point)
-        assert start == b["centre"]
+    for ray in b["rays"]:  # (0.105.20: each line that goes up ends on an arc's own point; the edges start on one)
+        assert np.abs(on_arcs - np.asarray(ray[-1])).sum(axis=1).min() < 1e-6
     for a in b["arcs"]:  # (6 h round noon: 9 to 3, no more)
         assert min(a["hours"]) >= 9.0 - 1e-9 and max(a["hours"]) <= 15.0 + 1e-9 and len(a["hours"]) > 20
     assert all(9 <= h["hour"] <= 15 for h in b["hours"])
@@ -868,10 +879,66 @@ def test_the_banana_is_the_hours_wanted_its_lines_meet_and_it_is_a_closed_shape(
     tris = np.asarray(s["tris"])
     assert len(tris) > 50 and tris.max() < len(s["points"]) and (tris[:, 0] != tris[:, 1]).all()
     edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
-    _u, count = np.unique(edges, axis=0, return_counts=True)
-    assert (count == 2).all()  # (closed: no edge left open, none shared by three)
-    clearing.set_solar(p, el, "SunHours", 0.0)  # (no hours asked: every hour the sun is up, as before)
-    assert max(max(a["hours"]) for a in solarclearing.banana(p, el)["arcs"]) > 17.0
+    u, count = np.unique(edges, axis=0, return_counts=True)
+    # (0.105.20: closed but on the clearing's own ground: an edge open, or where two sides stand on one of the
+    # outline's, only there; above the ground every edge is between two triangles)
+    pts = np.asarray(s["points"])
+    assert np.allclose(pts[u[count != 2].ravel(), 2], 0.0) and (count <= 3).all()
+    clearing.set_solar(p, el, "SunHours", 0.0)  # (0.105.20: no hours asked, nothing cut: no banana either)
+    empty = solarclearing.banana(p, el)
+    assert empty["arcs"] == [] and empty["surface"]["tris"] == []
+
+
+def test_the_banana_is_worked_out_clean_colored_by_month_and_set_under_advanced(flat):  # noqa: F811
+    """0.105.20 (Fen 261222, Site E: "it looks like the mesh for the banana could be cleaned up, right now it looks
+    blocky, ideally it should be cleanly fit between the wireframe of the actual data. Dont want any residue"; "could
+    you make the color of the mesh gradiate from Yellow for the summer solstice to blue for the winter solstice ...
+    maybe just month by month, and lets put an 'advanced tab' under clearing where these colors and the label sizes
+    can be changed. Also put the banana reach there too"; "Let make the solar banana reach 750 feet by default").
+
+    No point of the shape is on a grid: each is an outline corner on the ground, or one the reach along a ray from
+    one (the far face, its rims, the tops of its sides). Its arcs are rows of its own points. Each triangle has its
+    month; June is the summer color, December the winter's, those between in between. The colors and the label
+    size are set under Advanced (Clearing), with the reach, and work nothing out again."""
+    from test_grading import _session
+
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.Polygon([(0, 0), (60, 5), (50, 45), (5, 40)]), "Sun")
+    el = p.model.by_guid(guid)
+    ft = solarclearing._ft(p)
+    for key, value in (("Kind", "solar"), ("FromMonth", "4"), ("ToMonth", "12"), ("ShowBanana", True)):
+        s.kept_set_option("clearing", guid, key, value)
+    b = solarclearing.banana(p, el)
+    assert b["reach"] == pytest.approx(750.0 * ft)  # (not set: 750 ft)
+    path = solarclearing.SunPath(p, el)
+    corners = path.hull()
+    pts = np.asarray(b["surface"]["points"])
+    gap = np.linalg.norm(pts[:, None] - corners[None], axis=2)
+    on_ground, far = np.isclose(gap, 0.0, atol=1e-6).any(axis=1), np.isclose(gap, b["reach"], atol=1e-6).any(axis=1)
+    assert (on_ground | far).all() and on_ground.sum() <= 2 * len(path._border())
+    surface = {tuple(np.round(q, 6)) for q in pts.tolist()}
+    assert all(tuple(np.round(q, 6)) in surface for a in b["arcs"] for q in a["points"])
+    months = b["surface"]["months"]
+    assert len(months) == len(b["surface"]["tris"]) and set(months) == set(range(4, 13))
+    colours = b["colours"]
+    assert colours[6] == solarclearing.SUMMER and colours[12] == solarclearing.WINTER
+    warm = [solarclearing._rgb(colours[m])[2] for m in (6, 7, 8, 9, 10, 11, 12)]  # (bluer month by month)
+    assert all(a < b for a, b in zip(warm, warm[1:]))
+    asked = clearing.asks(el)
+    fields = {f.key: (f, v) for f, v in s.clearings.clearing_options(guid).fields}
+    for key in ("Reach", "BananaSummer", "BananaWinter", "LabelSize"):
+        assert fields[key][0].group == "Advanced (Clearing)"
+    assert fields["BananaSummer"][1] == solarclearing.SUMMER and fields["LabelSize"][1] == 1.0
+    s.kept_set_option("clearing", guid, "BananaSummer", "#ff0000")
+    s.kept_set_option("clearing", guid, "LabelSize", 2.5)
+    b = solarclearing.banana(p, el)
+    assert b["colours"][6] == "#FF0000" and b["label_size"] == 2.5 and clearing.asks(el) == asked
+    with pytest.raises(clearing.ClearingError):
+        s.kept_set_option("clearing", guid, "LabelSize", 9.0)
+    with pytest.raises(clearing.ClearingError):
+        s.kept_set_option("clearing", guid, "BananaWinter", "blue")
 
 
 def test_a_tree_in_the_banana_is_cut_and_the_banana_starts_from_every_edge(flat):  # noqa: F811
@@ -891,14 +958,16 @@ def test_a_tree_in_the_banana_is_cut_and_the_banana_starts_from_every_edge(flat)
         clearing.set_solar(p, el, key, value)
     for slope in (0.0, -0.25):  # (level; then rising to the south faster than the lowest sun does)
         path = solarclearing.SunPath(p, el, lambda xy, k=slope: np.atleast_2d(xy)[:, 1] * k)
-        assert path.reach == pytest.approx(600 * ft)
+        assert path.reach == pytest.approx(750 * ft)  # (0.105.20: 750 ft when not set)
         ring = np.asarray(clearing.outline(el).exterior.segmentize(3.0).coords)[:, :2]
         lo, _hi = path._between(ring)
         assert np.allclose(lo, path.ground(ring))
         surf = path.surface()
         tris = np.asarray(surf["tris"])
         edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
-        assert (np.unique(edges, axis=0, return_counts=True)[1] == 2).all()
+        u, count = np.unique(edges, axis=0, return_counts=True)
+        top = np.asarray(surf["points"])[u[count != 2].ravel()]
+        assert np.allclose(top[:, 2], path.ground(top))  # (open, or doubled, only on the clearing's ground)
         size = np.column_stack([rng.uniform(8, 25, 90)] * 2 + [rng.uniform(15, 35, 90)]) * ft
         mid = np.column_stack([rng.uniform(-500, 500, 90), rng.uniform(-550, 150, 90), size[:, 2] * 1.3])
         mid[:, 2] += path.ground(mid) * (slope == 0.0)

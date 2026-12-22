@@ -5,11 +5,15 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.19** (branch `build/0.105.19` on Fen's fork): a solar clearing cuts what its banana shows, from every
-  edge, as far as Banana reach; the clearing's rails heavy lines set under Interface › Lines. Before it 0.105.14 to
-  0.105.18 were Fen's testing rounds (snow, clearings, Ridge Points, paving held by a wall, sturdier section cuts).
-  Every version is in `docs/CHANGELOG.md`.
-- **Released**: see the repository's Releases (Fen publishes them).
+- **Built: 0.105.20** (branch `build/0.105.20` on Fen's fork): the solar banana worked out clean (no grid), its lines
+  and its shape one, colored month by month from summer to winter, cut by sections, plans and work areas; Advanced
+  (Clearing) with the colors, the label size and Banana reach (750 ft unless set). 0.105.19 (merged 22 Dec 2026): a
+  solar clearing cuts what its banana shows, from every edge; and GitHub's first check on the new home found an old
+  fault in the property sets' memory, mended there. Every version is in `docs/CHANGELOG.md`.
+- **Released**: see the repository's Releases. From 0.105.20 the maintainers' Claude publishes a release when Fen
+  says so for it, and RDG's plugin repository (`RDG-coop/RDG-Plugins`) offers it (`docs/MAINTAINING.md`, step 10).
+- **The maintainers' Claude works on Fen's PC from 22 Dec 2026** (WSL Ubuntu): all three suites run there
+  (`docs/DEVELOPMENT.md`, "On Fen's PC").
 - **The repository moved on 22 Dec 2026**: the home is `RDG-coop/ridge` (public), work is done on forks, the first
   repository is `fenjoh/ridge-archive` (private, dormant, with the history before the move).
 - **Where the work stands, for whoever takes it up next**: `docs/briefs/2026-12-22-claude-handoff-0.105.19.md`.
@@ -17,7 +21,13 @@ version is in `docs/CHANGELOG.md`.
 
 ## Next
 
-0. **Left from 0.105.16 to 0.105.19** (Fen 261222; what was built is in the changelog):
+0. **Asked for, for a later build** (Fen 261222, while testing 0.105.19):
+   - **A clearing above the ground**: a pulldown, Draped on the ground (the default) or Free floating, to move one onto
+     a roof for solar panels; the sun then worked out from that height.
+   - **Protected trees**: a tree no clearing ever cuts, even worked out again; how many hours of sun keeping it
+     costs; easy to spot in both apps ("We're using this to save oaks that are hundreds of years old"). Never cut
+     (0.105.17) holds for solar clearings only: an Area clearing still removes a plant marked Never cut.
+1. **Left from 0.105.16 to 0.105.19** (Fen 261222; what was built is in the changelog):
    - **Snow on Site D's own house**: the band on the gable wall and the cut's fill were reproduced and fixed on a
      made-up gable house (0.105.18); the house itself is an architect's linked model, not in the file sent. A roof
      of it that is not a closed solid will still be seen through where it is cut: the linked IFC is needed (asked).
@@ -49,6 +59,16 @@ version is in `docs/CHANGELOG.md`.
 5. The slow first Refresh in Draft with lidar points (about 11 minutes on Site A).
 6. The Work Area limiting Refresh (archive #66): measured in 0.82 (Refresh 1 to 6 s on Site A); held unless drawing is
    the cause too.
+
+## Known, found at 0.105.20 (the first runs on QGIS 4.2, Fen's PC)
+
+The QGIS suite was written and run on QGIS 3.34. On QGIS 4.2 (Ubuntu 26.04's packages) three of its tests fail, on
+0.105.19 as on 0.105.20 (290 passed, 6 skipped on 0.105.20):
+- `test_text_added_to_a_closed_section_is_not_drawn_over_its_title`: a hint label still visible in a closed box.
+- `test_the_terrain_coloured_by_its_elevation`: the ramp's breaks differ from `elevation.ramp` (959.064 for 959.679).
+- `test_the_cross_sections_list_and_its_retaining_walls_in_qgis`: in the full run only (it passes alone), a Qt slot
+  raises "TypeError: () missing 1 required positional argument: 'lid'". Not found yet.
+Fen runs QGIS 4.4: each may be real there. To look into at the next build.
 
 ## Known, found at 0.87.0
 

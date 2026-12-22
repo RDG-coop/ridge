@@ -2361,12 +2361,13 @@ class LayersMixin:
                 f = QgsFeature(lyr.fields())
                 g = self.project.geom_to_map(shapely.LineString(r["line"]))
                 f.setGeometry(geom_from_wkb(shapely.to_wkb(g)))
-                f.setAttributes([el.Name or "", el.GlobalId, r["kind"], r["label"]])
+                f.setAttributes([el.Name or "", el.GlobalId, r["kind"], r["label"], r["colour"], float(r["size"])])
                 out.append(f)
             return out
 
+        # (0.105.20: each month's line its color, its label the clearing's Label size)
         fields = [make_field("name", "str"), make_field("ridge_guid", "str"), make_field("kind", "str"),
-                  make_field("label", "str")]  # fmt: skip
+                  make_field("label", "str"), make_field("colour", "str"), make_field("size", "float")]  # fmt: skip
         self._sync_vector("solar_banana", "LineString", Names.layer("solar_banana"), fields, features,
                           styles.style_solar_banana, group)  # fmt: skip
         from .ridge_core import linework

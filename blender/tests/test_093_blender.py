@@ -92,15 +92,46 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     assert obj.get("ridge_guid") == guid and len(obj.data.edges) > 100 and obj.hide_select
     # 0.105.19 (Fen 261222: "the yellow volume should include all the edges of the clearing area"): its shape comes
     # down on every side of the outline; its lines an object of their own, styled as Interface › Lines says
+    # 0.105.20: from its corners on the ground (the outline's hull), worked out exactly, no grid
     foot = np.array([v.co[:2] for v in obj.data.vertices]) / s.scale
-    for x, y in ((0, 0), (20, 0), (20, 30), (0, 30), (10, 0), (10, 30), (0, 15), (20, 15)):
-        assert np.hypot(*(foot - (x, y)).T).min() < 4.0, (x, y)
+    for x, y in ((0, 0), (20, 0), (20, 30), (0, 30)):
+        assert np.hypot(*(foot - (x, y)).T).min() < 1e-3, (x, y)
     (lines,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA_LINES]
     assert lines.get(linestyle.LINE_KIND) == "solar_banana" and lines.show_in_front
     assert solar_view.BANANA_LINES not in view.ELEMENT_KINDS
     # (0.105.18, Fen 261222: "meshed with a transparent yellow so it looks a little more solid but translucent")
-    mat = obj.data.materials[0]
-    assert len(obj.data.polygons) > 50 and mat.name == "Ridge solar banana" and 0.1 < mat.diffuse_color[3] < 0.5
+    # (0.105.20, Fen 261222: "gradiate from Yellow for the summer solstice to blue for the winter solstice ... maybe
+    # just month by month"): a material a month, each triangle its month's
+    mats = list(obj.data.materials)
+    assert len(obj.data.polygons) > 50 and all(m.name.startswith("Ridge solar banana #") for m in mats)
+    assert len(mats) == 6 and all(0.1 < m.diffuse_color[3] < 0.5 for m in mats)  # (April to September)
+    used = np.zeros(len(obj.data.polygons), np.int32)
+    obj.data.polygons.foreach_get("material_index", used)
+    assert set(used.tolist()) == set(range(6))
+    june = next(m for m in mats if m.name.endswith("#FFD126"))  # (the summer color)
+    assert june.diffuse_color[0] > 0.9 and mats[0] is not june
+    lists.set_option("clearing", guid, "LabelSize", 2.0)  # (0.105.20: "an input that makes the labels bigger")
+    assert {size for _t, _at, size in solar_view.labels_to_draw()} == {2.0}
+    lists.set_option("clearing", guid, "LabelSize", 1.0)
+    # 0.105.20 (Fen 261222: "In sections, work areas, etc coudl the banana mesh be cut too? Right now the lines do"):
+    # a section cuts it as it cuts the snow: its original switched off, a copy sliced; no outline drawn round its cut
+    from ridge_blender import section_solid, stage
+
+    from mathutils import Vector
+
+    middle = sum((obj.matrix_world @ Vector(c) for c in obj.bound_box), Vector()) / 8
+    bpy.context.scene.cursor.location = middle  # (through the banana, wherever an earlier test left the cursor)
+    assert bpy.ops.ridge.add_section(how="CURSOR", length=2000.0) == {"FINISHED"}
+    sec = lists.current("sections")
+    lists.set_option("sections", sec, "cut", True)
+    stage.update(s)
+    cut = [o for o in bpy.data.objects if o.get("ridge_kind") == section_solid.COPY
+           and o.get(section_solid.SOURCE) == obj.name]  # fmt: skip
+    assert cut and obj.hide_viewport and len(cut[0].data.polygons) < len(obj.data.polygons)
+    assert cut[0].data.materials[:] == obj.data.materials[:]  # (its months' colors kept)
+    lists.set_option("sections", sec, "cut", False)
+    stage.update(s)
+    assert not obj.hide_viewport
     # its months and hours: text over the view (as the operations' names), no objects of their own
     assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.LABEL]
     points = solar_view.label_points()

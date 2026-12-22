@@ -348,6 +348,51 @@ def banana_shown(el) -> bool:
     return bool((cached_pset(el, PSET) or {}).get("ShowBanana"))
 
 
+LABEL_SIZES = (0.5, 4.0)  # the banana's labels: from half to four times the size of other labels
+
+
+def banana_style(el) -> dict:
+    """How a solar clearing's banana looks (0.105.20, Fen 261222: "an 'advanced tab' under clearing where these colors
+    and the label sizes can be changed"): {"Summer", "Winter": "#RRGGBB", "LabelSize": times other labels'}. Display
+    only: not part of what it asks (`asks`), so changing them works nothing out again."""
+    from .solarclearing import SUMMER, WINTER
+
+    p = cached_pset(el, PSET) or {}
+    size = p.get("LabelSize")
+    return {
+        "Summer": _hex_or(p.get("BananaSummer"), SUMMER),
+        "Winter": _hex_or(p.get("BananaWinter"), WINTER),
+        "LabelSize": min(max(float(size), LABEL_SIZES[0]), LABEL_SIZES[1]) if size not in (None, "") else 1.0,
+    }
+
+
+def _hex_or(value, default: str) -> str:
+    v = str(value or "").strip()
+    if len(v) == 7 and v.startswith("#"):
+        try:
+            int(v[1:], 16)
+            return v.upper()
+        except ValueError:
+            pass
+    return default
+
+
+def set_banana_style(project, el, key: str, value) -> None:
+    """One of `banana_style`'s: "BananaSummer", "BananaWinter" (#RRGGBB) or "LabelSize"."""
+    if key in ("BananaSummer", "BananaWinter"):
+        v = _hex_or(value, "")
+        if not v:
+            raise ClearingError("A color is #RRGGBB")
+        project.set_pset(el, PSET, {key: v})
+    elif key == "LabelSize":
+        v = float(value)
+        if not LABEL_SIZES[0] <= v <= LABEL_SIZES[1]:
+            raise ClearingError(f"The labels' size is {LABEL_SIZES[0]:g} to {LABEL_SIZES[1]:g} times the others'")
+        project.set_pset(el, PSET, {key: v})
+    else:
+        raise ClearingError(f"No banana setting {key!r}")
+
+
 def plants_inside(project, el) -> list:
     """An Area clearing's plants: [(plant, kept)] of its types whose trunk is inside, there at its phase, by name."""
     from . import phases, plants, states
