@@ -117,7 +117,11 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     # a section cuts it as it cuts the snow: its original switched off, a copy sliced; no outline drawn round its cut
     from ridge_blender import section_solid, stage
 
-    assert bpy.ops.ridge.add_section(how="CURSOR", length=200.0) == {"FINISHED"}
+    from mathutils import Vector
+
+    middle = sum((obj.matrix_world @ Vector(c) for c in obj.bound_box), Vector()) / 8
+    bpy.context.scene.cursor.location = middle  # (through the banana, wherever an earlier test left the cursor)
+    assert bpy.ops.ridge.add_section(how="CURSOR", length=2000.0) == {"FINISHED"}
     sec = lists.current("sections")
     lists.set_option("sections", sec, "cut", True)
     stage.update(s)

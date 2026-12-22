@@ -112,6 +112,13 @@ def test_a_solar_clearings_lines_on_the_map(session):  # noqa: F811
     s.kept_set_option("clearing", guid, "LabelSize", 2.0)
     s.load_clearings()
     assert {f["size"] for f in s.layer("solar_banana").getFeatures()} == {2.0}
+    from qgis.core import Qgis, QgsPalLayerSettings
+
+    try:  # (its months and hours along the lines: round a point, QGIS drew none of them on a line)
+        along = Qgis.LabelPlacement.Line
+    except AttributeError:  # QGIS 3.34
+        along = QgsPalLayerSettings.Line
+    assert s.layer("solar_banana").labeling().settings().placement == along
     limits = s.layer("clearing_limits")
     # 0.105.19: each limit in its own color, as wide as Interface › Lines says
     from ridge_qgis.ridge_core import linework

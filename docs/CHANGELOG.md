@@ -33,12 +33,24 @@ Fen 261222, testing 0.105.19 on Site E in Blender, with pictures.
   600 ft). A clearing worked out before chooses its trees again at its next Refresh (`RULE` 3).
 - **"In sections, work areas, etc coudl the banana mesh be cut too? Right now the lines do"**: sections, plans and
   work areas cut the shape (Blender), as an open surface, its months' colors kept, no outline drawn round the cut.
+- **QGIS's flat banana never showed its months and hours** (since 0.105.15): its labels were placed round a point,
+  which on a line layer draws none. Seen by drawing it with QGIS 4.2's own renderer on the made-up site; they are
+  along the lines now, at the clearing's Label size.
 - **The outline is drawn by its hull.** A clearing's outline with a notch is drawn as though it had none: what is
   cut is still every ray from the outline itself, so in a notch the shape drawn is a little larger than what cuts.
 - With no hours of sun asked (0), nothing is cut and no banana is drawn (it drew every hour the sun was up).
+- **Ridge in RDG's plugin repository** (Fen's pull request #19, `docs/briefs/2026-12-22-fenjoh-plugin-repository.md`):
+  Ridge for QGIS is no longer marked experimental and shows its own logo in QGIS's plugin list; the README says how
+  to install a release from `RDG-coop/RDG-Plugins`; `docs/MAINTAINING.md` step 10 says what a release must be for it
+  (both zips, names unchanged; a new version inside; no draft, and no pre-release without Fen).
+- **GitHub's first check on the new home** found an old fault in 0.105.19, mended there before it was merged: a
+  project's remembered property sets outlived its file (`pset_cache`; 0.105.19's section).
 
-**Not tested**: the banana in a real window of either app on Site E (made-up clearings only, and the tests); a Mac.
-**Seen**: (see the build's report).
+**Seen**: the made-up site with a solar clearing (May to November, 8 h) in a real Blender 5.3 window on Linux, in
+Solid view and Material Preview (the far face, sides and rims, the lines on it, the months' colors, a section through
+it), and drawn by QGIS 4.2's own renderer (the month lines in their colors, the labels at size 2). **Not tested**: a
+real QGIS window (a new QGIS profile here stops at its first-start screen); Site E itself; a Mac; Windows' own
+QGIS and Blender. Three QGIS tests fail on QGIS 4.2 here and on 0.105.19 alike (`docs/STATUS.md`).
 
 ## 0.105.19: A solar clearing cuts what its banana shows, from every edge, as far as you set
 Fen 261222, testing 0.105.18 on Site E, with pictures.

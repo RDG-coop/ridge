@@ -60,6 +60,16 @@ version is in `docs/CHANGELOG.md`.
 6. The Work Area limiting Refresh (archive #66): measured in 0.82 (Refresh 1 to 6 s on Site A); held unless drawing is
    the cause too.
 
+## Known, found at 0.105.20 (the first runs on QGIS 4.2, Fen's PC)
+
+The QGIS suite was written and run on QGIS 3.34. On QGIS 4.2 (Ubuntu 26.04's packages) three of its tests fail, on
+0.105.19 as on 0.105.20, the rest passing (300):
+- `test_text_added_to_a_closed_section_is_not_drawn_over_its_title`: a hint label still visible in a closed box.
+- `test_the_terrain_coloured_by_its_elevation`: the ramp's breaks differ from `elevation.ramp` (959.064 for 959.679).
+- `test_the_cross_sections_list_and_its_retaining_walls_in_qgis`: in the full run only (it passes alone), a Qt slot
+  raises "TypeError: () missing 1 required positional argument: 'lid'". Not found yet.
+Fen runs QGIS 4.4: each may be real there. To look into at the next build.
+
 ## Known, found at 0.87.0
 
 - **QGIS draws Draft's existing ground coarser only for a Grid**; a TIN mesh's is drawn as stored.
