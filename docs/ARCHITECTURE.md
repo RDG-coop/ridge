@@ -2351,8 +2351,9 @@ The plugins will perform all git operations behind four plain actions: **Save**,
 branches stay hidden; conflicts are shown per element in plain words; ifcmerge for merges, IfcDiff for
 review. Sign-in once, credentials in the OS keychain; plain git only, so GitHub can be swapped for a
 self-hosted Gitea/Forgejo. Save modes: Manual (default), Autosave (at pauses, never mid-operation),
-Auto-sync (experimental). Plugin updates are installed from a zip today; GitHub-hosted update
-channels (QGIS plugin repository, Blender extensions repository) are planned.
+Auto-sync (experimental). Plugin updates come from RDG's plugin repository
+(`RDG-coop/RDG-Plugins`: a QGIS plugin repository and a Blender extensions repository, filled from
+Ridge's GitHub releases), or from a zip.
 
 ## 12. Storage
 
