@@ -1734,6 +1734,25 @@ class HostSession(
         self.ifc_dirty = True
         return f"DEM found: {source.name}. Refresh to rebuild anything that was waiting for it."
 
+    def dem_trouble(self) -> str:
+        """ "" (the DEM is found), "changed" or "missing" (`sources.trouble`)."""
+        from . import sources
+
+        source = sources.dem_source(self.project) if self.project is not None else None
+        return sources.trouble(self.project, source)[0] if source is not None else ""
+
+    def use_dem_anyway(self) -> str:
+        """Use this DEM anyway (0.105.23): the file where the project expects its DEM, though its content differs."""
+        from . import sources
+
+        source = sources.dem_source(self.project)
+        why, path = sources.trouble(self.project, source) if source is not None else ("", None)
+        if why != "changed":
+            raise ValueError("There is no changed DEM to use: Locate DEM… points Ridge at the file")
+        said = sources.accept_changed(self.project, source, path)
+        self.ifc_dirty = True
+        return said
+
     def collect_sources(self) -> str:
         """Copy the DEM and point clouds into a Sources folder beside the IFC and point the
         project at them. Returns what to tell the person."""

@@ -2448,8 +2448,16 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.locate_dem_button = self._button(
                         "Locate DEM…", self.locate_dem, "Point Ridge at the DEM when it has moved on this computer"
                     )
-                    self.locate_dem_button.setVisible(False)  # shown only while the DEM can't be found
-                    files.addWidget(self.locate_dem_button)
+                    files.addWidget(self.locate_dem_button)  # (0.105.23: always there)
+                    self.use_dem_button = self._button(
+                        "Use this DEM anyway",
+                        self.use_dem_anyway,
+                        "Use the DEM that is where the project expects "
+                        "it, though its content is not what the project was built from (another program may have "
+                        "written into it). Its grid is compared first",
+                    )
+                    self.use_dem_button.setVisible(False)  # (only for a DEM that is there but changed)
+                    files.addWidget(self.use_dem_button)
                     files.addWidget(
                         self._button(
                             "Collect files",
@@ -4978,7 +4986,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_precision()
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
-        self.locate_dem_button.setVisible(dem_missing)
+        self.use_dem_button.setVisible(dem_missing and s.dem_trouble() == "changed")  # (0.105.23)
 
     def _accordion(self, key, collapsed):
         """Opening one section closes the others of its tab. 0.58.0 (Fen 261213, a screenshot: "sometimes when a
@@ -6577,6 +6585,17 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             return
         try:
             self.result("INFO", s.locate_dem(path))
+        except (ValueError, OSError) as e:
+            self.result("WARNING", str(e))
+        self.refresh_ui()
+
+    def use_dem_anyway(self):
+        """Advanced (Terrain), 0.105.23: the DEM is there but its content changed: use it, its grid compared."""
+        s = self.session
+        if not (s and s.project):
+            return
+        try:
+            self.result("INFO", s.use_dem_anyway())
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()

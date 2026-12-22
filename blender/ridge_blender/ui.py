@@ -659,8 +659,9 @@ def _terrain_advanced(layout, ctx):
     text, dem_missing = memo(("dem_status", id(SESSION.project)), SESSION.dem_status)  # the same words as in QGIS
     lists.info_line(col, text, icon="ERROR" if dem_missing else "MESH_GRID")
     row = col.row(align=True)
-    if dem_missing:
-        row.operator("ridge.locate_dem", icon="FILEBROWSER")
+    if dem_missing and memo(("dem_trouble", id(SESSION.project)), SESSION.dem_trouble) == "changed":
+        row.operator("ridge.use_dem_anyway", icon="CHECKMARK")  # (0.105.23: there, but written into)
+    row.operator("ridge.locate_dem", icon="FILEBROWSER")  # (0.105.23: always there, not only when it is missing)
     row.operator("ridge.collect_sources", icon="PACKAGE")
     lists.info_line(col, memo(("zones", id(SESSION.project)), lambda: zones.summary(SESSION.project)))
     prefs = _prefs()
