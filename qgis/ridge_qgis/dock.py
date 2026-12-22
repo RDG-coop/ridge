@@ -5195,6 +5195,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             s.set_line_weight(key, "mm", float(mm))
             s.apply_contour_extent()
             s.load_soil_results()
+            s.load_clearings()  # (0.105.19: a clearing's rails)
         except Exception as e:
             return self._report(e)
         self.result("INFO", f"Line weight set: {mm:.2f} mm")

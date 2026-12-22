@@ -55,6 +55,7 @@ SOLAR_DEFAULTS = {
     "FromHour": 0.0,
     "ToHour": 24.0,
     "TreeHeight": 0.0,
+    "Reach": 0.0,  # (0.105.19) how far the sun's path goes from the clearing, project units; 0: worked out
 }  # (TreeHeight, project units: the flat banana's tree; 0: 400 ft)
 
 
@@ -92,6 +93,8 @@ def solar_settings(el) -> dict:
             out[k] = min(max(float(p[k]), 0.0), 24.0)
     if p.get("TreeHeight") not in (None, ""):
         out["TreeHeight"] = max(float(p["TreeHeight"]), 0.0)
+    if p.get("Reach") not in (None, ""):
+        out["Reach"] = max(float(p["Reach"]), 0.0)
     return out
 
 
@@ -118,7 +121,11 @@ def asks(el) -> str:
     do any actual clearing operations until I hit refresh")."""
     import hashlib
 
-    said = (outline(el).wkt, sorted(solar_settings(el).items()), phase_of(el))
+    from .solarclearing import RULE
+
+    # (0.105.19: and the rule its trees are chosen by: a file worked out by an older Ridge kept its old trees, since
+    # nothing it asked had changed, Fen 261222: "the space between ... is still not being cleared")
+    said = (outline(el).wkt, sorted(solar_settings(el).items()), phase_of(el), RULE, keeps_neighbours(el))
     return hashlib.sha1(repr(said).encode()).hexdigest()[:12]
 
 
@@ -172,6 +179,10 @@ def set_solar(project, el, key: str, value) -> None:
         value = float(value)
         if value < 0:
             raise ClearingError("A tree's height is not less than 0")
+    elif key == "Reach":
+        value = float(value)
+        if value < 0:
+            raise ClearingError("The solar banana's reach is not less than 0")
     else:
         raise ClearingError(f"No solar setting {key!r}")
     project._set_pset(el, PSET, {key: value})
@@ -299,6 +310,13 @@ def sun_map_over(el) -> str:
 def sun_map_exact(el) -> bool:
     """Whether a solar clearing's hours-of-sun map is made from the view's own meshes (Blender; 0.105.17)."""
     return str((cached_pset(el, PSET) or {}).get("SunMapHow") or "") == "exact"
+
+
+def keeps_neighbours(el) -> bool:
+    """Whether a solar clearing leaves the trees off the property standing (0.105.19). Until then it always did, and
+    only its list said so (Fen 261217: "Yes" to listing them, never ticked); Fen 261222: "trees that land in it
+    should be cut": every tree in the sun's path is cut unless this is on."""
+    return bool((cached_pset(el, PSET) or {}).get("KeepOff"))
 
 
 def crowns_shown(el) -> bool:
@@ -596,9 +614,10 @@ def elements(project, sid) -> list:
     return sorted(out, key=lambda e: (_value(project, e, sid, "order"), e.id()))
 
 
-COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Cut",
+COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight",
+          "Reach", "Cut",
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "Keep", "ShowTrees", "ShowBanana",
-          "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver")  # fmt: skip
+          "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff")  # fmt: skip
 
 
 def own(project, el, sid=None):

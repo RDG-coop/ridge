@@ -2029,10 +2029,19 @@ FIELDS["Clearing"] = (
           min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar"),
     # 0.105.15 (Fen 261222: "a toggle called 'show solar banana'")
     Field("ShowBanana", "Show solar banana", "bool", "The part of the sky the sun crosses in those months, seen "
-          "from the clearing. Blender: an arc a month, a line an hour, and rays from the clearing's corners to its "
-          "ends. QGIS: the same flat on the map, where a tree of the height below stands to be in the sun's way: a "
-          "line a month, a line an hour, and one line round all of it. Solar time: noon is the sun due south, up to "
-          "about an hour from the clock's", depends="Kind=solar"),
+          "from the clearing. Blender: the sun's whole path down to the clearing as a see-through shape, from every "
+          "side of its outline (a tree whose crown is in it is cut), with an arc a month and a line an hour. QGIS: "
+          "the same flat on the map: a line a month, a line an hour, and one line round all of it. Solar time: noon "
+          "is the sun due south, up to about an hour from the clock's", depends="Kind=solar"),
+    # 0.105.19 (Fen 261222: "trees that land in it should be cut"; those off the property never were, until now)
+    Field("KeepOff", "Keep trees off the property", "bool", "On: trees in the sun's way that stand outside the "
+          "property line are left (and listed). Off: every tree in the sun's path is cut, whoever's it is",
+          depends="Kind=solar"),
+    # 0.105.19 (Fen 261222: "expose the setting for how far the banana goes right in its settings")
+    Field("Reach", "Banana reach", "float", "How far the sun's path goes from the clearing, along a ray. It is "
+          "drawn, cuts trees and clears point clouds this far. 0: worked out, far enough to pass over a tree 200 ft "
+          "tall at the lowest sun wanted (150 to 600 ft)", min=0.0, max=10000.0, step=50.0, decimals=0, unit="L",
+          depends="Kind=solar"),
     # 0.105.17 (Fen 261222: "Hours-of-sun heat map ... by day, or cumulative over the period, or option for both?")
     Field("SunMap", "Hours of sun map", "choice", "The hours of direct sun a day drawn over the clearing, in four "
           "colors (under 4 h dark blue, 4 to 6 light blue, 6 to 8 yellow, 8 and more red): on average over its "
@@ -2055,7 +2064,8 @@ FIELDS["Clearing"] = (
           depends="Kind=solar"),
     Field("SunMapCut", "Map shows", "choice", "The map with the trees it cuts gone, or as the clearing is now",
           choices=(("after", "With the trees cut"), ("before", "As it is now")), depends="Kind=solar"),
-    Field("TreeHeight", "Tree height", "float", "QGIS's flat solar banana is drawn for a tree this tall (0: 400 ft)",
+    Field("TreeHeight", "Tree height", "float", "QGIS's flat solar banana: its month and hour lines are "
+          "where a tree this tall stands to be in the sun's way (0: the banana's own reach)",
           min=0.0, max=10000.0, step=10.0, decimals=0, unit="L", depends="Kind=solar"),
     # 0.105.15 (Fen 261222: "show the trees cleared under a caret ... a toggle under the caret at the top which
     # shows the trees, and then you can select which to keep there"), both kinds
@@ -2144,13 +2154,15 @@ def clearing_options(project, guid) -> OptionsView:
 def _solar_options(project, el, v, fields) -> OptionsView:
     """A solar clearing (0.93.0): its months and hours, what it found, and Work out again (0.105.15: worked out by
     itself when what it asks changes; its trees counted, and listed under Trees cleared when asked). Fen 261217:
-    trees off the property are never cut by Ridge."""
+    trees off the property are said (cut too, unless Keep trees off the property)."""
     from .. import clearing, solarclearing
 
     s = clearing.solar_settings(el)
     which, after = clearing.sun_map_of(el)
     s = {
         **s,
+        "KeepOff": clearing.keeps_neighbours(el),
+        "Reach": s.get("Reach") or solarclearing.reach(project, el),
         "ShowBanana": clearing.banana_shown(el),
         "SunMap": which,
         "SunMapCut": "after" if after else "before",
@@ -2167,8 +2179,9 @@ def _solar_options(project, el, v, fields) -> OptionsView:
     if found:
         # (0.105.15, Fen 261222: one line; the trees themselves under Trees cleared, when asked)
         off = sum(1 for t in found if t.get("off"))
+        gone = sum(1 for t in found if t.get("off") and t["key"] in cut)
         v.lines.append(f"{len(found)} tree{'s' if len(found) != 1 else ''} in the way; {len(cut)} cut"
-                       + (f" ({off} off the property, never cut by Ridge)" if off else ""))  # fmt: skip
+                       + (f" ({off} stand off the property, {gone} of them cut)" if off else ""))  # fmt: skip
     rows = []
     for t in found:  # (the most hours first)
         away = " (off the property)" if t.get("off") else " (never cut: its own mark)" if t.get("never") else ""

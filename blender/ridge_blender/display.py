@@ -1512,7 +1512,7 @@ def _clearing_outlines(session) -> int:
                              polylines=[ring[:, :2]], old=styled.pop(el.GlobalId, None), ground=grade,
                              tag={KIND: CLEARING_LINE, GUID: el.GlobalId})  # fmt: skip
         if lo is not None:
-            lo.hide_select = True
+            lo.hide_select = lo.show_in_front = True  # (0.105.19: seen through the trees, as the rail preview is)
         # 0.105.15 (Fen 261222: "an outline where the solar banana 'daylights' the last bit of canopy"): a solar
         # clearing's limit of clearing, round it and the trees it cuts
         # 0.105.16 (Fen 261222: "the rails are just showing as wireframe, can you make them grease pencil colors like
@@ -1524,7 +1524,7 @@ def _clearing_outlines(session) -> int:
                                  polylines=[ring[:, :2]], old=limits.pop((el.GlobalId, kind), None), ground=grade,
                                  tag={KIND: CLEARING_LIMIT, GUID: el.GlobalId, "ridge_limit": kind})  # fmt: skip
             if lo is not None:
-                lo.hide_select = True
+                lo.hide_select = lo.show_in_front = True
     for obj in [*have.values(), *limits.values(), *styled.values()]:
         soil_view._remove(obj)
     return n

@@ -121,9 +121,14 @@ class ClearingService:
             clearing.set_phase(self.project, el, str(value))
         elif key == "Kind":  # 0.93.0 (Fen 261217): Area or Solar
             clearing.set_kind(self.project, el, str(value))
-        elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight"):
+        elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Reach"):
             clearing.set_solar(self.project, el, key, value)
-        elif key in ("ShowTrees", "ShowBanana", "ShowCrowns"):  # (0.105.15; 0.105.17: its trees' crowns drawn)
+        elif key in (
+            "ShowTrees",
+            "ShowBanana",
+            "ShowCrowns",
+            "KeepOff",
+        ):  # (0.105.15; 0.105.17: its trees' crowns drawn)
             self.project.set_pset(el, clearing.PSET, {key: bool(value)})
         elif key in (
             "SunMap",
