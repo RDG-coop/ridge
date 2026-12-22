@@ -1689,7 +1689,7 @@ def register():
         name="Opacity", min=0, max=100, default=100, subtype="PERCENTAGE",
         description="Every plant (the Plantings' and the Planting Areas') drawn this opaque: 100 % as they are, less "
         "to see through them. Only how they are drawn: nothing is written to the file",
-        update=_plant_opacity,
+        update=undo.marks(_plant_opacity),
     )  # fmt: skip
     bpy.types.Scene.ridge_plant_level = bpy.props.EnumProperty(
         name="Plants show",
