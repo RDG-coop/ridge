@@ -322,11 +322,15 @@ class SunPath:
         if self.dirs.size:
             d = self.dirs[:, :, :2] * self.reach
             m, n = d.shape[:2]
+            ring = np.asarray(self.poly.exterior.coords)[:-1, :2]
+            # (0.105.23: each cell of the path's directions: the hull of the outline's own corners and of them moved
+            # to the cell's four corners. Worked out from the corners, not by joining five outlines: that was 432
+            # joins a work-out, 4 s of a Refresh on Site E)
             for i in range(max(m - 1, 1)):
                 for j in range(max(n - 1, 1)):
                     off = d[i : i + 2, j : j + 2].reshape(-1, 2)
-                    parts.append(shapely.union_all([self.poly, *(shapely.affinity.translate(self.poly, float(x),
-                                 float(y)) for x, y in off)]).convex_hull)  # fmt: skip
+                    pts = np.vstack([ring, *(ring + o for o in off)])
+                    parts.append(shapely.MultiPoint(pts).convex_hull)
         out = shapely.union_all(parts)
         return out if out.geom_type == "Polygon" else out.convex_hull
 
@@ -491,15 +495,11 @@ def sun_bands(project, el) -> list:
     own height; a slab is all of them, for every hour of the months wanted (as far as `reach_of`), joined. From a foot
     above the lowest piece to SUN_TOP_FT above the highest. Only the hours of sun wanted, round noon (`wanted_sun`).
     [] when the latitude is not known."""
-    from . import clearing, pset_cache
+    from . import clearing
 
     at = project.site_latlon()
     if at is None:
         return []
-    key = (id(project.model), pset_cache.writes(project.model), el.GlobalId)
-    got = _BANDS.get(key)
-    if got is not None:
-        return got
     ft = _ft(project)
     s = clearing.solar_settings(el)
     poly = clearing.outline(el)
@@ -509,6 +509,13 @@ def sun_bands(project, el) -> list:
     dirs = grid[:, ::2].reshape(-1, 3)
     flat = dirs[:, :2] / np.maximum(dirs[:, 2:3], 1e-9)  # (how far a ray goes sideways for each unit it climbs)
     pieces = _terraces(project, poly, ft, clearing.plane_of(el))
+    # (0.105.23, Fen 261222: "refreshing when the tree clearing is now seems to take a very long time": remembered by
+    # what it is made from (what the clearing asks, its ground's heights), not until the next property is written:
+    # on Site E it was made again some twenty times in one Refresh, 7.8 s of 12.3 s)
+    key = (id(project.model), el.GlobalId, clearing.asks(el), tuple(round(float(z), 2) for _g, z in pieces))
+    got = _BANDS.get(key)
+    if got is not None:
+        return got
     low, high = min(z for _g, z in pieces), max(z for _g, z in pieces)
     thick = SUN_BAND_FT * ft
     out = []

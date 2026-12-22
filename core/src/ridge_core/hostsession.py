@@ -1577,6 +1577,9 @@ class HostSession(
                 self.analysis_errors = self.analyses.run_analyses_with_refresh()
         from . import clearing as _clearing
 
+        if self.clearings.clearings_pending or pending_before:
+            # (0.105.23, Fen 261222: a Refresh of 35 s said only "Terrain refreshed: 25.09": the clearings' own time)
+            progress(share, "Working out the clearings")
         was_held = _clearing.release(self.project)  # (0.105.15: the clearings as they are now, from here on)
         try:  # 0.105.15 (Fen 261222): the solar clearings that changed, worked out now
             worked = self.clearings.work_out_stale()
