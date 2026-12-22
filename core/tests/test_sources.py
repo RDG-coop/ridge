@@ -165,3 +165,16 @@ def test_a_rebuild_is_refused_when_the_dem_is_missing_and_nothing_changes(proj):
     proj.set_pset(proj.ifc_project, "Ridge_Survey", {"FileName": None, "RelativePath": None, "SHA256": None})
     proj.forget()
     assert regrade.regrade(proj, "proposed")[states.BASE] is not None
+
+
+def test_a_missing_dem_at_a_terrain_rebuild_is_said_in_words(proj):
+    """0.105.23 (Fen 261222, adding an alignment in Blender: "RuntimeError: The source DEM was not found (or has
+    changed), so the terrain can't be rebuilt"): the zones' own check said that, as an error of the code. It says the
+    file and what to do, as the regrade does, and is shown as its words."""
+    from ridge_core import log, zones
+
+    survey.locate_dem(proj).unlink()
+    proj.forget()
+    with pytest.raises(sources.SourceMissing, match="Locate DEM") as got:
+        zones.preflight(proj)
+    assert log.said(got.value) and "RuntimeError" not in str(got.value)

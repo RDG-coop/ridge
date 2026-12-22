@@ -316,6 +316,8 @@ def dem_status(project, date: str = "") -> tuple[str, bool]:
 class SourceMissing(RuntimeError):
     """A source file the work needs isn't on this computer (the message says what to do)."""
 
+    said = True  # (0.105.23: shown as its words, `log.said`)
+
 
 def require_dem(project) -> None:
     """Refuse, in plain words, to rebuild terrain when the project's DEM can't be found here.
