@@ -123,10 +123,10 @@ Comments on GitHub (only when Fen asks) end with:
 
 ## GitHub settings worth knowing
 
-- The repository is public, in RDG's organization (`RDG-coop/ridge`, from 22 Dec 2026; before that Fen's own,
-  private). Whether `main` is locked against pushes is the organization's setting (branch protection); until it
-  is, the rule that only Fen merges is kept by agreement.
-- GitHub's automatic test runs were refused by the account's spending limit, so the test jobs were taken out
-  (16 Dec 2026); the maintainers run the full suites before every build and merge. What is left,
-  `.github/workflows/ifcmerge.yml`, builds the IFC merge programs (run by hand).
+- The repository is public, in RDG's own account (`RDG-coop/ridge`, from 22 Dec 2026; before that Fen's own,
+  private). `main` is protected (Fen, 22 Dec 2026).
+- **On a pull request GitHub runs `.github/workflows/checks.yml`** (from 0.104.0: ruff, the documents' check, the core
+  suite on Linux); QGIS and Blender are run by the maintainers before every build and merge. If GitHub refuses the
+  job over the account's spending limit, the billing is the cause, not the code. `.github/workflows/ifcmerge.yml`
+  builds the IFC merge programs (run by hand).
 - `CODEOWNERS` asks Fen to review every pull request.

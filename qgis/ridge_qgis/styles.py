@@ -1300,10 +1300,17 @@ def style_soil_exposed(layer):
 style_soil_exposed.version = 1
 
 
+def _line_rgb(key) -> str:
+    from .ridge_core import linework
+
+    return ",".join(str(int(round(c * 255))) for c in linework.KINDS[key].rgb)
+
+
 def style_clearings(layer):
-    """Clearings (0.31): no fill, a dashed orange outline, each labeled with its name."""
+    """Clearings (0.31): no fill, an outline in its kind of line's color (0.105.19: solid, its weight Interface ›
+    Lines'), each labeled with its name."""
     layer.renderer().setSymbol(QgsFillSymbol.createSimple(
-        {"color": "0,0,0,0", "outline_color": "240,115,25", "outline_width": "0.6", "outline_style": "dash"}
+        {"color": "0,0,0,0", "outline_color": _line_rgb("clearing"), "outline_width": "1.75"}
     ))  # fmt: skip
     pal = QgsPalLayerSettings()
     pal.fieldName = "name"
@@ -1311,21 +1318,49 @@ def style_clearings(layer):
     layer.setLabelsEnabled(True)
 
 
-style_clearings.version = 1
+style_clearings.version = 2
+
+CLEARING_LIMITS = (("Limit of clearing: trees", "clearing_limit"),
+                   ("Limit of clearing: point cloud", "clearing_limit_cloud"))  # fmt: skip
 
 
 def style_clearing_limits(layer):
-    """The limit of clearing (0.105.15): no fill, a dotted yellow line round a solar clearing and its cut trees."""
-    layer.renderer().setSymbol(QgsFillSymbol.createSimple(
-        {"color": "0,0,0,0", "outline_color": "240,200,25", "outline_width": "0.5", "outline_style": "dot"}
-    ))  # fmt: skip
+    """The limits of clearing (0.105.15): no fill, a line round a solar clearing and what it cuts; 0.105.19: the
+    trees' orange and the point cloud's blue, as Blender draws them."""
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory
+
+    cats = [QgsRendererCategory(label, QgsFillSymbol.createSimple(
+                {"color": "0,0,0,0", "outline_color": _line_rgb(key), "outline_width": "1.75"}), label)
+            for label, key in CLEARING_LIMITS]  # fmt: skip
+    layer.setRenderer(QgsCategorizedSymbolRenderer("label", cats))
     pal = QgsPalLayerSettings()  # (which it is: the trees', the point cloud's)
     pal.fieldName = "label"
     layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
     layer.setLabelsEnabled(True)
 
 
-style_clearing_limits.version = 1
+style_clearing_limits.version = 2
+
+
+def weigh_clearing_limits(layer, project) -> None:
+    """Each limit as wide as its kind of line is set (Interface › Lines; 0.105.19)."""
+    from .ridge_core import linework
+
+    r = layer.renderer() if layer is not None else None
+    if r is None or not hasattr(r, "categories"):
+        return
+    keys, changed = dict(CLEARING_LIMITS), False
+    for i, cat in enumerate(r.categories()):
+        key = keys.get(str(cat.value()))
+        if key is None:
+            continue
+        mm, sym = float(linework.kind(project, key).mm), cat.symbol().clone()
+        if abs(sym.symbolLayer(0).strokeWidth() - mm) > 1e-9:
+            sym.symbolLayer(0).setStrokeWidth(mm)
+            r.updateCategorySymbol(i, sym)
+            changed = True
+    if changed:
+        layer.triggerRepaint()
 
 
 def style_solar_banana(layer):

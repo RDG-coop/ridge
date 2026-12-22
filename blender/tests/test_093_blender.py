@@ -4,6 +4,7 @@ tree's button through the list's action; a cut tree drawn no more; a point cloud
 import json
 
 import bpy
+import numpy as np
 from test_blender import addon, opened  # noqa: F401 (the fixtures)
 
 
@@ -75,7 +76,7 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     switch. Never selected, never an edit."""
     import shapely
 
-    from ridge_blender import lists, solar_view, view
+    from ridge_blender import linestyle, lists, solar_view, view
 
     s = opened
     if s.project.site_latlon() is None:
@@ -89,6 +90,14 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     lists.set_option("clearing", guid, "ShowBanana", True)
     (obj,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
     assert obj.get("ridge_guid") == guid and len(obj.data.edges) > 100 and obj.hide_select
+    # 0.105.19 (Fen 261222: "the yellow volume should include all the edges of the clearing area"): its shape comes
+    # down on every side of the outline; its lines an object of their own, styled as Interface › Lines says
+    foot = np.array([v.co[:2] for v in obj.data.vertices]) / s.scale
+    for x, y in ((0, 0), (20, 0), (20, 30), (0, 30), (10, 0), (10, 30), (0, 15), (20, 15)):
+        assert np.hypot(*(foot - (x, y)).T).min() < 4.0, (x, y)
+    (lines,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA_LINES]
+    assert lines.get(linestyle.LINE_KIND) == "solar_banana" and lines.show_in_front
+    assert solar_view.BANANA_LINES not in view.ELEMENT_KINDS
     # (0.105.18, Fen 261222: "meshed with a transparent yellow so it looks a little more solid but translucent")
     mat = obj.data.materials[0]
     assert len(obj.data.polygons) > 50 and mat.name == "Ridge solar banana" and 0.1 < mat.diffuse_color[3] < 0.5
@@ -103,6 +112,7 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     assert again.data.name == data and solar_view.label_points() == points
     lists.set_option("clearing", guid, "ShowBanana", False)
     assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA_LINES]
     assert solar_view.label_points() == []
     s.clearings.remove_clearing(guid)
     s.build_view()

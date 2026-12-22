@@ -956,8 +956,8 @@ TIPS = {
     "its map position puts it, moved and turned as one, its layers shown or hidden here",
     "habitat_work_out": "Work the habitat pattern out again for the state shown (after the design has changed)",
     "habitat_effect": "Woodland and interior with and without this clearing, and which of Forman's changes it is",
-    "solar_work_out": "Follow the sun over the clearing, month by month, and find the trees in its way and the "
-    "fewest to cut for the hours wanted (trees off the property are never chosen). Ridge does this by itself when "
+    "solar_work_out": "Follow the sun over the clearing, month by month, and cut every tree whose crown "
+    "is in its path. Ridge does this by itself when "
     "its months, hours or phase change: press this after moving its outline, or after the trees changed",
     "phase": "Phases hold their own design states; each starts from the DEM or an earlier phase",
     "delete_phase": "Delete this phase and everything made in it (it asks first, saying what goes)",
