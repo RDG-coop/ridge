@@ -1289,7 +1289,7 @@ def options_form(view, set_value, act=None, keep_last=False) -> QWidget:
 
         def editor(f, value):
             if f.type == "bool":
-                ed = QCheckBox()
+                ed = QCheckBox(panel.box_text(f))  # (0.105.23: its name beside it, in a row of checkboxes)
                 ed.setChecked(bool(value))
                 ed.toggled.connect(lambda on, k=f.key: (set_value(k, bool(on)), _deps()))
             elif f.type == "choice":

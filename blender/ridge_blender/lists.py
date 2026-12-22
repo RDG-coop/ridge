@@ -3254,11 +3254,11 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None):
                 continue
             if besides.get(f.key) and hasattr(opts, prop_name(f)):
                 row = split_row(col, panel.field_label(f, length))
-                row.prop(opts, prop_name(f), text="")
+                row.prop(opts, prop_name(f), text=panel.box_text(f))  # (0.105.23: a row of named checkboxes)
                 for g in besides[f.key]:
                     # (0.42: its unit in the box, it has no label of its own; only when its own condition holds)
                     if hasattr(opts, prop_name(g)) and panel.depends_met(g, shown):
-                        row.prop(opts, prop_name(g), text=panel.field_unit(g, length))
+                        row.prop(opts, prop_name(g), text=panel.box_text(g) or panel.field_unit(g, length))
                 continue
             if f.heading:  # a heading inside the section ("Rails")
                 col.separator()

@@ -138,7 +138,9 @@ class ClearingService:
             clearing.set_placed(self.project, el, str(value))
         elif key == "Elevation":
             clearing.set_elevation(self.project, el, float(value))
-        elif key in ("BananaSummer", "BananaWinter", "LabelSize"):  # (0.105.20: how the banana looks)
+        elif key == "LabelSize":  # (0.105.23: typed as a percentage, 100 the size of other labels)
+            clearing.set_banana_style(self.project, el, key, float(value) / 100.0)
+        elif key in ("BananaSummer", "BananaWinter"):  # (0.105.20: how the banana looks)
             clearing.set_banana_style(self.project, el, key, value)
         elif key in (
             "ShowTreeLimit",  # (0.105.21: each limit its own checkbox)

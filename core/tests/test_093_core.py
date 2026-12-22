@@ -56,7 +56,8 @@ def test_a_solar_clearing_finds_the_tree_in_the_way_and_cuts_it(flat):  # noqa: 
     solarclearing.keep(p, el, res)
     assert clearing.cuts(el) == [f"plant:{south.GlobalId}"] and clearing.found(el)[0]["key"] == keys[0]
     said = solarclearing.lines(p, el)
-    assert said[0].startswith("Wanted: 12 h of direct sun a day, April to September") and len(said) >= 8
+    # (0.105.23, Fen 261222: no "Wanted: ..." line repeating the settings above: what was found first)
+    assert said[0].startswith("Has the hours over") and len(said) >= 7 and not any("Wanted" in x for x in said)
     # the tree is removed at the clearing's phase (an existing tree, cut from a later phase), not before
     if pid != first["id"]:
         assert plants.status_in(p, south, first["id"]) == "Existing"
@@ -362,7 +363,7 @@ def test_a_solar_clearings_time_of_day_window(flat):  # noqa: F811
     assert solarclearing.sun_bands(p, el)[3][2].area < wide  # (less of the sky: a narrower path cleared)
     s.kept_set_option("clearing", guid, "FromHour", 9.0)
     s.kept_set_option("clearing", guid, "ToHour", 15.0)
-    assert any("between 9 and 15 h" in line for line in solarclearing.lines(p, el))
+    assert clearing.window_of(clearing.solar_settings(el)) == (9.0, 15.0)
     with pytest.raises(clearing.ClearingError):
         clearing.set_solar(p, el, "FromHour", 30)
 
@@ -931,13 +932,16 @@ def test_the_banana_is_worked_out_clean_colored_by_month_and_set_under_advanced(
     fields = {f.key: (f, v) for f, v in s.clearings.clearing_options(guid).fields}
     for key in ("Reach", "BananaSummer", "BananaWinter", "LabelSize"):
         assert fields[key][0].group == "Advanced (Clearing)"
-    assert fields["BananaSummer"][1] == solarclearing.SUMMER and fields["LabelSize"][1] == 1.0
+    assert fields["BananaSummer"][1] == solarclearing.SUMMER and fields["LabelSize"][1] == 100  # (a percentage)
     s.kept_set_option("clearing", guid, "BananaSummer", "#ff0000")
-    s.kept_set_option("clearing", guid, "LabelSize", 2.5)
+    s.kept_set_option("clearing", guid, "LabelSize", 250)
     b = solarclearing.banana(p, el)
     assert b["colours"][6] == "#FF0000" and b["label_size"] == 2.5 and clearing.asks(el) == asked
-    with pytest.raises(clearing.ClearingError):
-        s.kept_set_option("clearing", guid, "LabelSize", 9.0)
+    # (0.105.23, Fen 261222: "when I refresh, the label size resets": a size out of range is kept as the nearest
+    # allowed, and shown so)
+    s.kept_set_option("clearing", guid, "LabelSize", 5000)
+    assert clearing.banana_style(el)["LabelSize"] == 10.0
+    assert {f.key: v for f, v in s.clearings.clearing_options(guid).fields}["LabelSize"] == 1000
     with pytest.raises(clearing.ClearingError):
         s.kept_set_option("clearing", guid, "BananaWinter", "blue")
 
@@ -963,6 +967,39 @@ def _loft_is_clean(path, surf):
     u, count = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1),
                          axis=0, return_counts=True)  # fmt: skip
     assert (count <= 2).all() and low[u[count == 1].ravel()].all()
+
+
+def test_each_limit_of_a_clearing_has_its_own_checkbox(flat):  # noqa: F811
+    """0.105.21 (Fen 261222: "I would love the ability to have checkboxes to toggle each one of these on and off
+    individually ... next to each other just above the solar banana checkbox"): Trees' limit, Point cloud's limit
+    beside it, just above Show solar banana; both on to start; off, that limit is not drawn."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    for key, value in (("Kind", "solar"), ("SunHours", 12.0)):
+        s.kept_set_option("clearing", guid, key, value)
+    s.clearings.work_out_stale()
+    p.set_pset(el, clearing.PSET, {"CloudLimit": shapely.box(-5, -40, 25, 30).wkt})
+    clearing._CACHE.clear()
+    assert [k for k, _l, _g in clearing.limits(p, el)] == ["trees", "cloud"]
+    fields = s.clearings.clearing_options(guid).fields
+    keys = [f.key for f, _v in fields]
+    at = keys.index("ShowBanana")
+    assert keys[at - 2 : at] == ["ShowTreeLimit", "ShowCloudLimit"] and fields[at - 1][0].beside == "ShowTreeLimit"
+    assert fields[at - 2][1] is True and fields[at - 1][1] is True
+    # (0.105.23, Fen 261222: "the 'trees limit' toggles have no actual information": one row, Limits, each box named)
+    from ridge_core import panel
+
+    assert [panel.field_label(f) for f, _v in fields[at - 2 : at]] == ["Limits", "Limits"]
+    assert [panel.box_text(f) for f, _v in fields[at - 2 : at]] == ["Trees", "Point cloud"]
+    s.kept_set_option("clearing", guid, "ShowTreeLimit", False)
+    assert [k for k, _l, _g in clearing.limits(p, el)] == ["cloud"] and not clearing.stale(el)
+    s.kept_set_option("clearing", guid, "ShowCloudLimit", False)
+    assert clearing.limits(p, el) == []
 
 
 def test_the_banana_has_no_fins_its_sides_go_round_the_clearings_edge(flat):  # noqa: F811

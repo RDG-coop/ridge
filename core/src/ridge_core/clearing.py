@@ -458,7 +458,7 @@ def set_from_faces(project, el, faces, building: str = "") -> None:
     _CACHE.clear()
 
 
-LABEL_SIZES = (0.5, 4.0)  # the banana's labels: from half to four times the size of other labels
+LABEL_SIZES = (0.25, 10.0)  # the banana's labels: from a quarter to ten times the size of other labels
 
 
 def banana_style(el) -> dict:
@@ -495,9 +495,9 @@ def set_banana_style(project, el, key: str, value) -> None:
             raise ClearingError("A color is #RRGGBB")
         project.set_pset(el, PSET, {key: v})
     elif key == "LabelSize":
-        v = float(value)
-        if not LABEL_SIZES[0] <= v <= LABEL_SIZES[1]:
-            raise ClearingError(f"The labels' size is {LABEL_SIZES[0]:g} to {LABEL_SIZES[1]:g} times the others'")
+        # (0.105.23, Fen 261222: 100 typed, refused, and "when I refresh, the label size resets": a size out of range
+        # is brought to the nearest allowed, never refused)
+        v = min(max(float(value), LABEL_SIZES[0]), LABEL_SIZES[1])
         project.set_pset(el, PSET, {key: v})
     else:
         raise ClearingError(f"No banana setting {key!r}")

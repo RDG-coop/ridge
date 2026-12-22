@@ -1449,7 +1449,6 @@ class RIDGE_PT_clearing(_RidgeSection, bpy.types.Panel):
     def draw(self, ctx):
         col = self.layout.column()
         lists.draw(col, ctx, "clearing", add_operator="ridge.add_clearing", move=True)  # (0.105.17: their order)
-        lists.info_line(col, "Add: + draws its outline corner by corner, or takes the selected shape")
 
 
 class RIDGE_PT_habitat(_RidgeSection, bpy.types.Panel):

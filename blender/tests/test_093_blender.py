@@ -113,9 +113,15 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     assert set(used.tolist()) == set(range(6))
     june = next(m for m in mats if m.name.endswith("#FFD126"))  # (the summer color)
     assert june.diffuse_color[0] > 0.9 and mats[0] is not june
-    lists.set_option("clearing", guid, "LabelSize", 2.0)  # (0.105.20: "an input that makes the labels bigger")
+    lists.set_option("clearing", guid, "LabelSize", 200.0)  # (0.105.20: "an input that makes the labels bigger")
     assert {size for _t, _at, size in solar_view.labels_to_draw()} == {2.0}
-    lists.set_option("clearing", guid, "LabelSize", 1.0)
+    # (0.105.23: readable however far out the view is: the operations' names' size at least)
+    from types import SimpleNamespace
+
+    from ridge_blender import labels
+
+    assert labels.banana_label_base(SimpleNamespace(view_distance=5000.0)) >= labels.OP_SIZE * labels.ui_scale()
+    lists.set_option("clearing", guid, "LabelSize", 100.0)
     # 0.105.20 (Fen 261222: "In sections, work areas, etc coudl the banana mesh be cut too? Right now the lines do"):
     # a section cuts it as it cuts the snow: its original switched off, a copy sliced; no outline drawn round its cut
     from ridge_blender import section_solid, stage

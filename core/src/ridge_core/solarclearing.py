@@ -1563,36 +1563,31 @@ def keep(project, el, res: Result) -> None:
 
 def lines(project, el) -> list:
     """What a solar clearing says (from what was last worked out)."""
-    from .clearing import PSET, solar_settings
+    from .clearing import PSET
     from .pset_cache import cached_pset
 
     p = cached_pset(el, PSET) or {}
-    s = solar_settings(el)
     try:
         said = json.loads(p.get("Said") or "{}")
     except ValueError:
         said = {}
-    want = f"{s['SunHours']:g} h of direct sun a day, {MONTHS[s['FromMonth'] - 1]} to {MONTHS[s['ToMonth'] - 1]}"
-    from .clearing import window_of
-
-    win = window_of(s)
-    if win is not None:
-        want += f", between {win[0]:g} and {win[1]:g} h (solar time)"
     from .clearing import stale
 
+    # (0.105.23, Fen 261222: "get rid of those two info items at the bottom ... just repeating what options are
+    # clearly shown above": no "Wanted: ..." line; what is said is what the settings above do not say)
     if not said:
-        return [f"Wanted: {want}", "Not worked out yet: Refresh works out the trees to cut"]
-    out = [f"Wanted: {want}, over all of it" if SHARE >= 1.0 else f"Wanted: {want}, over {round(SHARE * 100)}% of it"]
+        return ["Not worked out yet: Refresh works out the trees to cut"]
+    out = []
     if stale(el):  # (0.105.15: worked out at Refresh, never while it is being changed)
         out.append("Changed since its trees were worked out: Refresh works them out again (what follows is from "
                    "before)")  # fmt: skip
+    out.append(f"Has the hours over {said.get('share_before', 0) * 100:.0f}% of it now, "
+               f"{said.get('share_after', 0) * 100:.0f}% with the trees cut")  # fmt: skip
     before, after = said.get("before") or {}, said.get("after") or {}
     for k in before:
         out.append(
             f"{MONTHS[int(k) - 1]}: {before[k]:.1f} h a day now, {after.get(k, before[k]):.1f} h with the trees cut"
         )
-    out.append(f"Has the hours over {said.get('share_before', 0) * 100:.0f}% of it now, "
-               f"{said.get('share_after', 0) * 100:.0f}% with the trees cut")  # fmt: skip
     if said.get("ground", 0) > 0.02:
         out.append(f"The ground itself hides the sun {said['ground'] * 100:.0f}% of the time: no cutting helps there")
     if said.get("buildings", 0) > 0.005:  # (0.105.17)

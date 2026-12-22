@@ -847,8 +847,16 @@ def field_unit(f, length: str = "ft") -> str:
 
 
 def field_label(f, length: str = "ft") -> str:
-    """A field's label with its unit (both apps draw this)."""
+    """A field's label with its unit (both apps draw this). A checkbox named "Row: Box" (0.105.23) is in a row of
+    checkboxes: the row's label is "Row"; its own name, beside its box, is `box_text`."""
+    if f.type == "bool" and ": " in f.label:
+        return f.label.split(": ", 1)[0]
     return with_unit(f.label, f.unit or UNITS.get(f.key, ""), length)
+
+
+def box_text(f) -> str:
+    """The name drawn beside a checkbox that shares its row with others ("Limits: Trees" -> "Trees"); "" otherwise."""
+    return f.label.split(": ", 1)[1] if f.type == "bool" and ": " in f.label else ""
 
 
 ADVANCED_TIN = "Advanced (TIN)"  # RDG request (0.6.7): everything but Simplify lines goes here
@@ -2049,10 +2057,11 @@ FIELDS["Clearing"] = (
           min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar"),
     # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
     # just above the solar banana checkbox")
-    Field("ShowTreeLimit", "Trees' limit", "bool", "The line round the trees it cuts (orange), drawn or not",
-          depends="Kind=solar"),
-    Field("ShowCloudLimit", "Point cloud's limit", "bool", "The line round the points it takes out of the point "
-          "clouds (blue), drawn or not", depends="Kind=solar", beside="ShowTreeLimit"),
+    # (0.105.23, Fen 261222: "the 'trees limit' toggles have no actual information": one row, each box named)
+    Field("ShowTreeLimit", "Limits: Trees", "bool", "The limit of clearing round the trees it cuts (orange), drawn "
+          "or not", depends="Kind=solar"),
+    Field("ShowCloudLimit", "Limits: Point cloud", "bool", "The limit of clearing round the points it takes out of "
+          "the point clouds (blue), drawn or not", depends="Kind=solar", beside="ShowTreeLimit"),
     # 0.105.15 (Fen 261222: "a toggle called 'show solar banana'")
     Field("ShowBanana", "Show solar banana", "bool", "The part of the sky the sun crosses in those months, seen "
           "from the clearing. Blender: the sun's whole path down to the clearing as a see-through shape, from every "
@@ -2098,9 +2107,9 @@ FIELDS["Clearing"] = (
           group=CLEARING_ADVANCED),
     Field("BananaWinter", "Winter color", "color", "The solar banana's color at the winter solstice",
           depends="Kind=solar", group=CLEARING_ADVANCED),
-    Field("LabelSize", "Label size", "float", "The solar banana's month and hour labels, as many times the size of "
-          "the other labels (0.5 to 4)", min=0.5, max=4.0, step=0.25, decimals=2, unit="x", depends="Kind=solar",
-          group=CLEARING_ADVANCED),
+    Field("LabelSize", "Label size", "float", "The solar banana's month and hour labels, as a percentage of the "
+          "size of the other labels: 100 the same, 300 three times as large (25 to 1000)", min=25.0, max=1000.0,
+          step=25.0, decimals=0, unit="%", depends="Kind=solar", group=CLEARING_ADVANCED),
     # 0.105.15 (Fen 261222: "show the trees cleared under a caret ... a toggle under the caret at the top which
     # shows the trees, and then you can select which to keep there"), both kinds
     Field("ShowTrees", "List the trees", "bool", "Each tree it clears as a button: press one to keep that tree, "
@@ -2210,6 +2219,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "SunMapOver": clearing.sun_map_over(el),
     }
     s["BananaSummer"], s["BananaWinter"] = s.pop("Summer"), s.pop("Winter")
+    s["LabelSize"] = round(float(s["LabelSize"]) * 100.0)  # (0.105.23: shown as a percentage)
     v.fields += [(f, str(s[f.key]) if f.type == "choice" else s[f.key]) for f in fields]
     v.lines = solarclearing.lines(project, el)
     if clearing.placed(el) == "faces":  # (0.105.22: the faces given by the button, in Blender)
