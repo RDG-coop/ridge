@@ -263,8 +263,8 @@ def problem_lines(project, op, sid=None, near: float = 0.5) -> list:
             pi, li = tree.query(P, predicate="dwithin", distance=near)
             for a, b in zip(pi.tolist(), li.tolist()):
                 hits.setdefault(b, set()).add(pts[a]["kind"])
-            for b, kinds in sorted(hits.items()):
-                out.append((brk[b].Name or "Break", break_points(brk[b])[:, :2], "; ".join(sorted(kinds))))
+            for b, found in sorted(hits.items()):
+                out.append((brk[b].Name or "Break", break_points(brk[b])[:, :2], "; ".join(sorted(found))))
     return out
 
 
