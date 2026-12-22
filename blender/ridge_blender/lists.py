@@ -2743,6 +2743,8 @@ def prop_name(f) -> str:
 # a field whose choices change, by the list or form it is drawn in (the same field in two places)
 LIST_CHOICES = {
     ("forest_mix", "plant"): "RIDGE_MT_choice_forest_mix_plant",  # (0.102.0) a Forest's species
+    # (0.105.23, Fen 261222: a tree's Species was never drawn in Blender: it had no control)
+    ("plants", "Species"): "RIDGE_MT_choice_plants_Species",
     ("clearing", "ClearingPhase"): "RIDGE_MT_choice_clearing_ClearingPhase",  # (0.31: the project's phases)
     ("buildings", "BuildingDemolished"): "RIDGE_MT_choice_buildings_BuildingDemolished",  # (0.32: the phases)
     ("plants", "GroundTreatment"): "RIDGE_MT_choice_plants_GroundTreatment",  # (0.29: the planting bed)

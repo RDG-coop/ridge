@@ -65,7 +65,12 @@ class PlantService:
 
     def list_selected_plants(self, guids) -> None:
         """The list selected these in the view or on the map (a row picked selects its plants)."""
+        import time
+
         self._list_selected = frozenset(guids or ())
+        self._list_selected_at = time.monotonic()
+
+    FOLLOW_AFTER = 0.6  # seconds after the list selected plants itself before one of them picked is followed
 
     def plant_to_follow(self, selected, active=None):
         """The plant whose own row the list should go to, for what is selected in the view or on the
@@ -78,8 +83,19 @@ class PlantService:
         # viewport flicker on and off and its take about a second"): what the view could select of the list's
         # selection (a hidden plant can't be) is the list's own too; followed, the list picked one of its
         # plants, which selected only that one, and back
-        if not sel or sel <= self._list_selected:
+        if not sel:
             return None
+        if sel <= self._list_selected:
+            # 0.105.23 (Fen 261222: "when I select an individual tree in the forest, it doesnt go to the same tree in
+            # the Planting list"): the forest's row was picked, so all its trees were the list's own selection, and
+            # one of them clicked was taken for the list's doing. One plant, of several the list selected, picked
+            # a moment after the list made its selection, is the person's own click
+            import time
+
+            since = time.monotonic() - getattr(self, "_list_selected_at", 0.0)
+            own_click = len(sel) == 1 and len(self._list_selected) > 1 and since > self.FOLLOW_AFTER
+            if not own_click:
+                return None
         if active in sel:
             return active
         return next(iter(sel)) if len(sel) == 1 else None
@@ -326,6 +342,33 @@ class PlantService:
             log.caught(e, "saying a plant's season")
             return ""
 
+    def set_plant_in(self, guids, where: str) -> int:
+        """Plants made a Forest's ("forest") or their own species' ("own") (0.105.23): out of a Forest, each goes to
+        the species it was drawn as there; into one, to the project's Forest (the first by name). Returns how many
+        moved."""
+        from . import plants
+
+        get_type = plants.ifcopenshell.util.element.get_type
+        forests = sorted((t for t in plants.species_types(self.project).values() if plants.is_forest(t)),
+                         key=lambda t: t.Name or "")  # fmt: skip
+        n = 0
+        for g in guids:
+            el = self.project.model.by_guid(str(g))
+            t = get_type(el)
+            if where == "own" and t is not None and plants.is_forest(t):
+                to = plants.forest_pick(self.project, t, el.GlobalId)
+                if to is None:  # (a Forest with no mix: the project's first tree species, else one made for it)
+                    trees = sorted((x for x in plants.species_types(self.project).values()
+                                    if not plants.is_forest(x) and plants.plant_type(x) == "Tree"),
+                                   key=lambda x: x.Name or "")  # fmt: skip
+                    to = trees[0] if trees else self.project.model.by_guid(self.add_new_species(None))
+                n += self.move_to_species([el.GlobalId], to.GlobalId)
+            elif where == "forest" and (t is None or not plants.is_forest(t)):
+                if not forests:
+                    raise ValueError("The project has no Forest yet: add one with + in Lib › Plants (Type: Forest)")
+                n += self.move_to_species([el.GlobalId], forests[0].GlobalId)
+        return n
+
     def move_to_species(self, guids, species_guid) -> int:
         """Plants moved to another species (0.102.0, Fen 261220: Ridge Points' trees "pulled to Tree type")."""
         from . import plants
@@ -353,6 +396,8 @@ class PlantService:
         view.fields = plantbrowser.plant_fields(self.project, el, self.session.phase_id(), sizes)
         if t is not None:  # 0.43: its species, with the pencil to Lib › Plants (0.105.21: above its status)
             view.fields.insert(0, (panel.species_field(self.project, t, every=True), t.GlobalId))
+            if plants.plant_type(t) == "Tree":  # (0.105.23: Type above them: in a Forest, or its own species)
+                view.fields.insert(0, (panel.FIELDS["PlantIn"][0], "forest" if plants.is_forest(t) else "own"))
         own = plants.cached_pset(el, "Ridge_Plant") or {}
         # 0.105.17 (Fen 261222: "Protected trees. A 'never cut' mark on a plant"): a solar clearing lists it and
         # never chooses it
@@ -446,6 +491,9 @@ class PlantService:
             from . import plantbrowser
 
             self.session.timeline.set_type_default(str(guid)[len(plantbrowser.TYPE_ROW) :], key, value)
+            return
+        if lvl == "plant" and key == "PlantIn":  # (0.105.23) out of its Forest, or into the project's
+            self.set_plant_in(list(selected) if selected else [guid], str(value))
             return
         if lvl == "plant" and key == "Species":  # (0.102.0) moved to another species, with the others picked
             self.move_to_species(list(selected) if selected else [guid], str(value))

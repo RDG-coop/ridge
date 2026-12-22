@@ -47,7 +47,7 @@ def test_a_forests_trees_move_to_a_tree_from_the_species_row(tmp_path):
     labels = dict(field.choices)
     assert labels[maple.GlobalId].endswith("(Tree)") and labels[forest.GlobalId].endswith("(Forest)")
     one = s.plants._one_plant_options(trees[1].GlobalId)
-    assert [f.key for f, _v in one.fields][0] == "Species"
+    assert [f.key for f, _v in one.fields][:2] == ["PlantIn", "Species"]  # (0.105.23: Type above it)
     s.plants.set_plant_option(forest.GlobalId, "Species", maple.GlobalId, selected=[trees[0].GlobalId])
     assert plants.ifcopenshell.util.element.get_type(trees[0]) == maple
     assert all(plants.ifcopenshell.util.element.get_type(t) == forest for t in trees[1:])
@@ -78,3 +78,68 @@ def test_what_ridge_says_on_purpose_is_said_in_plain_words():
     its words alone; a fault in the code keeps its kind and its traceback."""
     assert log.said(ValueError("x")) and log.said(clearing.ClearingError("x")) and log.said(crop.CropError("x"))
     assert not log.said(TypeError("x")) and not log.said(KeyError("x")) and not log.said(RuntimeError("x"))
+
+
+def test_a_forests_plus_makes_a_species_when_none_is_left(tmp_path):
+    """0.105.23 (Fen 261222: "Im still getting that same error when I try to add a species to the forest list" ...
+    "you had to make it first as a new species"): with every species in the mix already, + on the mix makes a new
+    one (a tree, no plants) and adds it; no error."""
+    p, gp = _scan_site(tmp_path)
+    fromscan.set_settings(p, within=fromscan.WITHIN_ALL)
+    s = _session(p, gp)
+    s.scan.bring_in_scan_again()
+    forest = plants.ifcopenshell.util.element.get_type(fromscan.scanned(p, "tree")[0])
+    while True:  # (until every species there is in it)
+        have = {g for g, _s in plants.forest_pairs(p, forest)}
+        free = [t for t in plants.species_types(p).values() if t.GlobalId not in have and not plants.is_forest(t)]
+        if not free:
+            break
+        s.planting.add_forest_mix(forest.GlobalId)
+    before = set(plants.species_types(p))
+    k = s.planting.add_forest_mix(forest.GlobalId)
+    made = [t for name, t in plants.species_types(p).items() if name not in before]
+    assert len(made) == 1 and plants.forest_pairs(p, forest)[k][0] == made[0].GlobalId
+    assert plants.plant_type(made[0]) == "Tree" and not s.plants.plants_of_type(made[0].GlobalId)
+
+
+def test_one_tree_of_a_picked_forest_clicked_in_the_view_is_followed(tmp_path):
+    """0.105.23 (Fen 261222: "when I select an individual tree in the forest, it doesnt go to the same tree in the
+    Planting list. It should"): the forest's row picked selects all its trees (the list's own selection, never
+    followed: 0.29, 0.31); one of them then clicked in the view is the person's, and the list goes to it."""
+    p, gp = _scan_site(tmp_path)
+    fromscan.set_settings(p, within=fromscan.WITHIN_ALL)
+    s = _session(p, gp)
+    s.scan.bring_in_scan_again()
+    ids = [t.GlobalId for t in fromscan.scanned(p, "tree")]
+    s.plants.list_selected_plants(ids)
+    assert s.plants.plant_to_follow(ids, ids[0]) is None  # (the list's own selection, all of it)
+    assert s.plants.plant_to_follow([ids[1]], ids[1]) is None  # (at once: still the list's doing)
+    s.plants._list_selected_at -= 5.0  # (a moment later)
+    assert s.plants.plant_to_follow([ids[1]], ids[1]) == ids[1]
+    assert s.plants.plant_to_follow(ids, ids[0]) is None
+
+
+def test_a_forests_tree_made_a_tree_keeps_the_species_it_was_drawn_as(tmp_path):
+    """0.105.23 (Fen 261222: "it still doesnt give me the type option to change it to a tree (so that its not longer
+    in the forest, in that case it should keep its species that was assigned to it in the forest) ... a pulldown for
+    'type' above the status"): Type, above Species and Status, on one tree; Its own species moves a Forest's tree to
+    the species the Forest drew it as; Forest puts it back in the project's Forest."""
+    p, gp = _scan_site(tmp_path)
+    fromscan.set_settings(p, within=fromscan.WITHIN_ALL)
+    s = _session(p, gp)
+    s.scan.bring_in_scan_again()
+    tree = fromscan.scanned(p, "tree")[0]
+    get_type = plants.ifcopenshell.util.element.get_type
+    forest = get_type(tree)
+    oak = p.model.by_guid(s.plants.add_new_species(None))
+    plants.set_forest_pairs(p, forest, [[oak.GlobalId, 100.0]])
+    drawn = plants.forest_pick(p, forest, tree.GlobalId)
+    assert drawn == oak
+    keys = [f.key for f, _v in s.plants._one_plant_options(tree.GlobalId).fields]
+    assert keys[:3] == ["PlantIn", "Species", "PlantStatus"]
+    assert s.plants._one_plant_options(tree.GlobalId).fields[0][1] == "forest"
+    s.plants.set_plant_option(tree.GlobalId, "PlantIn", "own")
+    assert get_type(tree) == drawn and not plants.is_forest(get_type(tree))
+    assert s.plants._one_plant_options(tree.GlobalId).fields[0][1] == "own"
+    s.plants.set_plant_option(tree.GlobalId, "PlantIn", "forest")
+    assert get_type(tree) == forest

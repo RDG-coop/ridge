@@ -3315,6 +3315,9 @@ FOREST_MIX_FIELDS = (
         unit="%",
     ),
 )
+# (0.105.23, Fen 261222: "When I select a tree under the lib > plants > forest, there is no setting below to select
+# its percentage": its share was never drawn in Blender, which makes a control only for the fields listed here)
+FIELDS["ForestMix"] = FOREST_MIX_FIELDS
 
 
 def forest_mix_items(project, t) -> list[Item]:
@@ -3386,6 +3389,17 @@ def plant_status_field():
 
 
 FIELDS["PlantStatus"] = (plant_status_field(),)
+
+
+# 0.105.23 (Fen 261222: "when I select an individual tree under the forest, it still doesnt give me the type option to
+# change it to a tree (so that its not longer in the forest, in that case it should keep its species that was assigned
+# to it in the forest) ... a pulldown for 'type' above the status")
+FIELDS["PlantIn"] = (
+    Field("PlantIn", "Type", "choice", "In a Forest: one of its mix, drawn as a species of it. Tree: a plant of a "
+          "species of its own. A Forest's tree made a Tree keeps the species it was drawn as; a tree made Forest "
+          "joins the project's Forest. With several plants picked, all of them",
+          choices=(("forest", "Forest (one of its mix)"), ("own", "Its own species"))),
+)  # fmt: skip
 
 
 def species_field(project, t, every=False) -> Field:

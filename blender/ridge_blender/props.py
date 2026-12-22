@@ -1798,6 +1798,9 @@ def register():
         setattr(bpy.types.Scene, f"ridge_lod_{key}_level", bpy.props.EnumProperty(
             name=name, items=choices, default=default, update=undo.marks(lambda scene, ctx: _redraw_plants()),
             description=f"How a plant {name.lower()} is drawn"))  # fmt: skip
+    bpy.types.Scene.ridge_plant_by_distance_open = bpy.props.BoolProperty(
+        name="By distance", default=False, description="Each distance and what shows within it"
+    )  # (0.105.23: its caret, in the inputs' column)
     bpy.types.Scene.ridge_lod_near = bpy.props.FloatProperty(
         name="Close by within",
         default=50 * 0.3048,
@@ -2280,6 +2283,8 @@ def unregister():
         "ridge_lod_far_level",
         "ridge_lod_near",
         "ridge_lod_far",
+        "ridge_plant_by_distance_open",  # (0.105.23)
+        "ridge_plant_opacity",  # (0.105.22)
         "ridge_billboard_follow",
         "ridge_plant_px",
         "ridge_timeline",

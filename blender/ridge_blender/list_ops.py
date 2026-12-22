@@ -2501,6 +2501,7 @@ CHOICE_MENUS = (
     _choice_menu("buildings", "BuildingDemolished", "Demolished in"),  # (0.32: the project's phases)
     _choice_menu("area_mix", "plant", "Plant"),
     _choice_menu("forest_mix", "plant", "Species"),
+    _choice_menu("plants", "Species", "Species"),  # (0.105.23)
     _choice_menu("analyses", "against", "Measured against"),
     _choice_menu("analyses", "area_from", "Area"),
     _choice_menu("analyses", "baseline_from", "Baseline"),

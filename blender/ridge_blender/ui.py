@@ -1216,8 +1216,12 @@ class RIDGE_PT_planting(_RidgeSection, bpy.types.Panel):
         sc = ctx.scene
         if sc.ridge_plant_level == "BY_DISTANCE":  # each distance and what shows (0.22, Fen 261203)
             # (0.25, Fen 261204: "could those options be under a closed carrot by default?")
-            header, body = top.panel("ridge_plant_by_distance", default_closed=True)
-            header.label(text=panel.LABELS["plant_by_distance"])
+            # (0.105.23, Fen 261222: "the by distance carrot is offset to the left, can it go in a row under the
+            # inputs?": its caret in the inputs' own column, its rows under it)
+            row = lists.split_row(top, "")
+            row.prop(sc, "ridge_plant_by_distance_open", text=panel.LABELS["plant_by_distance"], emboss=False,
+                     icon="DOWNARROW_HLT" if sc.ridge_plant_by_distance_open else "RIGHTARROW")  # fmt: skip
+            body = top if sc.ridge_plant_by_distance_open else None
             if body is not None:
                 row = lists.split_row(body, "Close by within")
                 row.prop(sc, "ridge_lod_near", text="")

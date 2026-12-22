@@ -62,6 +62,12 @@ def test_a_forests_mix_shows_when_the_forest_is_picked_in_either_list(opened):  
     assert [(r.ident, r.info) for r in rows] == [("0", "100%")]
     shares = {f.key: v for f, v in s.planting.forest_mix_options(woods.GlobalId, 0).fields}
     assert shares["share"] == 100.0 and shares["plant"] == maple.GlobalId
+    # (0.105.23, Fen 261222: "there is no setting below ... to change their relative percentages": Blender had no
+    # control for the share; it has one, filled with the row's share)
+    lists.select("forest_mix", "0")
+    opts = bpy.context.window_manager.ridge_options_forest_mix
+    share = next(f for f, _v in s.planting.forest_mix_options(woods.GlobalId, 0).fields if f.key == "share")
+    assert hasattr(opts, lists.prop_name(share)) and getattr(opts, lists.prop_name(share)) == 100.0
     lists.sync_list("plants")
     heading = next(it.ident for it in bpy.context.window_manager.ridge_list_plants if it.ident == "type:Forest")
     assert lists.select("plants", heading) and lists.current("plant_library") == woods.GlobalId
