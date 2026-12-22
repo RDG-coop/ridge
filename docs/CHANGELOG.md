@@ -33,6 +33,12 @@ Fen 261222, testing 0.105.18 on Site E, with pictures.
 - **Ridge's tests read Ridge Points' own results file** (its note of 261222; `core/tests/data/golden_contract6.gpkg`,
   from its release 0.8.9.3, at a made-up place): every tree and building in it brought in where the file has it, so a
   change on either side that breaks what the two agreed shows in the tests. Ridge had no copy before.
+- **GitHub's check, the first on the new home, found an old fault** (`pset_cache`): a project dropped without being
+  released left the property sets it had read in memory, filed under its file's place in memory, and IfcOpenShell puts
+  the next file it opens in that place. A file opened there later was answered from that memory: the same project
+  saved and opened again by hand was given the old project's unsaved values. Now a file's memory goes the moment its
+  file is let go (`test_a_project_dropped_without_release_leaves_nothing_for_the_next_file_at_its_place`, which fails
+  without the fix). And a loop's name in `tin.py` no longer hides the `kinds` module (the newest ruff's F402).
 
 ## 0.105.18: A section's cut made sturdy, the snow's band on the gable wall, Ridge Points under Import
 Fen 261222, after 0.105.17, with Site D's file.

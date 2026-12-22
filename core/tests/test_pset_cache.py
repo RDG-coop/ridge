@@ -2,6 +2,7 @@
 
 import ifcopenshell.api
 import ifcopenshell.util.element as ue
+import pytest
 from conftest import EPSG, ORIGIN
 
 from ridge_core import plants, pset_cache
@@ -110,3 +111,37 @@ def test_listeners_cleared_by_someone_else_never_leave_a_stale_answer():
     assert cached_pset(trees[0], "Ridge_Test")["A"] == 2
     p.set_pset(trees[0], "Ridge_Test", {"A": 3})  # heard again
     assert cached_pset(trees[0], "Ridge_Test")["A"] == 3
+
+
+def test_a_project_dropped_without_release_leaves_nothing_for_the_next_file_at_its_place(tmp_path):
+    """GitHub's check, 22 Dec 2026: a bare file read through memory left by an earlier test's project, which was
+    dropped without `release` (18,091 reads where 18,090 were expected). IfcOpenShell puts a new file where the last
+    one was let go, so whatever was remembered under that place must go when its file does: a file opened there
+    later, here the same project saved and opened again by hand, would otherwise be answered with the old values."""
+    import gc
+
+    import ifcopenshell
+
+    p, oak, trees = _project()
+    p.set_pset(trees[0], "Ridge_Test", {"A": 1})
+    out = tmp_path / "m.ifc"
+    p.save(out)
+    guid = trees[0].GlobalId
+    p.set_pset(trees[0], "Ridge_Test", {"A": 2})  # (not saved: the file says 1)
+    remembered = cached_pset(trees[0], "Ridge_Test")["A"]
+    place = p.model.file_pointer()
+    del p, oak, trees
+    assert remembered == 2
+    gc.collect()
+    opened = []  # (each kept open, so the next lands elsewhere, until one lands at the old place)
+    for _ in range(50):
+        opened.append(ifcopenshell.open(str(out)))  # not held by a RidgeProject
+        if opened[-1].file_pointer() == place:
+            break
+    else:
+        pytest.skip("IfcOpenShell did not put a new file at the old one's place")
+    other = opened[-1]
+    el = other.by_guid(guid)
+    before = pset_cache.reads()
+    assert cached_pset(el, "Ridge_Test")["A"] == 1  # what the file says, not what was remembered
+    assert pset_cache.reads() == before  # read straight through: a file nobody holds is not remembered
