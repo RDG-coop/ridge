@@ -178,6 +178,15 @@ def test_the_hours_of_sun_map_is_drawn_and_follows_the_season(opened):  # noqa: 
     (obj,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
     assert len(obj.data.polygons) > 20 and obj.hide_select and solar_view.SUN_ATTR in obj.data.color_attributes
     assert solar_view.SUN_MAP not in view.ELEMENT_KINDS
+    # 0.105.23 (Fen 261222, a picture of it in stripes: "it looks a bit strange"): every corner on the ground, half a
+    # foot above it, so squares that meet are at one height there and none dips under a slope
+    from ridge_blender.ridge_core.sampling import GradeSampler
+
+    co = np.array([v.co[:] for v in obj.data.vertices]) / s.scale
+    ground = np.asarray(GradeSampler(s.project, s.sid).sample(co[:, :2]), float) + s.project.origin[2]
+    ok = np.isfinite(ground)
+    ft = 0.3048 / s.project.length_unit.metres
+    assert ok.sum() > 20 and np.allclose(co[ok, 2] - ground[ok], 0.5 * ft, atol=1e-3)
     data = obj.data.name
     s.build_view()
     (again,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]

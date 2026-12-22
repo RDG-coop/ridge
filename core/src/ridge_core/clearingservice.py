@@ -79,6 +79,14 @@ class ClearingService:
         if not guid:
             return None
         v = panel.clearing_options(self.project, guid)
+        from . import clearing
+
+        el = self.project.model.by_guid(guid)
+        if clearing.kind_of(el) == clearing.KIND_SOLAR:  # (0.105.23: the map's legend and numbers, in its caret)
+            hours = next((m["hours"] for e, m in self.sun_maps() if e.GlobalId == guid), None)
+            notes = panel.sun_map_notes(clearing.solar_settings(el)["SunHours"], hours)
+            at = max(k for k, (f, _v) in enumerate(v.fields) if f.group == panel.SUN_MAP_GROUP) + 1
+            v.fields[at:at] = notes
         said = (getattr(self.session.habitat, "_habitat_effects", None) or {}).get((guid, self.session.sid))
         if said:  # (0.47: worked out when asked, with its button)
             v.lines += said

@@ -1188,3 +1188,30 @@ def test_the_clearing_sections_switch_stops_all_clearing(flat):  # noqa: F811
     s.clearings.set_all_on(True)
     s.core_refresh(recovery=False)
     assert plants.status_in(p, south, pid) == "Remove"
+
+
+def test_the_hours_of_sun_map_has_its_own_caret_with_a_legend_and_its_numbers(flat):  # noqa: F811
+    """0.105.23 (Fen 261222: "Can you confirm how its supposed to and have a carrot menu at the bottom with its legend
+    and what the colors mean, and important settings?"): the map's four settings under one caret, Hours of sun map,
+    with a line saying what each color means; once a map is made, the least, the average and the most hours over it
+    and the share of it with the hours wanted."""
+    from test_grading import _session
+
+    from ridge_core import panel
+
+    p = flat
+    _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    for key, value in (("Kind", "solar"), ("SunHours", 6.0)):
+        s.kept_set_option("clearing", guid, key, value)
+    s.clearings.work_out_stale()
+    fields = s.clearings.clearing_options(guid).fields
+    mine = [(f, v) for f, v in fields if f.group == panel.SUN_MAP_GROUP]
+    assert [f.key for f, _v in mine] == ["SunMap", "SunMapOver", "SunMapHow", "SunMapCut", "sun_map_legend"]
+    legend = mine[-1][1]
+    assert "Under 4 h: dark blue" in legend and "8 h and more: red" in legend and mine[-1][0].type == "note"
+    s.kept_set_option("clearing", guid, "SunMap", "period")
+    mine = [(f, v) for f, v in s.clearings.clearing_options(guid).fields if f.group == panel.SUN_MAP_GROUP]
+    assert mine[-1][0].key == "sun_map_numbers"
+    assert mine[-1][1].startswith("Least ") and "% of it has 6 h or more" in mine[-1][1]
