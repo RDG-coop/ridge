@@ -19,8 +19,17 @@ Both plugins bundle a copy of Ridge Core at build time.
     python tools/build.py              # dist/ridge_qgis-*.zip and dist/ridge_blender-*.zip
     python tools/build.py qgis         # or just one
 
-Install the QGIS zip with Plugins > Install from ZIP, and the Blender zip with
+To try a build, install the QGIS zip with Plugins > Install from ZIP, and the Blender zip with
 Preferences > Get Extensions > Install from Disk (or use each plugin's Update button).
+
+## Install a release
+
+Releases come from RDG's plugin repository (`RDG-coop/RDG-Plugins`), and update from there:
+
+- **QGIS**: Plugins > Manage and Install Plugins > Settings > Add, with
+  `https://rdg-coop.github.io/RDG-Plugins/qgis/plugins.xml`; then search for Ridge.
+- **Blender** (5.1+): Preferences > Get Extensions > Repositories > + > Add Remote Repository, with
+  `https://rdg-coop.github.io/RDG-Plugins/blender/index.json`; then install Ridge.
 
 ## Test
 

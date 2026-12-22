@@ -63,6 +63,14 @@ his own words, that is the spec.
    later, the fix goes in the next build.
 10. **Release**: Fen publishes it (GitHub, Releases › Draft a new release; tag `v<version>` on `main`; the two
     zips). Give him the release notes in plain language, covering everything since the last release.
+    RDG's plugin repository (`RDG-coop/RDG-Plugins`) then offers the release to everyone who uses it, by itself: it
+    reads the newest published release every day at 06:00 UTC (sooner: its Actions tab, Run workflow). For that:
+    - **Attach both zips from `tools/build.py`, their names unchanged (`ridge_qgis-*.zip`,
+      `ridge_blender-*.zip`).** One missing or renamed stops the updates of every plugin in that repository until it
+      is put right.
+    - **The version inside the zip must be new**: QGIS and Blender compare that, not the tag.
+    - A draft is not read. A pre-release is offered in QGIS as experimental; the Blender repository has no
+      such mark, so Blender would offer it to everyone as an ordinary update.
 
 Commits: `git -c user.name=Fen -c user.email=250031752+fenjoh@users.noreply.github.com commit`. No force pushes.
 Keep the `ifcmerge-bin` branch: `tools/build.py` fetches the IFC merge programs from it.
