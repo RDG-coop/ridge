@@ -132,6 +132,13 @@ class TasksMixin:
         if isinstance(e, MergeConflict):
             self._conflict(e)
             return
+        from .ridge_core import log as ridge_log
+
+        if ridge_log.said(e):  # (0.105.21: Ridge telling the person something: its words alone, no traceback)
+            self.result("WARNING", str(e))
+            ridge_log.note(f"Said: {e}", "WARNING")
+            QMessageBox(QMessageBox.Icon.Warning, "Ridge", str(e), parent=self).exec()
+            return
         tb = "".join(traceback.format_exception(type(e), e, e.__traceback__))
         self.log(tb, Qgis.MessageLevel.Critical)
         self.result("ERROR", str(e))

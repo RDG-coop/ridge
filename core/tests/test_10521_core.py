@@ -1,0 +1,80 @@
+"""0.105.21 (Fen 261222, testing 0.105.20 on Site E): species added with no plants, moved from a Forest from the
+species' row, said in plain words."""
+
+from test_102_core import _scan_site, _session
+
+from ridge_core import clearing, crop, fromscan, log, plantbrowser, plants
+
+
+def test_a_species_is_added_with_no_plants_of_the_picked_rows_type(tmp_path):
+    """Fen 261222: "under the plants list, there is no plus sign to add a species. I think here a species can be added
+    and just have zero trees that are assigned to it": + adds one of the picked row's type (a Tree when nothing is
+    picked), named to be found, with no plants, opened in Lib › Plants."""
+    p, gp = _scan_site(tmp_path)
+    s = _session(p, gp)
+    first = s.plants.add_new_species(None)
+    t = p.model.by_guid(first)
+    assert t.Name == "New tree" and plants.plant_type(t) == "Tree" and not s.plants.plants_of_type(first)
+    second = s.plants.add_new_species(first)  # (picked: a Tree species: another Tree)
+    assert p.model.by_guid(second).Name == "New tree 2"
+    shrub = s.plants.add_new_species(plantbrowser.TYPE_ROW + "Shrub")
+    assert plants.plant_type(p.model.by_guid(shrub)) == "Shrub" and p.model.by_guid(shrub).Name == "New shrub"
+    woods = s.plants.add_new_species(plantbrowser.TYPE_ROW + plants.FOREST)
+    assert plants.is_forest(p.model.by_guid(woods))
+    assert s.plants.species_open_type == plants.list_type(p.model.by_guid(woods))  # (Lib › Plants opened at it)
+    # it can go into a Forest's mix: + there offers it
+    k = s.planting.add_forest_mix(woods)
+    assert plants.forest_pairs(p, p.model.by_guid(woods))[k][0] in {first, second, shrub}
+
+
+def test_a_forests_trees_move_to_a_tree_from_the_species_row(tmp_path):
+    """Fen 261222: "when I select a tree in the forest, it doesnt give me the option to change its type to tree, so
+    that it takes it out of the forest ... there should be a pulldown for 'type' above the status": a species' row
+    offers every species, its type said, above Status; choosing one moves the plants picked (on the map, in the
+    view), else all of the species' plants. A plant's own row the same, above its Status."""
+    p, gp = _scan_site(tmp_path)
+    fromscan.set_settings(p, within=fromscan.WITHIN_ALL)
+    s = _session(p, gp)
+    s.scan.bring_in_scan_again()
+    trees = fromscan.scanned(p, "tree")
+    forest = plants.ifcopenshell.util.element.get_type(trees[0])
+    assert plants.is_forest(forest)
+    maple = p.model.by_guid(s.plants.add_new_species(None))
+    view = s.plants.plant_options(forest.GlobalId)
+    keys = [f.key for f, _v in view.fields]
+    assert keys.index("Species") < keys.index("PlantStatus")
+    field = view.fields[keys.index("Species")][0]
+    labels = dict(field.choices)
+    assert labels[maple.GlobalId].endswith("(Tree)") and labels[forest.GlobalId].endswith("(Forest)")
+    one = s.plants._one_plant_options(trees[1].GlobalId)
+    assert [f.key for f, _v in one.fields][0] == "Species"
+    s.plants.set_plant_option(forest.GlobalId, "Species", maple.GlobalId, selected=[trees[0].GlobalId])
+    assert plants.ifcopenshell.util.element.get_type(trees[0]) == maple
+    assert all(plants.ifcopenshell.util.element.get_type(t) == forest for t in trees[1:])
+    s.plants.set_plant_option(forest.GlobalId, "Species", forest.GlobalId)  # (the same: nothing)
+    assert all(plants.ifcopenshell.util.element.get_type(t) == forest for t in trees[1:])
+    shown = s.plants.plants_of_type(forest.GlobalId)  # (none picked: all of them shown in this state)
+    s.plants.set_plant_option(forest.GlobalId, "Species", maple.GlobalId)
+    assert all(plants.ifcopenshell.util.element.get_type(p.model.by_guid(g)) == maple for g in shown)
+
+
+def test_a_forests_heading_of_one_forest_stands_for_it(tmp_path):
+    """Fen 261222 (Site E: its mix showed empty): the Forests heading in Bio › Planting, with one forest under it,
+    shows that forest below the list (and its mix); a heading of several shows none."""
+    p, gp = _scan_site(tmp_path)
+    fromscan.set_settings(p, within=fromscan.WITHIN_ALL)
+    s = _session(p, gp)
+    s.scan.bring_in_scan_again()
+    forest = plants.ifcopenshell.util.element.get_type(fromscan.scanned(p, "tree")[0])
+    heading = plantbrowser.TYPE_ROW + plants.FOREST
+    assert s.plants.species_of_row(heading) == forest.GlobalId
+    s.plants.add_new_species(heading)
+    assert s.plants.species_of_row(heading) is None  # (two forests: which, the list says)
+
+
+def test_what_ridge_says_on_purpose_is_said_in_plain_words():
+    """Fen 261222: "ValueError: Every species of the project is in this mix already: add a plant in Planting first"
+    shown as an error. What Ridge raises to tell the person (a ValueError, or Ridge Core's own kinds of it) is shown as
+    its words alone; a fault in the code keeps its kind and its traceback."""
+    assert log.said(ValueError("x")) and log.said(clearing.ClearingError("x")) and log.said(crop.CropError("x"))
+    assert not log.said(TypeError("x")) and not log.said(KeyError("x")) and not log.said(RuntimeError("x"))

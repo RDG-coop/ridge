@@ -149,6 +149,15 @@ class PlantService:
         if self.project is None:
             return None
         t = plantbrowser.species_of(self.project, ident)
+        if t is None and str(ident or "").startswith(plantbrowser.TYPE_ROW):
+            # (0.105.21, Fen 261222: a Forests heading of one forest stood for none, and its mix showed empty)
+            from . import plants
+
+            kind = str(ident)[len(plantbrowser.TYPE_ROW) :]
+            of = [x for x in plants.species_types(self.project).values()
+                  if (plants.is_forest(x) if kind == plants.FOREST else plants.plant_type(x) == kind
+                      and not plants.is_forest(x))]  # fmt: skip
+            t = of[0] if len(of) == 1 else None
         return t.GlobalId if t is not None else None
 
     def plant_options(self, guid):
@@ -212,6 +221,35 @@ class PlantService:
         kind = str(ident)[len(plantbrowser.TYPE_ROW) :]
         self.species_open_type = None if self.species_open_type == kind else kind
         return True
+
+    def add_new_species(self, row=None) -> str:
+        """+ on a plants list (0.105.21, Fen 261222: "under the plants list, there is no plus sign to add a species. I
+        think here a species can be added and just have zero trees that are assigned to it"): a species with no plants
+        yet, of the picked row's type (a Tree when none), named so as to be found ("New tree", "New tree 2"). It is
+        opened and picked in Lib › Plants; it can then be given its look and added to a Forest's mix. Returns its
+        GlobalId."""
+        from . import plantbrowser, plants
+
+        kind = "Tree"
+        if row:
+            r = str(row)
+            if r.startswith(plantbrowser.TYPE_ROW):
+                kind = r[len(plantbrowser.TYPE_ROW) :]
+            else:
+                t = plantbrowser.species_of(self.project, r)
+                if t is not None:
+                    kind = plants.FOREST if plants.is_forest(t) else plants.plant_type(t)
+        if kind not in (*plants.PLANT_TYPES, plants.FOREST):
+            kind = "Tree"
+        names = {t.Name for t in plants.species_types(self.project).values()}
+        base = f"New {kind.lower()}"
+        free = (f"{base} {k}" for k in range(2, 10_000) if f"{base} {k}" not in names)
+        name = base if base not in names else next(free)
+        t = plants.add_species(self.project, name)
+        plants.set_plant_type(self.project, t, kind)
+        self.session.ifc_dirty = True
+        self.reveal_species(t.GlobalId)
+        return t.GlobalId
 
     def reveal_species(self, ident) -> None:
         """Lib › Plants' list opened at this species' type (0.83.0: the pencil beside a plant's species comes here
@@ -313,9 +351,8 @@ class PlantService:
                         plantlibrary._type_key(plants.plant_type(t))})  # fmt: skip
         view = panel.OptionsView(length=panel.unit_text(self.project))
         view.fields = plantbrowser.plant_fields(self.project, el, self.session.phase_id(), sizes)
-        if t is not None:  # 0.43: its species, with the pencil to Lib › Plants, under its status
-            k = 1 if view.fields and view.fields[0][0].key == "PlantStatus" else 0
-            view.fields.insert(k, (panel.species_field(self.project, t, every=True), t.GlobalId))
+        if t is not None:  # 0.43: its species, with the pencil to Lib › Plants (0.105.21: above its status)
+            view.fields.insert(0, (panel.species_field(self.project, t, every=True), t.GlobalId))
         own = plants.cached_pset(el, "Ridge_Plant") or {}
         # 0.105.17 (Fen 261222: "Protected trees. A 'never cut' mark on a plant"): a solar clearing lists it and
         # never chooses it
@@ -412,6 +449,27 @@ class PlantService:
             return
         if lvl == "plant" and key == "Species":  # (0.102.0) moved to another species, with the others picked
             self.move_to_species(list(selected) if selected else [guid], str(value))
+            return
+        if lvl == "species" and key == "Species":
+            # (0.105.21, Fen 261222: a tree of a Forest switched to a Tree from its species' row): the species' plants
+            # picked (on the map or in the view) moved to the one chosen, else all of them; the same one: nothing
+            if str(value) == str(guid):
+                return
+            from . import plants
+
+            def of_it(g):
+                try:
+                    el = self.project.model.by_guid(str(g))
+                except RuntimeError:
+                    return False
+                return (
+                    el is not None and getattr(plants.ifcopenshell.util.element.get_type(el), "GlobalId", "") == guid
+                )
+
+            picked = [g for g in (selected or ()) if of_it(g)]
+            mine = picked or self.plants_of_type(guid)  # (none picked: its plants shown in this state, as Status)
+            if mine:
+                self.move_to_species(mine, str(value))
             return
         if lvl == "plant" and key == "NeverCut":  # (0.105.17) never cut by a solar clearing
             self.project.set_pset(self.project.model.by_guid(guid), "Ridge_Plant", {"NeverCut": bool(value)})

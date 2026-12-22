@@ -822,7 +822,8 @@ class RIDGE_PT_plant_species(_RidgeSection, bpy.types.Panel):
         _office_library(self.layout, ctx)
         col = self.layout.column()
         col.prop(ctx.window_manager, "ridge_species_changed_only")
-        lists.draw(col, ctx, "plant_species", move=False)  # (0.83.0: Type ▸ Species, each type its defaults)
+        # (0.83.0: Type ▸ Species, each type its defaults; 0.105.21: + adds a species)
+        lists.draw(col, ctx, "plant_species", move=False, add_operator="ridge.add_species")
         # 0.81.0 (Fen 261217: "Plant visualization should be under the plants in Lib"; the model library and
         # the defaults "under an advanced tab")
         _plant_library(self.layout, ctx)
@@ -1385,7 +1386,11 @@ def _plant_library(layout, ctx):
         return
     lists._draw_options(body, ctx, "plant_library")
     from . import plant_looks, plant_models
-    from .ridge_core import plantmodels
+    from .ridge_core import plantmodels, plants
+
+    if plants.is_forest(t):  # (0.105.21, Fen 261222: "under the forest pulldown, there's no need for the model ...")
+        lists.info_line(body.column(), panel.FOREST_LOOK)
+        return
 
     col = body.column(align=True)
     row = lists.split_row(col, "With leaves")

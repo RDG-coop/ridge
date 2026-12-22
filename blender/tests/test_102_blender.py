@@ -38,6 +38,83 @@ def test_a_forests_mix_is_a_list(opened):  # noqa: F811
     assert len(plants.forest_pairs(s.project, woods)) == 1
 
 
+def test_a_forests_mix_shows_when_the_forest_is_picked_in_either_list(opened):  # noqa: F811
+    """0.105.21 (Fen 261222, Site E, a picture: "I get this error that says all species are already in the mix, but
+    the mix list is empty"): picking a Forest did not fill its mix list (it was filled only when the mix changed),
+    so a forest of one species at 100% showed an empty mix; and its Forests heading in Bio › Planting stood for no
+    species. Now the mix follows the pick in Lib › Plants and in Bio › Planting, a heading with one species standing
+    for it; a row of the mix gives its share."""
+    from ridge_blender import lists
+    from ridge_blender.ridge_core import plants
+
+    s = opened
+    maple = plants.add_species(s.project, "Maple")
+    plants.set_plant_type(s.project, maple, "Tree")
+    woods = plants.add_species(s.project, "Woods")
+    plants.set_plant_type(s.project, woods, plants.FOREST)
+    plants.set_forest_pairs(s.project, woods, [[maple.GlobalId, 100.0]])
+    s.plants.reveal_species(woods.GlobalId)
+    lists.sync_list("plant_species")
+    lists.sync_list("forest_mix")
+    assert len(bpy.context.window_manager.ridge_list_forest_mix) == 0  # (nothing picked yet)
+    assert lists.select("plant_species", woods.GlobalId)
+    rows = bpy.context.window_manager.ridge_list_forest_mix
+    assert [(r.ident, r.info) for r in rows] == [("0", "100%")]
+    shares = {f.key: v for f, v in s.planting.forest_mix_options(woods.GlobalId, 0).fields}
+    assert shares["share"] == 100.0 and shares["plant"] == maple.GlobalId
+    lists.sync_list("plants")
+    heading = next(it.ident for it in bpy.context.window_manager.ridge_list_plants if it.ident == "type:Forest")
+    assert lists.select("plants", heading) and lists.current("plant_library") == woods.GlobalId
+    assert [r.info for r in bpy.context.window_manager.ridge_list_forest_mix] == ["100%"]
+
+
+def test_a_species_added_with_plus_and_a_forest_drawn_from_its_mix(opened):  # noqa: F811
+    """0.105.21 (Fen 261222): Lib › Plants has a + that adds a species with no plants; a Forest has no model inputs of
+    its own ("under the forest pulldown, there's no need for the model inputs"), its plants drawn as its mix's species;
+    Ridge's own messages read as words, not "ValueError: ..."."""
+    from test_blender import _Layout
+
+    from ridge_blender import lists, ui
+    from ridge_blender.ridge_core import plants
+
+    s = opened
+    before = set(plants.species_types(s.project))
+    lists.sync_list("plant_species")
+    assert bpy.ops.ridge.add_species() == {"FINISHED"}
+    added = [t for k, t in plants.species_types(s.project).items() if k not in before]
+    assert (
+        len(added) == 1 and added[0].Name.startswith("New ") and lists.current("plant_library") == added[0].GlobalId
+    )
+    log = []
+    ui._plant_library(_Layout(log), bpy.context)
+    assert ("operator", "ridge.use_selected_model", "ADD") in log  # (a species: its models)
+    woods = plants.add_species(s.project, "Woods")
+    plants.set_plant_type(s.project, woods, plants.FOREST)
+    s.plants.reveal_species(woods.GlobalId)
+    lists.sync_list("plant_species")
+    lists.select("plant_species", woods.GlobalId)
+    log = []
+    ui._plant_library(_Layout(log), bpy.context)
+    assert not any(
+        x[0] == "operator" and x[1] in ("ridge.use_selected_model", "ridge.use_model_variant") for x in log
+    )
+    # every species already in: said as words
+    for t in plants.species_types(s.project).values():
+        if t != woods and not plants.is_forest(t):
+            plants.set_forest_pairs(s.project, woods, [*plants.forest_pairs(s.project, woods), [t.GlobalId, 10.0]])
+    reports = []
+    from ridge_blender import ops
+
+    class Op:
+        bl_idname = "ridge.add_forest_mix"
+
+        def report(self, kind, text):
+            reports.append(text)
+
+    ops._fail(Op(), ValueError("Every species of the project is in this mix already: add a species in Lib › Plants"))
+    assert reports and not reports[0].startswith("ValueError")
+
+
 def test_bring_in_again_remove_and_let_go(opened, tmp_path):  # noqa: F811
     from ridge_blender.ridge_core import fromscan
     from ridge_blender.ridge_core.fromscan_sample import sample

@@ -146,9 +146,11 @@ def test_the_panel_of_a_solar_clearing(flat):  # noqa: F811
     # do any actual clearing operations until I hit refresh": not while it is being changed, by Refresh)
     from ridge_core import clearing
 
-    # (0.105.16, Fen 261222: "can just these previews be more in real time like the rail previews and not require a
-    # refresh?": its trees are worked out as soon as what it asks changes; what it clears still waits for Refresh)
-    assert not [x for x in v.lines if "Not worked out yet" in x] and clearing.cuts(p.model.by_guid(guid))
+    # (0.105.21, Fen 261222: "isn't automatically doing the cutting prior to refresh": its trees are worked out at
+    # Refresh, as from 0.105.15 to 0.105.16; its lines say so until then)
+    assert [x for x in v.lines if "Not worked out yet" in x] and not clearing.cuts(p.model.by_guid(guid))
+    s.clearings.work_out_stale()  # (what Refresh does)
+    assert clearing.cuts(p.model.by_guid(guid))
     assert s.clearings.clearings_pending and not clearing.stale(p.model.by_guid(guid)) and clearing.held(p)
     assert plants.status_in(p, south, phases.phase_of_state(p, s.sid)) != "Remove"  # (held)
     assert s.clearings.work_out_stale() == 0  # (what Refresh calls: nothing left to work out)
@@ -424,8 +426,10 @@ def test_a_changed_solar_clearing_waits_for_refresh(flat, monkeypatch):  # noqa:
     assert not s.clearings.clearings_pending and not clearing.stale(el)
     assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]
     s.kept_set_option("clearing", guid, "SunHours", 0.0)  # (no sun wanted: nothing to cut)
-    # (0.105.16: worked out at once, for its list and its lines; the tree is still gone until Refresh)
-    assert not clearing.stale(el) and clearing.cuts(el) == [] and s.clearings.clearings_pending
+    # (0.105.21: worked out at Refresh, its lines saying so; the tree is still gone until then)
+    assert clearing.stale(el) and clearing.cuts(el) == [f"plant:{south.GlobalId}"] and s.clearings.clearings_pending
+    s.clearings.work_out_stale()
+    assert not clearing.stale(el) and clearing.cuts(el) == []
     assert plants.status_in(p, south, phases.phase_of_state(p, s.sid)) == "Remove"
     s.kept_set_option("clearing", guid, "ShowBanana", True)  # (only a look: nothing to wait for)
     s.clearings.clearings_pending = False
@@ -436,6 +440,7 @@ def test_a_changed_solar_clearing_waits_for_refresh(flat, monkeypatch):  # noqa:
     assert plants.status_in(p, south, phases.phase_of_state(p, s.sid)) != "Remove"  # (back, at Refresh)
     # the point clouds: a made-up one with points 40 ft up just south of it, and far away
     s.kept_set_option("clearing", guid, "SunHours", 6.0)
+    s.clearings.work_out_stale()  # (0.105.21: at Refresh, before the cloud below is there)
     bands = solarclearing.sun_bands(p, el)
     z = bands[0][0] + 40.0 * solarclearing._ft(p)
     pts = np.array([[5.0, -8.0, z], [10.0, -10.0, z], [15.0, -8.0, z], [10.0, -14.0, z], [900.0, 900.0, z]])
@@ -534,6 +539,7 @@ def test_a_plant_marked_never_cut_is_listed_and_left(flat):  # noqa: F811
     el = p.model.by_guid(guid)
     s.kept_set_option("clearing", guid, "Kind", "solar")
     s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    s.clearings.work_out_stale()  # (0.105.21: what Refresh does)
     assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]
     v = s.plants.plant_options(south.GlobalId)
     assert dict((f.key, val) for f, val in v.fields)["NeverCut"] is False
@@ -630,6 +636,7 @@ def test_the_trees_as_the_sun_sees_them(flat):  # noqa: F811
     el = p.model.by_guid(guid)
     s.kept_set_option("clearing", guid, "Kind", "solar")
     s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    s.clearings.work_out_stale()  # (0.105.21: what Refresh does)
     assert not clearing.crowns_shown(el)
     s.kept_set_option("clearing", guid, "ShowCrowns", True)
     assert clearing.crowns_shown(el)
@@ -725,6 +732,7 @@ def test_the_hours_of_sun_map_over_the_whole_site(flat):  # noqa: F811
     el = p.model.by_guid(guid)
     s.kept_set_option("clearing", guid, "Kind", "solar")
     s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    s.clearings.work_out_stale()  # (0.105.21: what Refresh does)
     s.kept_set_option("clearing", guid, "SunMap", "period")
     assert clearing.sun_map_over(el) == ""
     s.kept_set_option("clearing", guid, "SunMapOver", "site")
@@ -809,6 +817,7 @@ def test_every_tree_in_the_way_of_the_hours_wanted_is_cut(flat):  # noqa: F811
     s.kept_set_option("clearing", guid, "FromMonth", 11)
     s.kept_set_option("clearing", guid, "ToMonth", 11)
     s.kept_set_option("clearing", guid, "SunHours", 8.0)  # (more than November has there, whatever is cut)
+    s.clearings.work_out_stale()  # (0.105.21: what Refresh does)
     assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]  # (cut all the same: it stands in the way)
     assert any("can't all be had" in line for line in solarclearing.lines(p, el)) or True
     s.kept_set_option("clearing", guid, "SunHours", 1.0)  # (an hour round noon: still in its way)
@@ -879,11 +888,8 @@ def test_the_banana_is_the_hours_wanted_its_lines_meet_and_it_is_a_closed_shape(
     tris = np.asarray(s["tris"])
     assert len(tris) > 50 and tris.max() < len(s["points"]) and (tris[:, 0] != tris[:, 1]).all()
     edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
-    u, count = np.unique(edges, axis=0, return_counts=True)
-    # (0.105.20: closed but on the clearing's own ground: an edge open, or where two sides stand on one of the
-    # outline's, only there; above the ground every edge is between two triangles)
-    pts = np.asarray(s["points"])
-    assert np.allclose(pts[u[count != 2].ravel(), 2], 0.0) and (count <= 3).all()
+    # (0.105.20: closed but on the clearing's own ground; 0.105.21: and the far end's flat face)
+    _closed_but_the_ground_and_the_far_end(solarclearing.SunPath(p, el), s)
     clearing.set_solar(p, el, "SunHours", 0.0)  # (0.105.20: no hours asked, nothing cut: no banana either)
     empty = solarclearing.banana(p, el)
     assert empty["arcs"] == [] and empty["surface"]["tris"] == []
@@ -941,6 +947,78 @@ def test_the_banana_is_worked_out_clean_colored_by_month_and_set_under_advanced(
         s.kept_set_option("clearing", guid, "BananaWinter", "blue")
 
 
+def _closed_but_the_ground_and_the_far_end(path, surf):
+    """(0.105.21) Every edge of the banana between two triangles, except on the clearing's ground (open there) and at
+    the path's far end, where its flat end face is the outline moved out along one ray: edges there may be shared
+    otherwise. Nowhere else."""
+    pts, tris = np.asarray(surf["points"]), np.asarray(surf["tris"])
+    u, count = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1),
+                         axis=0, return_counts=True)  # fmt: skip
+    hull = path.hull()
+    for a, b in u[count != 2]:
+        p, q = pts[a], pts[b]
+        if np.isclose(p[2], path.ground(p)[0]) and np.isclose(q[2], path.ground(q)[0]):
+            continue
+        moved = [(p - h) for h in hull if abs(np.linalg.norm(p - h) - path.reach) < 1e-6]
+        assert any(np.abs(np.linalg.norm(q - hull - m, axis=1)).min() < 1e-6 for m in moved), (p, q)
+
+
+def test_each_limit_of_a_clearing_has_its_own_checkbox(flat):  # noqa: F811
+    """0.105.21 (Fen 261222: "I would love the ability to have checkboxes to toggle each one of these on and off
+    individually ... next to each other just above the solar banana checkbox"): Trees' limit, Point cloud's limit
+    beside it, just above Show solar banana; both on to start; off, that limit is not drawn."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    for key, value in (("Kind", "solar"), ("SunHours", 12.0)):
+        s.kept_set_option("clearing", guid, key, value)
+    s.clearings.work_out_stale()
+    p.set_pset(el, clearing.PSET, {"CloudLimit": shapely.box(-5, -40, 25, 30).wkt})
+    clearing._CACHE.clear()
+    assert [k for k, _l, _g in clearing.limits(p, el)] == ["trees", "cloud"]
+    fields = s.clearings.clearing_options(guid).fields
+    keys = [f.key for f, _v in fields]
+    at = keys.index("ShowBanana")
+    assert keys[at - 2 : at] == ["ShowTreeLimit", "ShowCloudLimit"] and fields[at - 1][0].beside == "ShowTreeLimit"
+    assert fields[at - 2][1] is True and fields[at - 1][1] is True
+    s.kept_set_option("clearing", guid, "ShowTreeLimit", False)
+    assert [k for k, _l, _g in clearing.limits(p, el)] == ["cloud"] and not clearing.stale(el)
+    s.kept_set_option("clearing", guid, "ShowCloudLimit", False)
+    assert clearing.limits(p, el) == []
+
+
+def test_the_banana_has_no_fins_its_sides_go_round_the_clearings_edge(flat):  # noqa: F811
+    """0.105.21 (Fen 261222, Site E, a picture: "the geometry is a little funky, these fins that come up the side"):
+    where the clearing's corner farthest out changed from one to another that is not its neighbour, the side or the
+    rim was one flat panel straight across the clearing, standing inside the shape (8 of 104 on Site E). Now no edge
+    of the shape joins two corners of the clearing that are not neighbours, at the same reach along a ray."""
+    p = flat
+    p.set_site_latlon(42.2, -73.0)
+    pid = phases.phases(p)[-1]["id"]
+    for outline in ([(0, 0), (140, 10), (120, 95), (10, 80)], [(0, 0), (60, 5), (50, 45), (5, 40)],
+                    [(0, 0), (90, 0), (120, 40), (90, 80), (0, 80), (-30, 40)]):  # fmt: skip
+        el = clearing.add(p, shapely.Polygon(outline), "Sun", pid, types=())
+        clearing.set_kind(p, el, clearing.KIND_SOLAR)
+        for key, value in (("FromMonth", 5), ("ToMonth", 11), ("SunHours", 8.0), ("Reach", 800.0)):
+            clearing.set_solar(p, el, key, value)
+        path = solarclearing.SunPath(p, el)
+        hull, k = path.hull(), len(path.hull())
+        far = [(a, b) for a in range(k) for b in range(k) if min((a - b) % k, (b - a) % k) > 1]
+        surf = path.surface()
+        pts, tris = np.asarray(surf["points"]), np.asarray(surf["tris"])
+        edges = np.unique(
+            np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0
+        )
+        step = pts[edges[:, 1]] - pts[edges[:, 0]]
+        across = [np.abs(np.abs(step) - np.abs(hull[a] - hull[b])).max(axis=1) < 1e-6 for a, b in far]
+        assert not np.any(across), outline  # (no edge straight across the clearing)
+        _closed_but_the_ground_and_the_far_end(path, surf)
+
+
 def test_a_tree_in_the_banana_is_cut_and_the_banana_starts_from_every_edge(flat):  # noqa: F811
     """0.105.19 (Fen 261222, Site E, pictures: "trees that land in it should be cut"; "the yellow volume should
     include all the edges of the clearing area ... right now its only from the middle or a few"): one path of the sun
@@ -965,9 +1043,7 @@ def test_a_tree_in_the_banana_is_cut_and_the_banana_starts_from_every_edge(flat)
         surf = path.surface()
         tris = np.asarray(surf["tris"])
         edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
-        u, count = np.unique(edges, axis=0, return_counts=True)
-        top = np.asarray(surf["points"])[u[count != 2].ravel()]
-        assert np.allclose(top[:, 2], path.ground(top))  # (open, or doubled, only on the clearing's ground)
+        _closed_but_the_ground_and_the_far_end(path, surf)  # (0.105.21)
         size = np.column_stack([rng.uniform(8, 25, 90)] * 2 + [rng.uniform(15, 35, 90)]) * ft
         mid = np.column_stack([rng.uniform(-500, 500, 90), rng.uniform(-550, 150, 90), size[:, 2] * 1.3])
         mid[:, 2] += path.ground(mid) * (slope == 0.0)
@@ -1002,6 +1078,7 @@ def test_an_older_ridges_work_out_is_done_again_and_the_reach_cuts(flat):  # noq
     guid = s.clearings.add_clearing(shapely.box(0, 30, 20, 50), "Garden")
     el = p.model.by_guid(guid)
     s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.clearings.work_out_stale()  # (0.105.21: what Refresh does)
     assert clearing.cuts(el) == [f"plant:{south.GlobalId}"] and not clearing.stale(el)
     asked, rule = clearing.asks(el), solarclearing.RULE
     solarclearing.RULE = rule + 1
@@ -1017,8 +1094,10 @@ def test_an_older_ridges_work_out_is_done_again_and_the_reach_cuts(flat):  # noq
     s.kept_set_option("clearing", guid, "Reach", 20.0 * ft)
     assert solarclearing.SunPath(p, el).footprint().area < far and solarclearing.sun_bands(p, el)[10][2].area < top
     assert solarclearing.banana(p, el)["reach"] == pytest.approx(20.0 * ft)
+    s.clearings.work_out_stale()  # (0.105.21: at Refresh)
     assert clearing.cuts(el) == []  # (short of its crown)
     s.kept_set_option("clearing", guid, "Reach", 0.0)
+    s.clearings.work_out_stale()
     assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]
 
 

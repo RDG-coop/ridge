@@ -33,7 +33,10 @@ def test_a_solar_clearing_in_blender(opened):  # noqa: F811
     assert all(hasattr(opts, n) for n in names if n != lists.prop_name(panel.FIELDS["Clearing"][0]))
     pid = phases.phase_of_state(p, s.sid)
     # (0.105.15, Fen 261222: worked out by itself, "until I hit refresh": nothing cut, nothing cleared before it)
-    # (0.105.16: its trees worked out at once, for its list and lines; what it clears still waits for Refresh)
+    # (0.105.21, Fen 261222: "isn't automatically doing the cutting prior to refresh": its trees are worked out at
+    # Refresh too; its banana and outline are drawn at once)
+    assert clearing.cuts(p.model.by_guid(guid)) == [] and clearing.stale(p.model.by_guid(guid))
+    s.clearings.work_out_stale()  # (what Refresh does)
     assert clearing.cuts(p.model.by_guid(guid)) == [f"plant:{south.GlobalId}"] and clearing.held(p)
     assert plants.status_in(p, south, pid) != "Remove"
     s.refresh()
@@ -227,5 +230,39 @@ def test_the_exact_hours_of_sun_map_follows_rays_through_the_view(opened):  # no
     assert [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
     bpy.data.objects.remove(block, do_unlink=True)
     solar_view._EXACT.clear()
+    s.clearings.remove_clearing(guid)
+    s.build_view()
+
+
+def test_each_limit_of_a_clearing_switched_off_is_not_drawn(opened):  # noqa: F811
+    """0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually"): a limit switched off
+    in its options is taken out of the view at once, and back when on."""
+    import shapely
+
+    from ridge_blender import display, lists
+    from ridge_blender.ridge_core import clearing
+
+    s = opened
+    if s.project.site_latlon() is None:
+        s.project.set_site_latlon(42.4, -72.6)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Garden")
+    s.build_view()
+    lists.sync_list("clearing")
+    lists.select("clearing", guid)
+    lists.set_option("clearing", guid, "Kind", "solar")
+    el = s.project.model.by_guid(guid)
+    s.project.set_pset(el, clearing.PSET, {"CloudLimit": shapely.box(-5, -40, 25, 30).wkt})
+    clearing._CACHE.clear()
+    lists.set_option("clearing", guid, "ShowBanana", True)
+
+    def drawn():
+        return sorted(o.get("ridge_limit") for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING_LIMIT
+                      and o.get("ridge_guid") == guid)  # fmt: skip
+
+    assert "cloud" in drawn()
+    lists.set_option("clearing", guid, "ShowCloudLimit", False)
+    assert "cloud" not in drawn()
+    lists.set_option("clearing", guid, "ShowCloudLimit", True)
+    assert "cloud" in drawn()
     s.clearings.remove_clearing(guid)
     s.build_view()

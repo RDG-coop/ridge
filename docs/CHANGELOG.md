@@ -4,6 +4,43 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.21: The banana without fins and instant; forests' mixes shown; species added and moved; limits switched
+Fen 261222, testing 0.105.20 on Site E in Blender and QGIS, with pictures, the diagnostics and the file.
+
+- **"Can you just triple check ... make sure those sun paths are accurate, and theyre only cutting what they
+  absolutely need to?"**: checked on Site E, every ray followed one by one from points all over the clearing on the
+  real ground (not the plane fitted to it): of the 147 trees cut, 139 have a ray of the hours wanted passing more than
+  4 ft through the crown and 8 stand in the clearing; none is cut for a touch, none in the way is missed. What decides
+  how many is what is asked: May to November, 8 h a day: 147 cut; to October 80; to September 47; 6 h to November 72.
+  November's low sun at 8 h is what reaches far to the south. Nothing changed in how trees are chosen.
+- **"These fins that come up the side, I assume because of the shape of the clearing"**: where the clearing's corner
+  farthest out changed to one that is not its neighbour, a side or a rim of the banana was one panel straight across
+  the clearing, standing inside the shape (8 of 104 on Site E). They go round the clearing's edge corner by corner now;
+  a test holds that no edge of the shape goes straight across. At a corner of the sun's path the far end keeps a flat
+  face, the outline moved out along that ray.
+- **"The solar banana and its mesh should be very simple computationally and should be very responsive in real time
+  ... and isn't automatically doing the cutting prior to refresh"** (asked which: "1"): a change to a solar clearing
+  draws its outline and banana at once (on Site E, 0.15 to 0.18 s in Blender, from 4 to 5 s); its trees, their list
+  and its limits are worked out at Refresh, its lines saying so until then (0.105.16 worked them out at every change).
+- **"Checkboxes to toggle each one of these on and off individually ... just above the solar banana checkbox"**:
+  Trees' limit and Point cloud's limit, side by side, both apps; on to start.
+- **"I get this error that says all species are already in the mix, but the mix list is empty"**: the mix was not
+  empty (Site E's forest: Maple, 100%); its list was filled only when the mix changed, not when a forest was picked,
+  and a Forests heading stood for no species. The mix follows the forest picked in Lib › Plants and in Bio › Planting
+  (a heading with one forest stands for it); a row of it gives its share ("no setting below to select its percentage").
+- **"Under the plants list, there is no plus sign to add a species"**: + in Lib › Plants adds a species with no plants,
+  of the picked row's type ("New tree"), opened for its look; it can then go into a Forest's mix.
+- **"Under the forest pulldown, there's no need for the model inputs"**: a Forest has none in Plant Visualization; its
+  plants are drawn as its mix's species, each with its own look.
+- **"There should be a pulldown for 'type' above the status, so they can be switched there"**: Species, above Status,
+  on a species' row and a plant's, every species offered with its type ("Maple (Tree)"); on a species' row it moves
+  the plants picked on the map or in the view, else all of them shown. "Mixed" status means its plants differ.
+- **"ValueError: ..."** shown for something Ridge says on purpose: its words alone now, in both apps (`log.said`);
+  QGIS showed them as errors with a traceback (Crop's "Crop into a new file" too). A fault in the code keeps its kind.
+
+**Seen**: (the build's report). **Not tested**: Site E itself in a real window (its file, without its DEM, in Blender
+without a window); a Mac.
+
 ## 0.105.20: The solar banana worked out clean, colored by month, cut by sections; Advanced (Clearing)
 Fen 261222, testing 0.105.19 on Site E in Blender, with pictures.
 

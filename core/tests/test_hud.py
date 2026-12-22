@@ -138,14 +138,14 @@ def test_the_plant_list_has_a_status_column_and_a_status_dropdown():
     assert rows[t.GlobalId].note == first and rows[t.GlobalId].note_tip.startswith(f"3 {first}")
     assert sorted(s.plants.plants_of_type(t.GlobalId)) == sorted(x.GlobalId for x in a)
     v = s.plants.plant_options(t.GlobalId)
-    f, now = v.fields[0]
+    f, now = v.fields[1]  # (0.105.21: under its Species)
     assert f.key == "PlantStatus" and f.label == "Status" and now == first
     assert [lab for _k, lab in f.choices] == ["Mixed", *plants.STATUSES]
     assert not [b for b, _ in v.buttons if b.startswith("status_") or b == "select_plants"]
     s.plants.set_plant_option(t.GlobalId, "PlantStatus", "Kill", [a[0].GlobalId])  # the selected ones
     rows = {it.id: it for it in s.plants.plant_items()}
     assert rows[t.GlobalId].note == "Mixed" and "1 Kill" in rows[t.GlobalId].note_tip
-    assert s.plants.plant_options(t.GlobalId).fields[0][1] == panel.MIXED
+    assert s.plants.plant_options(t.GlobalId).fields[1][1] == panel.MIXED  # (0.105.21: under its Species)
     s.plants.set_plant_option(t.GlobalId, "PlantStatus", panel.MIXED)  # changes nothing
     assert plants.status_in(p, a[1], s.phase_id()) == first
     s.plants.set_plant_option(t.GlobalId, "PlantStatus", "New")  # none selected: all of its plants

@@ -255,7 +255,9 @@ class PlantingService:
         free = [s for s in plants.species_types(self.project).values()
                 if s.GlobalId not in have and s != t and not plants.is_forest(s)]  # fmt: skip
         if not free:
-            raise ValueError("Every species of the project is in this mix already: add a plant in Planting first")
+            raise ValueError(
+                "Every species of the project is in this mix already: add a species with + in Lib › Plants first"
+            )
         free.sort(key=lambda s: (plants.plant_type(s) != "Tree", s.Name or ""))
         share = sum(float(s) for _g, s in pairs) / len(pairs) if pairs else 100.0
         pairs.append([free[0].GlobalId, round(share, 1) or 10.0])

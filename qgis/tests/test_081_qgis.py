@@ -53,3 +53,19 @@ def test_plant_visualization_and_the_defaults_are_in_lib_plants(session):  # noq
     d.lists["plant_species"].refresh()
     d.lists["plant_species"].provider.picked([t.GlobalId])
     assert d.library_form is not None  # (Plant Visualization: the species picked in Lib)
+
+
+def test_a_species_is_added_with_plus_in_lib_plants(session):  # noqa: F811
+    """0.105.21 (Fen 261222: "under the plants list, there is no plus sign to add a species. I think here a species can
+    be added and just have zero trees that are assigned to it"): + in Lib › Plants adds one, with no plants, shown
+    below the list for its look."""
+    from ridge_qgis.ridge_core import plants
+
+    s = session
+    d = _panel(s)
+    before = set(plants.species_types(s.project))
+    lst = d.lists["plant_species"]
+    guid = lst.provider.add()
+    added = [k for k in plants.species_types(s.project) if k not in before]
+    assert len(added) == 1 and s.project.model.by_guid(guid).Name.startswith("New ")
+    assert not s.plants.plants_of_type(guid) and d.library_form is not None

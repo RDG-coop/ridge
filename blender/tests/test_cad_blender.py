@@ -580,7 +580,12 @@ def test_a_plain_message_is_reported_as_it_is():
     assert said == [({"ERROR"}, "Select one or more objects with geometry")]
     said.clear()
     assert ops._fail(op, ValueError("no such thing")) == {"CANCELLED"}
-    assert said == [({"ERROR"}, "ValueError: no such thing")]
+    # (0.105.21, Fen 261222: "ValueError: Every species ..."): what Ridge says on purpose, its words alone; a fault
+    # in the code keeps its kind
+    assert said == [({"ERROR"}, "no such thing")]
+    said.clear()
+    assert ops._fail(op, RuntimeError("bad")) == {"CANCELLED"}
+    assert said == [({"ERROR"}, "RuntimeError: bad")]
 
 
 def test_terrain_analysis_is_off_in_a_files_first_project(opened):  # noqa: F811

@@ -138,7 +138,7 @@ def test_the_plants_table_status_eye_picking_labels_and_plan_symbols(session, mo
     lyr.selectByIds([next(f.id() for f in lyr.getFeatures() if f["species"] == "Fagus sylvatica")])
     lst.provider.set_option(t.GlobalId, "PlantStatus", "Kill")
     assert row(t.GlobalId).text(5) == "Mixed" and "2 Existing, 1 Kill" in row(t.GlobalId).toolTip(5)
-    assert s.plants.plant_options(t.GlobalId).fields[0][1] == panel.MIXED
+    assert s.plants.plant_options(t.GlobalId).fields[1][1] == panel.MIXED  # (0.105.21: under its Species)
     # the plan: a plus (Existing: Fen 261203), a small circle (New), an x (Kill), inside the outline; the outline
     # and its lines shapes in their own layers (0.104.1, the outside review of 0.102.0: ten times quicker to draw)
     from qgis.core import QgsGeometry

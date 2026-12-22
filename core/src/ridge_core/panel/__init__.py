@@ -246,6 +246,9 @@ def search(query: str, app: str, most: int = 20) -> list[Found]:
 PLANTS_WAIT = "Changed: Refresh to redraw the plants (Update as you change them is off)"
 
 # a plant whose Complex model was taken in another Blender file (the IFC keeps only the Simple one)
+# (0.105.21, Fen 261222: "the visualization settings should all be under the specific species under trees. And then
+# the forest should just have a list when you add the species and enter the percentage")
+FOREST_LOOK = "Its plants are drawn as the species of its mix: give each species its look in its own row"
 COMPLEX_MISSING = "Its Complex model isn't in this Blender file: shown Simple (Use selected to take it again)"
 
 BAR_STATUS = {"ok": "Saved", "dirty": "Not saved", "warning": "Refresh needed", "error": "Error",
@@ -328,6 +331,12 @@ LIST_TOOLS = {
         "or the selected line or polygon",
         "open": None,
     },
+    # (0.105.21, Fen 261222: "there is no plus sign to add a species")
+    "plant_species": {
+        "add": "Add a species with no plants yet, of the picked row's type: give it its look below, "
+        "then add it to a Forest's mix",
+        "open": None,
+    },  # fmt: skip
     "plants": {
         "add": "Add a plant: its name and type, then place its plants",
         "open": "Import from LandFX: a Processed Template (.csv, .xls), a folder of its four exports, or a planting "
@@ -2028,6 +2037,12 @@ FIELDS["Clearing"] = (
           decimals=1, unit="h", depends="Kind=solar"),
     Field("ToHour", "Sun to", "float", "Only the sun to this hour of the day counts (24: to sunset). Solar time",
           min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar"),
+    # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
+    # just above the solar banana checkbox")
+    Field("ShowTreeLimit", "Trees' limit", "bool", "The line round the trees it cuts (orange), drawn or not",
+          depends="Kind=solar"),
+    Field("ShowCloudLimit", "Point cloud's limit", "bool", "The line round the points it takes out of the point "
+          "clouds (blue), drawn or not", depends="Kind=solar", beside="ShowTreeLimit"),
     # 0.105.15 (Fen 261222: "a toggle called 'show solar banana'")
     Field("ShowBanana", "Show solar banana", "bool", "The part of the sky the sun crosses in those months, seen "
           "from the clearing. Blender: the sun's whole path down to the clearing as a see-through shape, from every "
@@ -2174,6 +2189,8 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "Reach": s.get("Reach") or solarclearing.reach(project, el),
         **clearing.banana_style(el),
         "ShowBanana": clearing.banana_shown(el),
+        "ShowTreeLimit": clearing.limits_shown(el)["trees"],
+        "ShowCloudLimit": clearing.limits_shown(el)["cloud"],
         "SunMap": which,
         "SunMapCut": "after" if after else "before",
         "ShowCrowns": clearing.crowns_shown(el),
@@ -3322,9 +3339,12 @@ def species_field(project, t, every=False) -> Field:
     def name(x):
         return species_name(x) or x.Name
 
+    def kind(x):  # (0.105.21: its type said, so a Forest's tree is seen to go to a Tree)
+        return plants.FOREST if plants.is_forest(x) else plants.plant_type(x)
+
     others = sorted(plants.species_types(project).values(), key=lambda x: name(x).lower()) if every else [t]
     return Field("Species", LABELS["species"], "choice", TIPS["species_plant"] if every else TIPS["species"],
-                 choices=tuple((x.GlobalId, name(x)) for x in others),
+                 choices=tuple((x.GlobalId, f"{name(x)} ({kind(x)})" if every else name(x)) for x in others),
                  buttons=(("lib_species", LABELS["lib_species"]),))  # fmt: skip
 
 
@@ -3334,7 +3354,11 @@ def species_bio_options(project, guid, pid=None, sid=None) -> OptionsView:
     full = plant_options(project, guid, pid, sid)
     t = project.model.by_guid(guid)
     view = OptionsView(length=full.length)
-    view.fields = [x for x in full.fields if x[0].key == "PlantStatus"] + [(species_field(project, t), guid)]
+    # (0.105.21, Fen 261222: "when I select a tree in the forest, it doesnt give me the option to change its type to
+    # tree ... there should be a pulldown for 'type' above the status": every species offered, its type said; it
+    # moves the plants picked, as Status changes theirs)
+    view.fields = [(species_field(project, t, every=True), guid)] + [x for x in full.fields
+                                                                      if x[0].key == "PlantStatus"]  # fmt: skip
     view.lines = full.lines[:1] + ["Its sizes, ages, colors, ground and model: Lib › Plants (the pencil)"]
     view.buttons = []  # (0.83.0: LandFX's import and export in Planting › Advanced)
     return view

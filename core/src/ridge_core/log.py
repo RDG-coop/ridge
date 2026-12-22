@@ -148,6 +148,16 @@ class expecting:
         return False
 
 
+def said(e) -> bool:
+    """Whether an error is Ridge telling the person something, in plain words, on purpose (0.105.21, Fen 261222: a
+    "ValueError: Every species of the project is in this mix already" shown as an error): a ValueError, or one of
+    Ridge Core's own kinds of it (ClearingError, CropError ...). Shown as its words alone; anything else is a fault
+    in the code and keeps its kind and its traceback."""
+    if type(e) is ValueError:
+        return True
+    return isinstance(e, ValueError) and type(e).__module__.split(".")[-2:-1] == [__name__.split(".")[-2]]
+
+
 def caught(error: BaseException, doing: str) -> None:
     """Record an error that was handled by carrying on. doing: what was being attempted,
     in plain words ("restoring the 3D view"). Under RIDGE_STRICT a programming error (STRICT_KINDS) is raised

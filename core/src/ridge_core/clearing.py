@@ -288,10 +288,11 @@ def limits(project, el) -> list:
     trees it cuts: `limit`) and "cloud" (round the points it takes out of the point clouds, as last worked out:
     solarclearing.cloud_limit). Both can be there at once."""
     out = []
-    lim = limit(project, el)
+    shown = limits_shown(el)  # (0.105.21: each switched on and off by its own checkbox)
+    lim = limit(project, el) if shown["trees"] else None
     if lim is not None:
         out.append(("trees", "Limit of clearing: trees", lim))
-    wkt = (cached_pset(el, PSET) or {}).get("CloudLimit") if kind_of(el) == KIND_SOLAR else None
+    wkt = (cached_pset(el, PSET) or {}).get("CloudLimit") if kind_of(el) == KIND_SOLAR and shown["cloud"] else None
     if wkt:
         try:
             g = shapely.from_wkt(str(wkt))
@@ -341,6 +342,14 @@ def sun_map_of(el) -> tuple:
     p = cached_pset(el, PSET) or {}
     which = str(p.get("SunMap") or "")
     return (which if which in ("period", "month") else ""), str(p.get("SunMapCut") or "after") != "before"
+
+
+def limits_shown(el) -> dict:
+    """Which of a solar clearing's limits are drawn (0.105.21, Fen 261222: "the ability to have checkboxes to toggle
+    each one of these on and off individually ... just above the solar banana checkbox"): {"trees", "cloud"}, both
+    on unless switched off. Display only."""
+    p = cached_pset(el, PSET) or {}
+    return {"trees": p.get("ShowTreeLimit") is not False, "cloud": p.get("ShowCloudLimit") is not False}
 
 
 def banana_shown(el) -> bool:
