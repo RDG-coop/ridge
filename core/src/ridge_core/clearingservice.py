@@ -1,0 +1,292 @@
+"""Clearings: the areas whose plants are taken out in a phase, and Solar Clearing's trees cut for the sun
+(clearing.py, solarclearing.py).
+
+The session's part that was `HostSession.ClearingMixin` (moved in 0.105.5, the outside review of 0.102.0's R5: the
+session composed of services); `session.clearings` in both apps.
+"""
+
+from __future__ import annotations
+
+from . import phases
+
+
+class ClearingService:
+    """Clearings's part of the session."""
+
+    def __init__(self, session):
+        self.session = session
+        self.clearings_pending = False  # (0.105.15: a clearing changed; Refresh draws what it clears)
+        self.copied = {}  # (0.105.17) a clearing's id -> its copy's, where a change in an iteration made one
+
+    @property
+    def project(self):
+        return self.session.project
+
+    def _own(self, guid):
+        """The clearing a change is made to, in the design state shown (0.105.17): a copy of its own there when it
+        came from the state this one grew from (`clearing.own`)."""
+        from . import clearing
+
+        el = clearing.own(self.project, self.project.model.by_guid(guid), self.session.sid)
+        if el.GlobalId != guid:  # (its copy here: its row's eye with it, and where its row went, for the apps)
+            self.copied[guid] = el.GlobalId
+            if self.session.item_hidden("clearing", guid):
+                self.session.set_item_hidden("clearing", el.GlobalId, True)
+        return el
+
+    def now(self, guid):
+        """The id a clearing's row has now: its copy's in this design state when a change here made one (0.105.17),
+        so each app keeps the same row picked."""
+        seen = set()
+        while guid in self.copied and guid not in seen:
+            seen.add(guid)
+            guid = self.copied[guid]
+        return guid
+
+    def shown(self, el) -> bool:
+        """Whether a clearing's own drawings are shown (its row's eye; 0.105.17, Fen 261222: "their eye on and off
+        independently"): its outline, limits, banana, crowns and hours-of-sun map. What it clears is its switch's."""
+        return not self.session.item_hidden("clearing", el.GlobalId)
+
+    def move_clearing(self, guid, step: int) -> bool:
+        """Up (-1) or down (+1) in this state's list: the order they clear in (a solar one is worked out against
+        what those above it cut)."""
+        from . import clearing
+
+        self._hold()
+        done = clearing.move(self.project, self.project.model.by_guid(guid), step, self.session.sid)
+        if done:
+            self.session.ifc_dirty = True
+            self.clearings_pending = True
+        return done
+
+    def _hold(self) -> None:
+        """Before a clearing changes: what the clearings clear held as it is, until Refresh (0.105.15)."""
+        from . import clearing
+
+        clearing.hold(self.project)
+
+    # ---- Clearing (0.31, Fen 261205)
+
+    def clearing_items(self) -> list:
+        from . import panel
+
+        return panel.clearing_items(self.project)
+
+    def clearing_options(self, guid):
+        from . import panel
+
+        if not guid:
+            return None
+        v = panel.clearing_options(self.project, guid)
+        said = (getattr(self.session.habitat, "_habitat_effects", None) or {}).get((guid, self.session.sid))
+        if said:  # (0.47: worked out when asked, with its button)
+            v.lines += said
+        return v
+
+    def add_clearing(self, poly, name="") -> str:
+        """A new clearing over poly (shapely Polygon, local), in this state's phase."""
+        self._hold()
+        from . import clearing
+
+        el = clearing.add(
+            self.project, poly, name, phases.phase_of_state(self.project, self.session.sid), sid=self.session.sid
+        )  # (0.105.17: in the design state shown)
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        return el.GlobalId
+
+    def set_clearing_outline(self, guid, poly) -> None:
+        """A clearing's outline reshaped in an app (0.105.15): kept, and a solar one's trees worked out again."""
+        self._hold()
+        from . import clearing
+
+        el = self._own(guid)
+        clearing.set_outline(self.project, el, poly)
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        self._preview(el)
+
+    def set_clearing_option(self, guid, key, value):
+        self._hold()
+        from . import clearing
+
+        if key == "SwitchedOn":  # (0.105.17: its switch, in this design state; no copy of it is needed for that)
+            clearing.set_enabled(self.project, self.project.model.by_guid(guid), bool(value), self.session.sid)
+            self.session.ifc_dirty = True
+            self.clearings_pending = True
+            return None
+        el = self._own(guid)
+        if key == "ClearingPhase":
+            clearing.set_phase(self.project, el, str(value))
+        elif key == "Kind":  # 0.93.0 (Fen 261217): Area or Solar
+            clearing.set_kind(self.project, el, str(value))
+        elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight"):
+            clearing.set_solar(self.project, el, key, value)
+        elif key in ("ShowTrees", "ShowBanana", "ShowCrowns"):  # (0.105.15; 0.105.17: its trees' crowns drawn)
+            self.project.set_pset(el, clearing.PSET, {key: bool(value)})
+        elif key in (
+            "SunMap",
+            "SunMapCut",
+            "SunMapHow",
+            "SunMapOver",
+        ):  # (0.105.17: its hours-of-sun map, of what, and how)
+            from . import solarclearing
+
+            allowed = {"SunMap": solarclearing.SUN_MAPS, "SunMapCut": solarclearing.SUN_CUTS,
+                       "SunMapHow": solarclearing.SUN_HOWS, "SunMapOver": solarclearing.SUN_OVERS}[key]  # fmt: skip
+            if str(value) not in dict(allowed):
+                raise KeyError(value)
+            self.project.set_pset(el, clearing.PSET, {key: str(value)})
+        elif key.startswith("Clear") and key[len("Clear") :] in clearing.TYPES:
+            clearing.set_type(self.project, el, key[len("Clear") :], bool(value))
+        else:
+            raise KeyError(key)
+        self.session.ifc_dirty = True
+        # 0.105.15 (Fen 261222: "could it automatically work out which trees to cut instead of needing the button?";
+        # then "lets make clearing require a refresh to go ... if I move an object or change settings, it shouldn't
+        # do any actual clearing operations until I hit refresh"): worked out by Refresh (work_out_stale), and what
+        # it clears drawn by Refresh
+        looks = (
+            "ShowTrees",
+            "ShowBanana",
+            "ShowCrowns",
+            "TreeHeight",
+            "SunMap",
+            "SunMapCut",
+            "SunMapHow",
+            "SunMapOver",
+        )
+        if key not in looks:  # (only what is looked at: nothing to wait for)
+            self.clearings_pending = True
+            self._preview(el)
+        return el.GlobalId if el.GlobalId != guid else None  # (0.105.17: its copy in this design state)
+
+    def _preview(self, el) -> None:
+        """A solar clearing's trees worked out again as soon as what it asks changed (0.105.16, Fen 261222: "can
+        just these previews be more in real time like the rail previews and not require a refresh?"): its list, its
+        limits and its lines follow at once. What it clears is still held until Refresh (`clearing.hold`)."""
+        from . import clearing, log
+
+        if not clearing.stale(el):
+            return
+        try:
+            self.work_out_solar(el.GlobalId)
+        except Exception as e:  # never silently: its lines say it changed; Refresh works it out
+            log.caught(e, f"working out the trees of the solar clearing “{el.Name}”")
+
+    def sun_maps(self) -> list:
+        """[(clearing, solarclearing.sun_map's dict)] for every solar clearing that shows its hours-of-sun map
+        (0.105.17), in the season's month where that is asked. One that can't be made is said in the log."""
+        import datetime
+
+        from . import clearing, log, solarclearing
+
+        out = []
+        day = int(getattr(self.session.timeline, "season_day", 172))
+        month = (datetime.date(2001, 1, 1) + datetime.timedelta(days=day - 1)).month
+        for el in clearing.all_clearings(self.project):
+            which, after = clearing.sun_map_of(el)
+            if not which or clearing.kind_of(el) != clearing.KIND_SOLAR or not self.shown(el):
+                continue
+            try:
+                make = solarclearing.site_sun_map if clearing.sun_map_over(el) else solarclearing.sun_map
+                got = make(self.project, el, self.session.sid, which, after, month)
+            except Exception as e:  # never silently
+                log.caught(e, f"the hours-of-sun map of “{el.Name}”")
+                continue
+            if got is not None and len(got["points"]):
+                out.append((el, got))
+        return out
+
+    def work_out_stale(self) -> int:
+        """Every solar clearing that changed since its trees were worked out, worked out (at Refresh). Returns how
+        many. Never in the way of the Refresh: one that can't be is said in the log, and in its own lines."""
+        from . import clearing, log
+
+        n = 0
+        for el in clearing.all_clearings(self.project):
+            if not clearing.enabled(self.project, el) or not clearing.stale_in(self.project, el):
+                continue  # (0.105.17: in the list's order, each after those above it; one switched off waits)
+            try:
+                self.work_out_solar(el.GlobalId)
+                n += 1
+            except Exception as e:  # never silently
+                log.caught(e, f"working out the trees of the solar clearing “{el.Name}”")
+        return n
+
+    def work_out_solar(self, guid) -> str:
+        """A solar clearing's trees worked out (0.93.0, Fen 261217): the ones chosen ticked. Returns what to say."""
+        self._hold()
+        from . import solarclearing
+
+        el = self._own(guid)
+        from . import clearing, log
+
+        with (
+            log.timed(f"working out the trees of the solar clearing “{el.Name}”"),
+            clearing.as_they_are(self.project),
+        ):
+            res = solarclearing.work_out(self.project, el, self.session.sid)  # (its time in Copy diagnostics)
+        solarclearing.keep(self.project, el, res)
+        try:  # (0.105.15) its limit in the point clouds, worked out with it
+            lim, whole = solarclearing.cloud_limit(self.project, el, self.session.sid)
+            said = {
+                "CloudLimit": lim.wkt if lim is not None else "",
+                "CloudTrees": whole.wkt if whole is not None else "",
+            }  # (0.105.18: the whole trees it takes)
+            self.project.set_pset(el, "Ridge_Clearing", said)
+        except Exception as e:  # never silently: no line, said
+            from . import log
+
+            log.caught(e, "working out the limit of clearing in the point clouds")
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        return (
+            f"{len(res.trees)} tree{'s' if len(res.trees) != 1 else ''} in the way, {len(res.cut)} to cut: "
+            f"the hours wanted over {res.share_after * 100:.0f}% of it (now {res.share_before * 100:.0f}%)"
+        )
+
+    def solar_cut(self, guid, key, on=None) -> bool:
+        """A tree a solar clearing cuts (on: cut it; None: the other way round). Returns whether it is cut now."""
+        self._hold()
+        from . import clearing
+
+        el = self._own(guid)
+        if on is None:
+            on = key not in clearing.cuts(el)
+        clearing.set_cut(self.project, el, key, bool(on))
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        return bool(on)
+
+    def keep_plant(self, guid, plant_guid, on=None) -> bool:
+        """A plant an Area clearing keeps although it stands inside (0.105.15; on: keep it; None: the other way
+        round). Returns whether it is kept now."""
+        self._hold()
+        from . import clearing
+
+        el = self._own(guid)
+        if on is None:
+            on = plant_guid not in clearing.kept(el)
+        clearing.set_kept(self.project, el, str(plant_guid), bool(on))
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        return bool(on)
+
+    def rename_clearing(self, guid, name) -> bool:
+        name = str(name or "").strip()
+        el = self.project.model.by_guid(guid)
+        if not name or name == el.Name:
+            return False
+        el.Name = name
+        self.session.ifc_dirty = True
+        return True
+
+    def remove_clearing(self, guid) -> None:
+        self._hold()
+        from . import clearing
+
+        clearing.remove(self.project, self.project.model.by_guid(guid), self.session.sid)
+        self.session.ifc_dirty = True
+        self.clearings_pending = True

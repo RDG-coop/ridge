@@ -1,0 +1,55 @@
+"""0.81.0 in QGIS (Fen 261217): Color by elevation spans the site, not the surroundings."""
+
+from test_session import _panel, session, site_layers  # noqa: F401 (the fixtures)
+
+
+def test_color_by_elevation_spans_the_site(session):  # noqa: F811
+    from ridge_qgis import styles
+
+    s = session
+    d = _panel(s)
+    layers = [lyr for lyr in (s.layer(r) for r in d.TERRAIN_ROLES) if lyr is not None]
+    whole = styles.elevation_range(layers)
+    ext = d._site_extent()
+    assert whole is not None and ext is not None
+    site = styles.elevation_range(layers, ext)
+    assert site is not None and whole[0] - 1e-3 <= site[0] <= site[1] <= whole[1] + 1e-3
+    # (QGIS's statistics for an extent gave the whole raster's at the first call: the cells are read instead; the
+    # same each time. test_session's test_the_terrain_coloured_by_its_elevation caught it)
+    assert styles.elevation_range(layers, ext) == site
+    s.elevation.elevation_on = True
+    assert d.apply_elevation()
+    s.elevation.elevation_on = False
+    d.apply_elevation()
+
+
+def test_show_boundaries_in_qgis(session):  # noqa: F811
+    """Fen 261217: "show boundaries", at the top of Terrain Precision, off to start."""
+    from ridge_qgis import zone_bounds
+
+    s = session
+    d = _panel(s)
+    assert not d.boundaries_check.isChecked() and not zone_bounds.layers()
+    d.boundaries_check.setChecked(True)
+    [lyr] = zone_bounds.layers()
+    assert lyr.featureCount() >= 1 and "project" in {f["zone"] for f in lyr.getFeatures()}
+    s.load_layers()  # (as it was: kept)
+    assert zone_bounds.layers() == [lyr]
+    d.boundaries_check.setChecked(False)
+    assert not zone_bounds.layers()
+
+
+def test_plant_visualization_and_the_defaults_are_in_lib_plants(session):  # noqa: F811
+    """Fen 261217: "Plant visualization should be under the plants in Lib ... and the defaults under advanced"."""
+    from qgis.gui import QgsCollapsibleGroupBox
+
+    from ridge_qgis.ridge_core import plants
+
+    s = session
+    d = _panel(s)
+    adv = d.findChild(QgsCollapsibleGroupBox, "ridge_plants_lib_advanced")
+    assert adv is not None and d.defaults_layout.parentWidget() is adv
+    t = plants.add_species(s.project, "Lib Oak", botanical_name="Quercus")
+    d.lists["plant_species"].refresh()
+    d.lists["plant_species"].provider.picked([t.GlobalId])
+    assert d.library_form is not None  # (Plant Visualization: the species picked in Lib)

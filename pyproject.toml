@@ -1,0 +1,21 @@
+# Repository-wide tooling. Each package has its own pyproject or manifest.
+[tool.ruff]
+line-length = 118
+target-version = "py311"
+extend-exclude = [
+    "qgis/ridge_qgis/ridge_core", "blender/ridge_blender/ridge_core", "dist",
+    "qgis/ridge_qgis/extensions", "blender/ridge_blender/extensions",
+    # RDG's own scripts, kept as they wrote them
+    "extensions/sunshade/sun_shade_analysis.py", "core/tests/data",
+]
+
+[tool.ruff.lint]
+# S110 / S112: a handler that only passes or continues hides failures (working principle 6:
+# never fail silently). Say what happened with ridge_core.log.caught(error, "what was being done").
+select = ["E", "F", "W", "I", "B", "UP", "S110", "S112"]
+# B905: zip() strictness adds noise for equal-length arrays built together.
+# UP042: Chunk is (str, Enum) on purpose; StrEnum would change str(chunk).
+ignore = ["E741", "B008", "UP007", "B905", "UP042"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["ridge_core", "ridge_qgis", "ridge_blender"]

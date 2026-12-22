@@ -1,0 +1,40 @@
+Ridge
+Copyright (C) 2026 Regenerative Design Group (RDG) and Ridge's contributors.
+
+Ridge is a landscape design system by Regenerative Design Group: one IFC 4.3 file holds a design, and QGIS and
+Blender are two editors of it. https://github.com/RDG-coop/ridge
+
+Attribution: whoever passes Ridge on, changed or not, keeps this notice and the copyright notices in the source,
+and says that their work is based on Ridge by Regenerative Design Group. (The GNU GPL, version 3, section 7(b),
+allows requiring that these notices be kept.)
+
+
+LICENCES
+
+  All of Ridge (core/, qgis/,     GNU General Public License v3.0 or later (LICENSE). Anything built on Ridge,
+  blender/, tools/, docs/)        or on any part of it, must itself be published under the GPL, with its source:
+                                  Ridge can't be put inside a closed (proprietary) product.
+  RDG's Blender extensions        Sun Shade Analysis (extensions/sunshade/): GNU GPL v2.0 or later.
+  (extensions/)
+
+Each plugin's zip carries a copy of Ridge Core, under the same licence.
+
+
+SOFTWARE RIDGE USES OR CARRIES, under their own licences
+
+  ifcmerge (bundled as a separate program)   GPL-3.0      https://github.com/brunopostle/ifcmerge
+  IfcOpenShell (required)                    LGPL-3.0     https://ifcopenshell.org
+  PythonCDT (bundled in Blender)             MPL-2.0      https://github.com/artem-ogre/PythonCDT
+  pydelatin (bundled in Blender)             MIT          https://github.com/kylebarron/pydelatin
+  laspy (bundled in Blender)                 BSD-2-Clause https://github.com/laspy/laspy
+  lazrs (bundled in Blender)                 MIT          https://github.com/laz-rs/laz-rs-python
+  tifffile (bundled in Blender)              BSD-3-Clause https://github.com/cgohlke/tifffile
+  NumPy, Shapely, pyproj, rasterio, pyogrio  BSD / MIT    (installed, not bundled)
+  QGIS, Blender                              GPL          (the host programs)
+
+
+DATA RIDGE CARRIES, under its own terms (not covered by Ridge's licence)
+
+  Carbon factors in core/src/ridge_core/carbon.py: from the Carbon Conscience Dataset by Sasaki (Version 3, 2024,
+  Table 1c). Sasaki licenses it for non-commercial use. It must be cleared with Sasaki, or moved out of Ridge,
+  before Ridge is published (GitHub issue #55).

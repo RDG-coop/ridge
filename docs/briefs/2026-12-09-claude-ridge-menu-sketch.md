@@ -1,0 +1,41 @@
+# The Ridge menu, a sketch (9 Dec 2026)
+
+```
+- Ridge
+  - Refresh
+  - Project
+    - New project…
+    - Open project…
+    - Reload
+    - Save IFC
+    - Save IFC as…
+    - Export…
+    - Close project
+  - Go to
+    - General
+    - Geo
+    - Bio
+    - Anthro
+    - Lib
+  - View
+    - Pop-up menu
+    - Station Labels
+    - Work Area
+    - Section Views
+  - Export
+    - Export linework (DXF)…
+    - Refresh export
+  - Help
+    - Sections by the mouse (Ctrl+Alt+R)
+    - Tabs by the mouse (Ctrl+Shift+R)
+    - Copy diagnostics
+- Right-click (on the map in QGIS, on an object in Blender)
+  - Refresh
+  - Pop-up menu
+  - Station Labels
+  - General
+  - Geo
+  - Bio
+  - Anthro
+  - Lib
+```

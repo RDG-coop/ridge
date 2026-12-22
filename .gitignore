@@ -1,0 +1,43 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+qgis/ridge_qgis/ridge_core/
+blender/ridge_blender/ridge_core/
+qgis/ridge_qgis/extensions/
+blender/ridge_blender/extensions/
+blender/ridge_blender/wheels/
+blender/wheels/
+*.ifc
+!core/tests/data/*.ifc
+*.egg-info/
+build/
+# copied in by tools/build.py
+qgis/ridge_qgis/LICENSE
+qgis/ridge_qgis/NOTICE
+blender/ridge_blender/LICENSE
+blender/ridge_blender/NOTICE
+# QGIS writes this when its profile points here
+symbology-style.db
+# a site's own files are never in the repository (AGENTS.md, rule 4; tools/check_private.py): kept out even
+# when one is dropped into the folder by mistake. Ridge's own made-up fixtures are in core/tests/data.
+*.tif
+*.tiff
+*.las
+*.laz
+*.e57
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.qgz
+*.qgs
+*.blend
+*.blend1
+*.dwg
+*.dxf
+*.kml
+*.kmz
+!core/tests/data/**
+# each maintainer's own list of clients' and sites' names, which the check looks for: never committed
+.ridge-private-names

@@ -1,0 +1,170 @@
+"""Structures: every building, whatever made it; its parts, its options, the architects' IFC linked, light buildings
+made full IFC (structures.py, linked.py).
+
+The session's part that was `HostSession.StructureMixin` (moved in 0.105.5, the outside review of 0.102.0's R5: the
+session composed of services); `session.structures` in both apps.
+"""
+
+from __future__ import annotations
+
+from . import phases
+
+
+class StructureService:
+    """Structures's part of the session."""
+
+    def __init__(self, session):
+        self.session = session
+
+    @property
+    def project(self):
+        return self.session.project
+
+    # ---- Structures (0.33, Fen 261206): every building, whatever made it
+
+    def building_items(self) -> list:
+        from . import panel
+
+        return panel.building_items(self.project)
+
+    def new_building(self, name: str = ""):
+        """An empty building in the IFC (Structures' +). Returns its GlobalId."""
+        from . import structures
+
+        b = structures.new_building(self.project, name)
+        self.session.ifc_dirty = True
+        return b.GlobalId
+
+    def add_to_building(self, guid, element_guids) -> list[str]:
+        """Put elements (their GlobalIds) in the building; what was done, said (never silently)."""
+        from . import panel, structures
+
+        if not guid:
+            raise ValueError(panel.LABELS["structure_none"])
+        b = self.project.model.by_guid(guid)
+        els = []
+        for g in element_guids:
+            try:
+                els.append(self.project.model.by_guid(g))
+            except RuntimeError:
+                pass
+        if not els:
+            return ["Nothing selected that is in the IFC: select walls, roofs or slabs first"]
+        done, said = structures.add_to_building(self.project, b, els)
+        if done:
+            self.session.ifc_dirty = True
+        out = [f"{done} put in {b.Name or 'the building'}"]
+        out += [f"{n}: {w}" for n, w in said[:8]] + ([f"… and {len(said) - 8} more"] if len(said) > 8 else [])
+        return out
+
+    structure_labels_on = False  # (0.71.0, Fen 261215) Label structures: a view setting, each app keeps it
+    structure_outline_on = True  # (0.91.0, Fen 261217) Show IFC outline: on by default, each app keeps it
+
+    def make_building_parts(self, guid, what, shapes) -> list[str]:
+        """Drawn shapes made building parts of the kind chosen (0.71.0): shapes [(name, verts local, faces)]. Returns
+        their GlobalIds."""
+        from . import panel, structures
+
+        if not guid:
+            raise ValueError(panel.LABELS["structure_none"])
+        b = self.project.model.by_guid(guid)
+        out = [structures.make_part(self.project, b, what, name, v, f).GlobalId for name, v, f in shapes]
+        if out:
+            self.session.ifc_dirty = True
+        return out
+
+    def set_building_shown(self, guid, on: bool) -> None:
+        from . import structures
+
+        structures.set_hidden(self.project, self.project.model.by_guid(guid), not on)
+        self.session.ifc_dirty = True
+
+    def link_model(self, path, name="") -> str:
+        """Link an architect's IFC building (0.46). Returns its GlobalId."""
+        from . import linked
+
+        b = linked.link(self.project, path, name)
+        self.session.ifc_dirty = True
+        return b.GlobalId
+
+    def linked_layer_items(self, guid) -> list:
+        from . import panel
+
+        return panel.linked_layer_items(self.project, guid) if guid else []
+
+    def set_linked_layer_shown(self, guid, layer, on) -> None:
+        from . import linked
+
+        linked.set_layer_shown(self.project, self.project.model.by_guid(guid), layer, bool(on))
+        self.session.ifc_dirty = True
+
+    def building_options(self, guid):
+        from . import panel
+
+        return panel.building_options(self.project, guid) if guid else None
+
+    def set_building_option(self, guid, key, value) -> None:
+        from . import fromscan, linked, panel
+
+        if key in linked.DEFAULTS:  # (0.46: a linked model moved or turned)
+            linked.set_param(self.project, self.project.model.by_guid(guid), key, value)
+            self.session.ifc_dirty = True
+            return
+        if key != "BuildingDemolished":
+            raise KeyError(key)
+        b = self.project.model.by_guid(guid)
+        fromscan.set_demolished(self.project, b, "" if value in (None, "", panel.KEEP_BUILDING) else str(value))
+        self.session.ifc_dirty = True
+
+    def make_ifc(self, guids) -> tuple[list, str]:
+        """Light buildings made full IFC (0.100.0, Fen 261220): ([the new buildings' GlobalIds], what was done)."""
+        from . import fromscan
+
+        out, n = [], 0
+        for g in guids:
+            b = self.project.model.by_guid(g)
+            if not fromscan.is_light(b):
+                out.append(g)
+                continue
+            out.append(fromscan.make_ifc(self.project, b).GlobalId)
+            n += 1
+        if n:
+            self.session.ifc_dirty = True
+        said = (f"{n} building{'s' if n != 1 else ''} made full IFC (walls, roof, windows and doors; unsaved until "
+                "you Save)" if n else "Already full IFC: nothing to do")  # fmt: skip
+        return out, said
+
+    def linked_to_property_centre(self, guid) -> str:
+        """A linked building put at the property's centre (0.70.0)."""
+        from . import linked
+        from .sampling import GradeSampler
+
+        said = linked.to_property_centre(self.project, self.project.model.by_guid(guid),
+                                         GradeSampler(self.project, self.session.sid))  # fmt: skip
+        self.session.ifc_dirty = True
+        return said
+
+    def rename_building(self, guid, name) -> bool:
+        name = str(name or "").strip()
+        el = self.project.model.by_guid(guid)
+        if not name or name == el.Name:
+            return False
+        el.Name = name
+        self.session.ifc_dirty = True
+        return True
+
+    def remove_building(self, guid) -> None:
+        """Out of the project, with its parts (one from Ridge Points: bringing the scan in again brings it back)."""
+        from . import fromscan
+
+        fromscan._remove_building(self.project, self.project.model.by_guid(guid))
+        self.session.ifc_dirty = True
+
+    def buildings_to_draw(self) -> list:
+        """[(building, its shapes)] standing in this state's phase and shown: what both apps draw (0.33: every
+        building, Structures)."""
+        from . import fromscan, structures
+
+        pid = phases.phase_of_state(self.project, self.session.sid)
+        return [(b, fromscan.shapes(self.project, b)) for b in structures.buildings(self.project)
+                if fromscan.standing(self.project, b, pid) and not structures.hidden(b)]  # fmt: skip

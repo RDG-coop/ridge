@@ -1,0 +1,248 @@
+"""0.71.0 in Blender: Structures."""
+
+import importlib.util
+from pathlib import Path
+
+import bpy
+import numpy as np
+import pytest
+from test_blender import addon, opened  # noqa: F401 (the fixtures)
+
+
+def _linked(s, tmp_path):
+    spec = importlib.util.spec_from_file_location("architects_ifc", Path(__file__).parents[2] / "core" / "tests"
+                                                  / "architects_ifc.py")  # fmt: skip
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    from ridge_blender import lists
+
+    oe, on, oh = s.project.origin
+    mm = s.project.length_unit.metres * 1000.0
+    (tmp_path / "arch").mkdir()
+    path = mod._architects_ifc(tmp_path / "arch" / "House.ifc", (oe + 10.0) * mm, (on + 20.0) * mm, oh * mm)
+    assert bpy.ops.ridge.link_model(filepath=str(path)) == {"FINISHED"}
+    return lists.current("buildings")
+
+
+def _parts(guid):
+    from ridge_blender import scan_view
+
+    return [o for o in bpy.data.objects if o.get(scan_view.BUILDING) == guid and o.get("ridge_part") != "opening"]
+
+
+def test_a_linked_building_moved_and_turned_in_the_view_is_kept(opened, tmp_path):  # noqa: F811
+    """Fen 261215: "be able to move it in Blender in XYZ"; each building in a sub collection of its own; Select its
+    objects; Label structures; its Scale."""
+    from mathutils import Matrix
+    from ridge_blender import lists
+    from ridge_blender.ridge_core import fromscan, linked
+
+    s = opened
+    guid = _linked(s, tmp_path)
+    b = s.project.model.by_guid(guid)
+    parts = _parts(guid)
+    assert parts
+    # its own sub-collection under Structures' buildings, named after it
+    cols = {c.name for o in parts for c in o.users_collection}
+    assert cols == {b.Name}
+    # Select its objects
+    assert bpy.ops.ridge.list_action(key="buildings", action="building_select") == {"FINISHED"}
+    assert {o.name for o in bpy.context.selected_objects} == {o.name for o in parts}
+    # 0.105.15 (Fen 261222: "selecting a building in the list doesn't select it in the viewport and layers - needs
+    # to"): picking its row selects them too
+    from ridge_blender import lists
+
+    for o in parts:
+        o.select_set(False)
+    lists.select_in_view(bpy.context, "buildings", guid)
+    assert {o.name for o in bpy.context.selected_objects} == {o.name for o in parts}
+    before = np.vstack([q["verts"] for q in fromscan.shapes(s.project, b)])
+    sc = s.scale
+    # G: 5 east, 2 up; R: 90° about the origin
+    m = Matrix.Rotation(np.pi / 2, 4, "Z")
+    m.translation = (5.0 * sc, 0.0, 2.0 * sc)
+    for o in parts:
+        o.matrix_world = m
+    assert s.pending_edits().get("buildings moved") == 1
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    p = linked.params(b)
+    assert p["Rotation"] == pytest.approx(90.0) and p["ShiftZ"] == pytest.approx(2.0)
+    after = np.vstack([q["verts"] for q in fromscan.shapes(s.project, b)])
+    want = np.column_stack([-before[:, 1] + 5.0, before[:, 0], before[:, 2] + 2.0])
+    assert np.abs(after - want).max() < 1e-3  # (where it was put)
+    assert all(np.allclose(np.array(o.matrix_world), np.eye(4)) for o in _parts(guid))  # (drawn there itself)
+    assert not s.pending_edits()
+    # Label structures: its name over it
+    bpy.context.scene.ridge_structure_labels = True
+    assert any(t == b.Name for t, _xyz in s.building_label_texts)
+    # Scale
+    s.structures.set_building_option(guid, "Scale", 0.5)
+    small = np.vstack([q["verts"] for q in fromscan.shapes(s.project, b)])
+    assert np.ptp(small[:, 2]) == pytest.approx(np.ptp(after[:, 2]) * 0.5, rel=1e-6)
+    assert "Scale" in [f.key for f, _v in s.structures.building_options(guid).fields]
+    assert lists.current("buildings") == guid
+
+
+def test_a_shape_drawn_in_blender_is_made_a_building_part(opened):  # noqa: F811
+    """Fen 261215: "when I draw a cube to act as a floor, i get the following error ... If the object isnt an IFC
+    object, could it bring up a pulldown for what it is and convert it to a generic IFC of that type?"."""
+    from ridge_blender import lists
+    from ridge_blender.ridge_core import structures
+
+    s = opened
+    guid = s.structures.new_building()
+    lists.sync()
+    assert lists.select("buildings", guid)
+    bpy.ops.mesh.primitive_cube_add(size=2.0 * s.scale, location=(0.0, 0.0, (s.project.origin[2] + 1.0) * s.scale))
+    cube = bpy.context.active_object.name
+    assert bpy.ops.ridge.structure_add(what="SLAB") == {"FINISHED"}
+    b = s.project.model.by_guid(guid)
+    slabs = [e for e in structures.parts(b) if e.is_a("IfcSlab")]
+    assert len(slabs) == 1 and slabs[0].PredefinedType == "FLOOR"
+    assert cube not in bpy.data.objects  # (now in the IFC: drawn by Ridge with the building's parts)
+    assert _parts(guid), "the slab isn't drawn"
+
+
+def test_a_plan_cuts_the_model_and_looks_down_on_it(opened):  # noqa: F811
+    """Fen 261215: "draw a rectangle and assign it an elevation, it could cut a plan view through the plane looking
+    down"; Sections renamed."""
+    import shapely
+    from ridge_blender import lists, section_solid, ui
+    from ridge_blender.ridge_core import plans, structures
+
+    s = opened
+    assert ui.RIDGE_PT_plans.bl_label == "Plans" and ui.RIDGE_PT_sections.bl_label == "Sections"
+    z0 = float(s.grade().sample(np.array([[0.0, 0.0]]))[0])
+    b = s.project.model.by_guid(s.structures.new_building())
+    v = np.array([[0, 0, 0], [10, 0, 0], [10, 8, 0], [0, 8, 0], [0, 0, 9], [10, 0, 9], [10, 8, 9], [0, 8, 9]], float)
+    v += (-5.0, -4.0, z0 - 1.0)
+    f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+    structures.make_part(s.project, b, "WALL", "Box", v, f)
+    s.ifc_dirty = True
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    bpy.ops.mesh.primitive_plane_add(size=40.0 * s.scale, location=(0.0, 0.0, 0.0))
+    assert bpy.ops.ridge.kept_add(key="plans", how="plan_selected") == {"FINISHED"}
+    ident = lists.current("plans")
+    assert ident and bpy.context.scene.ridge_plans_on and lists.in_use("plans", ident)
+    assert section_solid.plan_on(s) and section_solid.blocks(s, None)
+    top = plans.plan(s.project, ident)["elevation"] * s.scale
+    copies = [o for o in bpy.data.objects if o.get("ridge_kind") == section_solid.COPY]
+    assert copies, "nothing cut"
+    for o in copies:  # (nothing above the plan's level is left)
+        zs = [(o.matrix_world @ vv.co).z for vv in o.data.vertices]
+        assert max(zs) <= top + 0.05 * s.scale  # (a capped solid's cut face stands a hair in front: CAP_AHEAD_M)
+    assert any(o.get("ridge_section_kind") == "scan_building" for o in copies)  # (the building cut at the level)
+    assert bpy.ops.ridge.list_action(key="plans", action="plan_camera") == {"FINISHED"}
+    cam = bpy.context.scene.camera
+    assert cam is not None and cam.data.type == "ORTHO" and cam.location.z > top
+    bpy.context.scene.ridge_plans_on = False
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == section_solid.COPY]
+    del shapely
+
+
+def test_select_its_objects_with_bonsai_installed_but_not_used(opened, tmp_path, monkeypatch):  # noqa: F811
+    """Fen 261215 (0.71.0, Bonsai installed, Ridge on its own): Select its objects on a linked building said
+    "RuntimeError: Instance with GlobalId '14621Io7XDMQfyqc4PLqIQ' not found": it asked for the architect's parts in
+    Ridge's IFC. It selects Ridge's drawing of them."""
+    from ridge_blender import display
+
+    class Tool:
+        class Ifc:
+            @staticmethod
+            def get_object(el):
+                return None
+
+            @staticmethod
+            def get_entity(obj):
+                return None
+
+    monkeypatch.setattr(display, "bonsai_tool", lambda: Tool)
+    s = opened
+    guid = _linked(s, tmp_path)
+    assert bpy.ops.ridge.list_action(key="buildings", action="building_select") == {"FINISHED"}
+    assert {o.name for o in bpy.context.selected_objects} == {o.name for o in _parts(guid)}
+
+
+def test_draw_new_makes_a_plan_at_once_and_its_outline_reshapes_it(opened):  # noqa: F811
+    """Fen 261215 (0.71.0): "In plans when I click Draw a new plan, it creates a new shape, but then the shape never
+    becomes a plan, the list remains empty"."""
+    from ridge_blender import lists, plan_view
+    from ridge_blender.ridge_core import plans
+
+    s = opened
+    assert bpy.ops.ridge.kept_add(key="plans", how="plan_draw") == {"FINISHED"}
+    items = lists.items("plans")
+    assert len(items) == 1
+    ident = items[0].id
+    obj = next(o for o in bpy.data.objects if o.get(plan_view.PLAN) == ident)
+    before = plans.plan(s.project, ident)["geom"].area
+    for v in obj.data.vertices:  # (reshaped: twice as wide)
+        v.co.x *= 2.0
+    assert s.pending_edits().get("plans reshaped") == 1
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    assert plans.plan(s.project, ident)["geom"].area == pytest.approx(before * 2.0, rel=0.05)
+    assert not s.pending_edits().get("plans reshaped")  # (0.79.0: once taken, as kept to 4 decimals, not again)
+    lists.select("plans", ident)
+    assert bpy.ops.ridge.list_remove(key="plans") == {"FINISHED"}
+    assert not [o for o in bpy.data.objects if o.get(plan_view.PLAN) == ident]
+
+
+def test_the_rest_is_drawn_faintly_over_the_plan(opened):  # noqa: F811
+    """Fen 261215: "if it were possible with the plan to have the full model visible over the plan at say 20% opacity,
+    with that opacity able to be selected"."""
+    from ridge_blender import lists, section_solid
+    from ridge_blender.ridge_core import plans
+
+    s = opened
+    bpy.ops.mesh.primitive_plane_add(size=40.0 * s.scale, location=(0.0, 0.0, 0.0))
+    assert bpy.ops.ridge.kept_add(key="plans", how="plan_selected") == {"FINISHED"}
+    ident = lists.current("plans")
+    top = plans.plan(s.project, ident)["elevation"] * s.scale
+    ghosts = [o for o in bpy.data.objects if o.get("ridge_kind") == section_solid.GHOST]
+    assert ghosts, "nothing of the rest drawn"
+    for g in ghosts:
+        assert min((g.matrix_world @ v.co).z for v in g.data.vertices) >= top - 1e-3
+        assert g.material_slots[0].link == "OBJECT" and abs(g.color[3] - 0.2) < 1e-6
+    lists.set_option("plans", ident, "GhostOpacity", 50.0)
+    from ridge_blender import stage
+
+    stage.update(s)
+    assert all(abs(g.color[3] - 0.5) < 1e-6 for g in bpy.data.objects if g.get("ridge_kind") == section_solid.GHOST)
+    lists.set_option("plans", ident, "Ghost", False)
+    stage.update(s)
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == section_solid.GHOST]
+
+
+def test_the_soils_show_in_a_project_with_nothing_graded(opened):  # noqa: F811
+    """Fen 261215 (Site D, a new project): "the soils arent showing". With nothing graded Blender draws the ground
+    once, as Starting; the ground's solid hung only from the ending terrain, so there was none."""
+    from ridge_blender import ground_view, stage
+
+    s = opened
+    bpy.context.scene.ridge_soils_on = True
+    bpy.context.scene.ridge_terrain_view = "EXISTING"  # (the starting terrain drawn)
+    s.build_view()
+    for o in [o for o in bpy.data.objects if o.get("ridge_kind") == "terrain:finished"]:  # (as with nothing graded)
+        bpy.data.objects.remove(o, do_unlink=True)
+    assert any(o.get("ridge_kind") == "terrain:existing" for o in bpy.data.objects)
+    assert ground_view.terrain_kind() == "terrain:existing"
+    stage.update(s, force=True)
+    grounds = [o for o in bpy.data.objects if o.get("ridge_kind") == ground_view.GROUND]
+    assert grounds and len(grounds[0].data.polygons)
+    bpy.context.scene.ridge_terrain_view = "FINISHED"
+
+
+def test_check_the_view_knows_a_plan_cuts(opened):  # noqa: F811
+    """0.72.0: with a plan cutting, Check the view said "cut copies left with nothing cutting": it knew sections and
+    the work area only. And the faint rest over a plan goes with the plan."""
+    from ridge_blender import section_solid, selfcheck, stage
+
+    s = opened
+    bpy.ops.mesh.primitive_plane_add(size=40.0 * s.scale, location=(0.0, 0.0, 0.0))
+    assert bpy.ops.ridge.kept_add(key="plans", how="plan_selected") == {"FINISHED"}
+    assert [o for o in bpy.data.objects if o.get("ridge_kind") == section_solid.COPY]
+    assert not [p for p in selfcheck.problems(s) if "nothing cutting" in p or "faint copies" in p]
+    bpy.context.scene.ridge_plans_on = False
+    stage.update(s, force=True)
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") in (section_solid.COPY, section_solid.GHOST)]
+    assert not [p for p in selfcheck.problems(s) if "nothing cutting" in p or "faint copies" in p]

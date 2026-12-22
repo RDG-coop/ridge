@@ -1,0 +1,18 @@
+[project]
+name = "rdg-ridge-core"
+version = "0.0.1"
+description = "Ridge Core: IFC-based landscape design system (Regenerative Design Group)"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+dependencies = ["ifcopenshell>=0.9,<0.10", "numpy", "shapely>=2", "pyproj"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[project.optional-dependencies]
+intake = ["pyproj"]
+files = ["rasterio", "pyogrio"]
+# (0.104.0, the outside review R9: every test dependency declared, so `pip install -e "core[intake,files,test]"` gives a
+# working test environment)
+test = ["pytest", "pytest-xdist", "laspy[lazrs]", "pydelatin", "pythoncdt", "tifffile", "xlrd", "matplotlib", "scipy",
+        "ezdxf"]

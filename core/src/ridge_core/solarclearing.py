@@ -1,0 +1,1268 @@
+"""Solar clearing (0.93.0, Fen 261217: "place a polygon onto the terrain, and then assign a how much sun I want there
+from what month to month. And then the sun position and ridge would calculate what trees need to be cut down to get
+that sun to that spot. The trees could either be actual plants, or a point cloud that has tree ids assigned").
+
+A clearing of the Solar kind (`clearing.KIND_SOLAR`): its outline, its phase, the months (`FromMonth`, `ToMonth`) and
+the hours of direct sun a day wanted there (`SunHours`; Fen: "Hours of direct sun in a day"). `work_out` finds the
+trees in the way and the fewest that, cut, give that sun; the person may tick others or untick some (`Cut`). From its
+phase on the trees it cuts are gone (`clearing.removals` for plants, of any phase before it: Fen, "if its in proposed,
+should be able to clear existing trees"; `clearing.tree_mask` for a point cloud's trees, by their TreeID).
+
+How it is worked out, kept simple and said:
+
+* **The sun** (`sun`): its height and bearing from the site's latitude (IfcSite), on the 15th of each month, every
+  half hour of solar time (noon is when the sun is highest; the clock's hour is not needed to count hours). The map's
+  grid north is taken as true north.
+* **Where the sun is wanted**: points over the outline (`samples`), half a foot above the ground of the phase.
+* **What is in the way**, on a grid of 2 ft cubes round the outline (as far as `REACH_FT`): the ground itself
+  (it can't be cut: said apart), each Ridge plant (a tree or shrub at its size at the clearing's phase, its crown
+  an ellipsoid from `CROWN_BASE` of its height to its top), and each tree of a point cloud (its own points, by
+  TreeID; one that is also a plant brought in from Ridge Points is that plant). Trees off the property (the
+  project's property outline) are listed, never chosen.
+* **Leaves** (Fen: "Leaves can be taken into account, surprise me"): a crown in leaf lets `IN_LEAF` of the sun
+  through, a deciduous crown out of leaf (its own Leaf out and Leaf fall) `OUT_OF_LEAF`: branches still shade. A point
+  cloud's tree with no plant has no dates: in leaf all year.
+* **The hours** at a point: each half hour the sun is up and not behind the ground, the product of what each crown on
+  the way lets through; averaged over the months. **Enough** when `SHARE` of the points have the hours wanted.
+* **Which to cut** (`choose`): the tree whose cutting brings most points to their hours (the most hours, between
+  equals), again and again, until enough or no tree helps. Fen: "Cut whole trees for now".
+
+Nothing of it is stored but the settings, what was found (`Found`: each tree, its name and the hours it takes) and the
+trees cut (`Cut`).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+import shapely
+import shapely.affinity
+
+from . import log
+
+REACH_FT = 300.0  # trees as far as this from the outline can shade it
+VOXEL_FT = 2.0
+CROWN_BASE = 0.3  # a plant's crown from this share of its height up
+IN_LEAF = 0.1  # sun through a crown in leaf
+OUT_OF_LEAF = 0.6  # sun through a deciduous crown out of leaf
+# enough: this share of the points have the hours wanted. All of it (0.105.16, Fen 261222: "it should be on all the
+# clearing for both, not 80%": the trees cut and the sun's path cleared from a point cloud); 0.8 before
+SHARE = 1.0
+WORTH_H = 0.05  # a tree is worth cutting for this much more sun a day, on average over the clearing (hours)
+STEP_H = 0.5  # hours between two looks at the sun
+MIN_ALT = 2.0  # the sun lower than this (degrees): not counted
+MOST_SAMPLES = 160
+CLOUD_BUDGET = 1_500_000
+DAYS = (15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349)  # the 15th of each month, as days of the year
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")  # fmt: skip
+
+
+def _ft(project) -> float:
+    return 0.3048 / project.length_unit.metres
+
+
+def sun(lat: float, month: int, window=None) -> tuple[np.ndarray, np.ndarray]:
+    """(directions (n, 3) toward the sun, unit, x east y north z up; hours of solar time (n,)) on the 15th of `month`
+    (1 to 12), every STEP_H while the sun is above MIN_ALT; window (from, to; solar hours): only between them
+    (0.105.15, a clearing's time-of-day window)."""
+    n = DAYS[month - 1]
+    decl = math.radians(23.44) * math.sin(math.radians(360.0 / 365.0 * (284 + n)))
+    phi = math.radians(lat)
+    hours = np.arange(0.0, 24.0, STEP_H) + STEP_H / 2
+    ha = np.radians(15.0 * (hours - 12.0))
+    sin_alt = math.sin(phi) * math.sin(decl) + math.cos(phi) * math.cos(decl) * np.cos(ha)
+    alt = np.arcsin(np.clip(sin_alt, -1, 1))
+    az = np.arctan2(np.sin(ha), np.cos(ha) * math.sin(phi) - math.tan(decl) * math.cos(phi)) + math.pi
+    up = alt > math.radians(MIN_ALT)
+    if window is not None:
+        up &= (hours >= window[0]) & (hours <= window[1])
+    alt, az = alt[up], az[up]
+    d = np.column_stack([np.sin(az) * np.cos(alt), np.cos(az) * np.cos(alt), np.sin(alt)])
+    return d, hours[up]
+
+
+def wanted_sun(lat: float, month: int, window, sun_hours: float) -> tuple[np.ndarray, np.ndarray]:
+    """`sun`, but only the hours of the day a clearing asks for (0.105.16, Fen 261222: "I don't see why the points
+    one would be so far away and different from the tree removal line"): the sun's path cleared out of a point cloud
+    was every hour the sun is up, down to 2 degrees above the horizon, while the trees are cut for the hours of sun
+    wanted only. The hours wanted are taken round solar noon, when the sun is highest and the least stands in its
+    way (inside the time-of-day window, when there is one): 8 h wanted is 8 to 4. None when no sun is wanted."""
+    d, h = sun(lat, month, window)
+    n = int(round(max(float(sun_hours), 0.0) / STEP_H))
+    if n <= 0 or not len(h):
+        return d[:0], h[:0]
+    if n >= len(h):
+        return d, h
+    keep = np.sort(np.argsort(np.abs(h - 12.0), kind="stable")[:n])
+    return d[keep], h[keep]
+
+
+def sun_at(lat: float, month: int, hours) -> tuple[np.ndarray, np.ndarray]:
+    """(directions (n, 3) toward the sun, unit, x east y north z up; its height in degrees (n,)) on the 15th of
+    `month` at each of `hours` (solar time: 12 is the sun due south)."""
+    n = DAYS[month - 1]
+    decl = math.radians(23.44) * math.sin(math.radians(360.0 / 365.0 * (284 + n)))
+    phi = math.radians(lat)
+    ha = np.radians(15.0 * (np.asarray(hours, float) - 12.0))
+    sin_alt = math.sin(phi) * math.sin(decl) + math.cos(phi) * math.cos(decl) * np.cos(ha)
+    alt = np.arcsin(np.clip(sin_alt, -1, 1))
+    az = np.arctan2(np.sin(ha), np.cos(ha) * math.sin(phi) - math.tan(decl) * math.cos(phi)) + math.pi
+    d = np.column_stack([np.sin(az) * np.cos(alt), np.cos(az) * np.cos(alt), np.sin(alt)])
+    return d, np.degrees(alt)
+
+
+SUN_BAND_FT = 10.0  # the sun's path as bands of height this thick ...
+SUN_TOP_FT = 200.0  # ... up to this far above the clearing's ground (feet; Fen 261222: trees of 100 to 200 ft)
+TERRACE_FT = 5.0  # the clearing's ground as level pieces this far apart in height (feet)
+OFF_GROUND_FT = 3.0  # a point of a cloud lower than this above the ground under it is the ground's: it stays
+_BANDS: dict = {}
+
+
+def _terraces(project, poly, ft) -> list:
+    """A clearing's ground as level pieces: [(piece of the outline, its ground's height)], the outline cut by the
+    height of the ground under it, TERRACE_FT a step (0.105.15, Fen 261222: "clearing should understand
+    topography"). One piece on level ground, or where there is no terrain."""
+    from . import states
+    from .sampling import GradeSampler
+
+    xy = samples(poly, ft)
+    try:
+        z = np.asarray(GradeSampler(project, states.BASE).sample(xy), float)
+    except Exception:  # noqa: BLE001 (no terrain there: level with the origin)
+        z = np.zeros(len(xy))
+    ok = np.isfinite(z)
+    if not ok.any():
+        return [(poly, 0.0)]
+    z = np.where(ok, z, float(np.mean(z[ok])))
+    step = TERRACE_FT * ft
+    if float(z.max() - z.min()) < step:  # (level enough: one piece)
+        return [(poly, float(z.mean()))]
+    bins = np.round(z / step).astype(int)
+    reach = max(math.sqrt(poly.area / MOST_SAMPLES), 2.0 * ft)
+    out, taken = [], None
+    for b in sorted(set(bins.tolist())):
+        m = bins == b
+        piece = shapely.MultiPoint(xy[m]).buffer(reach * 0.75, 2).intersection(poly)
+        if not piece.is_empty:
+            out.append((piece, float(z[m].mean())))
+            taken = piece if taken is None else taken.union(piece)
+    rest = poly.difference(taken) if taken is not None else poly  # (slivers between the pieces: with the nearest)
+    if not rest.is_empty and out:
+        out.append((rest, float(z.mean())))
+    return out or [(poly, float(z.mean()))]
+
+
+def sun_bands(project, el) -> list:
+    """The sun's path down to a solar clearing, for clearing what stands in it out of a point cloud (0.105.15, Fen
+    261222: "clearings also clear all points in a normal point cloud that are in the clearing or in the sun path";
+    "clearing should understand topography"): [(z from, z to, outline)], local, a slab of height each. A point at
+    height h above the clearing's ground stands between the sun and the clearing when, moved back along a ray of
+    the sun by that height, it lands inside the outline; said the other way round, when it is inside the outline
+    moved towards the sun by h. The clearing's ground is taken as level pieces (`_terraces`), each moved from its
+    own height; a slab is all of them, for every hour of the months wanted (as far as REACH_FT), joined. From a foot
+    above the lowest piece to SUN_TOP_FT above the highest. Only the hours of sun wanted, round noon (`wanted_sun`).
+    [] when the latitude is not known."""
+    from . import clearing, pset_cache
+
+    at = project.site_latlon()
+    if at is None:
+        return []
+    key = (id(project.model), pset_cache.writes(project.model), el.GlobalId)
+    got = _BANDS.get(key)
+    if got is not None:
+        return got
+    ft = _ft(project)
+    s = clearing.solar_settings(el)
+    poly = clearing.outline(el)
+    win = clearing.window_of(s)
+    dirs = np.vstack([wanted_sun(at[0], m, win, s["SunHours"])[0] for m in months_of(s["FromMonth"], s["ToMonth"])]
+                     or [np.zeros((0, 3))])  # fmt: skip
+    flat = dirs[:, :2] / np.maximum(dirs[:, 2:3], 1e-9)  # (how far a ray goes sideways for each unit it climbs)
+    pieces = _terraces(project, poly, ft)
+    low, high = min(z for _g, z in pieces), max(z for _g, z in pieces)
+    thick = SUN_BAND_FT * ft
+    out = []
+    lo = low + 1.0 * ft  # (the ground's own points, and what is lower than a foot, stay)
+    while lo < high + SUN_TOP_FT * ft:
+        hi = lo + thick
+        parts = []
+        for piece, z0 in pieces:
+            h = (lo + hi) / 2.0 - z0
+            if h < 1.0 * ft or h > SUN_TOP_FT * ft:
+                continue
+            shift = flat * h
+            shift = shift[np.hypot(shift[:, 0], shift[:, 1]) <= REACH_FT * ft]
+            parts += [piece] + [shapely.affinity.translate(piece, float(dx), float(dy)) for dx, dy in shift]
+        if parts and len(flat):
+            out.append((lo, hi, shapely.union_all(parts)))
+        lo = hi
+    _BANDS.clear()
+    _BANDS[key] = out
+    return out
+
+
+def cleared_outline(xy, poly, ft: float):
+    """One line round a clearing and the points ((n, 2) local) it takes out of the point clouds: drawn close round
+    them (a concave hull), a little outside. None with fewer than three points."""
+    xy = np.atleast_2d(np.asarray(xy, float))
+    if len(xy) < 3:
+        return None
+    if len(xy) > 20000:  # (enough for a line; the same ones every time)
+        xy = xy[:: len(xy) // 20000 + 1]
+    hull = shapely.concave_hull(shapely.MultiPoint(xy), ratio=0.25)
+    if hull.geom_type != "Polygon" or hull.is_empty:
+        hull = shapely.MultiPoint(xy).convex_hull
+    out = shapely.union_all([poly, hull.buffer(2.0 * ft)])
+    out = out if out.geom_type == "Polygon" else out.convex_hull
+    return shapely.Polygon(out.exterior).simplify(0.5 * ft)
+
+
+def cloud_limit(project, el, sid):
+    """The limit of clearing in the point clouds of a Solar clearing (0.105.15, Fen 261222: "could we have one for
+    when it clears point clouds too? ... the point clouds may be more useful in some ways"): round the clearing and
+    every point of a cloud standing in the sun's path to it (`clearing.point_mask`'s own test). The clouds are read
+    here (CLOUD_BUDGET points each, near it), so it is worked out with the trees, at Refresh, and kept
+    (`CloudLimit`). (the limit, the ground under the whole trees whose tops are in the way: `whole_trees`, kept as
+    `CloudTrees`), each None when it takes no point, or there is no cloud."""
+    from . import clearing, pointclouds
+
+    bands = sun_bands(project, el)
+    if not bands:
+        return None, None
+    b = shapely.union_all([g for _lo, _hi, g in bands]).bounds
+    lo, hi = project.to_map_xy(b[0], b[1]), project.to_map_xy(b[2], b[3])
+    gone, trees = [], []
+    for cloud in pointclouds.point_clouds(project, sid):
+        path = pointclouds.locate(project, cloud)
+        if path is None:
+            continue
+        try:
+            xyz, _rgb, cls, _tid = pointclouds.read_for_display(path, project.origin, CLOUD_BUDGET,
+                                                                bounds=(lo[0], lo[1], hi[0], hi[1]),
+                                                                scale=project.map_scale, tree_ids=True)  # fmt: skip
+        except Exception as e:  # noqa: BLE001 (said: that cloud left out of the line)
+            log.caught(e, "the limit of clearing: reading a point cloud")
+            continue
+        if not len(xyz):
+            continue
+        cls = np.asarray(cls) if cls is not None and len(cls) == len(xyz) else np.zeros(len(xyz), int)
+        hit = np.zeros(len(xyz), bool)
+        up = clearing.off_ground(project, xyz, _ft(project))
+        for z0, z1, band in bands:
+            m = up & (cls != clearing.GROUND) & (xyz[:, 2] >= z0) & (xyz[:, 2] < z1)
+            if m.any():
+                idx = np.flatnonzero(m)
+                hit[idx[shapely.contains_xy(band, xyz[idx, 0], xyz[idx, 1])]] = True
+        gone.append(xyz[hit, :2])
+        try:  # (0.105.18) the whole of each tree whose top is hit, not only the part of it in the sun's way
+            whole = whole_trees(project, xyz, cls != clearing.GROUND, hit, _ft(project))
+        except Exception as e:  # noqa: BLE001 (said: only what is in the sun's way goes)
+            log.caught(e, "the whole trees in a point cloud whose tops are in the sun's way")
+            whole = None
+        if whole is not None and not whole.is_empty:
+            trees.append(whole)
+    if not gone or not sum(len(g) for g in gone):
+        return None, None
+    found = shapely.union_all(trees) if trees else None
+    xy = np.vstack(gone)
+    if found is not None and not found.is_empty:
+        xy = np.vstack([xy, shapely.get_coordinates(found)])
+    return cleared_outline(xy, clearing.outline(el), _ft(project)), found
+
+
+TREE_CELL_FT = 3.0  # a cloud's canopy looked at in squares this size
+TREE_LEAST_FT = 6.0  # what is lower than this above the ground is not a tree's crown
+TREE_RISE_FT = 1.5  # going out from a tree's top the canopy may rise this much before it is the next tree
+TREE_REACH = 0.5  # a crown reaches no further from its top than this share of its height (and 10 ft at least)
+
+
+def whole_trees(project, xyz, above, hit, ft):
+    """The ground under the whole of every tree of a point cloud whose top stands in the sun's way (0.105.18, Fen
+    261222: "if the wider one is so wide and the trees out there have tops within that, why isn't it clearing those
+    trees too? Any tree where the top interferes with the sun should be cut"): only the points in the sun's way
+    went, so a tree far out lost its top and kept the rest. A cloud has no trees, only points: the canopy's height
+    above the ground is taken in squares (TREE_CELL_FT), and from each square with a point in the sun's way the
+    crown is followed outwards and down, square to square, while the canopy does not rise again (the next tree)
+    and stays a crown (TREE_LEAST_FT), no further than a crown reaches (TREE_REACH of its height). A polygon
+    (local), or None. xyz (n, 3) local; above (n,) not the ground's class; hit (n,) in the sun's way."""
+    from collections import deque
+
+    from . import states
+    from .sampling import GradeSampler
+
+    if not hit.any():
+        return None
+    g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]), float)
+    h = np.where(np.isfinite(g), xyz[:, 2] - g, np.nan)
+    ok = above & np.isfinite(h) & (h >= OFF_GROUND_FT * ft)
+    if not (ok & hit).any():
+        return None
+    cell = TREE_CELL_FT * ft
+    x0, y0 = xyz[ok, 0].min(), xyz[ok, 1].min()
+    ij = np.floor((xyz[:, :2] - (x0, y0)) / cell).astype(np.int64)
+    nx, ny = int(ij[ok, 0].max()) + 1, int(ij[ok, 1].max()) + 1
+    chm = np.zeros((nx, ny))
+    np.maximum.at(chm, (ij[ok, 0], ij[ok, 1]), h[ok])
+    seeds = np.unique(ij[ok & hit], axis=0)
+    order = np.argsort(-chm[seeds[:, 0], seeds[:, 1]])
+    taken = np.zeros((nx, ny), bool)
+    least, rise = TREE_LEAST_FT * ft, TREE_RISE_FT * ft
+    for si, sj in seeds[order]:
+        top = chm[si, sj]
+        if top < least:
+            continue
+        reach = max(TREE_REACH * top, 10.0 * ft) / cell
+        taken[si, sj] = True
+        todo = deque([(int(si), int(sj))])
+        while todo:
+            ci, cj = todo.popleft()
+            for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                ni, nj = ci + di, cj + dj
+                if not (0 <= ni < nx and 0 <= nj < ny) or taken[ni, nj]:
+                    continue
+                if chm[ni, nj] < least or chm[ni, nj] > chm[ci, cj] + rise:
+                    continue
+                if (ni - si) ** 2 + (nj - sj) ** 2 > reach * reach:
+                    continue
+                taken[ni, nj] = True
+                todo.append((ni, nj))
+    ti, tj = np.nonzero(taken)
+    if not len(ti):
+        return None
+    boxes = shapely.box(x0 + ti * cell, y0 + tj * cell, x0 + (ti + 1) * cell, y0 + (tj + 1) * cell)
+    out = shapely.union_all(boxes).buffer(cell / 2).buffer(-cell / 4).simplify(cell / 4)
+    return out if not out.is_empty else None
+
+
+BANANA_FT = 150.0  # the solar banana's reach from the clearing, at least (feet)
+BANANA_STEP_H = 0.25  # an arc's points this far apart (hours)
+BANANA_CORNERS = 12  # rays from this many of the outline's corners at most
+SHORT_MONTHS = tuple(m[:3] for m in ("January", "February", "March", "April", "May", "June", "July", "August",
+                                     "September", "October", "November", "December"))  # fmt: skip
+
+
+def hour_text(h: float) -> str:
+    """A solar hour in words: 9 -> "9 am", 12 -> "noon", 15 -> "3 pm"."""
+    h = int(round(h))
+    return "noon" if h == 12 else f"{h} am" if h < 12 else f"{h - 12} pm"
+
+
+def banana(project, el, ground=None) -> dict:
+    """The solar banana of a solar clearing (0.105.15, Fen 261222: "a toggle called 'show solar banana' that would
+    show the 'cutting object' that the sun creates down to the area on the ground ... label the times and months";
+    "the rays ... should not come from the middle but from each corner"): the part of the sky the sun crosses in
+    the months wanted, as seen from the clearing, and the rays that join it to the clearing's corners.
+
+    * "arcs": a line a month (the 15th): the sun's path that day, sunrise to sunset;
+    * "hours": a line a whole hour of solar time, across the months;
+    * "rays": from each corner of the outline (BANANA_CORNERS at most) towards the sun at the ends and the noon of
+      the first and the last month: the edges of what the sun sweeps down to the clearing;
+    * "labels": the month at the morning end of each arc, the hour along the highest arc.
+
+    All in local coordinates, [(x, y, z)]; ground: fn((n, 2) points) -> their heights (None: 0). Solar time: noon is
+    the sun due south, up to about an hour from the clock's."""
+    from . import clearing
+
+    at = project.site_latlon()
+    if at is None:
+        raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
+                                     "worked out from the map) and save")  # fmt: skip
+    ft = _ft(project)
+    s = clearing.solar_settings(el)
+    poly = clearing.outline(el)
+    x0, y0, x1, y1 = poly.bounds
+    reach = max(BANANA_FT * ft, 1.5 * math.hypot(x1 - x0, y1 - y0))
+
+    def z_of(xy):
+        xy = np.atleast_2d(np.asarray(xy, float))
+        if ground is None:
+            return np.zeros(len(xy))
+        z = np.asarray(ground(xy), float)
+        return np.where(np.isfinite(z), z, 0.0)
+
+    c = np.array([poly.centroid.x, poly.centroid.y])
+    centre = np.array([c[0], c[1], float(z_of(c)[0])])
+    months = months_of(s["FromMonth"], s["ToMonth"])
+    win = clearing.window_of(s)
+    grid = np.arange(0.0, 24.0 + 1e-9, BANANA_STEP_H)
+    arcs, up_hours, tops, asked_of = [], {}, {}, {}
+    for m in months:
+        d, alt = sun_at(at[0], m, grid)
+        up = alt > MIN_ALT
+        if win is not None:  # (its time-of-day window: only that part of each arc)
+            up &= (grid >= win[0] - 1e-9) & (grid <= win[1] + 1e-9)
+        # 0.105.18: only the hours wanted, round noon: the banana is what is cleared (the trees cut and the path
+        # taken out of a point cloud are for those hours, `wanted_sun`), not every hour the sun is up
+        _d, asked = wanted_sun(at[0], m, win, s["SunHours"])
+        if len(asked):
+            up &= (grid >= asked.min() - STEP_H / 2 - 1e-9) & (grid <= asked.max() + STEP_H / 2 + 1e-9)
+        asked_of[m] = (float(asked.min() - STEP_H / 2), float(asked.max() + STEP_H / 2)) if len(asked) else None
+        if not up.any():
+            continue
+        arcs.append({"month": m, "name": SHORT_MONTHS[m - 1], "hours": grid[up].tolist(),
+                     "points": (centre + reach * d[up]).tolist()})  # fmt: skip
+        up_hours[m] = (float(grid[up][0]), float(grid[up][-1]))
+        tops[m] = float(alt.max())
+    hours = []
+    for h in range(1, 24):
+        pts, ms = [], []
+        for m in months:
+            d, alt = sun_at(at[0], m, [float(h)])
+            want = asked_of.get(m)
+            if want is not None and not (want[0] - 1e-9 <= h <= want[1] + 1e-9):
+                continue
+            if alt[0] > MIN_ALT and (win is None or win[0] - 1e-9 <= h <= win[1] + 1e-9):
+                pts.append((centre + reach * d[0]).tolist())
+                ms.append(m)
+        if len(pts) >= 2:
+            hours.append({"hour": h, "label": hour_text(h), "points": pts, "months": ms})
+    ring = np.asarray(poly.exterior.coords)[:-1, :2]
+    if len(ring) > BANANA_CORNERS:  # (a round outline: its plainer shape's corners)
+        tol = 0.0
+        simple = poly
+        while len(simple.exterior.coords) - 1 > BANANA_CORNERS:
+            tol = max(tol * 2, 0.5 * ft)
+            simple = poly.simplify(tol)
+            if simple.is_empty or simple.geom_type != "Polygon":
+                simple = poly.convex_hull
+                break
+        ring = np.asarray(simple.exterior.coords)[:-1, :2]
+    corners = np.column_stack([ring, z_of(ring)])
+    ends = []
+    for m in dict.fromkeys((months[0], months[-1])):
+        if m in up_hours:
+            lo, hi = up_hours[m]
+            ends += [(m, lo), (m, min(max(12.0, lo), hi)), (m, hi)]
+    rays = []
+    for m, h in ends:
+        d, _alt = sun_at(at[0], m, [h])
+        # (0.105.18, Fen 261222: "the banana seemed to have some weird lines that didn't meet": each corner's ray
+        # ended as far from its own corner as the arcs are from the middle, beside the arc; it ends on the arc)
+        rays += [[p.tolist(), (centre + reach * d[0]).tolist()] for p in corners]
+    labels = [{"at": a["points"][0], "text": a["name"]} for a in arcs]
+    if tops:
+        high = max(tops, key=tops.get)
+        for hr in hours:
+            if high in hr["months"]:
+                labels.append({"at": hr["points"][hr["months"].index(high)], "text": hr["label"]})
+    return {"centre": centre.tolist(), "reach": float(reach), "arcs": arcs, "hours": hours, "rays": rays,
+            "labels": labels, "corners": corners.tolist(), "surface": _banana_surface(centre, arcs)}  # fmt: skip
+
+
+def _banana_surface(centre, arcs) -> dict:
+    """The banana as a closed shape to draw see-through (0.105.18, Fen 261222: "could it be meshed with a
+    transparent yellow so it looks a little more solid but translucent"): {"points": [(x, y, z)], "tris": [(a, b,
+    c)]}: the sky between each two months' arcs (the same hours joined), a sheet from the clearing's middle up to
+    the first month's arc and one to the last, and the two ends closed (the first and the last hour)."""
+    pts, tris, index = [list(map(float, centre))], [], []
+    for a in arcs:
+        index.append({round(float(h), 3): len(pts) + k for k, h in enumerate(a["hours"])})
+        pts += [list(map(float, p)) for p in a["points"]]
+    for one, two in zip(index[:-1], index[1:], strict=True):
+        both = sorted(set(one) & set(two))
+        for h0, h1 in zip(both[:-1], both[1:], strict=True):
+            tris += [(one[h0], one[h1], two[h1]), (one[h0], two[h1], two[h0])]
+        if both:  # (its two ends)
+            tris += [(0, one[both[0]], two[both[0]]), (0, two[both[-1]], one[both[-1]])]
+    for edge in dict.fromkeys((0, len(index) - 1)) if index else ():
+        hs = sorted(index[edge])
+        tris += [(0, index[edge][h0], index[edge][h1]) for h0, h1 in zip(hs[:-1], hs[1:], strict=True)]
+    return {"points": pts, "tris": tris}
+
+
+PLAN_FT = 400.0  # the flat banana: where a tree this tall stands to be in the sun's way, unless set (feet; Fen
+# 261222: "60 foot is probably low because many trees could be 100-200+ ... a setting with say 400' the default")
+
+
+def banana_plan(project, el) -> list:
+    """The solar banana flat on the map (0.105.15, Fen 261222: "in QGIS some kind of flat approximation ... something
+    like my 'rail preview' style"): where the top of a tree of the clearing's Tree height stands when it is between
+    the sun and the clearing. [{"kind", "label", "line": [(x, y)]}], local:
+
+    * "month": a line a month, from the clearing's middle: where such a tree shades the middle through the day;
+    * "hour": a line a whole hour of solar time, across the months;
+    * "sweep": one closed line round the clearing moved along every one of those rays: inside it, a tree that tall
+      takes sun from some part of the clearing at some hour wanted.
+
+    Never farther than three times that height (the sun low on the horizon is left out)."""
+    from . import clearing
+
+    at = project.site_latlon()
+    if at is None:
+        raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
+                                     "worked out from the map) and save")  # fmt: skip
+    ft = _ft(project)
+    s = clearing.solar_settings(el)
+    win = clearing.window_of(s)
+    poly = clearing.outline(el)
+    c = np.array([poly.centroid.x, poly.centroid.y])
+    tall = float(s.get("TreeHeight") or PLAN_FT * ft)
+    h, far = tall, max(REACH_FT * ft, 3.0 * tall)
+    months = months_of(s["FromMonth"], s["ToMonth"])
+    grid = np.arange(0.0, 24.0 + 1e-9, BANANA_STEP_H)
+
+    def offsets(m, hours):
+        d, alt = sun_at(at[0], m, hours)
+        hours = np.asarray(hours, float)
+        ok = alt > MIN_ALT
+        if win is not None:
+            ok &= (hours >= win[0] - 1e-9) & (hours <= win[1] + 1e-9)
+        off = d[:, :2] / np.maximum(d[:, 2:3], 1e-9) * h
+        ok &= np.hypot(off[:, 0], off[:, 1]) <= far
+        return off, ok
+
+    out, shifts = [], []
+    for m in months:
+        off, ok = offsets(m, grid)
+        if ok.sum() >= 2:
+            out.append({"kind": "month", "label": SHORT_MONTHS[m - 1], "line": (c + off[ok]).tolist()})
+            shifts.append(off[ok])
+    for hr in range(1, 24):
+        pts = []
+        for m in months:
+            off, ok = offsets(m, [float(hr)])
+            if ok[0]:
+                pts.append((c + off[0]).tolist())
+        if len(pts) >= 2:
+            out.append({"kind": "hour", "label": hour_text(hr), "line": pts})
+    if shifts:
+        moved = [shapely.affinity.translate(poly, float(dx), float(dy)) for dx, dy in np.vstack(shifts)]
+        sweep = shapely.union_all([poly, *moved])
+        if sweep.geom_type == "MultiPolygon":
+            sweep = sweep.convex_hull
+        out.append({"kind": "sweep", "label": f"In the sun's way at {tall / ft:g} ft",
+                    "line": [tuple(q[:2]) for q in sweep.exterior.coords]})  # fmt: skip
+    return out
+
+
+def crown_lines(x, y, zc, hz, r, n: int = 20) -> list:
+    """A crown as the sun sees it, as three rings [(n + 1, 3)]: round its middle, and two upright through its top
+    (0.105.17, Fen 261222: "a toggle to preview the way the trees are simplified for the calc")."""
+    a = np.linspace(0.0, 2.0 * math.pi, n + 1)
+    c, s = np.cos(a), np.sin(a)
+    return [np.column_stack([x + r * c, y + r * s, np.full(n + 1, zc)]),
+            np.column_stack([x + r * c, np.full(n + 1, y), zc + hz * s]),
+            np.column_stack([np.full(n + 1, x), y + r * c, zc + hz * s])]  # fmt: skip
+
+
+_MAPS: dict = {}  # (model, clearing GlobalId) -> its last work-out's rays (sun_map)
+SUN_CLASSES = (
+    (4.0, (0.17, 0.23, 0.55)),
+    (6.0, (0.29, 0.66, 0.85)),
+    (8.0, (0.96, 0.84, 0.24)),
+    (99.0, (0.88, 0.33, 0.16)),
+)  # fmt: skip  (hours a day below: its color; Sun Shade's own four)
+SUN_MAPS = (("", "Off"), ("period", "Over its months"), ("month", "In the season's month"))
+SUN_CUTS = (("after", "With the trees cut"), ("before", "As it is now"))
+SUN_HOWS = (("quick", "Quick (simple crowns)"), ("exact", "Exact (the view's meshes; Blender)"))
+
+
+def sun_rays(project, el, when="period", month=None) -> tuple:
+    """(directions (r, 3) toward the sun, the hours each stands for (r,), how many months they are of) for a solar
+    clearing's hours-of-sun map made by following rays in the view itself (0.105.17, Blender's Exact map): every
+    half hour the sun is up in its months (inside its time-of-day window), or in the one month asked."""
+    from . import clearing
+
+    at = project.site_latlon()
+    if at is None:
+        raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
+                                     "worked out from the map) and save")  # fmt: skip
+    s = clearing.solar_settings(el)
+    months = months_of(s["FromMonth"], s["ToMonth"])
+    if when == "month" and months:
+        m = int(month) if month else months[0]
+        if m not in months:
+            m = min(months, key=lambda q: min((q - m) % 12, (m - q) % 12))
+        months = [m]
+    win = clearing.window_of(s)
+    dirs = [sun(at[0], m, win)[0] for m in months]
+    d = np.vstack(dirs) if dirs else np.zeros((0, 3))
+    return d, np.full(len(d), STEP_H), max(len(months), 1)
+
+
+def sun_map(project, el, sid, when="period", after=True, month=None) -> dict | None:
+    """The hours of direct sun a day at each point over a solar clearing (0.105.17, Fen 261222: "Hours-of-sun heat
+    map ... by day, or cumulative over the period, or option for both? If you could write one that's quick and
+    almost realtime"): {"points" (n, 3) local, "hours" (n,), "step" (the points' spacing), "text"}.
+
+    when "period": the average over its months; "month": the one month `month` (the nearest of its months when that
+    one is not among them). after: with the trees it cuts gone, else as it is now. Made from the rays of the last
+    work-out, kept in memory (`_MAPS`): the months, the window and the trees ticked are read from them with no ray
+    followed again. Worked out first when there is none, or what the clearing asks has changed since. The trees
+    are their simplified crowns (an ellipsoid letting a tenth of the sun through in leaf), as in the work-out."""
+    from . import clearing
+
+    if clearing.kind_of(el) != clearing.KIND_SOLAR:
+        return None
+    key = (id(project.model), el.GlobalId)
+    got = _MAPS.get(key)
+    if got is None or got["asks"] != clearing.asks(el):
+        with clearing.as_they_are(project):
+            work_out(project, el, sid)
+        got = _MAPS.get(key)
+        if got is None:
+            return None
+    months = got["months"]
+    ray = got["after" if after else "before"]
+    n = len(got["points"])
+    if when == "month" and months:
+        m = int(month) if month else months[0]
+        if m not in months:  # (the nearest of its months, round the year)
+            m = min(months, key=lambda q: min((q - m) % 12, (m - q) % 12))
+        sel = got["month"] == m
+        hours = np.bincount(got["point"][sel], ray[sel], minlength=n)
+        text = f"Hours of direct sun a day in {MONTHS[m - 1]}"
+    else:
+        hours = np.bincount(got["point"], ray, minlength=n) / max(len(months), 1)
+        text = "Hours of direct sun a day, on average over its months"
+    text += ", with the trees cut" if after else ", as it is now"
+    return {"points": np.asarray(got["points"], float), "hours": hours, "step": float(got["step"]), "text": text}
+
+
+SUN_OVERS = (("", "The clearing"), ("site", "The whole site (the property)"))
+SITE_SAMPLES = 2500  # the whole site's map: at most this many points ...
+SITE_CUBES = 12_000_000  # ... and the cubes round it no more than this many (they are made larger to fit)
+_SITE: dict = {}  # (model, clearing GlobalId) -> (what it was made for, the map): kept until that changes
+
+
+def site_of(project):
+    """The whole site an hours-of-sun map is made over: the property's outline, else the project area; else None."""
+    from . import zones
+
+    z = zones.get(project)
+    for k in ("property", "project_area"):
+        g = z.get(k)
+        if g is not None and not g.is_empty:
+            return g
+    return None
+
+
+def site_sun_map(project, el, sid, when="period", after=True, month=None) -> dict | None:
+    """A solar clearing's hours-of-sun map over the whole site (0.105.17, Fen 261222: "Would be great to have an
+    option for the whole site too"): as `sun_map`, over the property (else the project area), for the clearing's
+    months and time of day, with the trees it cuts gone (after) or as it is now. Its own rays: at most SITE_SAMPLES
+    points, the cubes as large as keeps them under SITE_CUBES (said in its text), the trees their simplified crowns,
+    the buildings and the ground in the way. Kept until what it was made from changes."""
+    from . import clearing, phases
+
+    if clearing.kind_of(el) != clearing.KIND_SOLAR:
+        return None
+    poly = site_of(project)
+    if poly is None:
+        raise clearing.ClearingError("The whole site isn't known: draw the property line, or pick a project area "
+                                     "(Geo › Terrain zones)")  # fmt: skip
+    at = project.site_latlon()
+    if at is None:
+        raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
+                                     "worked out from the map) and save")  # fmt: skip
+    ft = _ft(project)
+    s = clearing.solar_settings(el)
+    months = months_of(s["FromMonth"], s["ToMonth"])
+    if when == "month" and months:
+        m = int(month) if month else months[0]
+        if m not in months:
+            m = min(months, key=lambda q: min((q - m) % 12, (m - q) % 12))
+        months = [m]
+    gone = (set(clearing.cuts(el)) - set(clearing.kept(el))) if after else set()
+    key = (clearing.asks(el), tuple(months), tuple(sorted(gone)), poly.wkt,
+           len(project.model.by_type("IfcGeographicElement")))  # fmt: skip
+    had = _SITE.get((id(project.model), el.GlobalId))
+    if had is not None and had[0] == key:
+        return had[1]
+    pid = clearing.phase_of(el) or phases.phase_of_state(project, sid)
+    psid = next((x["id"] for x in phases.states_of(project, pid)), sid)
+    notes = []
+    area = poly.buffer(REACH_FT * ft)
+    with clearing.as_they_are(project), clearing.without(el, project):
+        found = _plants(project, pid, area, ft)
+    tall = max([f[3] for f in found] + [80.0 * ft])
+    box = area.bounds
+    step = max(math.sqrt(poly.area / SITE_SAMPLES), 2.0 * ft)
+    xy = samples(poly, ft, SITE_SAMPLES)
+    from .sampling import GradeSampler
+
+    zs = np.asarray(GradeSampler(project, psid).sample(xy), float)
+    ok = np.isfinite(zs)
+    if not ok.any():
+        raise clearing.ClearingError("There is no ground under the site")
+    z0, z1 = float(zs[ok].min()) - 4.0 * ft, float(zs[ok].max()) + tall + 40.0 * ft
+    vol = (box[2] - box[0]) * (box[3] - box[1]) * (z1 - z0)
+    v = max(VOXEL_FT * ft, (vol / SITE_CUBES) ** (1.0 / 3.0))
+    grid = _Grid(project, box, z0, z1, ft, v)
+    _ground(project, psid, grid)
+    trees = []
+    keys_of_plants = {}
+    for n, (tree, pxy, base, top, radius, pel) in enumerate(found):
+        trees.append(tree)
+        keys_of_plants[pel.GlobalId] = tree.key
+        _fill_plant(grid, n, pxy, base, top, max(radius, v / 2))
+    with clearing.as_they_are(project), clearing.without(el, project):
+        _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
+    _buildings(project, pid, area, grid, notes)
+    pts = np.column_stack([xy, np.where(ok, zs, z0) + 0.5 * ft])
+    win = clearing.window_of(s)
+    starts, dirs, mon, point = [], [], [], []
+    for m in months:
+        d, _h = sun(at[0], m, win)
+        if not len(d):
+            continue
+        starts.append(np.repeat(pts, len(d), axis=0))
+        dirs.append(np.tile(d, (len(pts), 1)))
+        mon.append(np.full(len(pts) * len(d), m))
+        point.append(np.repeat(np.arange(len(pts)), len(d)))
+    if not starts:
+        raise clearing.ClearingError("The sun is never up in those months here")
+    starts, dirs, mon, point = np.vstack(starts), np.vstack(dirs), np.concatenate(mon), np.concatenate(point)
+    hidden, pairs = _march(grid, starts, dirs, z1)
+    logs = np.zeros(len(starts))
+    if len(pairs) and trees:
+        r, t = pairs[:, 0].astype(np.int64), pairs[:, 1].astype(np.int64)
+        through = np.zeros((len(trees), 13))
+        cut = np.zeros(len(trees), bool)
+        for n, tr in enumerate(trees):
+            cut[n] = tr.key in gone
+            for m in range(1, 13):
+                through[n, m] = math.log(IN_LEAF if tr.leaves[m - 1] else OUT_OF_LEAF)
+        stays = ~cut[t]
+        logs = np.bincount(r[stays], through[t[stays], mon[r[stays]]], minlength=len(starts))
+    sunlit = np.where(hidden, 0.0, np.exp(logs)) * STEP_H
+    hours = np.bincount(point, sunlit, minlength=len(pts)) / max(len(months), 1)
+    text = (f"Hours of direct sun a day over the whole site in {MONTHS[months[0] - 1]}" if when == "month"
+            else "Hours of direct sun a day over the whole site, on average over its months")  # fmt: skip
+    text += ", with the trees cut" if after else ", as it is now"
+    text += f" (a point every {step / ft:,.0f} ft, cubes of {v / ft:,.1f} ft, {len(trees):,} trees)"
+    out = {"points": pts, "hours": hours,
+           "step": float(step), "text": text}  # fmt: skip
+    _SITE.clear()
+    _SITE[(id(project.model), el.GlobalId)] = (key, out)
+    return out
+
+
+def sun_colours(hours) -> np.ndarray:
+    """(n, 4) the color of each point's hours of sun (SUN_CLASSES), see-through enough to show the ground."""
+    hours = np.asarray(hours, float)
+    out = np.zeros((len(hours), 4), float)
+    out[:, 3] = 0.75
+    done = np.zeros(len(hours), bool)
+    for below, rgb in SUN_CLASSES:
+        m = ~done & (hours < below)
+        out[m, :3] = rgb
+        done |= m
+    return out
+
+
+def sun_legend() -> str:
+    lo = 0.0
+    parts = []
+    for below, _rgb in SUN_CLASSES:
+        parts.append(f"{lo:g}+ h" if below > 24 else f"{lo:g} to {below:g} h")
+        lo = below
+    return "Dark blue, light blue, yellow, red: " + ", ".join(parts)
+
+
+def months_of(a: int, b: int) -> list:
+    a, b = int(a), int(b)
+    return list(range(a, b + 1)) if a <= b else [*range(a, 13), *range(1, b + 1)]
+
+
+def samples(poly, ft, most=None) -> np.ndarray:
+    """Points over an outline (n, 2): a grid as fine as gives at most MOST_SAMPLES of them, at least its middle."""
+    step = max(math.sqrt(poly.area / (most or MOST_SAMPLES)), 2.0 * ft)
+    x0, y0, x1, y1 = poly.bounds
+    gx, gy = np.meshgrid(np.arange(x0 + step / 2, x1, step), np.arange(y0 + step / 2, y1, step))
+    xy = np.column_stack([gx.ravel(), gy.ravel()])
+    xy = xy[shapely.contains_xy(poly, xy[:, 0], xy[:, 1])] if len(xy) else xy
+    if not len(xy):
+        c = poly.representative_point()
+        xy = np.array([[c.x, c.y]])
+    return xy
+
+
+@dataclass
+class Tree:
+    key: str  # "plant:<GlobalId>" or "cloud:<point cloud GlobalId>:<TreeID>"
+    name: str
+    leaves: list = field(default_factory=list)  # per month (1 to 12): in leaf
+    xy: tuple | None = None  # where it stands
+    off: bool = False  # off the property (listed, never chosen: Fen 261217)
+    kept: bool = False  # (0.105.17) marked Never cut on the plant itself: listed, never chosen
+    crown: tuple | None = None  # (0.105.17) its crown as the sun sees it: (z of its middle, half its height, radius)
+
+
+@dataclass
+class Result:
+    trees: list  # [Tree] in the way
+    taken: np.ndarray  # (trees,) the hours a day each takes, on average over the points (alone)
+    before: dict  # {month: mean hours a day}
+    after: dict
+    share_before: float
+    share_after: float
+    cut: list  # [key] chosen
+    behind_ground: float  # the share of the sun's half hours the ground hides (can't be cut)
+    points: int
+    notes: list = field(default_factory=list)
+    behind_buildings: float = 0.0  # (0.105.17) the share the buildings hide (never cut)
+    buildings: int = 0  # how many buildings stand near enough to count
+
+
+class _Grid:
+    """The cubes round the outline: which tree each is part of (-1: none), and the ground's height."""
+
+    def __init__(self, project, box, z0, z1, ft, v=None):
+        self.v = VOXEL_FT * ft if v is None else float(v)
+        self.x0, self.y0, self.z0 = box[0], box[1], z0
+        self.nx = max(int(math.ceil((box[2] - box[0]) / self.v)), 1)
+        self.ny = max(int(math.ceil((box[3] - box[1]) / self.v)), 1)
+        self.nz = max(int(math.ceil((z1 - z0) / self.v)), 1)
+        self.tree = np.full((self.nx, self.ny, self.nz), -1, np.int32)
+        self.ground = np.full((self.nx, self.ny), np.nan)
+        self.solid = None  # (0.105.17) the cubes a building is in: (nx, ny, nz) bool, once there is one
+        self.by_building = None  # (r,) bool after a march: the rays a building stopped
+
+    def ijk(self, p):
+        p = np.asarray(p, float)
+        i = np.floor((p[..., 0] - self.x0) / self.v).astype(np.int64)
+        j = np.floor((p[..., 1] - self.y0) / self.v).astype(np.int64)
+        k = np.floor((p[..., 2] - self.z0) / self.v).astype(np.int64)
+        return i, j, k
+
+    def inside(self, i, j, k):
+        return (i >= 0) & (i < self.nx) & (j >= 0) & (j < self.ny) & (k >= 0) & (k < self.nz)
+
+    def centres(self, i, j):
+        return self.x0 + (i + 0.5) * self.v, self.y0 + (j + 0.5) * self.v
+
+
+def _ground(project, sid, grid):
+    from .sampling import GradeSampler
+
+    ii, jj = np.meshgrid(np.arange(grid.nx), np.arange(grid.ny), indexing="ij")
+    x, y = grid.centres(ii.ravel(), jj.ravel())
+    z = np.asarray(GradeSampler(project, sid).sample(np.column_stack([x, y])), float)
+    grid.ground = z.reshape(grid.nx, grid.ny)
+
+
+def _buildings(project, pid, area, grid, notes) -> int:
+    """The buildings standing at phase pid within `area` into the cubes (0.105.17, Fen 261222: "Buildings as shade
+    ... would be amazing"): every part of each (walls, roofs, an architect's linked model's shapes), its triangles
+    sampled closer than a cube apart. They stop the sun as the ground does and are never cut. Returns how many
+    buildings. One that can't be read is said and left out."""
+    from . import fromscan, structures
+
+    n = 0
+    step = grid.v * 0.5
+    for b in structures.buildings(project):
+        try:
+            if structures.hidden(b) or not fromscan.standing(project, b, pid):
+                continue
+            fp = fromscan.footprint(project, b)  # (None for a building made here: its shapes say where it is)
+            if fp is not None and not fp.is_empty and not fp.intersects(area):
+                continue
+            hit = False
+            for part in fromscan.shapes(project, b):
+                if part.get("kind") in ("opening",):
+                    continue
+                v = np.asarray(part["verts"], float).reshape(-1, 3)
+                if not len(v) or not shapely.box(*v[:, :2].min(axis=0), *v[:, :2].max(axis=0)).intersects(area):
+                    continue
+                for face in part["faces"]:
+                    idx = list(face)
+                    for k in range(1, len(idx) - 1):  # (a fan: its faces are flat)
+                        a, bb, c = v[idx[0]], v[idx[k]], v[idx[k + 1]]
+                        e1, e2 = bb - a, c - a
+                        m = int(min(max(math.ceil(max(np.linalg.norm(e1), np.linalg.norm(e2)) / step), 1), 400))
+                        uu, vv = np.meshgrid(np.arange(m + 1) / m, np.arange(m + 1) / m)
+                        ok = uu + vv <= 1.0 + 1e-9
+                        pts = a + uu[ok][:, None] * e1 + vv[ok][:, None] * e2
+                        i, j, kk = grid.ijk(pts)
+                        inside = grid.inside(i, j, kk)
+                        if inside.any():
+                            if grid.solid is None:
+                                grid.solid = np.zeros((grid.nx, grid.ny, grid.nz), bool)
+                            grid.solid[i[inside], j[inside], kk[inside]] = True
+                            hit = True
+            n += int(hit)
+        except Exception as e:  # noqa: BLE001 (said: that building left out)
+            log.caught(e, f"solar clearing: the building “{b.Name}”")
+            notes.append(f"{b.Name or 'A building'}: its shape could not be read; its shade is not counted")
+    return n
+
+
+def _plants(project, pid, area, ft) -> list:
+    """[(Tree, centre xy, base z offset, top, radius, plant)] the plants (trees and shrubs) standing at phase pid
+    within `area`, at their size then."""
+    import ifcopenshell.util.element
+
+    from . import phases, plantlife, plants, states
+
+    when = next((d for p, _n, d in plantlife.phase_dates(project) if p == pid), None)
+    import datetime
+
+    when = when or datetime.date.today()
+    out, els = [], []
+    for t in plants.species_types(project).values():
+        if plants.plant_type(t) not in ("Tree", "Shrub"):
+            continue
+        for el in plants.plants_of(project, t):
+            x, y, _z = states.position(project, el, states.BASE)
+            if not shapely.contains_xy(area, float(x), float(y)):
+                continue
+            if plants.status_in(project, el, pid) in ("Remove", "Kill", plants.GONE):
+                continue
+            own = phases.phase_of(project, el)
+            if own is not None and own not in phases.start_chain(project, pid):
+                continue  # (planted after: not there)
+            els.append((el, float(x), float(y)))
+    if not els:
+        return out
+    prepared = plantlife.prepare(project, [e for e, _x, _y in els])
+    leaves_of = {}  # (0.105.15: a species' leaves by month read once, not once a tree: 2,700 trees took seconds)
+    for (el, x, y), prep in zip(els, prepared):
+        if prep is None:
+            continue
+        now = plantlife.at(prep, when)
+        if now["dead"] or now["height"] <= 0:
+            continue
+        t = ifcopenshell.util.element.get_type(el)
+        tk = t.GlobalId if t is not None else ""
+        if tk not in leaves_of:
+            leaves_of[tk] = [plantlife.leaves_out(project, t, d) if t is not None else True for d in DAYS]
+        leaves = leaves_of[tk]
+        name = " ".join(w for w in str(el.Name or (t.Name if t is not None else "Plant")).split() if w != "None")
+        tree = Tree(f"plant:{el.GlobalId}", name, leaves, (x, y))
+        tree.kept = bool((plants.cached_pset(el, "Ridge_Plant") or {}).get("NeverCut"))  # (0.105.17)
+        out.append((tree, (x, y), CROWN_BASE * now["height"], now["height"], max(now["spread"] / 2.0, 0.5 * ft), el))
+    return out
+
+
+def _fill_plant(grid, idx, xy, base, top, radius):
+    """A plant's crown into the cubes: an ellipsoid from base to top above the ground at its trunk."""
+    i0, j0, _k = grid.ijk(np.array([xy[0] - radius, xy[1] - radius, grid.z0]))
+    i1, j1, _k = grid.ijk(np.array([xy[0] + radius, xy[1] + radius, grid.z0]))
+    i0, j0 = max(int(i0), 0), max(int(j0), 0)
+    i1, j1 = min(int(i1), grid.nx - 1), min(int(j1), grid.ny - 1)
+    if i1 < i0 or j1 < j0:
+        return 0
+    ti, tj = grid.ijk(np.array([xy[0], xy[1], grid.z0]))[:2]
+    g = grid.ground[min(max(int(ti), 0), grid.nx - 1), min(max(int(tj), 0), grid.ny - 1)]
+    g = 0.0 if not np.isfinite(g) else float(g)
+    zc, hz = g + (base + top) / 2.0, max((top - base) / 2.0, grid.v / 2)
+    ii, jj, kk = np.meshgrid(np.arange(i0, i1 + 1), np.arange(j0, j1 + 1), np.arange(grid.nz), indexing="ij")
+    x, y = grid.centres(ii, jj)
+    z = grid.z0 + (kk + 0.5) * grid.v
+    inside = ((x - xy[0]) / radius) ** 2 + ((y - xy[1]) / radius) ** 2 + ((z - zc) / hz) ** 2 <= 1.0
+    grid.tree[ii[inside], jj[inside], kk[inside]] = idx
+    return int(inside.sum())
+
+
+def _clouds(project, sid, area, grid, trees, keys_of_plants, notes):
+    """Each point cloud's trees (by TreeID) inside `area` into the cubes; a tree that is also a plant brought in
+    from Ridge Points is that plant (its key, its leaves)."""
+    from . import fromscan, pointclouds
+
+    by_source = {}
+    try:
+        for el in fromscan.scanned(project, "tree"):
+            p = fromscan.cached_pset(el, fromscan.PSET) or {}
+            if p.get("SourceId") not in (None, ""):
+                by_source[int(p["SourceId"])] = el.GlobalId
+    except Exception as e:  # noqa: BLE001 (said: then a cloud's trees are its own)
+        log.caught(e, "solar clearing: the trees brought in from Ridge Points")
+    index = {t.key: n for n, t in enumerate(trees)}
+    b = area.bounds
+    lo = project.to_map_xy(b[0], b[1])
+    hi = project.to_map_xy(b[2], b[3])
+    for el in pointclouds.point_clouds(project, sid):
+        path = pointclouds.locate(project, el)
+        if path is None:
+            continue
+        try:
+            box = (lo[0], lo[1], hi[0], hi[1])
+            got = pointclouds.read_for_display(path, project.origin, CLOUD_BUDGET, bounds=box,
+                                               scale=project.map_scale, tree_ids=True)  # fmt: skip
+        except Exception as e:  # noqa: BLE001 (said: that cloud's trees left out)
+            log.caught(e, "solar clearing: reading a point cloud")
+            notes.append(f"{el.Name}: its points could not be read ({e}); its trees are not counted")
+            continue
+        xyz, _rgb, _cls, tid = got
+        keep = tid > 0
+        if not keep.any():
+            continue
+        xyz, tid = xyz[keep], tid[keep]
+        i, j, k = grid.ijk(xyz)
+        ok = grid.inside(i, j, k)
+        for t in np.unique(tid[ok]):
+            plant = by_source.get(int(t))
+            key = keys_of_plants.get(plant) if plant else None
+            if key is None:
+                key = f"cloud:{el.GlobalId}:{int(t)}"
+            n = index.get(key)
+            m = ok & (tid == t)
+            if n is None:
+                n = len(trees)
+                c = xyz[tid == t].mean(axis=0)
+                trees.append(Tree(key, f"{el.Name} tree {int(t)}", [True] * 12, (float(c[0]), float(c[1]))))
+                index[key] = n
+            grid.tree[i[m], j[m], k[m]] = n
+
+
+def _march(grid, starts, dirs, top):
+    """For each ray (starts (r, 3), dirs (r, 3)): (hidden by the ground (r,), the trees it passes [(r_idx, tree)])."""
+    steps = int(math.ceil(np.sqrt(grid.nx**2 + grid.ny**2) + grid.nz)) + 2
+    hidden = np.zeros(len(starts), bool)
+    grid.by_building = np.zeros(len(starts), bool)
+    hits_r, hits_t = [], []
+    for c in range(0, len(starts), 4000):
+        s, d = starts[c : c + 4000], dirs[c : c + 4000]
+        alive = np.ones(len(s), bool)
+        for n in range(1, steps):
+            p = s + d * (n * grid.v * 0.7)
+            i, j, k = grid.ijk(p)
+            inside2d = (i >= 0) & (i < grid.nx) & (j >= 0) & (j < grid.ny)
+            alive &= inside2d & (p[:, 2] < top)
+            if not alive.any():
+                break
+            a = np.flatnonzero(alive)
+            g = grid.ground[i[a], j[a]]
+            under = np.isfinite(g) & (p[a, 2] < g - 1e-6)
+            hidden[c + a[under]] = True
+            alive[a[under]] = False
+            a = a[~under]
+            kk = k[a]
+            inz = (kk >= 0) & (kk < grid.nz)
+            a, kk = a[inz], kk[inz]
+            if grid.solid is not None:  # (0.105.17) a building: the ray ends there, as at the ground
+                wall = grid.solid[i[a], j[a], kk]
+                hidden[c + a[wall]] = True
+                grid.by_building[c + a[wall]] = True
+                alive[a[wall]] = False
+                a, kk = a[~wall], kk[~wall]
+            t = grid.tree[i[a], j[a], kk]
+            hit = t >= 0
+            hits_r.append(c + a[hit])
+            hits_t.append(t[hit])
+    if hits_r:
+        r, t = np.concatenate(hits_r), np.concatenate(hits_t)
+        pairs = np.unique(np.column_stack([r, t]), axis=0) if len(r) else np.zeros((0, 2), np.int64)
+    else:
+        pairs = np.zeros((0, 2), np.int64)
+    return hidden, pairs
+
+
+def work_out(project, el, sid) -> Result:
+    """The trees in the way of the sun wanted over a solar clearing, and the fewest to cut (see the module). Its own
+    cuts are not counted: the trees it cut are in the way again until it is worked out."""
+    from . import clearing
+
+    with clearing.without(el, project):
+        return _work_out(project, el, sid)
+
+
+def _work_out(project, el, sid) -> Result:
+    from . import clearing, phases
+
+    ft = _ft(project)
+    at = project.site_latlon()
+    if at is None:
+        raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
+                                     "worked out from the map) and save")  # fmt: skip
+    s = clearing.solar_settings(el)
+    poly = clearing.outline(el)
+    pid = clearing.phase_of(el) or phases.phase_of_state(project, sid)
+    psid = next((x["id"] for x in phases.states_of(project, pid)), sid)
+    notes = []
+    area = poly.buffer(REACH_FT * ft)
+    trees = []
+    found = _plants(project, pid, area, ft)
+    tall = max([f[3] for f in found] + [80.0 * ft])
+    box = area.bounds
+    grid = _Grid(project, box, 0.0, 1.0, ft)
+    _ground(project, psid, grid)
+    gz = grid.ground[np.isfinite(grid.ground)]
+    if not len(gz):
+        raise clearing.ClearingError("There is no ground under the solar clearing")
+    z0, z1 = float(gz.min()) - grid.v, float(gz.max()) + tall + 40.0 * ft
+    g = grid.ground
+    grid = _Grid(project, box, z0, z1, ft)
+    grid.ground = g
+    keys_of_plants = {}
+    for n, (tree, xy, base, top, radius, pel) in enumerate(found):
+        trees.append(tree)
+        keys_of_plants[pel.GlobalId] = tree.key
+        _fill_plant(grid, n, xy, base, top, radius)
+        ti, tj = grid.ijk(np.array([xy[0], xy[1], grid.z0]))[:2]
+        gz = grid.ground[min(max(int(ti), 0), grid.nx - 1), min(max(int(tj), 0), grid.ny - 1)]
+        gz = 0.0 if not np.isfinite(gz) else float(gz)
+        tree.crown = (gz + (base + top) / 2.0, max((top - base) / 2.0, grid.v / 2), float(radius))
+    _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
+    built = _buildings(project, pid, area, grid, notes)
+    from . import zones
+
+    prop = zones.get(project).get("property")
+    if prop is not None and not prop.is_empty:
+        for t in trees:
+            t.off = t.xy is not None and not prop.contains(shapely.Point(t.xy))
+    xy = samples(poly, ft)
+    ti, tj, _k = grid.ijk(np.column_stack([xy, np.zeros(len(xy))]))
+    zs = grid.ground[np.clip(ti, 0, grid.nx - 1), np.clip(tj, 0, grid.ny - 1)] + 0.5 * ft
+    pts = np.column_stack([xy, np.where(np.isfinite(zs), zs, z0)])
+    months = months_of(s["FromMonth"], s["ToMonth"])
+    lat = at[0]
+    # every ray: (point, month, half hour)
+    starts, dirs, mon, asked = [], [], [], []
+    win = clearing.window_of(s)
+    for m in months:
+        d, hrs = sun(lat, m, win)
+        if not len(d):
+            continue
+        starts.append(np.repeat(pts, len(d), axis=0))
+        dirs.append(np.tile(d, (len(pts), 1)))
+        mon.append(np.full(len(pts) * len(d), m))
+        # (0.105.18) which of the rays are the hours wanted, round noon: the ones a tree is cut for
+        asked.append(np.tile(np.isin(hrs, wanted_sun(lat, m, win, s["SunHours"])[1]), len(pts)))
+    if not starts:
+        raise clearing.ClearingError("The sun is never up in those months here")
+    starts, dirs, mon = np.vstack(starts), np.vstack(dirs), np.concatenate(mon)
+    asked = np.concatenate(asked)
+    point = np.concatenate([np.repeat(np.arange(len(pts)), len(sun(lat, m, win)[0])) for m in months])
+    hidden, pairs = _march(grid, starts, dirs, z1)
+    nt = len(trees)
+    # what each tree lets through on each ray (log), by its leaves that month
+    through = np.zeros((nt, 13))
+    for n, t in enumerate(trees):
+        for m in range(1, 13):
+            through[n, m] = math.log(IN_LEAF if t.leaves[m - 1] else OUT_OF_LEAF)
+    r, t = pairs[:, 0].astype(np.int64), pairs[:, 1].astype(np.int64)
+    lw = through[t, mon[r]]
+    nm = len(months)
+
+    npts = len(pts)
+
+    def hours(cut_mask):
+        logs = np.zeros(len(starts))
+        keep = ~cut_mask[t] if nt else np.zeros(0, bool)
+        if keep.any():
+            logs = np.bincount(r[keep], lw[keep], minlength=len(starts))
+        sunlit = np.where(hidden, 0.0, np.exp(logs)) * STEP_H
+        per_point = np.bincount(point, sunlit, minlength=npts)
+        return per_point / nm, sunlit
+
+    cut0 = np.zeros(nt, bool)
+    base_h, base_ray = hours(cut0)
+    want = float(s["SunHours"])
+    taken = np.zeros(nt)
+    if nt:  # the hours each takes, alone, on average over the points
+        gain_ray = base_ray[r] * (np.exp(-lw) - 1.0)  # (cutting it: that ray's sun divided by what it let through)
+        taken = np.bincount(t, gain_ray, minlength=nt) / nm / npts
+    cut = cut0.copy()
+    chosen = []
+    if want > 0 and nt:
+        # 0.105.18 (Fen 261222, Site E: "the clearing is not clearing the trees as outlined in the extended preview
+        # line ... Any tree where the top interferes with the sun should be cut"). Until now the fewest trees that
+        # brought the clearing to the hours wanted were cut, and none where the hours could not be had: trees in
+        # the sun's path stayed. Now every tree a ray of the hours wanted (round noon: `wanted_sun`, the same path
+        # that is cleared out of a point cloud) passes through on its way to any point of the clearing is cut,
+        # but the ones kept by hand, never to be cut, or off the property. The most shading first, as listed.
+        in_way = np.zeros(nt, bool)
+        in_way[np.unique(t[asked[r]])] = True
+        for n in np.argsort(-taken):
+            if in_way[n] and not (trees[n].off or trees[n].kept):
+                cut[n] = True
+                chosen.append(trees[n].key)
+        now_h, _r = hours(cut)
+        if (now_h >= want - 1e-9).sum() < SHARE * npts:
+            notes.append("The hours wanted can't all be had there in those months with every tree in the sun's way "
+                         "cut: the ground, a building or a tree kept hides the rest")  # fmt: skip
+    after_h, _ray = hours(cut)
+
+    def by_month(per_ray):
+        out = {}
+        for m in months:
+            sel = mon == m
+            per_point = np.zeros(len(pts))
+            np.add.at(per_point, point[sel], per_ray[sel])
+            out[m] = float(per_point.mean())
+        return out
+
+    _h, ray0 = hours(cut0)
+    _h, ray1 = hours(cut)
+    keep = (taken > 0.01) | cut  # (a tree cut is always listed: it can be kept from its row)
+    order = np.argsort(-taken)
+    listed = [trees[n] for n in order if keep[n]]
+    # (0.105.17) what the hours-of-sun map is made from, kept for this session: each ray's sun, before and after
+    _MAPS.clear()
+    _MAPS[(id(project.model), el.GlobalId)] = {
+        "asks": clearing.asks(el), "points": pts, "step": max(math.sqrt(poly.area / MOST_SAMPLES), 2.0 * ft),
+        "point": point, "month": mon, "before": ray0, "after": ray1, "months": list(months)}  # fmt: skip
+    return Result(listed, np.array([taken[n] for n in order if keep[n]]), by_month(ray0), by_month(ray1),
+                  float((base_h >= want - 1e-9).mean()), float((after_h >= want - 1e-9).mean()), chosen,
+                  float((hidden & ~grid.by_building).mean()), len(pts), notes,
+                  float(grid.by_building.mean()), int(built))  # fmt: skip
+
+
+def keep(project, el, res: Result) -> None:
+    """What was worked out kept with the clearing: what it found, the trees chosen (Cut) and what it gives."""
+    from .clearing import _CACHE, PSET
+
+    # (0.105.15: where each stands too, for the limit of clearing's line)
+    found = [{"key": t.key, "name": t.name, "hours": round(float(h), 3), "off": bool(t.off),
+              **({"never": True} if t.kept else {}),
+              **({"crown": [round(float(v), 2) for v in t.crown]} if t.crown is not None else {}),
+              **({"xy": [round(float(t.xy[0]), 2), round(float(t.xy[1]), 2)]} if t.xy is not None else {})}
+             for t, h in zip(res.trees, res.taken)]  # fmt: skip
+    said = {"before": {str(k): round(v, 2) for k, v in res.before.items()},
+            "after": {str(k): round(v, 2) for k, v in res.after.items()},
+            "share_before": round(res.share_before, 3), "share_after": round(res.share_after, 3),
+            "ground": round(res.behind_ground, 3), "points": res.points, "notes": res.notes,
+            "buildings": round(res.behind_buildings, 3), "built": res.buildings}  # fmt: skip
+    from .clearing import above, asks
+
+    project.set_pset(el, PSET, {"Found": json.dumps(found), "Cut": json.dumps(res.cut), "Said": json.dumps(said),
+                                "WorkedFor": asks(el), "WorkedAbove": above(project, el)})  # fmt: skip
+    _CACHE.clear()
+
+
+def lines(project, el) -> list:
+    """What a solar clearing says (from what was last worked out)."""
+    from .clearing import PSET, solar_settings
+    from .pset_cache import cached_pset
+
+    p = cached_pset(el, PSET) or {}
+    s = solar_settings(el)
+    try:
+        said = json.loads(p.get("Said") or "{}")
+    except ValueError:
+        said = {}
+    want = f"{s['SunHours']:g} h of direct sun a day, {MONTHS[s['FromMonth'] - 1]} to {MONTHS[s['ToMonth'] - 1]}"
+    from .clearing import window_of
+
+    win = window_of(s)
+    if win is not None:
+        want += f", between {win[0]:g} and {win[1]:g} h (solar time)"
+    from .clearing import stale
+
+    if not said:
+        return [f"Wanted: {want}", "Not worked out yet: Refresh works out the trees to cut"]
+    out = [f"Wanted: {want}, over all of it" if SHARE >= 1.0 else f"Wanted: {want}, over {round(SHARE * 100)}% of it"]
+    if stale(el):  # (0.105.15: worked out at Refresh, never while it is being changed)
+        out.append("Changed since its trees were worked out: Refresh works them out again (what follows is from "
+                   "before)")  # fmt: skip
+    before, after = said.get("before") or {}, said.get("after") or {}
+    for k in before:
+        out.append(
+            f"{MONTHS[int(k) - 1]}: {before[k]:.1f} h a day now, {after.get(k, before[k]):.1f} h with the trees cut"
+        )
+    out.append(f"Has the hours over {said.get('share_before', 0) * 100:.0f}% of it now, "
+               f"{said.get('share_after', 0) * 100:.0f}% with the trees cut")  # fmt: skip
+    if said.get("ground", 0) > 0.02:
+        out.append(f"The ground itself hides the sun {said['ground'] * 100:.0f}% of the time: no cutting helps there")
+    if said.get("buildings", 0) > 0.005:  # (0.105.17)
+        n = int(said.get("built") or 0)
+        out.append(f"{'A building hides' if n == 1 else 'Buildings hide'} the sun {said['buildings'] * 100:.0f}% of "
+                   "the time: no cutting helps there")  # fmt: skip
+    out += list(said.get("notes") or [])
+    return out

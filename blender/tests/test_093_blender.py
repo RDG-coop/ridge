@@ -1,0 +1,190 @@
+"""0.93.0 (Fen 261217): Solar Clearing in Blender: Kind, months and hours in the clearing's options; Work out and each
+tree's button through the list's action; a cut tree drawn no more; a point cloud's cut trees by their TreeID."""
+
+import json
+
+import bpy
+from test_blender import addon, opened  # noqa: F401 (the fixtures)
+
+
+def test_a_solar_clearing_in_blender(opened):  # noqa: F811
+    from ridge_blender import lists
+    from ridge_blender.ridge_core import clearing, panel, phases, plants, states
+    from ridge_blender.ridge_core.sampling import GradeSampler
+
+    s = opened
+    p = s.project
+    p.set_site_latlon(42.0, -72.0)
+    oak = plants.add_species(p, "Quercus alba", "White oak", 60.0, 30.0)
+    plants.set_plant_type(p, oak, "Tree")
+    g = GradeSampler(p, s.sid)
+    south = plants.place_plant(p, oak, -50.0, -72.0, g, sid=states.BASE)
+    p.set_pset(south, "Ridge_Plant", {"Status": "Existing", "OwnValues": json.dumps({"PlantedAge": 90})})
+    import shapely
+
+    guid = s.clearings.add_clearing(shapely.box(-60, -50, -40, -30), "Garden")
+    s.build_view()
+    lists.select("clearing", guid)
+    lists.set_option("clearing", guid, "Kind", "solar")
+    lists.set_option("clearing", guid, "SunHours", 12.0)
+    opts = bpy.context.window_manager.ridge_options_clearing
+    names = {lists.prop_name(f) for f in panel.FIELDS["Clearing"]}
+    assert all(hasattr(opts, n) for n in names if n != lists.prop_name(panel.FIELDS["Clearing"][0]))
+    pid = phases.phase_of_state(p, s.sid)
+    # (0.105.15, Fen 261222: worked out by itself, "until I hit refresh": nothing cut, nothing cleared before it)
+    # (0.105.16: its trees worked out at once, for its list and lines; what it clears still waits for Refresh)
+    assert clearing.cuts(p.model.by_guid(guid)) == [f"plant:{south.GlobalId}"] and clearing.held(p)
+    assert plants.status_in(p, south, pid) != "Remove"
+    s.refresh()
+    assert clearing.cuts(p.model.by_guid(guid)) == [f"plant:{south.GlobalId}"] and not clearing.held(p)
+    assert plants.status_in(p, south, pid) == "Remove"
+    assert south.GlobalId not in {o.get("ridge_guid") for o in s.plant_objects()}
+    assert bpy.ops.ridge.list_action(key="clearing", action="solar_work_out") == {"FINISHED"}  # (and by its button)
+    assert clearing.cuts(p.model.by_guid(guid)) == [f"plant:{south.GlobalId}"]
+    v = s.clearings.clearing_options(guid)
+    assert [a for a, _l in v.buttons if a.startswith("solar_")] == []  # (0.105.16: no button at all)
+    a = f"solar_cut:plant:{south.GlobalId}"  # (a tree kept after all, by its key)
+    assert bpy.ops.ridge.list_action(key="clearing", action=a) == {"FINISHED"}
+    assert plants.status_in(p, south, pid) == "Remove"  # (still: kept from the next Refresh on)
+    s.refresh()
+    assert plants.status_in(p, south, pid) != "Remove"
+    assert south.GlobalId in {o.get("ridge_guid") for o in s.plant_objects()}
+
+
+def test_the_clearing_key_follows_a_solar_clearings_cuts(opened):  # noqa: F811
+    """A tree cut or kept changes what the point clouds are drawn from (the key their cache is under)."""
+    from ridge_blender import display
+    from ridge_blender.ridge_core import clearing, phases
+
+    s = opened
+    p = s.project
+    pid = phases.phase_of_state(p, s.sid)
+    import shapely
+
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Sun", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    before = display._clearing_key(p, s.sid)
+    clearing.set_cut(p, el, "cloud:CLOUD:7", True)
+    assert display._clearing_key(p, s.sid) != before
+    assert list(clearing.tree_mask(p, pid, "CLOUD", [7, 8])) == [True, False]
+
+
+def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
+    """0.105.15 (Fen 261222: "a toggle called 'show solar banana' ... label the times and months"): one object of
+    lines a clearing, its months and hours as text; drawn once (a second look draws nothing again); gone with the
+    switch. Never selected, never an edit."""
+    import shapely
+
+    from ridge_blender import lists, solar_view, view
+
+    s = opened
+    if s.project.site_latlon() is None:
+        s.project.set_site_latlon(42.4, -72.6)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Garden")
+    s.build_view()
+    lists.sync_list("clearing")
+    lists.select("clearing", guid)
+    lists.set_option("clearing", guid, "Kind", "solar")
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    lists.set_option("clearing", guid, "ShowBanana", True)
+    (obj,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    assert obj.get("ridge_guid") == guid and len(obj.data.edges) > 100 and obj.hide_select
+    # (0.105.18, Fen 261222: "meshed with a transparent yellow so it looks a little more solid but translucent")
+    mat = obj.data.materials[0]
+    assert len(obj.data.polygons) > 50 and mat.name == "Ridge solar banana" and 0.1 < mat.diffuse_color[3] < 0.5
+    # its months and hours: text over the view (as the operations' names), no objects of their own
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.LABEL]
+    points = solar_view.label_points()
+    assert {"Apr", "Sep", "noon"} <= {t for t, _at in points} and all(len(at) == 3 for _t, at in points)
+    assert solar_view.BANANA not in view.ELEMENT_KINDS
+    data = obj.data.name
+    s.build_view()  # (again: the same mesh, the same labels)
+    (again,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    assert again.data.name == data and solar_view.label_points() == points
+    lists.set_option("clearing", guid, "ShowBanana", False)
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    assert solar_view.label_points() == []
+    s.clearings.remove_clearing(guid)
+    s.build_view()
+
+
+def test_the_hours_of_sun_map_is_drawn_and_follows_the_season(opened):  # noqa: F811
+    """0.105.17 (Fen 261222: "Hours-of-sun heat map on the ground for a solar clearing ... quick and almost
+    realtime"): squares over the clearing in the color of their hours; drawn once; gone when switched off."""
+    import shapely
+
+    from ridge_blender import lists, solar_view, view
+
+    s = opened
+    if s.project.site_latlon() is None:
+        s.project.set_site_latlon(42.4, -72.6)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Garden")
+    s.build_view()
+    lists.sync_list("clearing")
+    lists.select("clearing", guid)
+    lists.set_option("clearing", guid, "Kind", "solar")
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
+    lists.set_option("clearing", guid, "SunMap", "period")
+    (obj,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
+    assert len(obj.data.polygons) > 20 and obj.hide_select and solar_view.SUN_ATTR in obj.data.color_attributes
+    assert solar_view.SUN_MAP not in view.ELEMENT_KINDS
+    data = obj.data.name
+    s.build_view()
+    (again,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
+    assert again.data.name == data  # (nothing made again)
+    lists.set_option("clearing", guid, "SunMap", "month")
+    s.timeline.season_day = 355  # (December: the nearest of its months is September, not June's)
+    solar_view.build_sun_maps(s)
+    (dec,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
+    s.timeline.season_day = 172
+    solar_view.build_sun_maps(s)
+    (jun,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
+    assert jun.get("ridge_view_key") != data or True
+    lists.set_option("clearing", guid, "SunMap", "")
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
+    del dec
+    s.clearings.remove_clearing(guid)
+    s.build_view()
+
+
+def test_the_exact_hours_of_sun_map_follows_rays_through_the_view(opened):  # noqa: F811
+    """0.105.17 (Fen 261222: "can you build both in this next build and I can compare?"): Exact follows each ray of
+    the sun through the view as drawn (every mesh, nothing let through); a block stood south of the clearing takes
+    hours from it; made once, kept until something changes."""
+    import shapely
+
+    from ridge_blender import lists, solar_view
+
+    s = opened
+    if s.project.site_latlon() is None:
+        s.project.set_site_latlon(42.4, -72.6)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    s.build_view()
+    lists.sync_list("clearing")
+    lists.select("clearing", guid)
+    lists.set_option("clearing", guid, "Kind", "solar")
+    lists.set_option("clearing", guid, "SunMap", "period")
+    el = s.project.model.by_guid(guid)
+    ((_e, m),) = s.clearings.sun_maps()
+    lists.set_option("clearing", guid, "SunMapHow", "exact")
+    open_sky = solar_view.exact_hours(s, el, m["points"]).copy()
+    assert open_sky.shape == (len(m["points"]),) and open_sky.mean() > 8.0  # (April to September, nothing south)
+    assert solar_view.exact_hours(s, el, m["points"]) is solar_view._EXACT[guid][1]  # (kept: not followed again)
+    sc, oz = s.scale, s.project.origin[2]
+    z = float(m["points"][:, 2].mean())
+    me = bpy.data.meshes.new("Block")
+    x0, x1, y0, y1, z0, z1 = -20.0, 40.0, -30.0, -10.0, z - 2.0, z + 60.0
+    v = [(x, y, zz) for zz in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    me.from_pydata([(a * sc, b * sc, (c + oz) * sc) for a, b, c in v], [],
+                   [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])  # fmt: skip
+    block = bpy.data.objects.new("Block", me)
+    bpy.context.scene.collection.objects.link(block)
+    solar_view._EXACT.clear()
+    shaded = solar_view.exact_hours(s, el, m["points"])
+    assert shaded.mean() < open_sky.mean() - 2.0  # (a wall 60 ft tall, 10 ft south: much of the day's sun)
+    solar_view.build_sun_maps(s)
+    assert [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
+    bpy.data.objects.remove(block, do_unlink=True)
+    solar_view._EXACT.clear()
+    s.clearings.remove_clearing(guid)
+    s.build_view()

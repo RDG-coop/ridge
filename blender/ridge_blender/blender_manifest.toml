@@ -1,0 +1,34 @@
+schema_version = "1.0.0"
+
+id = "ridge"
+version = "0.105.18"
+name = "Ridge"
+tagline = "Landscape design with IFC: terrain, plants and design states"
+maintainer = "Regenerative Design Group <ridge@rdg.coop>"
+website = "https://github.com/RDG-coop/ridge"
+type = "add-on"
+tags = ["Import-Export", "Object"]
+
+blender_version_min = "5.1.0"
+license = ["SPDX:GPL-3.0-or-later"]
+
+platforms = ["macos-arm64", "macos-x64", "windows-x64", "linux-x64"]
+wheels = [
+  "./wheels/laspy-2.7.0-py3-none-any.whl",
+  "./wheels/lazrs-0.8.2-cp313-cp313-macosx_10_12_x86_64.whl",
+  "./wheels/lazrs-0.8.2-cp313-cp313-macosx_11_0_arm64.whl",
+  "./wheels/lazrs-0.8.2-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+  "./wheels/lazrs-0.8.2-cp313-cp313-win_amd64.whl",
+  "./wheels/pydelatin-0.2.8-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+  "./wheels/pydelatin-0.4.0-cp313-cp313-macosx_11_0_arm64.whl",
+  "./wheels/pydelatin-0.4.0-cp313-cp313-win_amd64.whl",
+  "./wheels/pythoncdt-2.1.1-cp313-cp313-macosx_10_13_x86_64.whl",
+  "./wheels/pythoncdt-2.1.1-cp313-cp313-macosx_11_0_arm64.whl",
+  "./wheels/pythoncdt-2.1.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+  "./wheels/pythoncdt-2.1.1-cp313-cp313-win_amd64.whl",
+  "./wheels/tifffile-2026.11.8-py3-none-any.whl",
+  "./wheels/xlrd-2.0.1-py2.py3-none-any.whl",
+]
+
+[permissions]
+files = "Reads and writes IFC project files and a .ridge_cache folder beside them"

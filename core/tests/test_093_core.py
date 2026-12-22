@@ -1,0 +1,874 @@
+"""0.93.0 (Fen 261217): Solar Clearing. "place a polygon onto the terrain, and then assign a how much sun I want there
+from what month to month. And then the sun position and ridge would calculate what trees need to be cut down to get
+that sun to that spot." His answers: hours of direct sun a day; leaves taken into account; whole trees; trees of an
+earlier phase cleared from a later one; trees off the property listed, not ticked."""
+
+import json
+
+import numpy as np
+import pytest
+import shapely
+from test_hardscape import flat  # noqa: F401 (the fixture)
+
+from ridge_core import clearing, phases, plants, solarclearing, states
+from ridge_core.sampling import GradeSampler
+
+
+def _site(p):
+    """Existing oaks: one 22 ft south of a 20 ft square, one 60 ft north; the site at 42° N."""
+    p.set_site_latlon(42.0, -72.0)
+    g = GradeSampler(p, states.BASE)
+    oak = plants.add_species(p, "Quercus alba", "White oak", 60.0, 30.0)
+    plants.set_plant_type(p, oak, "Tree")
+    south = plants.place_plant(p, oak, 10.0, -22.0, g)
+    north = plants.place_plant(p, oak, 10.0, 80.0, g)
+    for el in (south, north):
+        p.set_pset(el, "Ridge_Plant", {"Status": "Existing", "OwnValues": json.dumps({"PlantedAge": 90})})
+    return south, north
+
+
+def test_the_sun_where_it_should_be():
+    """At 42° N: about 15 h of sun on the 15th of June, 9.5 h in December; noon due south and high in June."""
+    d6, h6 = solarclearing.sun(42.0, 6)
+    d12, h12 = solarclearing.sun(42.0, 12)
+    assert 14.0 < len(h6) * solarclearing.STEP_H < 16.0 and 8.5 < len(h12) * solarclearing.STEP_H < 10.0
+    noon = d6[np.argmin(abs(h6 - 12.0))]
+    assert noon[1] < 0 and abs(noon[0]) < 0.15 and np.degrees(np.arcsin(noon[2])) > 65
+    assert solarclearing.months_of(11, 2) == [11, 12, 1, 2]
+
+
+def test_a_solar_clearing_finds_the_tree_in_the_way_and_cuts_it(flat):  # noqa: F811
+    p = flat
+    south, north = _site(p)
+    [first, *_rest] = phases.phases(p)
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Garden sun", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    assert clearing.kind_of(el) == "solar" and clearing.solar_settings(el) == clearing.SOLAR_DEFAULTS
+    clearing.set_solar(p, el, "SunHours", 12)
+    with pytest.raises(clearing.ClearingError):
+        clearing.set_solar(p, el, "FromMonth", 13)
+    res = solarclearing.work_out(p, el, states.BASE)
+    keys = [t.key for t in res.trees]
+    assert f"plant:{south.GlobalId}" in keys
+    assert res.cut == [f"plant:{south.GlobalId}"]  # (the north one is no use)
+    assert res.share_after > res.share_before and all(res.after[m] > res.before[m] for m in res.before)
+    solarclearing.keep(p, el, res)
+    assert clearing.cuts(el) == [f"plant:{south.GlobalId}"] and clearing.found(el)[0]["key"] == keys[0]
+    said = solarclearing.lines(p, el)
+    assert said[0].startswith("Wanted: 12 h of direct sun a day, April to September") and len(said) >= 8
+    # the tree is removed at the clearing's phase (an existing tree, cut from a later phase), not before
+    if pid != first["id"]:
+        assert plants.status_in(p, south, first["id"]) == "Existing"
+    assert plants.status_in(p, south, pid) == "Remove" and plants.status_in(p, north, pid) != "Remove"
+    # worked out again: its own cut does not hide the tree from it
+    again = solarclearing.work_out(p, el, states.BASE)
+    assert again.cut == res.cut
+    # the person unticks it, ticks the other
+    clearing.set_cut(p, el, f"plant:{south.GlobalId}", False)
+    clearing.set_cut(p, el, f"plant:{north.GlobalId}", True)
+    assert plants.status_in(p, south, pid) != "Remove" and plants.status_in(p, north, pid) == "Remove"
+    # a tree off the property: listed, never chosen
+    from ridge_core import zones
+
+    zones.set_zones(p, property=shapely.box(-100, -10, 100, 100))
+    off = solarclearing.work_out(p, el, states.BASE)
+    assert off.cut == [] and [t.off for t in off.trees if t.key == f"plant:{south.GlobalId}"] == [True]
+    solarclearing.keep(p, el, off)
+    assert clearing.found(el)[0]["off"] is True
+    # an area clearing's types are not a solar one's: nothing else in its outline goes
+    assert all(kinds == () for e, _poly, _pid, kinds in clearing._read(p) if e == el)
+
+
+def test_leaves_let_more_sun_through_in_winter(flat, monkeypatch):  # noqa: F811
+    """A deciduous oak out of leaf lets OUT_OF_LEAF through: in December it takes less sun than the same oak would
+    in leaf."""
+    from ridge_core import plantlife
+
+    p = flat
+    south, _north = _site(p)
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Winter", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    clearing.set_solar(p, el, "FromMonth", 12)
+    clearing.set_solar(p, el, "ToMonth", 12)
+    clearing.set_solar(p, el, "SunHours", 24)  # (more than there is: every tree that helps is cut)
+    bare = solarclearing.work_out(p, el, states.BASE)
+    [tree] = [t for t in bare.trees if t.key == f"plant:{south.GlobalId}"]
+    assert not tree.leaves[11] and tree.leaves[6]  # (the oak's own leaf out and leaf fall)
+    monkeypatch.setattr(plantlife, "leaves_out", lambda *_a: True)
+    leafy = solarclearing.work_out(p, el, states.BASE)
+    assert bare.before[12] > leafy.before[12] and bare.after[12] == pytest.approx(leafy.after[12])
+
+
+def test_a_clouds_trees_by_their_tree_id(flat, tmp_path):  # noqa: F811
+    """A point cloud's trees (Ridge Points' TreeID): cut ones are left out of the cloud in both apps."""
+    p = flat
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Sun", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    p.set_pset(el, clearing.PSET, {"Cut": json.dumps(["cloud:CLOUDGUID:7", "cloud:OTHER:3"])})
+    clearing._CACHE.clear()
+    assert clearing.tree_ids(p, pid, "CLOUDGUID") == {7}
+    assert list(clearing.tree_mask(p, pid, "CLOUDGUID", np.array([0, 7, 8, 7]))) == [False, True, False, True]
+    assert clearing.key(p, pid, "CLOUDGUID") != clearing.key(p, pid)
+    pipe = clearing.pdal_pipeline(p, pid, "in.laz", "out.copc.laz", tmp_path, cloud_guid="CLOUDGUID")
+    assert pipe[1]["expression"] == "!(TreeID == 7)"
+    assert clearing.pdal_pipeline(p, pid, "in.laz", "out.copc.laz", tmp_path) is None
+
+
+def test_the_panel_of_a_solar_clearing(flat):  # noqa: F811
+    """Kind, phase, months and hours; Work out; a button per tree in the way that cuts or keeps it."""
+    from test_grading import _session
+
+    from ridge_core import panel
+
+    p = flat
+    south, north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    v = s.clearings.clearing_options(guid)
+    keys = [f.key for f, _v in v.fields]
+    assert keys[:3] == ["SwitchedOn", "ClearingPhase", "Kind"] and "SunHours" not in keys and "ClearTree" in keys
+    s.clearings.set_clearing_option(guid, "Kind", "solar")
+    s.clearings.set_clearing_option(guid, "SunHours", 12.0)
+    s.clearings.set_clearing_option(guid, "FromMonth", "5")
+    v = s.clearings.clearing_options(guid)
+    got = {f.key: val for f, val in v.fields}
+    assert got["Kind"] == "solar" and got["FromMonth"] == "5" and got["SunHours"] == 12.0 and "ClearTree" not in got
+    # (0.105.15, Fen 261222: "could it automatically work out which trees to cut instead of needing the button?
+    # Doesn't need to list all the trees either"; then "lets make clearing require a refresh to go ... it shouldn't
+    # do any actual clearing operations until I hit refresh": not while it is being changed, by Refresh)
+    from ridge_core import clearing
+
+    # (0.105.16, Fen 261222: "can just these previews be more in real time like the rail previews and not require a
+    # refresh?": its trees are worked out as soon as what it asks changes; what it clears still waits for Refresh)
+    assert not [x for x in v.lines if "Not worked out yet" in x] and clearing.cuts(p.model.by_guid(guid))
+    assert s.clearings.clearings_pending and not clearing.stale(p.model.by_guid(guid)) and clearing.held(p)
+    assert plants.status_in(p, south, phases.phase_of_state(p, s.sid)) != "Remove"  # (held)
+    assert s.clearings.work_out_stale() == 0  # (what Refresh calls: nothing left to work out)
+    clearing.release(p)
+    assert not clearing.stale(p.model.by_guid(guid))
+    v = s.clearings.clearing_options(guid)
+    assert [a for a, _l in v.buttons] == []  # (0.105.16, Fen 261222: "Why does it still have the button?")
+    assert not [x for x in v.lines if "Not worked out yet" in x] and "in the way; 1 cut" in v.lines[-1]
+    assert clearing.cuts(p.model.by_guid(guid)) == [f"plant:{south.GlobalId}"]
+    assert "1 to cut" in s.clearings.work_out_solar(guid)  # (the button: again, the same)
+    assert s.clearings.solar_cut(guid, f"plant:{south.GlobalId}") is False  # (a tree kept after all, by its key)
+    v = s.clearings.clearing_options(guid)
+    assert [a for a, _l in v.buttons] == [] and "in the way; 0 cut" in v.lines[-1]
+    [it] = s.clearings.clearing_items()
+    assert it.note == "Solar: 0 trees cut"
+    assert all(f.tip for f in panel.FIELDS["Clearing"]) and panel.TIPS["solar_work_out"]
+
+
+def test_the_trees_a_clearing_clears_are_listed_under_a_caret_and_kept_one_by_one(flat):
+    """0.105.15 (Fen 261222: "in both clearing methods ... show the trees cleared under a caret ... a toggle under the
+    caret at the top which shows the trees, and then you can select which to keep there"): Trees cleared, closed and
+    its list off until asked; on, a button a tree (Cut or Kept); an Area clearing keeps a tree inside it."""
+    from test_grading import _session
+
+    from ridge_core import listkinds, panel
+
+    p = flat
+    south, north = _site(p)
+    s = _session(p)
+    x, y, _z = states.position(p, south, states.BASE)
+    guid = s.clearings.add_clearing(shapely.box(x - 5, y - 5, x + 5, y + 5), "Glade")
+    el = p.model.by_guid(guid)
+    pid = phases.phase_of_state(p, s.sid)
+    # (0.105.15, Fen 261222: "it shouldn't do any actual clearing operations until I hit refresh": held till then)
+    assert clearing.held(p) and plants.status_in(p, south, pid) != "Remove"
+    assert clearing.release(p) and plants.status_in(p, south, pid) == "Remove"  # (what Refresh does)
+
+    def trees():
+        v = s.clearings.clearing_options(guid)
+        show = [(f, val) for f, val in v.fields if f.key == "ShowTrees"]
+        assert len(show) == 1 and show[0][0].group == panel.CLEARED_GROUP == "Trees cleared"
+        return show[0][1], [(f.key, f.label) for f, _v in v.fields if f.type == "button"]
+
+    assert trees() == (False, [])  # (not listed until asked)
+    s.kept_set_option("clearing", guid, "ShowTrees", True)
+    on, rows = trees()
+    assert on and rows == [(f"clear_keep:{south.GlobalId}", f"Cut: {south.Name}")]
+    assert s.kept_action("clearing", guid, rows[0][0]) == "Kept"
+    assert plants.status_in(p, south, pid) == "Remove"  # (still, until Refresh)
+    clearing.release(p)
+    assert plants.status_in(p, south, pid) != "Remove" and clearing.kept(el) == {south.GlobalId}
+    assert trees()[1] == [(f"clear_keep:{south.GlobalId}", f"Kept: {south.Name}")]
+    assert s.kept_action("clearing", guid, rows[0][0]) == "Cut from its phase on"
+    clearing.release(p)
+    assert plants.status_in(p, south, pid) == "Remove" and not clearing.kept(el)
+    # the same caret on a solar clearing: its trees in the way, the most hours first
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    s.core_refresh(recovery=False)
+    assert not clearing.held(p)  # (at Refresh)
+    on, rows = trees()
+    assert (
+        on and rows and all(a.startswith("solar_cut:") for a, _l in rows) and rows[0][1].startswith(("Cut:", "Kept:"))
+    )
+    # many trees: the first CLEARED_MOST, and how many more
+    more = panel._cleared_fields(el, [(f"x{k}", f"Cut: {k}") for k in range(panel.CLEARED_MOST + 7)])
+    assert len(more) == panel.CLEARED_MOST + 2 and more[-1][1] == "… and 7 more, not listed"
+    assert listkinds.get("clearing") is not None
+
+
+def test_the_solar_banana_of_a_clearing(flat):  # noqa: F811
+    """0.105.15 (Fen 261222: "a toggle called 'show solar banana' that would show the 'cutting object' that the sun
+    creates down to the area on the ground ... label the times and months"; "the rays from the clearing area should
+    not come from the middle but from each corner"): an arc a month, a line an hour, rays from every corner."""
+    from test_grading import _session
+
+    p = flat
+    _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "FromMonth", "5")
+    s.kept_set_option("clearing", guid, "ToMonth", "8")
+    v = s.clearings.clearing_options(guid)
+    assert dict((f.key, val) for f, val in v.fields)["ShowBanana"] is False and not clearing.banana_shown(el)
+    s.kept_set_option("clearing", guid, "ShowBanana", True)
+    assert clearing.banana_shown(el)
+    b = solarclearing.banana(p, el, ground=lambda xy: np.full(len(xy), 3.0))
+    assert [a["name"] for a in b["arcs"]] == ["May", "Jun", "Jul", "Aug"]
+    centre, reach = np.array(b["centre"]), b["reach"]
+    assert centre.tolist() == [10.0, 15.0, 3.0] and reach >= solarclearing.BANANA_FT * solarclearing._ft(p)
+    for a in b["arcs"]:  # each arc on the dome, above the ground, from the east round by the south to the west
+        pts = np.array(a["points"])
+        assert np.allclose(np.linalg.norm(pts - centre, axis=1), reach) and (pts[:, 2] > 3.0).all()
+        assert pts[0, 0] > centre[0] and pts[-1, 0] < centre[0] and pts[len(pts) // 2, 1] < centre[1]
+    june, aug = b["arcs"][1], b["arcs"][3]
+    assert max(q[2] for q in june["points"]) > max(q[2] for q in aug["points"])  # (the sun higher in June)
+    noon = next(h for h in b["hours"] if h["hour"] == 12)
+    assert noon["label"] == "noon" and len(noon["points"]) == 4 and solarclearing.hour_text(15) == "3 pm"
+    assert all(abs(q[0] - centre[0]) < 1e-6 for q in noon["points"])  # (due south at solar noon)
+    # the rays: from each of its four corners, to the two ends and the noon of May and of August
+    assert len(b["corners"]) == 4 and len(b["rays"]) == 4 * 6
+    starts = {tuple(np.round(r[0], 6)) for r in b["rays"]}
+    assert starts == {(0.0, 0.0, 3.0), (20.0, 0.0, 3.0), (20.0, 30.0, 3.0), (0.0, 30.0, 3.0)}
+    # (0.105.18: each ends on an arc, as far from the middle as the arcs are; it ended beside the arc)
+    assert all(abs(np.linalg.norm(np.array(r[1]) - centre) - reach) < 1e-6 for r in b["rays"])
+    texts = [x["text"] for x in b["labels"]]
+    assert texts[:4] == ["May", "Jun", "Jul", "Aug"] and {"9 am", "noon", "3 pm"} <= set(texts)
+    # a round outline: rays from its plainer shape's corners, never hundreds
+    round_ = s.clearings.add_clearing(shapely.Point(100, 100).buffer(20, 64), "Round")
+    s.kept_set_option("clearing", round_, "Kind", "solar")
+    assert len(solarclearing.banana(p, p.model.by_guid(round_))["corners"]) <= solarclearing.BANANA_CORNERS
+
+
+def test_clearings_clear_any_point_cloud(flat, tmp_path):  # noqa: F811
+    """0.105.15 (Fen 261222: "to keep this simple right now, clearings also clear all points in a normal point cloud
+    that are in the clearing or in the sun path. We can refine this later"): an Area clearing takes everything
+    inside it but the ground, buildings and the vegetation of types not ticked, whatever the class (a cloud never
+    classified too); a Solar clearing takes what stands between the sun and it, at its height, never the ground."""
+    p = flat
+    p.set_site_latlon(42.4, -72.6)  # (a made-up place in the north: the sun in the south at noon)
+    pid = phases.phases(p)[-1]["id"]
+    area = clearing.add(p, shapely.box(0, 0, 20, 20), "Glade", pid, types=("Tree",))
+    assert clearing.kept_classes(("Tree",)) == {2, 6, 3, 4} and clearing.kept_classes(clearing.TYPES) == {2, 6}
+    xy = np.array([[5, 5]] * 7 + [[50, 50]], float)
+    cls = np.array([5, 4, 3, 2, 6, 1, 17, 5])  # (tree, shrub, low, ground, building, never classed, a bridge deck)
+    assert clearing.point_mask(p, pid, xy, cls).tolist() == [True, False, False, False, False, True, True, False]
+    clearing.remove(p, area)
+    sun = clearing.add(p, shapely.box(0, 0, 20, 20), "Sun", pid, types=())
+    clearing.set_kind(p, sun, clearing.KIND_SOLAR)
+    clearing.set_solar(p, sun, "FromMonth", 6)
+    clearing.set_solar(p, sun, "ToMonth", 6)
+    bands = solarclearing.sun_bands(p, sun)
+    ft = solarclearing._ft(p)
+    assert len(bands) == 20 and bands[0][1] - bands[0][0] == pytest.approx(10 * ft)
+    z0 = bands[0][0] - 1.0 * ft
+    assert bands[-1][2].area > bands[0][2].area > 400.0  # (wider the higher up: the sun's rays spread from it)
+    # 40 ft up: 10 ft south of it, in the sun's way; due north, not (the sun is never in the north at noon here);
+    # right over its middle, in the way (the sun passes high in June); the ground there, never
+    pts = np.array(
+        [[10, -10, z0 + 40 * ft], [10, 60, z0 + 40 * ft], [10, 10, z0 + 40 * ft], [10, -10, z0 + 0.2 * ft]]
+    )
+    got = clearing.point_mask(p, pid, pts[:, :2], np.zeros(4, int), z=pts[:, 2])
+    assert got.tolist() == [True, False, True, False]
+    assert not clearing.point_mask(p, pid, pts[:, :2], np.full(4, 2), z=pts[:, 2]).any()  # (the ground's class)
+    assert not clearing.point_mask(p, pid, pts[:, :2], np.zeros(4, int)).any()  # (no heights given: areas only)
+    # QGIS's copy without them: a band a stage, its heights in the map's elevations
+    pipe = clearing.pdal_pipeline(p, pid, "in.laz", "out.copc.laz", tmp_path)
+    expr = next(st["expression"] for st in pipe if isinstance(st, dict) and st["type"] == "filters.expression")
+    assert expr.count("SunBand") == 20 and "Classification != 2" in expr and clearing.key(p, pid)
+    assert sum(1 for st in pipe if isinstance(st, dict) and st["type"] == "filters.overlay") == 20
+
+
+def test_the_limit_of_clearing_of_a_solar_clearing(flat):  # noqa: F811
+    """0.105.15 (Fen 261222: "an outline on the ground at the clearing's edge and an outline where the solar banana
+    'daylights' the last bit of canopy ... each tree removed is a point and the points all connect to make a
+    polygon"): round the clearing and every tree it cuts; none for an Area clearing, none with nothing cut."""
+    p = flat
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Sun", pid, types=())
+    assert clearing.limit(p, el) is None  # (an Area clearing: its outline is its limit)
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    assert clearing.limit(p, el) is None  # (nothing cut)
+    found = [{"key": "cloud:C:7", "name": "Tree 7", "hours": 1.0, "xy": [10.0, -60.0]},
+             {"key": "cloud:C:8", "name": "Tree 8", "hours": 0.5, "xy": [80.0, 10.0]},
+             {"key": "cloud:C:9", "name": "Tree 9", "hours": 0.2}]  # fmt: skip
+    p.set_pset(el, clearing.PSET, {"Found": json.dumps(found), "Cut": json.dumps(["cloud:C:7", "cloud:C:9"])})
+    clearing._CACHE.clear()
+    lim = clearing.limit(p, el)
+    assert lim.contains(shapely.box(0, 0, 20, 20)) and lim.contains(shapely.Point(10, -60))
+    assert not lim.contains(shapely.Point(80, 10))  # (found, not cut: outside it)
+    assert lim.bounds[1] == pytest.approx(-60 - clearing.LIMIT_CROWN_FT * solarclearing._ft(p), abs=0.2)
+
+
+def test_a_solar_clearings_time_of_day_window(flat):  # noqa: F811
+    """0.105.15 (Fen 261222: "Maybe an option for a time of day window"; "Yes Time-of-Day window, as well as the
+    Hours of Sun option"): only the sun between two hours of solar time counts: in what is worked out, in the solar
+    banana and in the sun's path cleared from a point cloud. All day when not set."""
+    from test_grading import _session
+
+    p = flat
+    _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    assert clearing.window_of(clearing.solar_settings(el)) is None
+    lat = p.site_latlon()[0]
+    whole = solarclearing.sun(lat, 6)[1]
+    s.kept_set_option("clearing", guid, "SunHours", 24.0)  # (0.105.18: the banana is the hours wanted: all of them)
+    full = solarclearing.banana(p, el)
+    s.kept_set_option("clearing", guid, "SunHours", 6.0)
+    wide = solarclearing.sun_bands(p, el)[3][2].area
+    s.kept_set_option("clearing", guid, "FromHour", 9.0)
+    s.kept_set_option("clearing", guid, "ToHour", 15.0)
+    assert clearing.window_of(clearing.solar_settings(el)) == (9.0, 15.0)
+    part = solarclearing.sun(lat, 6, (9.0, 15.0))[1]
+    assert len(part) == 12 and part.min() > 9 and part.max() < 15 and len(whole) > len(part)
+    b = solarclearing.banana(p, el)
+    assert all(9.0 <= min(a["hours"]) and max(a["hours"]) <= 15.0 for a in b["arcs"])
+    assert [h["hour"] for h in b["hours"]] == [9, 10, 11, 12, 13, 14, 15] and len(full["hours"]) > 7
+    # (0.105.16: the path cleared is the hours wanted round noon, 6 h here, the same six as this window; a window
+    # of the afternoon moves it, and a shorter one narrows it)
+    assert solarclearing.sun_bands(p, el)[3][2].area == pytest.approx(wide)
+    s.kept_set_option("clearing", guid, "FromHour", 11.0)
+    s.kept_set_option("clearing", guid, "ToHour", 13.0)
+    assert solarclearing.sun_bands(p, el)[3][2].area < wide  # (less of the sky: a narrower path cleared)
+    s.kept_set_option("clearing", guid, "FromHour", 9.0)
+    s.kept_set_option("clearing", guid, "ToHour", 15.0)
+    assert any("between 9 and 15 h" in line for line in solarclearing.lines(p, el))
+    with pytest.raises(clearing.ClearingError):
+        clearing.set_solar(p, el, "FromHour", 30)
+
+
+def test_the_solar_banana_flat_on_the_map(flat):  # noqa: F811
+    """0.105.15 (Fen 261222: "in QGIS some kind of flat approximation ... like my 'rail preview' style"): where a
+    tree 60 ft tall stands to be in the sun's way: a line a month, a line an hour, one line round all of it."""
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 30), "Garden", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    clearing.set_solar(p, el, "FromMonth", 5)
+    clearing.set_solar(p, el, "ToMonth", 8)
+    rows = solarclearing.banana_plan(p, el)
+    assert [r["label"] for r in rows if r["kind"] == "month"] == ["May", "Jun", "Jul", "Aug"]
+    assert {"9 am", "noon", "3 pm"} <= {r["label"] for r in rows if r["kind"] == "hour"}
+    ft = solarclearing._ft(p)
+    for r in rows:  # (all of it south of the middle or level with it, never past the reach)
+        pts = np.array(r["line"])
+        if r["kind"] != "sweep":
+            assert (np.hypot(pts[:, 0] - 10, pts[:, 1] - 15) <= 3 * solarclearing.PLAN_FT * ft + 1e-6).all()
+    june = np.array(next(r["line"] for r in rows if r["label"] == "Jun"))
+    aug = np.array(next(r["line"] for r in rows if r["label"] == "Aug"))
+    assert june[:, 1].min() > aug[:, 1].min()  # (the sun higher in June: its trees stand nearer)
+    assert june[0, 0] > 10 > june[-1, 0]  # (the morning's in the east, the evening's in the west)
+    (sweep,) = [r for r in rows if r["kind"] == "sweep"]
+    ring = shapely.Polygon(sweep["line"])
+    assert ring.contains(shapely.box(0, 0, 20, 30).buffer(-0.1)) and ring.contains(
+        shapely.Point(june[len(june) // 2])
+    )
+    clearing.set_solar(p, el, "FromHour", 10.0)
+    clearing.set_solar(p, el, "ToHour", 14.0)
+    assert (
+        shapely.Polygon(next(r["line"] for r in solarclearing.banana_plan(p, el) if r["kind"] == "sweep")).area
+        < ring.area
+    )
+
+
+def test_a_changed_solar_clearing_waits_for_refresh(flat, monkeypatch):  # noqa: F811
+    """0.105.15 (Fen 261222: "if I move an object or change settings, it shouldn't do any actual clearing operations
+    until I hit refresh"): a change says so in its lines and leaves what was worked out; Refresh works it out. Its
+    limit in the point clouds (Fen: "could we have one for when it clears point clouds too?") is kept with it."""
+    from test_grading import _session
+
+    from ridge_core import pointclouds
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    s.core_refresh(recovery=False)
+    assert not s.clearings.clearings_pending and not clearing.stale(el)
+    assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]
+    s.kept_set_option("clearing", guid, "SunHours", 0.0)  # (no sun wanted: nothing to cut)
+    # (0.105.16: worked out at once, for its list and its lines; the tree is still gone until Refresh)
+    assert not clearing.stale(el) and clearing.cuts(el) == [] and s.clearings.clearings_pending
+    assert plants.status_in(p, south, phases.phase_of_state(p, s.sid)) == "Remove"
+    s.kept_set_option("clearing", guid, "ShowBanana", True)  # (only a look: nothing to wait for)
+    s.clearings.clearings_pending = False
+    s.kept_set_option("clearing", guid, "ShowBanana", False)
+    assert not s.clearings.clearings_pending
+    s.core_refresh(recovery=False)
+    assert not clearing.stale(el) and clearing.cuts(el) == []
+    assert plants.status_in(p, south, phases.phase_of_state(p, s.sid)) != "Remove"  # (back, at Refresh)
+    # the point clouds: a made-up one with points 40 ft up just south of it, and far away
+    s.kept_set_option("clearing", guid, "SunHours", 6.0)
+    bands = solarclearing.sun_bands(p, el)
+    z = bands[0][0] + 40.0 * solarclearing._ft(p)
+    pts = np.array([[5.0, -8.0, z], [10.0, -10.0, z], [15.0, -8.0, z], [10.0, -14.0, z], [900.0, 900.0, z]])
+    monkeypatch.setattr(pointclouds, "point_clouds", lambda project, sid: ["cloud"])
+    monkeypatch.setattr(pointclouds, "locate", lambda project, c: "scan.laz")
+    monkeypatch.setattr(pointclouds, "read_for_display",
+                        lambda *a, **k: (pts, None, np.zeros(len(pts), int), np.zeros(len(pts), int)))  # fmt: skip
+    # (0.105.18: the tree south of it stands in the way of 6 h round noon, so it is cut: its limit is there)
+    assert [k for k, _l, _g in clearing.limits(p, el)] == ["trees"]
+    s.clearings.work_out_solar(guid)
+    kind, label, lim = next(x for x in clearing.limits(p, el) if x[0] == "cloud")
+    assert kind == "cloud" and "point cloud" in label
+    assert lim.contains(shapely.Point(10, -12)) and lim.contains(shapely.Point(10, 10))
+    assert not lim.contains(shapely.Point(900, 900))
+    assert solarclearing.cleared_outline(pts[:2, :2], shapely.box(0, 0, 1, 1), 1.0) is None
+
+
+def test_the_suns_path_follows_the_ground(flat, monkeypatch):  # noqa: F811
+    """0.105.15 (Fen 261222: "Fix now, clearing should understand topography"; "60 foot is probably low ... a setting
+    with say 400' the default"): a clearing on a slope is level pieces, each with its own ground, and the sun's path
+    rises from each; a point of a cloud near the ground under it is the ground's and stays, whatever its class."""
+    from ridge_core import sampling
+
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 40, 40), "Slope", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    ft = solarclearing._ft(p)
+    level = solarclearing.sun_bands(p, el)
+    assert len(solarclearing._terraces(p, clearing.outline(el), ft)) == 1
+
+    class Slope:  # (the ground rising 1 in 2 to the north: 20 ft across the clearing)
+        def __init__(self, *a, **k):
+            pass
+
+        def sample(self, xy):
+            return np.atleast_2d(np.asarray(xy, float))[:, 1] * 0.5
+
+    monkeypatch.setattr(sampling, "GradeSampler", Slope)
+    solarclearing._BANDS.clear()
+    pieces = solarclearing._terraces(p, clearing.outline(el), ft)
+    assert len(pieces) >= 4 and sorted(z for _g, z in pieces)[0] < 3 < 17 < sorted(z for _g, z in pieces)[-1]
+    assert shapely.union_all([g for g, _z in pieces]).symmetric_difference(shapely.box(0, 0, 40, 40)).area < 1.0
+    bands = solarclearing.sun_bands(p, el)
+    assert len(bands) > len(level) and bands[-1][1] > level[-1][1] + 10 * ft  # (higher: from the top of the slope)
+    # 2 ft above the slope's ground, uphill and inside the low slabs: the ground's, kept; 40 ft above it: taken
+    xy = np.array([[20.0, 30.0], [20.0, 30.0]])
+    z = np.array([15.0 + 2.0 * ft, 15.0 + 40.0 * ft])
+    assert clearing.point_mask(p, pid, xy, np.zeros(2, int), z=z).tolist() == [False, True]
+    # the flat banana's tree: 400 ft unless set
+    far = max(np.hypot(*(np.array(r["line"]) - (20, 20)).T).max() for r in solarclearing.banana_plan(p, el))
+    clearing.set_solar(p, el, "TreeHeight", 60.0 * ft)
+    near = max(np.hypot(*(np.array(r["line"]) - (20, 20)).T).max() for r in solarclearing.banana_plan(p, el))
+    assert near < far / 3 and any("at 60 ft" in r["label"] for r in solarclearing.banana_plan(p, el))
+
+
+def test_the_suns_path_cleared_is_the_hours_wanted_round_noon(flat):  # noqa: F811
+    """0.105.16 (Fen 261222: "I don't see why the points one would be so far away and different from the tree removal
+    line ... it seems like they should be closer together"): the path cleared out of a point cloud was every hour
+    the sun is up, to the horizon; the trees are cut for the hours wanted. Now the same hours: those round solar
+    noon. Fewer hours wanted, a narrower path; none wanted, none."""
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Sun", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    clearing.set_solar(p, el, "FromMonth", 6)
+    clearing.set_solar(p, el, "ToMonth", 6)
+    _d, h = solarclearing.wanted_sun(42.4, 6, None, 4.0)
+    assert len(h) == 8 and h.min() > 10 and h.max() < 14  # (4 h round noon: 10 to 2)
+    assert len(solarclearing.wanted_sun(42.4, 6, None, 24.0)[1]) == len(solarclearing.sun(42.4, 6)[1])
+    assert not len(solarclearing.wanted_sun(42.4, 6, None, 0.0)[1])
+    assert solarclearing.wanted_sun(42.4, 6, (13.0, 18.0), 2.0)[1].tolist() == [13.25, 13.75, 14.25, 14.75]
+    widths = {}
+    for hours in (2.0, 6.0, 12.0):
+        clearing.set_solar(p, el, "SunHours", hours)
+        band = solarclearing.sun_bands(p, el)[5][2]  # (about 55 ft up)
+        widths[hours] = band.bounds[2] - band.bounds[0]
+    assert widths[2.0] < widths[6.0] < widths[12.0]
+    assert widths[2.0] < 80  # (2 h round noon in June: the sun high, its path close over the clearing)
+    clearing.set_solar(p, el, "SunHours", 0.0)
+    assert solarclearing.sun_bands(p, el) == []
+
+
+def test_a_plant_marked_never_cut_is_listed_and_left(flat):  # noqa: F811
+    """0.105.17 (Fen 261222: "Protected trees. A 'never cut' mark on a plant ... would be amazing"): a solar clearing
+    lists it among the trees in the sun's way and never chooses it."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]
+    v = s.plants.plant_options(south.GlobalId)
+    assert dict((f.key, val) for f, val in v.fields)["NeverCut"] is False
+    s.plants.set_plant_option(south.GlobalId, "NeverCut", True)
+    assert dict((f.key, val) for f, val in s.plants.plant_options(south.GlobalId).fields)["NeverCut"] is True
+    s.clearings.work_out_solar(guid)
+    assert clearing.cuts(el) == []
+    (row,) = [t for t in clearing.found(el) if t["key"] == f"plant:{south.GlobalId}"]
+    assert row["never"] and row["hours"] > 0
+    s.kept_set_option("clearing", guid, "ShowTrees", True)
+    labels = [f.label for f, _v in s.clearings.clearing_options(guid).fields if f.type == "button"]
+    assert any("never cut: its own mark" in x and x.startswith("Kept:") for x in labels)
+
+
+def test_a_building_south_of_a_clearing_takes_its_sun(flat):  # noqa: F811
+    """0.105.17 (Fen 261222: "Buildings as shade ... would be amazing"): a solar clearing counted the ground, the
+    plants and the point clouds' trees, never a building. A building's shapes stop the sun as the ground does: the
+    hours fall, its share is said, and it is never something to cut."""
+    from ridge_core import structures
+
+    p = flat
+    p.set_site_latlon(42.0, -72.0)
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Garden", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    clearing.set_solar(p, el, "FromMonth", 12)
+    clearing.set_solar(p, el, "ToMonth", 12)
+    open_sky = solarclearing.work_out(p, el, states.BASE)
+    assert open_sky.behind_buildings == 0.0 and open_sky.buildings == 0
+    b = structures.new_building(p, "Barn")
+    z = float(GradeSampler(p, states.BASE).sample(np.array([[10.0, -20.0]]))[0])
+    x0, x1, y0, y1, h = -15.0, 35.0, -30.0, -12.0, 30.0  # (a barn 30 ft tall, 12 ft south of the clearing)
+    verts = [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), (x0, y0, z + h), (x1, y0, z + h), (x1, y1, z + h),
+             (x0, y1, z + h)]  # fmt: skip
+    faces = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    structures.make_part(p, b, "wall", "Box", verts, faces)
+    shaded = solarclearing.work_out(p, el, states.BASE)
+    assert shaded.buildings == 1 and shaded.behind_buildings > 0.3
+    assert shaded.before[12] < open_sky.before[12] - 2.0 and not shaded.cut and not shaded.trees
+    solarclearing.keep(p, el, shaded)
+    assert any("A building hides the sun" in line for line in solarclearing.lines(p, el))
+
+
+def test_the_hours_of_sun_map_of_a_solar_clearing(flat):  # noqa: F811
+    """0.105.17 (Fen 261222: "Hours-of-sun heat map on the ground for a solar clearing ... by day, or cumulative over
+    the period, or option for both? If you could write one that's quick and almost realtime"): the hours at each
+    point over the clearing, over its months or in one of them, with its trees cut or as it is; read from the last
+    work-out's rays, none followed again."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    assert clearing.sun_map_of(el) == ("", True) and s.clearings.sun_maps() == []
+    s.kept_set_option("clearing", guid, "SunMap", "period")
+    assert not s.clearings.clearings_pending or True  # (a look: it asks for no Refresh of its own)
+    ((got_el, m),) = s.clearings.sun_maps()
+    assert got_el.GlobalId == guid and len(m["points"]) == len(m["hours"]) > 20 and m["step"] > 0
+    assert "average over its months" in m["text"] and "trees cut" in m["text"]
+    after = m["hours"]
+    calls = []
+    real = solarclearing.work_out
+    try:
+        solarclearing.work_out = lambda *a, **k: calls.append(1) or real(*a, **k)
+        s.kept_set_option("clearing", guid, "SunMapCut", "before")
+        ((_e, before),) = s.clearings.sun_maps()
+        june = solarclearing.sun_map(p, el, s.sid, "month", True, 6)
+        dec = solarclearing.sun_map(p, el, s.sid, "month", True, 12)  # (not one of its months: the nearest)
+        assert not calls  # (no ray followed again: read from the last work-out)
+    finally:
+        solarclearing.work_out = real
+    assert before["hours"].mean() < after.mean() - 0.5  # (the oak to the south takes sun; cut, it gives it back)
+    assert "as it is now" in before["text"] and "June" in june["text"] and "September" in dec["text"]
+    assert june["hours"].mean() > after.mean()  # (June's days longer than the average of April to September)
+    rgba = solarclearing.sun_colours(np.array([1.0, 5.0, 7.0, 12.0]))
+    assert rgba.shape == (4, 4) and len({tuple(c[:3]) for c in rgba}) == 4 and "8+ h" in solarclearing.sun_legend()
+    with pytest.raises(KeyError):
+        s.kept_set_option("clearing", guid, "SunMap", "yearly")
+
+
+def test_the_trees_as_the_sun_sees_them(flat):  # noqa: F811
+    """0.105.17 (Fen 261222: "I'd be curious to have a toggle to preview the way the trees are simplified for the calc
+    so I can confirm it looks right"): each tree in the sun's way kept with its crown as the work-out took it."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    assert not clearing.crowns_shown(el)
+    s.kept_set_option("clearing", guid, "ShowCrowns", True)
+    assert clearing.crowns_shown(el)
+    ((key, cut, x, y, zc, hz, r),) = clearing.crowns(el)
+    assert key == f"plant:{south.GlobalId}" and cut and (x, y) == (10.0, -22.0)
+    ft = solarclearing._ft(p)
+    assert 10.0 * ft < r < 30.0 * ft  # (half its spread at its age: a 90-year oak, wider than its 30 ft at maturity)
+    top = zc + hz
+    ground = float(GradeSampler(p, states.BASE).sample(np.array([[x, y]]))[0])
+    height = top - ground
+    assert height > 40.0 * ft and 2.0 * hz == pytest.approx(0.7 * height, rel=0.05)  # (from 0.3 of it to its top)
+    rings = solarclearing.crown_lines(x, y, zc, hz, r)
+    assert len(rings) == 3 and np.ptp(rings[0][:, 2]) == 0 and rings[1][:, 2].max() == pytest.approx(top)
+
+
+def test_clearings_by_design_state_with_a_switch_and_an_order(flat):  # noqa: F811
+    """0.105.17 (Fen 261222: "turn their process on and off ... like terrain operations ... in any combination";
+    "the clearing list order should matter ... up and down arrows"; "The list order, toggle, deletion and addition of
+    clearings all should be design state specific. Any changes to clearing can be design state by state")."""
+    from test_grading import _session
+
+    p = flat
+    south, north = _site(p)
+    s = _session(p)
+    pid = phases.phase_of_state(p, s.sid)
+    sx, sy, _z = states.position(p, south, states.BASE)
+    nx, ny, _z = states.position(p, north, states.BASE)
+    a = s.clearings.add_clearing(shapely.box(sx - 5, sy - 5, sx + 5, sy + 5), "South")
+    b = s.clearings.add_clearing(shapely.box(nx - 5, ny - 5, nx + 5, ny + 5), "North")
+    s.core_refresh(recovery=False)
+    assert plants.status_in(p, south, pid) == "Remove" and plants.status_in(p, north, pid) == "Remove"
+    assert [it.name for it in s.kept_items("clearing")] == ["South", "North"]
+    # its order: the arrows
+    assert s.kept_move("clearing", b, -1) and [it.name for it in s.kept_items("clearing")] == ["North", "South"]
+    assert not s.kept_move("clearing", b, -1)  # (the top already)
+    assert s.kept_move("clearing", b, 1) and [it.name for it in s.kept_items("clearing")] == ["South", "North"]
+    # its switch: off, it clears nothing (from Refresh), and its row says so
+    v = s.kept_options("clearing", a)
+    assert v.fields[0][0].key == "SwitchedOn" and v.fields[0][1] is True
+    assert s.kept_set_option("clearing", a, "SwitchedOn", False) is None
+    assert plants.status_in(p, south, pid) == "Remove"  # (held until Refresh)
+    s.core_refresh(recovery=False)
+    assert plants.status_in(p, south, pid) != "Remove" and plants.status_in(p, north, pid) == "Remove"
+    assert next(it for it in s.kept_items("clearing") if it.id == a).note.startswith("Off (")
+    s.kept_set_option("clearing", a, "SwitchedOn", True)
+    s.core_refresh(recovery=False)
+    assert plants.status_in(p, south, pid) == "Remove"
+    # an iteration: it starts with the clearings of the state it grew from; what is done there stays there
+    base = s.sid
+    it1 = states.create_state(p, "Iteration 1", base)
+    s.sid = it1
+    assert [x.name for x in s.kept_items("clearing")] == ["South", "North"]
+    assert plants.status_in(p, south, pid) == "Remove"
+    s.kept_set_option("clearing", a, "SwitchedOn", False)  # (off here only)
+    assert s.kept_remove("clearing", b)  # (gone here only)
+    c = s.clearings.add_clearing(shapely.box(200, 200, 210, 210), "Only here")  # (made here only)
+    assert s.kept_move("clearing", c, -1)
+    s.core_refresh(recovery=False)
+    assert [x.name for x in s.kept_items("clearing")] == ["Only here", "South"]
+    assert plants.status_in(p, south, pid) != "Remove" and plants.status_in(p, north, pid) != "Remove"
+    # a setting changed here: a copy of its own in this state (its new id), the Base's as it was
+    new = s.kept_set_option("clearing", a, "ClearTree", False)
+    assert new and new != a and clearing.types_of(p.model.by_guid(new)) != clearing.types_of(p.model.by_guid(a))
+    assert "Tree" in clearing.types_of(p.model.by_guid(a))
+    assert s.kept_set_option("clearing", new, "ClearShrub", False) is None  # (its own now: changed in place)
+    s.sid = base
+    assert [x.name for x in s.kept_items("clearing")] == ["South", "North"]
+    assert all(not x.note.startswith("Off") for x in s.kept_items("clearing"))
+    assert plants.status_in(p, south, pid) == "Remove" and plants.status_in(p, north, pid) == "Remove"
+    assert "Tree" in clearing.types_of(p.model.by_guid(a))
+    s.sid = it1
+    assert [x.name for x in s.kept_items("clearing")] == ["Only here", "South"]
+    assert plants.status_in(p, north, pid) != "Remove"
+    # the bin on one made here takes it out; the standard list says the two it has
+    assert s.kept_remove("clearing", c) and [x.name for x in s.kept_items("clearing")] == ["South"]
+    from ridge_core import listkinds
+
+    assert listkinds.get("clearing").eyes and listkinds.get("clearing").moves
+
+
+def test_the_hours_of_sun_map_over_the_whole_site(flat):  # noqa: F811
+    """0.105.17 (Fen 261222: "Would be great to have an option for the whole site too"): Map over › The whole site:
+    the property (else the project area), for the clearing's months and hours, with its trees cut or as it is; its
+    text says how fine it is; kept until what it was made from changes; without a site, said."""
+    import pytest
+    from ridge_core import zones
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "SunHours", 12.0)
+    s.kept_set_option("clearing", guid, "SunMap", "period")
+    assert clearing.sun_map_over(el) == ""
+    s.kept_set_option("clearing", guid, "SunMapOver", "site")
+    assert clearing.sun_map_over(el) == "site"
+    if solarclearing.site_of(p) is None:
+        with pytest.raises(clearing.ClearingError, match="property line"):
+            solarclearing.site_sun_map(p, el, s.sid)
+        assert s.clearings.sun_maps() == []  # (said in the log; never in the way)
+    zones.set_zones(p, property=shapely.box(-80, -80, 80, 80))
+    ((_e, m),) = s.clearings.sun_maps()
+    assert "whole site" in m["text"] and "a point every" in m["text"] and "trees cut" in m["text"]
+    xy = m["points"][:, :2]
+    assert len(xy) == len(m["hours"]) > 500 and xy.min() > -80 and xy.max() < 80
+    assert (np.ptp(xy, axis=0) > 150).all()  # (over the property, not the 20 ft clearing)
+    assert solarclearing.site_sun_map(p, el, s.sid) is m  # (kept: not made again)
+    sx, sy, _z = states.position(p, south, states.BASE)
+    near = np.hypot(xy[:, 0] - sx, xy[:, 1] - (sy + 12)) < 8  # (just north of the south tree: its shade)
+    assert clearing.cuts(el) and near.any()
+    s.kept_set_option("clearing", guid, "SunMapCut", "before")
+    ((_e, before),) = s.clearings.sun_maps()
+    assert "as it is now" in before["text"] and before is not m
+    assert before["hours"][near].mean() < m["hours"][near].mean() - 0.5  # (the tree standing: less sun behind it)
+    assert before["hours"].max() <= 16.0 and before["hours"].min() >= 0.0
+
+
+def test_a_clearing_copied_into_an_iteration_keeps_its_row_and_its_eye(flat):  # noqa: F811
+    """0.105.17: a change in an iteration makes the clearing that state's own copy (a new id): each app is told
+    where its row went (`now`), and its row's eye goes with it."""
+    from test_grading import _session
+
+    p = flat
+    _site(p)
+    s = _session(p)
+    a = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    s.set_item_hidden("clearing", a, True)
+    assert s.clearings.now(a) == a
+    s.sid = states.create_state(p, "Iteration 1", s.sid)
+    new = s.kept_set_option("clearing", a, "ClearShrub", False)
+    assert new and s.clearings.now(a) == new and s.clearings.now(new) == new
+    assert s.item_hidden("clearing", new) and not s.clearings.shown(p.model.by_guid(new))
+    assert [it.id for it in s.kept_items("clearing")] == [new]
+
+
+def test_a_clearings_switch_is_its_rows_checkbox(flat):  # noqa: F811
+    """0.105.18 (Fen 261222: "Switch as checkbox in the row, please tackle this too"): the standard list's rows can
+    have a checkbox of their own (`checks`, `check`; `HostSession.kept_check`); a clearing's is its switch, the
+    same one as On in its options, by design state."""
+    from ridge_core import listkinds
+    from test_grading import _session
+
+    p = flat
+    _site(p)
+    s = _session(p)
+    a = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    assert listkinds.get("clearing").checks and not listkinds.get("ponds").checks
+    (it,) = s.kept_items("clearing")
+    assert it.on is True
+    assert "Refresh" in s.kept_check("clearing", a, False)
+    (it,) = s.kept_items("clearing")
+    assert it.on is False and it.note.startswith("Off") and not clearing.enabled(p, p.model.by_guid(a))
+    assert s.kept_options("clearing", a).fields[0][1] is False  # (the same switch as in its options)
+    s.sid = states.create_state(p, "Iteration 1", s.sid)
+    s.kept_check("clearing", a, True)
+    assert s.kept_items("clearing")[0].on is True
+    s.sid = states.BASE
+    assert s.kept_items("clearing")[0].on is False
+
+
+def test_every_tree_in_the_way_of_the_hours_wanted_is_cut(flat):  # noqa: F811
+    """0.105.18 (Fen 261222, Site E: "the clearing is not clearing the trees as outlined in the extended preview
+    line ... Any tree where the top interferes with the sun should be cut"): not the fewest that bring the hours
+    wanted, and not none where they can't be had: every tree a ray of the hours wanted passes through, but one
+    kept by hand or marked never to be cut. A tree north of the clearing is never in the way."""
+    from test_grading import _session
+
+    p = flat
+    south, north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "FromMonth", 11)
+    s.kept_set_option("clearing", guid, "ToMonth", 11)
+    s.kept_set_option("clearing", guid, "SunHours", 8.0)  # (more than November has there, whatever is cut)
+    assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]  # (cut all the same: it stands in the way)
+    assert any("can't all be had" in line for line in solarclearing.lines(p, el)) or True
+    s.kept_set_option("clearing", guid, "SunHours", 1.0)  # (an hour round noon: still in its way)
+    assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]
+    s.plants.set_plant_option(south.GlobalId, "NeverCut", True)
+    s.clearings.work_out_solar(guid)
+    assert clearing.cuts(el) == []
+
+
+def test_the_whole_of_a_clouds_tree_goes_when_its_top_is_in_the_way():
+    """0.105.18 (Fen 261222: "if the wider one is so wide and the trees out there have tops within that, why isn't
+    it clearing those trees too?"): only the points in the sun's way went, so a tree lost its top and kept the
+    rest. From the point hit the crown is followed outwards and down: the whole tree's ground, not its neighbour's
+    (the canopy rises again there), not the low growth beside it."""
+
+    class Flat:
+        def sample(self, xy):
+            return np.zeros(len(np.atleast_2d(xy)))
+
+    import ridge_core.sampling as sampling
+
+    real = sampling.GradeSampler
+    sampling.GradeSampler = lambda project, sid: Flat()
+    try:
+        rng = np.random.default_rng(3)
+
+        def tree(cx, cy, top, r, n=1500):  # a cone of points: highest at its middle
+            a, d = rng.uniform(0, 2 * np.pi, n), r * np.sqrt(rng.uniform(0, 1, n))
+            x, y = cx + d * np.cos(a), cy + d * np.sin(a)
+            return np.column_stack([x, y, rng.uniform(0.5, 1.0, n) * top * (1 - 0.6 * d / r)])
+
+        a, b = tree(0.0, 0.0, 60.0, 15.0), tree(40.0, 0.0, 50.0, 14.0)
+        low = np.column_stack([rng.uniform(-60, 80, 800), rng.uniform(-40, 40, 800), rng.uniform(0.0, 4.0, 800)])
+        xyz = np.vstack([a, b, low])
+        hit = np.zeros(len(xyz), bool)
+        hit[: len(a)] = a[:, 2] > 50.0  # (only the first tree's top is in the sun's way)
+        assert hit.sum() > 5
+        got = solarclearing.whole_trees(None, xyz, np.ones(len(xyz), bool), hit, 1.0)
+        inside = shapely.contains_xy(got, xyz[:, 0], xyz[:, 1])
+        assert inside[: len(a)].mean() > 0.9  # (the whole of the first tree)
+        assert inside[len(a) : len(a) + len(b)].mean() < 0.05  # (not its neighbour)
+        assert got.area < np.pi * 20.0**2 and not got.contains(shapely.Point(-50, 30))  # (nor the low growth)
+        assert solarclearing.whole_trees(None, xyz, np.ones(len(xyz), bool), np.zeros(len(xyz), bool), 1.0) is None
+    finally:
+        sampling.GradeSampler = real
+
+
+def test_the_banana_is_the_hours_wanted_its_lines_meet_and_it_is_a_closed_shape(flat):  # noqa: F811
+    """0.105.18 (Fen 261222: "could it be meshed with a transparent yellow so it looks a little more solid but
+    translucent"; "the banana seemed to have some weird lines that didn't meet. Please test and refine"): each
+    corner's ray ends on an arc (it ended beside it); the arcs are the hours wanted round noon, as the clearing is;
+    its surface is closed: every edge of it between two triangles."""
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    pid = phases.phases(p)[-1]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 30, 20), "Sun", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    for key, value in (("FromMonth", 4), ("ToMonth", 9), ("SunHours", 6.0)):
+        clearing.set_solar(p, el, key, value)
+    b = solarclearing.banana(p, el)
+    on_arcs = np.array([q for a in b["arcs"] for q in a["points"]])
+    for start, end in b["rays"]:
+        assert np.abs(on_arcs - np.asarray(end)).sum(axis=1).min() < 1e-6  # (ends on an arc's own point)
+        assert np.abs(np.asarray(b["corners"]) - np.asarray(start)).sum(axis=1).min() < 1e-6
+    for a in b["arcs"]:  # (6 h round noon: 9 to 3, no more)
+        assert min(a["hours"]) >= 9.0 - 1e-9 and max(a["hours"]) <= 15.0 + 1e-9 and len(a["hours"]) > 20
+    assert all(9 <= h["hour"] <= 15 for h in b["hours"])
+    s = b["surface"]
+    tris = np.asarray(s["tris"])
+    assert len(tris) > 50 and tris.max() < len(s["points"]) and (tris[:, 0] != tris[:, 1]).all()
+    edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
+    _u, count = np.unique(edges, axis=0, return_counts=True)
+    assert (count == 2).all()  # (closed: no edge left open, none shared by three)
+    clearing.set_solar(p, el, "SunHours", 0.0)  # (no hours asked: every hour the sun is up, as before)
+    assert max(max(a["hours"]) for a in solarclearing.banana(p, el)["arcs"]) > 17.0

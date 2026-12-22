@@ -1,0 +1,20 @@
+# Bundled into the Blender extension (Python 3.13). Pure-Python wheels are fetched once;
+# compiled ones for each platform in tools/build.py BLENDER_PLATFORMS.
+laspy==2.7.0
+lazrs==0.8.2
+tifffile==2026.11.8
+# LandFX spreadsheets (.xls) for the plants list (pure Python)
+xlrd==2.0.1
+# Terrain simplification. No build exists for Intel Macs; there Ridge says so clearly and
+# terrain rebuilds are done in QGIS.
+pydelatin==0.4.0 ; macosx_11_0_arm64 win_amd64
+pydelatin==0.2.8 ; manylinux_2_17_x86_64
+# Constrained triangulation for TIN operations (MPL-2.0).
+pythoncdt==2.1.1 ; macosx_11_0_arm64 macosx_10_13_x86_64 win_amd64 manylinux_2_28_x86_64
+# EPA SWMM for Geo › Water's Run SWMM (0.95.0): pyswmm (BSD-2) and its engine, swmm-toolkit (CC0 / MIT /
+# Apache), with what pyswmm needs. No swmm-toolkit build for Intel Macs: there Run SWMM saves the model instead.
+pyswmm==2.2.0 ; any
+julian==0.14 ; sdist
+aenum==3.1.18 ; any
+packaging==26.4 ; any
+swmm-toolkit==0.17.0 ; macosx_11_0_arm64 win_amd64 manylinux_2_17_x86_64

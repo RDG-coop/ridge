@@ -1,0 +1,1050 @@
+"""Clearing (0.31, Fen 261205: "So we have these point clouds of forests, and often we need to clear areas.
+Id like to bring in the concept of 'clearing' ... draw a polygon onto the terrain to remove the trees and
+point cloud from that area ... remove the trees where the trunk hits within the polygon").
+
+A clearing is a polygon at a phase, and the plant types it clears (Tree, Shrub, Forb, Grass: Fen, "you can
+select clearing by type too, so it could just be trees and not shrubs ... It would also apply to point
+cloud"). From its phase on:
+
+* every plant of those types whose trunk (its origin) is inside, and that is there at that phase, is
+  removed: the same as a Remove event in that phase (plants.status_in reads it). Nothing is written on the
+  plants (one-way derived data): move or reshape the clearing and the plants it takes change with it. A
+  plant given its own event in that phase keeps it; a plant planted in a later phase is not touched;
+* the point clouds' vegetation of those types inside is not drawn (the scan files are never touched):
+  ASPRS classes 5 (high vegetation: trees), 4 (medium: shrubs), 3 (low: forbs and grasses), and points
+  with no class (0, 1) whenever it clears anything. Ground, buildings and water stay.
+
+In the IFC (Civil 3D has no clearing object; IFC neither): an IfcAnnotation (USERDEFINED, "Ridge
+clearing") with its outline as a FootPrint curve set, the way a Planting Area keeps its outline, and
+Ridge_Clearing (Phase, Types). Topsoil stripping (IFC's IfcEarthworksCut TOPSOILREMOVAL) is not part of it
+(Fen: "You dont need to do the topsoil clearing").
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+
+import ifcopenshell.api
+import numpy as np
+import shapely
+
+from . import states
+from .pset_cache import cached_pset
+
+KIND = "Clearing"
+PSET = "Ridge_Clearing"
+TYPES = ("Tree", "Shrub", "Forb", "Grass")
+CLASSES = {"Tree": (5,), "Shrub": (4,), "Forb": (3,), "Grass": (3,)}  # ASPRS vegetation classes by type
+UNCLASSED = (0, 1)  # never classified / unassigned: cleared whenever anything is
+
+
+class ClearingError(ValueError):
+    pass
+
+
+# 0.93.0 (Fen 261217, Solar Clearing; ridge_core.solarclearing): a clearing is of a kind: an area (everything of its
+# types inside) or solar (the trees it chose, or the person ticked, to let the sun in; anywhere, of any phase before)
+KIND_AREA, KIND_SOLAR = "area", "solar"
+KINDS = ((KIND_AREA, "Area"), (KIND_SOLAR, "Solar"))
+# (0.105.15, Fen 261222: a time-of-day window: only the sun between FromHour and ToHour counts; solar time)
+SOLAR_DEFAULTS = {
+    "FromMonth": 4,
+    "ToMonth": 9,
+    "SunHours": 6.0,
+    "FromHour": 0.0,
+    "ToHour": 24.0,
+    "TreeHeight": 0.0,
+}  # (TreeHeight, project units: the flat banana's tree; 0: 400 ft)
+
+
+def kind_of(el) -> str:
+    if isinstance(el, _Held):
+        return el.kind
+    k = str((cached_pset(el, PSET) or {}).get("Kind") or KIND_AREA)
+    return k if k in dict(KINDS) else KIND_AREA
+
+
+def set_kind(project, el, kind: str) -> None:
+    if kind not in dict(KINDS):
+        raise ClearingError(f"A clearing is {' or '.join(dict(KINDS).values())}, not {kind!r}")
+    if kind_of(el) != kind:
+        values = {"Kind": kind}
+        if kind == KIND_SOLAR:
+            p = cached_pset(el, PSET) or {}
+            values.update({k: v for k, v in SOLAR_DEFAULTS.items() if p.get(k) in (None, "")})
+        project._set_pset(el, PSET, values)
+        _CACHE.clear()
+
+
+def solar_settings(el) -> dict:
+    if isinstance(el, _Held):
+        return dict(el.solar)
+    p = cached_pset(el, PSET) or {}
+    out = dict(SOLAR_DEFAULTS)
+    for k in ("FromMonth", "ToMonth"):
+        if p.get(k) not in (None, ""):
+            out[k] = min(max(int(p[k]), 1), 12)
+    if p.get("SunHours") not in (None, ""):
+        out["SunHours"] = min(max(float(p["SunHours"]), 0.0), 24.0)
+    for k in ("FromHour", "ToHour"):
+        if p.get(k) not in (None, ""):
+            out[k] = min(max(float(p[k]), 0.0), 24.0)
+    if p.get("TreeHeight") not in (None, ""):
+        out["TreeHeight"] = max(float(p["TreeHeight"]), 0.0)
+    return out
+
+
+def off_ground(project, xyz, ft: float) -> np.ndarray:
+    """Which points ((n, 3) local) of a cloud stand clear of the ground under them (solarclearing.OFF_GROUND_FT):
+    the ones a sun path can take. All of them where there is no terrain to say."""
+    from . import states
+    from .sampling import GradeSampler
+    from .solarclearing import OFF_GROUND_FT
+
+    xyz = np.atleast_2d(np.asarray(xyz, float))
+    if not len(xyz):
+        return np.zeros(0, bool)
+    try:
+        g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]), float)
+    except Exception:  # noqa: BLE001
+        return np.ones(len(xyz), bool)
+    return ~np.isfinite(g) | (xyz[:, 2] >= g + OFF_GROUND_FT * ft)
+
+
+def asks(el) -> str:
+    """What a solar clearing asks, as a short hash: its outline, its months, hours and window, its phase. Kept with
+    what was worked out (`WorkedFor`), so Refresh knows which to work out again (0.105.15, Fen 261222: "it shouldn't
+    do any actual clearing operations until I hit refresh")."""
+    import hashlib
+
+    said = (outline(el).wkt, sorted(solar_settings(el).items()), phase_of(el))
+    return hashlib.sha1(repr(said).encode()).hexdigest()[:12]
+
+
+def above(project, el) -> str:
+    """What the clearings above a solar one in its list cut, as a short hash (0.105.17): kept with its work-out
+    (`WorkedAbove`), so one whose turn comes after a change above it is worked out again at Refresh."""
+    import hashlib
+
+    said = []
+    for e, _poly, pid, kinds in _read(project):
+        if e.GlobalId == el.GlobalId:
+            break
+        if enabled(project, e):
+            said.append((e.GlobalId, pid, kinds, sorted(cuts(e)) if kind_of(e) == KIND_SOLAR else outline(e).wkt,
+                         sorted(kept(e))))  # fmt: skip
+    return hashlib.sha1(repr(said).encode()).hexdigest()[:12] if said else ""
+
+
+def stale(el) -> bool:
+    """Whether a solar clearing has changed since its trees were worked out (or never was)."""
+    return kind_of(el) == KIND_SOLAR and (cached_pset(el, PSET) or {}).get("WorkedFor") != asks(el)
+
+
+def stale_in(project, el) -> bool:
+    """`stale`, or the clearings above it in the list cut something else than when it was worked out (0.105.17)."""
+    if kind_of(el) != KIND_SOLAR:
+        return False
+    return stale(el) or str((cached_pset(el, PSET) or {}).get("WorkedAbove") or "") != above(project, el)
+
+
+def window_of(s: dict) -> tuple | None:
+    """A solar clearing's time-of-day window (from, to; solar hours) from its settings; None: all day."""
+    a, b = float(s.get("FromHour", 0.0)), float(s.get("ToHour", 24.0))
+    return None if (a <= 0.0 and b >= 24.0) or b <= a else (a, b)
+
+
+def set_solar(project, el, key: str, value) -> None:
+    if key in ("FromMonth", "ToMonth"):
+        value = int(value)
+        if not 1 <= value <= 12:
+            raise ClearingError("A month is 1 to 12")
+    elif key == "SunHours":
+        value = float(value)
+        if not 0 <= value <= 24:
+            raise ClearingError("Hours of sun a day are 0 to 24")
+    elif key in ("FromHour", "ToHour"):
+        value = float(value)
+        if not 0 <= value <= 24:
+            raise ClearingError("An hour of the day is 0 to 24")
+    elif key == "TreeHeight":
+        value = float(value)
+        if value < 0:
+            raise ClearingError("A tree's height is not less than 0")
+    else:
+        raise ClearingError(f"No solar setting {key!r}")
+    project._set_pset(el, PSET, {key: value})
+    _CACHE.clear()
+
+
+def cuts(el) -> list:
+    """The trees a solar clearing cuts: ["plant:<GlobalId>" or "cloud:<point cloud GlobalId>:<TreeID>"]."""
+    if isinstance(el, _Held):
+        return list(el.cuts)
+    try:
+        got = json.loads((cached_pset(el, PSET) or {}).get("Cut") or "[]")
+    except ValueError:
+        return []
+    return [str(x) for x in got] if isinstance(got, list) else []
+
+
+def found(el) -> list:
+    """What a solar clearing's last working out found: [{"key", "name", "hours"}], most hours first."""
+    try:
+        got = json.loads((cached_pset(el, PSET) or {}).get("Found") or "[]")
+    except ValueError:
+        return []
+    return got if isinstance(got, list) else []
+
+
+def kept(el) -> frozenset:
+    """The plants an Area clearing keeps although they stand inside it (0.105.15): their GlobalIds."""
+    if isinstance(el, _Held):
+        return el.kept
+    try:
+        got = json.loads((cached_pset(el, PSET) or {}).get("Keep") or "[]")
+    except ValueError:
+        return frozenset()
+    return frozenset(str(x) for x in got) if isinstance(got, list) else frozenset()
+
+
+def set_kept(project, el, guid: str, on: bool) -> None:
+    have = sorted(kept(el))
+    want = sorted((set(have) - {guid}) | ({guid} if on else set()))
+    if want != have:
+        project.set_pset(el, PSET, {"Keep": json.dumps(want)})
+        _CACHE.clear()
+
+
+def trees_listed(el) -> bool:
+    """Whether its options list its trees (0.105.15: under Trees cleared, off until asked)."""
+    return bool((cached_pset(el, PSET) or {}).get("ShowTrees"))
+
+
+LIMIT_CROWN_FT = 8.0  # the limit of clearing passes this far outside a cut tree's trunk (feet)
+
+
+def limit(project, el):
+    """The limit of clearing of a Solar clearing (0.105.15, Fen 261222: "could they have outlines similar to the rail
+    previews ... an outline on the ground at the clearing's edge and an outline where the solar banana 'daylights'
+    the last bit of canopy ... maybe each tree removed is a point and the points all connect to make a polygon"):
+    one line round the clearing and every tree it cuts (where each stands, a crown's width outside it), drawn tight
+    (the hull). None for an Area clearing (its outline is its limit) and when it cuts nothing outside itself. Trees
+    worked out before 0.105.15 have no place kept: a plant's is read from the plant, a point cloud's tree is in it
+    once the clearing is worked out again."""
+    from . import states
+
+    if kind_of(el) != KIND_SOLAR:
+        return None
+    cut = set(cuts(el))
+    if not cut:
+        return None
+    try:
+        found = json.loads((cached_pset(el, PSET) or {}).get("Found") or "[]")
+    except ValueError:
+        found = []
+    at = {f.get("key"): f.get("xy") for f in found if isinstance(f, dict)}
+    pts = []
+    for key in sorted(cut):
+        xy = at.get(key)
+        if xy is None and key.startswith("plant:"):
+            try:
+                xy = states.position(project, project.model.by_guid(key[len("plant:") :]), states.BASE)[:2]
+            except RuntimeError:  # (a plant since deleted)
+                continue
+        if xy is not None:
+            pts.append((float(xy[0]), float(xy[1])))
+    if not pts:
+        return None
+    poly = outline(el)
+    r = LIMIT_CROWN_FT * 0.3048 / project.length_unit.metres
+    # 0.105.16 (Fen 261222: "the wider line doesn't seem to correspond to what trees are cut": a hull round the
+    # farthest of them took in every tree between): drawn close round the clearing and each cut tree's crown
+    crowns = shapely.MultiPoint(pts).buffer(r, 8)
+    ring = shapely.segmentize(poly.exterior, 2.0 * r)
+    seen = shapely.MultiPoint([*ring.coords, *(q for g in shapely.get_parts(crowns) for q in g.exterior.coords)])
+    out = shapely.concave_hull(seen, ratio=0.2)
+    if out.geom_type != "Polygon" or out.is_empty:
+        out = seen.convex_hull
+    out = shapely.union_all([out, poly, crowns])
+    out = shapely.Polygon(out.exterior) if out.geom_type == "Polygon" else out.convex_hull
+    return None if out.is_empty or out.area <= poly.area * 1.001 else out
+
+
+def limits(project, el) -> list:
+    """Every limit of clearing a Solar clearing has, as [(kind, label, polygon)] (0.105.15): "trees" (round the
+    trees it cuts: `limit`) and "cloud" (round the points it takes out of the point clouds, as last worked out:
+    solarclearing.cloud_limit). Both can be there at once."""
+    out = []
+    lim = limit(project, el)
+    if lim is not None:
+        out.append(("trees", "Limit of clearing: trees", lim))
+    wkt = (cached_pset(el, PSET) or {}).get("CloudLimit") if kind_of(el) == KIND_SOLAR else None
+    if wkt:
+        try:
+            g = shapely.from_wkt(str(wkt))
+            if g.geom_type == "Polygon" and not g.is_empty:
+                out.append(("cloud", "Limit of clearing: point cloud", g))
+        except shapely.errors.ShapelyError:
+            pass
+    return out
+
+
+def sun_map_over(el) -> str:
+    """What a solar clearing's hours-of-sun map covers: "" the clearing, "site" the whole site (0.105.17)."""
+    return "site" if str((cached_pset(el, PSET) or {}).get("SunMapOver") or "") == "site" else ""
+
+
+def sun_map_exact(el) -> bool:
+    """Whether a solar clearing's hours-of-sun map is made from the view's own meshes (Blender; 0.105.17)."""
+    return str((cached_pset(el, PSET) or {}).get("SunMapHow") or "") == "exact"
+
+
+def crowns_shown(el) -> bool:
+    """Whether a solar clearing draws its trees as the sun sees them (0.105.17)."""
+    return bool((cached_pset(el, PSET) or {}).get("ShowCrowns"))
+
+
+def crowns(el) -> list:
+    """The crowns of the trees a solar clearing found in the sun's way, as worked out: [(key, cut?, x, y, z of its
+    middle, half its height, radius)]. Plants only (a point cloud's tree is its own points)."""
+    cut = set(cuts(el))
+    out = []
+    for t in found(el):
+        if t.get("crown") and t.get("xy"):
+            zc, hz, r = (float(v) for v in t["crown"])
+            out.append((t["key"], t["key"] in cut, float(t["xy"][0]), float(t["xy"][1]), zc, hz, r))
+    return out
+
+
+def sun_map_of(el) -> tuple:
+    """(which hours-of-sun map a solar clearing shows: "", "period" or "month"; with its trees cut?) (0.105.17)."""
+    p = cached_pset(el, PSET) or {}
+    which = str(p.get("SunMap") or "")
+    return (which if which in ("period", "month") else ""), str(p.get("SunMapCut") or "after") != "before"
+
+
+def banana_shown(el) -> bool:
+    """Whether a solar clearing's solar banana is drawn (0.105.15)."""
+    return bool((cached_pset(el, PSET) or {}).get("ShowBanana"))
+
+
+def plants_inside(project, el) -> list:
+    """An Area clearing's plants: [(plant, kept)] of its types whose trunk is inside, there at its phase, by name."""
+    from . import phases, plants, states
+
+    found = {e.GlobalId: (poly, pid, kinds) for e, poly, pid, kinds in _read(project)}
+    if el.GlobalId not in found:
+        return []
+    poly, pid, kinds = found[el.GlobalId]
+    keep = kept(el)
+    chain = set(phases.start_chain(project, pid))
+    out = []
+    for t in plants.species_types(project).values():
+        if plants.plant_type(t) not in kinds:
+            continue
+        mine = list(plants.plants_of(project, t))
+        if not mine:
+            continue
+        xy = np.array([states.position(project, p, states.BASE)[:2] for p in mine], float)
+        inside = shapely.contains_xy(poly, xy[:, 0], xy[:, 1])
+        for p in (q for q, ok in zip(mine, inside, strict=True) if ok):
+            own = phases.phase_of(project, p)
+            if own is None or own in chain:
+                out.append((p, p.GlobalId in keep))
+    return sorted(out, key=lambda q: str(q[0].Name or ""))
+
+
+def set_cut(project, el, key: str, on: bool) -> None:
+    have = cuts(el)
+    want = [k for k in have if k != key] + ([key] if on else [])
+    if want != have:
+        project.set_pset(el, PSET, {"Cut": json.dumps(want)})
+        _CACHE.clear()
+
+
+def add(project, poly, name="", phase=None, types=TYPES, sid=None):
+    """A new clearing over poly (shapely Polygon, local) at a phase (its id; the latest phase if None). sid: the
+    design state it is made in (0.105.17: in an iteration it exists only there; None or a Base: in every state)."""
+    from . import phases
+    from .project import Chunk
+
+    poly = shapely.make_valid(poly)
+    if poly.is_empty or poly.area <= 0:
+        raise ClearingError("A clearing is a closed outline with an area")
+    if poly.geom_type != "Polygon":
+        poly = max(shapely.get_parts(poly), key=lambda q: q.area)
+    m = project.model
+    el = ifcopenshell.api.run("root.create_entity", m, ifc_class="IfcAnnotation", name=name or _next_name(project))
+    el.PredefinedType = "USERDEFINED"
+    el.ObjectType = "Ridge clearing"
+    ifcopenshell.api.run("spatial.assign_container", m, products=[el], relating_structure=project.site)
+    ifcopenshell.api.run("geometry.edit_object_placement", m, product=el)
+    project.assign_chunk(el, Chunk.TERRAIN)
+    from .plantareas import _write_outline
+
+    _write_outline(project, el, poly)
+    pid = phase or phases.phases(project)[-1]["id"]
+    project._set_pset(el, PSET, {"RidgeKind": KIND, "Phase": pid, "Types": json.dumps(list(types))})
+    if sid is not None and not states.is_base(project, sid):
+        states.mark_added_in_state(project, el, sid, phase=False)
+    _CACHE.clear()
+    return el
+
+
+def _next_name(project) -> str:
+    have = {el.Name for el in all_clearings(project)}
+    k = 1
+    while f"Clearing {k}" in have:
+        k += 1
+    return f"Clearing {k}"
+
+
+_CACHE: dict = {}  # (model, pset writes) -> [(el, polygon (prepared), phase, types)]
+
+
+def all_clearings(project) -> list:
+    return [el for el, *_rest in _read(project)]
+
+
+# ---------------------------------------------------------------------------- held until Refresh
+# 0.105.15 (Fen 261222: "lets make clearing require a refresh to go. I think if I move an object or change settings,
+# it shouldn't do any actual clearing operations until I hit refresh"; asked whether strictly: "Yes"). A session
+# holds the clearings as they were before the first change (`hold`), and what they clear (the plants removed, the
+# point clouds' points) is read from that until Refresh lets it go (`release`). The lists, the options and the
+# outlines show the clearings as they are. Without a session nothing is held: a change clears at once.
+
+
+class _Held:
+    """A clearing as it was when it was held: what its effects need, read then (the element may be gone since)."""
+
+    __slots__ = ("GlobalId", "Name", "kind", "kept", "cuts", "solar", "bands")
+
+    def __init__(self, project, el):
+        self.GlobalId, self.Name = el.GlobalId, el.Name
+        self.kind, self.kept, self.cuts, self.solar = kind_of(el), kept(el), list(cuts(el)), solar_settings(el)
+        self.bands = None
+        if self.kind == KIND_SOLAR:
+            from . import solarclearing
+
+            try:
+                self.bands = solarclearing.sun_bands(project, el) + _tree_band(el)
+            except Exception as e:  # noqa: BLE001 (said: its sun path clears nothing while held)
+                from . import log
+
+                log.caught(e, "holding a solar clearing's sun path")
+                self.bands = []
+
+
+_HELD: dict = {}  # id(model) -> [(_Held, polygon, phase, types)]
+
+
+def hold(project) -> bool:
+    """What the clearings clear, held as it is now until `release`. Returns whether it was taken now (False: held
+    already)."""
+    key = id(project.model)
+    if key in _HELD:
+        return False
+    _HELD[key] = [(_Held(project, el), poly, pid, kinds) for el, poly, pid, kinds in _read(project)
+                  if enabled(project, el)]  # fmt: skip
+    return True
+
+
+def release(project) -> bool:
+    """What the clearings clear is what they are now again (Refresh; a project let go). Returns whether it was
+    held."""
+    return _HELD.pop(id(project.model), None) is not None
+
+
+def held(project) -> bool:
+    return id(project.model) in _HELD
+
+
+class as_they_are:
+    """While this runs, what the clearings clear is read as they are now, held or not (0.105.16): a solar clearing
+    is worked out against the clearings as they will be at the next Refresh, never as they were held."""
+
+    def __init__(self, project):
+        self.key, self.was = id(project.model), None
+
+    def __enter__(self):
+        self.was = _HELD.pop(self.key, None)
+        return self
+
+    def __exit__(self, *_exc):
+        if self.was is not None:
+            _HELD[self.key] = self.was
+        return False
+
+
+def _applied(project) -> list:
+    """The clearings whose effects count: as held, or as they are."""
+    got = _HELD.get(id(project.model))
+    if got is not None:
+        return got
+    return [r for r in _read(project) if enabled(project, r[0])]  # (0.105.17: one switched off clears nothing)
+
+
+def _bands(project, el) -> list:
+    if isinstance(el, _Held):
+        return el.bands or []
+    from . import solarclearing
+
+    return solarclearing.sun_bands(project, el) + _tree_band(el)
+
+
+def _tree_band(el) -> list:
+    """The whole trees of a point cloud whose tops stand in a solar clearing's sun (0.105.18: `CloudTrees`, worked
+    out with its limit), as one more band of its sun's path, at every height: [(z from, z to, the ground under
+    them)], or []."""
+    wkt = (cached_pset(el, PSET) or {}).get("CloudTrees")
+    if not wkt:
+        return []
+    try:
+        g = shapely.from_wkt(str(wkt))
+    except shapely.errors.ShapelyError:
+        return []
+    return [] if g.is_empty else [(-1.0e7, 1.0e7, g)]
+
+
+# ---------------------------------------------------------------------------- by design state
+# 0.105.17 (Fen 261222: "turn their process on and off and their eye on and off independently, like terrain
+# operations ... the clearing list order should matter ... Clearings need to be by design state too ... The list
+# order, toggle, deletion and addition of clearings all should be design state specific. Any changes to clearing can
+# be design state by state"). A clearing is in a design state as a terrain operation is: made in an iteration it
+# exists only there; taken out of one it is hidden there; changed in one it is copied there first (`own`); its
+# switch and its place in the list are kept by state (`states.override`: "enabled", "order"). What the clearings
+# clear is read for the state the session shows (`use_state`); with no session, Base.
+
+_STATE: dict = {}  # id(model) -> the design state whose clearings count
+
+
+def use_state(project, sid) -> None:
+    """The design state whose clearings are listed and clear from now on (the session's, whenever it changes)."""
+    key = id(project.model)
+    if _STATE.get(key, states.BASE) != sid:
+        _STATE[key] = sid
+        _CACHE.clear()
+        release(project)  # (another state: its own clearings, as they are)
+
+
+def state_of(project) -> str:
+    sid = _STATE.get(id(project.model), states.BASE)
+    try:
+        states.chain(project, sid)
+    except KeyError:  # (a state since deleted)
+        return states.BASE
+    return sid
+
+
+def _value(project, el, sid, key):
+    for st in states.chain(project, sid):
+        if states.is_base(project, st):
+            break
+        entry = states.override(el, st)
+        if key in entry:
+            return entry[key]
+    p = cached_pset(el, PSET) or {}
+    if key == "enabled":
+        return p.get("Enabled") is not False and str(p.get("Enabled")).lower() != "false"
+    return float(p["Order"]) if p.get("Order") not in (None, "") else 1000.0 + el.id() * 1e-6
+
+
+def _set_value(project, el, sid, key, value) -> None:
+    if states.is_base(project, sid):
+        project._set_pset(el, PSET, {"Enabled" if key == "enabled" else "Order": value})
+    else:
+        states.set_override_value(project, el, sid, key, value)
+    _CACHE.clear()
+
+
+def enabled(project, el, sid=None) -> bool:
+    """Whether a clearing is switched on in a design state (the one shown, by default): off, it clears nothing."""
+    return bool(_value(project, el, sid or state_of(project), "enabled"))
+
+
+def set_enabled(project, el, on: bool, sid=None) -> None:
+    _set_value(project, el, sid or state_of(project), "enabled", bool(on))
+
+
+def move(project, el, step: int, sid=None) -> bool:
+    """A clearing moved up (-1) or down (+1) in its state's list. Returns whether it moved."""
+    sid = sid or state_of(project)
+    els = [e for e, *_r in _read(project)] if sid == state_of(project) else elements(project, sid)
+    ids = [e.GlobalId for e in els]
+    if el.GlobalId not in ids:
+        return False
+    i = ids.index(el.GlobalId)
+    j = i + int(step)
+    if not 0 <= j < len(els):
+        return False
+    els[i], els[j] = els[j], els[i]
+    for n, e in enumerate(els):
+        if _value(project, e, sid, "order") != float(n + 1):
+            _set_value(project, e, sid, "order", float(n + 1))
+    return True
+
+
+def elements(project, sid) -> list:
+    """The clearings of a design state, in its list's order."""
+    out = []
+    for el in project.model.by_type("IfcAnnotation"):
+        p = cached_pset(el, PSET)
+        if p and p.get("RidgeKind") == KIND and states.visible(project, el, sid):
+            out.append(el)
+    return sorted(out, key=lambda e: (_value(project, e, sid, "order"), e.id()))
+
+
+COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Cut",
+          "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "Keep", "ShowTrees", "ShowBanana",
+          "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver")  # fmt: skip
+
+
+def own(project, el, sid=None):
+    """The clearing to change in a design state: itself in a Base, or when it was made in that iteration; else a
+    copy of it that exists only there, in its place in the list, the one it was copied from hidden there (the other
+    states keep theirs as it was). Returns the element to change."""
+    sid = sid or state_of(project)
+    if states.is_base(project, sid) or states.exists_only_in(project, el, sid):
+        return el
+    p = cached_pset(el, PSET) or {}
+    copy = add(project, outline(el), el.Name, p.get("Phase") or None, types_of(el), sid=sid)
+    values = {k: p[k] for k in COPIED if p.get(k) not in (None, "")}
+    if values:
+        project._set_pset(copy, PSET, values)
+    _set_value(project, copy, sid, "order", _value(project, el, sid, "order"))
+    _set_value(project, copy, sid, "enabled", _value(project, el, sid, "enabled"))
+    states.set_override(project, el, sid, vis=False)
+    _CACHE.clear()
+    return copy
+
+
+def _read(project) -> list:
+    from . import pset_cache
+
+    sid = state_of(project)
+    key = (id(project.model), pset_cache.writes(project.model), sid)
+    got = _CACHE.get(key)
+    if got is None:
+        got = []
+        for el in elements(project, sid):
+            p = cached_pset(el, PSET)
+            poly = outline(el)
+            if poly.is_empty:
+                continue
+            shapely.prepare(poly)
+            kinds = types_of(el) if kind_of(el) == KIND_AREA else ()  # (a solar one clears only the trees it cuts)
+            got.append((el, poly, str(p.get("Phase") or ""), kinds))
+        _CACHE.clear()
+        _CACHE[key] = got
+    return got
+
+
+def outline(el):
+    from .plantareas import outline as _outline
+
+    return _outline(el)
+
+
+def set_outline(project, el, poly) -> None:
+    from .plantareas import _write_outline
+
+    poly = shapely.make_valid(poly)
+    if poly.geom_type != "Polygon":
+        poly = max(shapely.get_parts(poly), key=lambda q: q.area)
+    held_out = not states.is_standard(project, el)  # (one made in an iteration: its shape is kept aside)
+    if held_out:
+        states.make_standard(project, el)
+    _write_outline(project, el, poly)
+    if held_out:
+        states.make_nonstandard(project, el)
+    _CACHE.clear()
+
+
+def phase_of(el) -> str:
+    return str((cached_pset(el, PSET) or {}).get("Phase") or "")
+
+
+def types_of(el) -> tuple:
+    try:
+        got = json.loads((cached_pset(el, PSET) or {}).get("Types") or "[]")
+    except ValueError:
+        got = list(TYPES)
+    return tuple(t for t in TYPES if t in got)
+
+
+def set_phase(project, el, pid) -> None:
+    from . import phases
+
+    if pid not in {p["id"] for p in phases.phases(project)}:
+        raise ClearingError("A clearing happens in one of the project's phases")
+    project._set_pset(el, PSET, {"Phase": pid})
+
+
+def set_type(project, el, kind, on: bool) -> None:
+    if kind not in TYPES:
+        raise ClearingError(f"A clearing clears {', '.join(TYPES)}, not {kind!r}")
+    have = set(types_of(el))
+    have = have | {kind} if on else have - {kind}
+    project._set_pset(el, PSET, {"Types": json.dumps([t for t in TYPES if t in have])})
+
+
+def remove(project, el, sid=None) -> None:
+    """A clearing taken out. In a Base (or with no state said): out of the project. In an iteration: one made there
+    is taken out; one from the state it grew from is hidden there, and the other states keep it (0.105.17)."""
+    if sid is None or states.is_base(project, sid) or states.exists_only_in(project, el, sid):
+        if not states.is_standard(project, el):
+            states.make_standard(project, el)
+        ifcopenshell.api.run("root.remove_product", project.model, product=el)
+    else:
+        states.set_override(project, el, sid, vis=False)
+    _CACHE.clear()
+
+
+# ---------------------------------------------------------------------------- what it clears
+
+
+_IGNORE: set = set()  # solar clearings whose cuts are not counted for now (`without`)
+
+
+@contextlib.contextmanager
+def without(el, project=None):
+    """A solar clearing's own cuts left out while its sun is worked out again (its trees are still in the way).
+    With the project (0.105.17, Fen 261222: "the clearing list order should matter"): and those of the solar
+    clearings after it in the list, so each is worked out against what the ones above it cut."""
+    ids = {el.GlobalId}
+    if project is not None:
+        order = [e.GlobalId for e, *_r in _read(project)]
+        if el.GlobalId in order:
+            ids |= set(order[order.index(el.GlobalId) :])
+    mine = ids - _IGNORE
+    _IGNORE.update(mine)
+    try:
+        yield
+    finally:
+        _IGNORE.difference_update(mine)
+
+
+def _solar_cuts(project) -> dict:
+    """{phase id: set of keys} the solar clearings cut, read once per write (as held, when they are)."""
+    from . import pset_cache
+
+    if held(project):
+        got = {}
+        for el, _poly, pid, _kinds in _applied(project):
+            if kind_of(el) == KIND_SOLAR and el.GlobalId not in _IGNORE:
+                got.setdefault(pid, set()).update(cuts(el))
+        return got
+    key = ("solar", id(project.model), pset_cache.writes(project.model), tuple(sorted(_IGNORE)))
+    got = _CACHE.get(key)
+    if got is None:
+        found = _applied(project)  # (first: it may empty _CACHE)
+        got = {}
+        for el, _poly, pid, _kinds in found:
+            if kind_of(el) == KIND_SOLAR and el.GlobalId not in _IGNORE:
+                got.setdefault(pid, set()).update(cuts(el))
+        _CACHE[key] = got
+    return got
+
+
+def removals(project, plant, events) -> dict:
+    """{phase id: "Remove"} the clearings put on a plant (only in phases where it has no event of its own).
+    plants.status_in merges these with the plant's own events."""
+    found = _applied(project)
+    if not found:
+        return {}
+    from . import phases, plants, states
+
+    out = {}
+    for pid, keys in _solar_cuts(project).items():  # (0.93.0) a solar clearing's trees, wherever they stand
+        if pid in events or f"plant:{plant.GlobalId}" not in keys:
+            continue
+        own = phases.phase_of(project, plant)
+        if own is not None and own not in phases.start_chain(project, pid):
+            continue  # (planted after the clearing: not there to be cleared)
+        out[pid] = "Remove"
+
+    t = _species(plant)
+    kind = plants.plant_type(t) if t is not None else ""
+    xy = None
+    for cl, poly, pid, kinds in found:
+        if kind not in kinds or pid in events or pid in out or plant.GlobalId in kept(cl):
+            continue
+        if xy is None:
+            x, y, _z = states.position(project, plant, states.BASE)
+            xy = shapely.Point(float(x), float(y))
+        if not poly.contains(xy):
+            continue
+        own = phases.phase_of(project, plant)
+        if own is not None and own not in phases.start_chain(project, pid):
+            continue  # (planted after the clearing: not there to be cleared)
+        out[pid] = "Remove"
+    return out
+
+
+def removals_all(project, els, events: dict) -> dict:
+    """{GlobalId: removals(project, el, events[GlobalId])} for many plants at once (0.104.1, the outside review of
+    0.102.0): the phase chains worked out once, and every plant's point tested against each clearing in one call."""
+    found = _applied(project)
+    out = {el.GlobalId: {} for el in els}
+    if not found or not els:
+        return out
+    from . import phases, plants, states
+
+    chains = {}
+
+    def before(own, pid):  # (planted after the clearing: not there to be cleared)
+        if own is None:
+            return True
+        if pid not in chains:
+            chains[pid] = set(phases.start_chain(project, pid))
+        return own in chains[pid]
+
+    own = {el.GlobalId: phases.phase_of(project, el) for el in els}
+    for pid, keys in _solar_cuts(project).items():
+        for el in els:
+            g = el.GlobalId
+            if pid not in events[g] and f"plant:{g}" in keys and before(own[g], pid):
+                out[g][pid] = "Remove"
+    if not any(kinds for _el, _poly, _pid, kinds in found):
+        return out
+    kind = {}
+    for el in els:
+        t = _species(el)
+        kind[el.GlobalId] = plants.plant_type(t) if t is not None else ""
+    xy = np.array([states.position(project, el, states.BASE)[:2] for el in els], float)
+    for cl, poly, pid, kinds in found:
+        if not kinds:
+            continue
+        keep = kept(cl)  # (0.105.15: the plants it keeps although they stand inside)
+        inside = shapely.contains_xy(poly, xy[:, 0], xy[:, 1])
+        for k in np.flatnonzero(inside):
+            g = els[k].GlobalId
+            if g in keep:
+                continue
+            if kind[g] in kinds and pid not in events[g] and pid not in out[g] and before(own[g], pid):
+                out[g][pid] = "Remove"
+    return out
+
+
+def _species(plant):
+    import ifcopenshell.util.element
+
+    return ifcopenshell.util.element.get_type(plant)
+
+
+def cleared(project, el) -> tuple:
+    """(plants it removes, their canopy area at maturity) for a clearing: counted at its phase."""
+    from . import plantlife, plants, states
+
+    found = {e.GlobalId: (poly, pid, kinds) for e, poly, pid, kinds in _read(project)}
+    if el.GlobalId not in found:
+        return 0, 0.0
+    poly, pid, kinds = found[el.GlobalId]
+    n, canopy = 0, 0.0
+    for t in plants.species_types(project).values():
+        if plants.plant_type(t) not in kinds:
+            continue
+        spread = None
+        mine = list(plants.plants_of(project, t))
+        if not mine:
+            continue
+        # (0.100.0, Site E: 6,521 trees: every position read, then one test for them all, not a shape each)
+        xy = np.array([states.position(project, p, states.BASE)[:2] for p in mine], float)
+        inside = shapely.contains_xy(poly, xy[:, 0], xy[:, 1])
+        for p in (q for q, ok in zip(mine, inside, strict=True) if ok):
+            if plants.status_in(project, p, pid) != "Remove":
+                continue
+            if spread is None:
+                spread = float(plantlife.value(project, t, "MatureSpread")[0])
+            n += 1
+            canopy += np.pi * (spread / 2.0) ** 2
+    return n, canopy
+
+
+GROUND, BUILDING = 2, 6  # ASPRS classes a clearing never takes out of a point cloud
+
+
+def kept_classes(kinds) -> set:
+    """The ASPRS classes an Area clearing of these types leaves in a point cloud (0.105.15, Fen 261222: "clearings
+    also clear all points in a normal point cloud that are in the clearing ... We can refine this later"): the
+    ground, buildings, and the vegetation of the types not ticked. Everything else inside goes, whatever its class
+    (a cloud never classified is all of it class 0 or 1)."""
+    keep = {GROUND, BUILDING}
+    for k in TYPES:
+        if k not in kinds:
+            keep |= set(CLASSES[k])
+    for k in kinds:  # (Forb and Grass share a class: ticked wins)
+        keep -= set(CLASSES[k])
+    return keep
+
+
+def point_mask(project, pid, xy, classes, z=None) -> np.ndarray:
+    """Which points ((n, 2) local, with their ASPRS classes (n,)) are cleared by phase pid: inside an Area
+    clearing of that phase or an earlier one, all but the classes it leaves (`kept_classes`); and, when their
+    heights z (n,) local are given, those standing in the sun's path to a Solar clearing (0.105.15:
+    solarclearing.sun_bands), all but the ground's."""
+    from . import phases
+
+    xy = np.atleast_2d(np.asarray(xy, float))[:, :2]
+    out = np.zeros(len(xy), bool)
+    found = _applied(project)
+    if not found or not len(xy):
+        return out
+    chain = set(phases.start_chain(project, pid))
+    cls = np.asarray(classes) if classes is not None else np.zeros(len(xy), int)
+
+    def inside(poly, hit):
+        x0, y0, x1, y1 = poly.bounds  # (0.100.0: the points near it first; a scan has millions)
+        hit = hit & (xy[:, 0] >= x0) & (xy[:, 0] <= x1) & (xy[:, 1] >= y0) & (xy[:, 1] <= y1)
+        if hit.any():
+            idx = np.flatnonzero(hit)
+            out[idx[shapely.contains_xy(poly, xy[idx, 0], xy[idx, 1])]] = True
+
+    for el, poly, cpid, kinds in found:
+        if cpid not in chain:
+            continue
+        if kinds:
+            inside(poly, ~np.isin(cls, list(kept_classes(kinds))))
+        elif z is not None and kind_of(el) == KIND_SOLAR and el.GlobalId not in _IGNORE:
+            zs = np.asarray(z, float)
+            bands = _bands(project, el)
+            if not bands:
+                continue
+            near = (cls != GROUND) & (zs >= min(b[0] for b in bands)) & (zs < max(b[1] for b in bands))
+            x0, y0, x1, y1 = shapely.union_all([g for _lo, _hi, g in bands]).bounds
+            near &= (xy[:, 0] >= x0) & (xy[:, 0] <= x1) & (xy[:, 1] >= y0) & (xy[:, 1] <= y1)
+            if not near.any():
+                continue
+            # (the ground under each, where the clearing is on a slope or the cloud has no ground class)
+            idx = np.flatnonzero(near)
+            ft = 0.3048 / project.length_unit.metres
+            near[idx] = off_ground(project, np.column_stack([xy[idx], zs[idx]]), ft)
+            for lo, hi, band in bands:
+                inside(band, near & (zs >= lo) & (zs < hi))
+    return out
+
+
+# ---------------------------------------------------------------------------- a cleared copy for QGIS
+# (QGIS draws a scan itself and can't leave out the points inside a polygon: Ridge makes a copy without
+# them with PDAL, at Refresh, kept by what it depends on; Fen 261205: "lets see how processor intensive
+# that is. Assume this would only be on refresh and not realtime in QGIS")
+
+
+def tree_ids(project, pid, cloud_guid) -> set:
+    """The TreeIDs of a point cloud the solar clearings of phase pid or an earlier one cut (0.93.0)."""
+    from . import phases
+
+    chain = set(phases.start_chain(project, pid))
+    head = f"cloud:{cloud_guid}:"
+    out, plants_cut = set(), set()
+    for cpid, keys in _solar_cuts(project).items():
+        if cpid in chain:
+            out |= {int(k[len(head) :]) for k in keys if k.startswith(head)}
+            plants_cut |= {k[len("plant:") :] for k in keys if k.startswith("plant:")}
+    if plants_cut:  # a tree brought in from Ridge Points and cut: its points too, by its TreeID (SourceId)
+        for guid in plants_cut:
+            try:
+                el = project.model.by_guid(guid)
+            except RuntimeError:
+                continue
+            sid = (cached_pset(el, "Ridge_FromScan") or {}).get("SourceId")
+            if sid not in (None, ""):
+                out.add(int(sid))
+    return out
+
+
+def tree_mask(project, pid, cloud_guid, tid) -> np.ndarray:
+    """Which points (their TreeIDs (n,)) of a point cloud are cut by the solar clearings at phase pid."""
+    tid = np.asarray(tid)
+    gone = tree_ids(project, pid, cloud_guid)
+    if not gone or not len(tid):
+        return np.zeros(len(tid), bool)
+    return np.isin(tid, np.fromiter(gone, np.uint32))
+
+
+def key(project, pid, cloud_guid="") -> str:
+    """What the clearings take out at phase pid, as a short hash ("" when nothing)."""
+    import hashlib
+
+    from . import phases
+
+    chain = set(phases.start_chain(project, pid))
+    parts = [(el.GlobalId, kinds, poly.wkt) for el, poly, cpid, kinds in _applied(project) if cpid in chain and kinds]
+    # (0.105.15: a solar clearing's sun path too: its outline and what it asks)
+    parts += [(el.GlobalId, "solar", poly.wkt, tuple(sorted(solar_settings(el).items())))
+              for el, poly, cpid, kinds in _applied(project)
+              if cpid in chain and not kinds and kind_of(el) == KIND_SOLAR]  # fmt: skip
+    if cloud_guid:
+        trees = tree_ids(project, pid, cloud_guid)
+        if trees:
+            parts.append(("trees", tuple(sorted(trees))))
+    if not parts:
+        return ""
+    return hashlib.sha1(repr(sorted(parts)).encode()).hexdigest()[:12]
+
+
+def pdal_pipeline(project, pid, src, out, workdir, cloud_guid="") -> list | None:
+    """The PDAL pipeline writing `out` (COPC) from the scan `src` without what the clearings of phase pid
+    take out; None when they take nothing. Its outlines go in a GeoJSON in workdir (the map's CRS)."""
+    from pathlib import Path
+
+    from . import phases
+
+    chain = set(phases.start_chain(project, pid))
+    feats, suns = [], []
+    for el, poly, cpid, kinds in _applied(project):
+        if cpid not in chain:
+            continue
+        if not kinds:
+            if kind_of(el) == KIND_SOLAR:  # (0.105.15) what stands in the sun's path to it
+                suns += _bands(project, el)
+            continue
+        g = project.geom_to_map(poly)
+        props = {"any": 1, "tree": int("Tree" in kinds), "shrub": int("Shrub" in kinds),
+                 "low": int("Forb" in kinds or "Grass" in kinds)}  # fmt: skip
+        feats.append({"type": "Feature", "properties": props, "geometry": shapely.geometry.mapping(g)})
+    trees = sorted(tree_ids(project, pid, cloud_guid)) if cloud_guid else []
+    if not feats and not trees and not suns:
+        return None
+    crs = project.crs_string() if hasattr(project, "crs_string") else f"EPSG:{project.epsg}"
+    k = key(project, pid)
+
+    def written(name, features):
+        gj = Path(workdir) / f"clearings_{k}_{name}.geojson"
+        gj.write_text(json.dumps({"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": crs}},
+                                  "features": features}))  # fmt: skip
+        return str(gj)
+
+    stages, gone = [str(src)], []
+    if feats:
+        # 0.105.15 (Fen 261222: "all points in a normal point cloud that are in the clearing"): everything inside
+        # but the ground, buildings and the vegetation of the types not ticked (kept_classes)
+        gj = written("areas", feats)
+        stages.append({"type": "filters.ferry", "dimensions": "=>ClearAny,=>ClearTree,=>ClearShrub,=>ClearLow"})
+        for dim, col in (("ClearAny", "any"), ("ClearTree", "tree"), ("ClearShrub", "shrub"), ("ClearLow", "low")):
+            stages.append({"type": "filters.overlay", "dimension": dim, "datasource": gj, "column": col})
+        kept = (f"Classification == {GROUND} || Classification == {BUILDING} || "
+                "(ClearTree == 0 && Classification == 5) || (ClearShrub == 0 && Classification == 4) || "
+                "(ClearLow == 0 && Classification == 3)")  # fmt: skip
+        gone.append(f"(ClearAny == 1 && !({kept}))")
+    oz = project.origin[2]
+    for n, (lo, hi, band) in enumerate(suns):  # (each band of the sun's path: inside it, at its heights)
+        dim = f"SunBand{n}"
+        feat = {
+            "type": "Feature",
+            "properties": {"v": 1},
+            "geometry": shapely.geometry.mapping(project.geom_to_map(band)),
+        }
+        stages.append({"type": "filters.ferry", "dimensions": f"=>{dim}"})
+        stages.append({"type": "filters.overlay", "dimension": dim, "datasource": written(f"sun{n}", [feat]),
+                       "column": "v"})  # fmt: skip
+        gone.append(f"({dim} == 1 && Classification != {GROUND} && Z >= {lo + oz:.3f} && Z < {hi + oz:.3f})")
+    if gone:
+        stages.append({"type": "filters.expression", "expression": "!(" + " || ".join(gone) + ")"})
+    if trees:
+        stages.append({"type": "filters.expression",
+                       "expression": "!(" + " || ".join(f"TreeID == {t}" for t in trees) + ")"})  # fmt: skip
+    stages.append({"type": "writers.copc", "filename": str(out)})
+    return stages

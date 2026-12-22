@@ -1,0 +1,288 @@
+"""The solar banana of a solar clearing in Blender (0.105.15, Fen 261222: "a toggle called 'show solar banana' that
+would show the 'cutting object' that the sun creates down to the area on the ground ... label the times and months,
+so it's easy to see in Blender what dates are being calculated and where"; "the rays ... from each corner").
+
+What it is, is worked out in the core (`solarclearing.banana`): an arc a month, a line an hour of solar time, and rays
+from the clearing's corners to the ends and the noon of its first and last month. Here it is one mesh of edges a
+clearing, and its labels kept on it (the month at the morning end of its arc, the hour along the
+highest arc), drawn as text over the view as the operations' names are (`label_points`, `labels._draw`): no objects
+of their own. Display only: never selected, never read as an edit; made again only when it changed."""
+
+from __future__ import annotations
+
+import json
+
+import bpy
+import numpy as np
+
+from . import view
+from .ridge_core import log as ridge_log
+
+KIND, GUID = "ridge_kind", "ridge_guid"
+BANANA = "solar_banana"
+LABEL = "solar_banana_label"  # (the empties a first draft made: taken away when met)
+TEXT = "ridge_labels"
+COLOUR = (1.0, 0.72, 0.1, 1.0)
+
+
+def _banana_material():
+    """See-through yellow: the banana's own (0.105.18)."""
+    name = "Ridge solar banana"
+    mat = bpy.data.materials.get(name)
+    if mat is not None:
+        return mat
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (1.0, 0.82, 0.15, 0.22)  # (Solid view shows this one)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (1.0, 0.82, 0.15, 1.0)
+        bsdf.inputs["Alpha"].default_value = 0.22
+        bsdf.inputs["Roughness"].default_value = 1.0
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    mat.use_backface_culling = False
+    return mat
+
+
+def build(session) -> int:
+    """Every solar clearing's banana that is asked for, drawn; the others' taken away. Returns how many are drawn."""
+    from . import soil_view
+    from .ridge_core import clearing, solarclearing
+    from .ridge_core.sampling import GradeSampler
+
+    meshes = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == BANANA}
+    stale = [o for o in bpy.data.objects if o.get(KIND) == LABEL]
+    project = session.project
+    parent = view.collection("group:terrain") if project is not None else None
+    found = []
+    if parent is not None:
+        found = [el for el in clearing.all_clearings(project) if clearing.kind_of(el) == clearing.KIND_SOLAR
+                 and clearing.banana_shown(el) and session.clearings.shown(el)]  # fmt: skip
+    col = view.sub_collection("clearings", "Clearings", parent) if found else None
+    n = 0
+    for el in found:
+        try:
+            grade = GradeSampler(project, session.sid)
+            b = solarclearing.banana(project, el, ground=lambda xy, g=grade: g.sample(xy))
+        except Exception as e:  # never silently: no banana for this one, said
+            ridge_log.caught(e, f"working out the solar banana of “{el.Name}”")
+            continue
+        oz, sc = project.origin[2], session.scale
+
+        def place(p, oz=oz, sc=sc):
+            return ((np.asarray(p, float) + (0.0, 0.0, oz)) * sc).tolist()
+
+        verts, edges = [], []
+        for line in [a["points"] for a in b["arcs"]] + [h["points"] for h in b["hours"]] + b["rays"]:
+            n0 = len(verts)
+            verts += [place(p) for p in line]
+            edges += [(n0 + k, n0 + k + 1) for k in range(len(line) - 1)]
+        # 0.105.18 (Fen 261222: "could it be meshed with a transparent yellow so it looks a little more solid but
+        # translucent"): its closed shape, see-through yellow, under its lines
+        n0 = len(verts)
+        surf = b.get("surface") or {"points": [], "tris": []}
+        verts += [place(p) for p in surf["points"]]
+        faces = [tuple(n0 + i for i in t) for t in surf["tris"]]
+        name = f"Solar banana {el.Name or ''}".strip()
+        obj = soil_view._mesh_object(session, name, BANANA, verts, edges, faces, col, soil_view._key(verts), COLOUR,
+                                     el.GlobalId, meshes.pop(el.GlobalId, None))  # fmt: skip
+        if not obj.data.materials:
+            obj.data.materials.append(_banana_material())
+        obj.hide_select, obj.hide_render = True, True
+        said = json.dumps([[lab["text"], [round(float(v), 4) for v in place(lab["at"])]] for lab in b["labels"]])
+        if obj.get(TEXT) != said:  # (the months and hours, drawn as text over the view: labels._draw)
+            obj[TEXT] = said
+        n += 1
+    for o in [*meshes.values(), *stale]:
+        soil_view._remove(o)
+    return n
+
+
+CROWNS = "solar_crowns"
+
+
+def build_crowns(session) -> int:
+    """The trees as the sun sees them, for each solar clearing that asks (0.105.17, Fen 261222: "a toggle to preview
+    the way the trees are simplified for the calc so I can confirm it looks right"): three rings a crown, red the
+    ones cut, green the ones kept, each a line of its own kind (ridge_core.linework). Returns how many are drawn."""
+    from . import linestyle
+    from .ridge_core import clearing, solarclearing
+
+    have = {(o.get(GUID), o.get("ridge_cut")): o for o in bpy.data.objects if o.get(KIND) == CROWNS}
+    project = session.project
+    parent = view.collection("group:terrain") if project is not None else None
+    found = []
+    if parent is not None:
+        found = [el for el in clearing.all_clearings(project) if clearing.kind_of(el) == clearing.KIND_SOLAR
+                 and clearing.crowns_shown(el) and session.clearings.shown(el)]  # fmt: skip
+    col = view.sub_collection("clearings", "Clearings", parent) if found else None
+    n = 0
+    for el in found:
+        rows = clearing.crowns(el)
+        for cut, kind, word in ((True, "clearing_crown_cut", "cut"), (False, "clearing_crown_kept", "kept")):
+            lines = [ring for _k, c, x, y, zc, hz, r in rows if c is cut
+                     for ring in solarclearing.crown_lines(x, y, zc, hz, r)]  # fmt: skip
+            old = have.pop((el.GlobalId, word), None)
+            if not lines:
+                if old is not None:
+                    linestyle.remove(old)
+                continue
+            obj = linestyle.lines(session, f"Crowns {word} {el.Name or ''}".strip(), kind, col, polylines=lines,
+                                  old=old, ground=False, dash=(), clip=False,
+                                  tag={KIND: CROWNS, GUID: el.GlobalId, "ridge_cut": word})  # fmt: skip
+            if obj is not None:
+                obj.hide_select = True
+                n += 1
+    for o in have.values():
+        linestyle.remove(o)
+    return n
+
+
+SUN_MAP = "solar_sun_map"
+SUN_ATTR = "ridge_sun"
+
+
+def _sun_material():
+    name = "Ridge hours of sun"
+    mat = bpy.data.materials.get(name)
+    if mat is not None:
+        return mat
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_type = "GEOMETRY"
+    attr.attribute_name = SUN_ATTR
+    if bsdf is not None:
+        nt.links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(attr.outputs["Alpha"], bsdf.inputs["Alpha"])
+        bsdf.inputs["Roughness"].default_value = 0.9
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    return mat
+
+
+_EXACT: dict = {}  # clearing GlobalId -> (what it was made for, hours): the exact map, kept until that changes
+
+
+def exact_hours(session, el, points) -> np.ndarray:
+    """The hours of direct sun a day at each point ((n, 3) local), by following every ray of the sun through the
+    view as Blender draws it now (0.105.17, Fen 261222: "can you build both in this next build and I can compare?";
+    Sun Shade's way, VI-Suite's shadow map, with no copy of the scene and no VI-Suite): `Scene.ray_cast` against
+    every mesh shown, each tree's and building's own, the ground too; nothing let through; what is hidden is not
+    there. Ridge's own flat drawings over the clearing (this map, the crowns, the banana, its outline) are put out
+    of the way while the rays are followed. Kept until the project, the months or the season's month change."""
+    import datetime
+
+    from mathutils import Vector
+
+    from .ridge_core import clearing, pset_cache, solarclearing
+
+    which, _after = clearing.sun_map_of(el)
+    day = int(getattr(session.timeline, "season_day", 172))
+    month = (datetime.date(2001, 1, 1) + datetime.timedelta(days=day - 1)).month
+    key = (pset_cache.writes(session.project.model), which, month if which == "month" else 0, len(points),
+           float(np.asarray(points, float).sum()))  # fmt: skip
+    got = _EXACT.get(el.GlobalId)
+    if got is not None and got[0] == key:
+        return got[1]
+    dirs, each, n_months = solarclearing.sun_rays(session.project, el, which, month)
+    sc, oz = session.scale, session.project.origin[2]
+    scene = bpy.context.scene
+    own = (SUN_MAP, CROWNS, BANANA, "clearing_outline", "clearing_limit", "clearing_line")
+    mine = [o for o in bpy.data.objects if o.get(KIND) in own and not o.hide_viewport]
+    for o in mine:
+        o.hide_viewport = True
+    try:
+        deps = bpy.context.evaluated_depsgraph_get()
+        deps.update()
+        hours = np.zeros(len(points))
+        lift = 0.5 * 0.3048 / session.project.length_unit.metres  # (half a foot more: clear of the ground's own face)
+        for k, p in enumerate(np.asarray(points, float)):
+            origin = Vector((p[0] * sc, p[1] * sc, (p[2] + lift + oz) * sc))
+            lit = 0.0
+            for d, h in zip(dirs, each, strict=True):
+                if not scene.ray_cast(deps, origin, Vector((float(d[0]), float(d[1]), float(d[2]))))[0]:
+                    lit += float(h)
+            hours[k] = lit / n_months
+    finally:
+        for o in mine:
+            o.hide_viewport = False
+    _EXACT.clear()
+    _EXACT[el.GlobalId] = (key, hours)
+    return hours
+
+
+def build_sun_maps(session) -> int:
+    """Each solar clearing's hours-of-sun map that is asked for (0.105.17, Fen 261222: "Hours-of-sun heat map on the
+    ground ... quick and almost realtime"): a square a point, in the color of its hours (solarclearing.sun_colours),
+    a little above the ground; made again only when it changed, taken away when not wanted. Returns how many."""
+    import hashlib
+
+    from .ridge_core import clearing, solarclearing
+
+    have = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == SUN_MAP}
+    project = session.project
+    maps = session.clearings.sun_maps() if project is not None else []
+    parent = view.collection("group:terrain") if maps else None
+    col = view.sub_collection("clearings", "Clearings", parent) if parent is not None else None
+    n = 0
+    for el, m in maps if col is not None else []:
+        p, half = np.asarray(m["points"], float), float(m["step"]) / 2.0
+        hours = m["hours"]
+        if clearing.sun_map_exact(el):  # (0.105.17: Exact: the rays followed through the view itself)
+            try:
+                hours = exact_hours(session, el, p)
+            except Exception as e:  # never silently: the quick map, said
+                ridge_log.caught(e, f"the exact hours-of-sun map of “{el.Name}” (the quick one is shown)")
+        rgba = solarclearing.sun_colours(hours)
+        key = hashlib.sha1(np.ascontiguousarray(p, np.float32).tobytes() + np.round(rgba, 3).tobytes()
+                           + repr(half).encode()).hexdigest()[:12]  # fmt: skip
+        name = f"Hours of sun {el.Name or ''}".strip()
+        obj = have.pop(el.GlobalId, None)
+        if obj is None or obj.get("ridge_view_key") != key:
+            corners = np.array([[-half, -half], [half, -half], [half, half], [-half, half]])
+            verts = np.concatenate([np.column_stack([p[:, 0] + dx, p[:, 1] + dy, p[:, 2]]) for dx, dy in corners])
+            k = np.arange(len(p))
+            faces = np.stack([k, k + len(p), k + 2 * len(p), k + 3 * len(p)], axis=1)
+            verts = (verts + (0.0, 0.0, project.origin[2])) * session.scale
+            me = bpy.data.meshes.new(name)
+            me.from_pydata(verts.tolist(), [], faces.tolist())
+            att = me.color_attributes.new(SUN_ATTR, "FLOAT_COLOR", "CORNER")
+            att.data.foreach_set("color", np.repeat(rgba, 4, axis=0).astype(np.float32).ravel())
+            me.materials.append(_sun_material())
+            if obj is None:
+                obj = bpy.data.objects.new(name, me)
+                obj[KIND], obj[GUID] = SUN_MAP, el.GlobalId
+            else:
+                was, obj.data = obj.data, me
+                if was.users == 0:
+                    bpy.data.meshes.remove(was)
+            obj["ridge_view_key"] = key
+        if obj.name != name and bpy.data.objects.get(name) is None:
+            obj.name = name
+        obj.hide_select, obj.hide_render = True, True
+        if col.objects.get(obj.name) is None:
+            view.link_only_to(obj, col)
+        n += 1
+    for o in have.values():
+        me = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        if me is not None and me.users == 0:
+            bpy.data.meshes.remove(me)
+    return n
+
+
+def label_points() -> list:
+    """[(text, (x, y, z) in the view)] of every banana shown: its months and hours (headless: tested)."""
+    out = []
+    for o in bpy.data.objects:
+        if o.get(KIND) != BANANA or o.hide_get() or o.hide_viewport:
+            continue
+        try:
+            out += [(str(t), tuple(at)) for t, at in json.loads(o.get(TEXT) or "[]")]
+        except (ValueError, TypeError):
+            continue
+    return out

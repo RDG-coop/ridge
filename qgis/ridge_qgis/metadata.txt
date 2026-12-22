@@ -1,0 +1,16 @@
+[general]
+name=Ridge
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Landscape design with IFC: shared terrain, plants and GIS context between QGIS and Blender.
+about=Ridge (Regenerative Design Group) reads and writes IFC 4.3 projects: georeferenced terrain tiles, existing and proposed grade, plants, and GIS context, with design states (Base and iterations) and merge-on-save. Phase 1 test build.
+version=0.105.18
+author=Regenerative Design Group
+email=ridge@rdg.coop
+repository=https://github.com/RDG-coop/ridge
+tracker=https://github.com/RDG-coop/ridge/issues
+experimental=True
+deprecated=False
+category=Vector
+tags=ifc,bim,landscape,terrain,bonsai,blender

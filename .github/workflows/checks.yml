@@ -1,0 +1,33 @@
+name: Checks
+# 0.104.0 (the outside review of 0.102.0, R1; Fen 261220): a pull request shows red when it breaks the core. Linux only,
+# the core suite on the made-up site, ruff and the documents' check: about 10 to 15 minutes. QGIS, Blender and the Mac
+# stay with the maintainers' full run before every merge (tools/test.py). Runs on pull requests and by hand (Actions >
+# Checks > Run workflow), never on every push, to keep within the account's free minutes. When GitHub refuses the job
+# ("spending limit" or "payments"), the account's billing is the cause, not the code.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RIDGE_SITE_DATA: ${{ github.workspace }}/sample_site
+  RIDGE_CACHE_DIR: ${{ github.workspace }}/.ridge-cache
+  RIDGE_STRICT: "1"  # (0.104.0) a TypeError, AttributeError, KeyError or NameError caught and logged fails the test
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install ruff -e "core[intake,files,test]"
+      - run: ruff check core/src qgis/ridge_qgis blender/ridge_blender tools
+      - run: ruff format --check core qgis blender
+      - run: python tools/check_docs.py
+      - run: python tools/make_sample_site.py "$RIDGE_SITE_DATA"
+      - run: cd core && python -m pytest -q -n auto tests
