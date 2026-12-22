@@ -387,6 +387,9 @@ CUT_KINDS = (
     "snow",
     "water",
     "texture_patch",
+    # 0.105.20 (Fen 261222: "In sections, work areas, etc coudl the banana mesh be cut too? Right now the lines do"):
+    # the solar banana's see-through shape, open where cut (cutface.OPEN)
+    "solar_banana",
 )  # meshes that are cut
 HIDE_KINDS = ("plant", "object", "planting_area", "planting_area_outline", "soil_outline", "soil_pit")
 # (0.30) the solid cut's own copies and outline are never cut again, nor read as edits

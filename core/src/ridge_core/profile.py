@@ -1176,7 +1176,14 @@ PSETS = (
             _p("FromHour", "float", AUTHORED, "0.105.15, Solar: only the sun from this hour counts (solar time)"),
             _p("TreeHeight", "float", AUTHORED, "0.105.15, Solar: the flat banana's tree height (0: its reach)"),
             _p("KeepOff", "bool", AUTHORED, "0.105.19, Solar: the trees off the property are left standing"),
-            _p("Reach", "float", AUTHORED, "0.105.19, Solar: how far the sun's path goes (0: worked out)"),
+            _p("Reach", "float", AUTHORED, "0.105.19, Solar: how far the sun's path goes (0: 750 ft, 0.105.20)"),
+            _p(
+                "BananaSummer", "str", AUTHORED, "0.105.20, Solar: the banana's color at the summer solstice, #RRGGBB"
+            ),
+            _p(
+                "BananaWinter", "str", AUTHORED, "0.105.20, Solar: the banana's color at the winter solstice, #RRGGBB"
+            ),
+            _p("LabelSize", "float", AUTHORED, "0.105.20, Solar: the banana's labels' size (1: as other labels)"),
             _p("ToHour", "float", AUTHORED, "0.105.15, Solar: only the sun to this hour counts (solar time)"),
             _p("Cut", "str", AUTHORED, "Solar: JSON, the trees cut ('plant:<id>', 'cloud:<id>:<TreeID>')"),
             _p("Found", "str", DERIVED, "Solar: JSON, the trees in the way last worked out, the hours each takes"),

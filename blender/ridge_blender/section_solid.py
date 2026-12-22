@@ -537,6 +537,9 @@ def _beneath(tsegs, hsegs, plane) -> list:
     return out
 
 
+# what a cut leaves no outline of: the soils and the surroundings (their own way), and (0.105.20) the see-through
+# solar banana: it is cut, its cut edge not drawn as a solid's
+UNOUTLINED = ("soil_", "background", "solar_banana")
 LINE_KINDS = (
     "context",
     "contours",
@@ -732,14 +735,14 @@ def build(session) -> dict:
                     if blks[bi][k][0] in LEVEL:
                         # (where two pieces of a bent line meet: inside the cut, no wall; 0.71.0: a plan's level
                         # planes: what they pass through outlined, no soil wall)
-                        if blks[bi][k][0] != JOINT and not terrain and not kind.startswith(("soil_", "background")):
+                        if blks[bi][k][0] != JOINT and not terrain and not kind.startswith(UNOUTLINED):
                             other_segs += [(a, b) for a, b in np.array([tuple(q) for q in segs], float).reshape(
                                 -1, 2, 3)]  # fmt: skip
                         continue
                     w = walls.setdefault((bi, k), {"terrain": [], "hard": []})
                     if terrain:
                         w["terrain"].extend(segs)
-                    elif not kind.startswith(("soil_", "background")):
+                    elif not kind.startswith(UNOUTLINED):
                         pts = np.array([tuple(q) for q in segs], float).reshape(-1, 2, 3)
                         keep = _inside(pts[:, 0], inblock, k) & _inside(pts[:, 1], inblock, k)
                         other_segs += [(a, b) for a, b in pts[keep]]

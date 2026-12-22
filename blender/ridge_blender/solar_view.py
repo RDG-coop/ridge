@@ -3,10 +3,11 @@ would show the 'cutting object' that the sun creates down to the area on the gro
 so it's easy to see in Blender what dates are being calculated and where"; "the rays ... from each corner").
 
 What it is, is worked out in the core (`solarclearing.banana`): an arc a month, a line an hour of solar time, and rays
-from the clearing's corners to the ends and the noon of its first and last month. Here it is one mesh of edges a
-clearing, and its labels kept on it (the month at the morning end of its arc, the hour along the
-highest arc), drawn as text over the view as the operations' names are (`label_points`, `labels._draw`): no objects
-of their own. Display only: never selected, never read as an edit; made again only when it changed."""
+from the clearing's corners to the ends and the noon of its first and last month. Here it is one mesh a clearing,
+each triangle in its month's color (0.105.20), its lines an object of their own, and its labels kept on it (the
+month at the morning end of its arc, the hour along the highest arc), drawn as text over the view as the
+operations' names are (`label_points`, `labels._draw`): no objects of their own. Display only: never selected,
+never read as an edit; made again only when it changed."""
 
 from __future__ import annotations
 
@@ -26,18 +27,23 @@ TEXT = "ridge_labels"
 COLOUR = (1.0, 0.72, 0.1, 1.0)
 
 
-def _banana_material():
-    """See-through yellow: the banana's own (0.105.18)."""
-    name = "Ridge solar banana"
+SIZE = "ridge_label_size"  # (0.105.20: its labels' size, times the others')
+
+
+def _banana_material(hexed: str = "#FFD126"):
+    """See-through: the banana's own (0.105.18), in a month's color (0.105.20, Fen 261222: "gradiate from Yellow for
+    the summer solstice to blue for the winter solstice ... maybe just month by month"); one a color, shared."""
+    name = f"Ridge solar banana {hexed.upper()}"
     mat = bpy.data.materials.get(name)
     if mat is not None:
         return mat
+    rgb = tuple(int(hexed.lstrip("#")[k : k + 2], 16) / 255.0 for k in (0, 2, 4))
     mat = bpy.data.materials.new(name)
-    mat.diffuse_color = (1.0, 0.82, 0.15, 0.22)  # (Solid view shows this one)
+    mat.diffuse_color = (*rgb, 0.22)  # (Solid view shows this one)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     if bsdf is not None:
-        bsdf.inputs["Base Color"].default_value = (1.0, 0.82, 0.15, 1.0)
+        bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
         bsdf.inputs["Alpha"].default_value = 0.22
         bsdf.inputs["Roughness"].default_value = 1.0
     if hasattr(mat, "blend_method"):
@@ -81,10 +87,10 @@ def build(session) -> int:
         verts = [place(p) for p in surf["points"]]
         faces = [tuple(t) for t in surf["tris"]]
         name = f"Solar banana {el.Name or ''}".strip()
-        obj = soil_view._mesh_object(session, name, BANANA, verts, [], faces, col, soil_view._key(verts), COLOUR,
-                                     el.GlobalId, meshes.pop(el.GlobalId, None))  # fmt: skip
-        if not obj.data.materials:
-            obj.data.materials.append(_banana_material())
+        key = soil_view._key(verts, faces, surf["months"])
+        obj = soil_view._mesh_object(session, name, BANANA, verts, [], faces, col, key, COLOUR, el.GlobalId,
+                                     meshes.pop(el.GlobalId, None))  # fmt: skip
+        _colour_by_month(obj, surf["months"], b["colours"])
         obj.hide_select, obj.hide_render = True, True
         polylines = [a["points"] for a in b["arcs"]] + [h["points"] for h in b["hours"]] + b["rays"]
         tag = {KIND: BANANA_LINES, GUID: el.GlobalId}
@@ -95,12 +101,32 @@ def build(session) -> int:
         said = json.dumps([[lab["text"], [round(float(v), 4) for v in place(lab["at"])]] for lab in b["labels"]])
         if obj.get(TEXT) != said:  # (the months and hours, drawn as text over the view: labels._draw)
             obj[TEXT] = said
+        if obj.get(SIZE) != float(b["label_size"]):
+            obj[SIZE] = float(b["label_size"])
         n += 1
     for o in drawn.values():
         linestyle.remove(o)
     for o in [*meshes.values(), *stale]:
         soil_view._remove(o)
     return n
+
+
+def _colour_by_month(obj, months, colours) -> None:
+    """Each triangle its month's material (0.105.20): one slot a month there is, each a shared material of its color;
+    nothing written when it is so already."""
+    me = obj.data
+    order = sorted(set(months))
+    mats = [_banana_material(colours[m] if m in colours else colours[str(m)]) for m in order]
+    if [m.name for m in me.materials] != [m.name for m in mats]:
+        me.materials.clear()
+        for m in mats:
+            me.materials.append(m)
+    want = np.array([order.index(m) for m in months], np.int32)
+    have = np.zeros(len(me.polygons), np.int32)
+    me.polygons.foreach_get("material_index", have)
+    if len(have) == len(want) and not np.array_equal(have, want):
+        me.polygons.foreach_set("material_index", want)
+        me.update()
 
 
 CROWNS = "solar_crowns"
@@ -281,12 +307,19 @@ def build_sun_maps(session) -> int:
 
 def label_points() -> list:
     """[(text, (x, y, z) in the view)] of every banana shown: its months and hours (headless: tested)."""
+    return [(t, at) for t, at, _size in labels_to_draw()]
+
+
+def labels_to_draw() -> list:
+    """[(text, (x, y, z) in the view, size: times the other labels')] of every banana shown (0.105.20, Fen 261222:
+    "Can you have an input that makes the labels bigger?": each clearing's Label size)."""
     out = []
     for o in bpy.data.objects:
         if o.get(KIND) != BANANA or o.hide_get() or o.hide_viewport:
             continue
         try:
-            out += [(str(t), tuple(at)) for t, at in json.loads(o.get(TEXT) or "[]")]
+            size = float(o.get(SIZE) or 1.0)
+            out += [(str(t), tuple(at), size) for t, at in json.loads(o.get(TEXT) or "[]")]
         except (ValueError, TypeError):
             continue
     return out

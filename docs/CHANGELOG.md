@@ -4,6 +4,42 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.20: The solar banana worked out clean, colored by month, cut by sections; Advanced (Clearing)
+Fen 261222, testing 0.105.19 on Site E in Blender, with pictures.
+
+- **"It looks like the mesh for the banana could be cleaned up, right now it looks blocky, ideally it should be
+  cleanly fit between the wireframe of the actual data. Dont want any residue"**: the shape was sampled on a grid
+  over the ground (each square from the lowest to the highest ray over it), so its top stepped. It is now worked out
+  (`SunPath.surface`): the path is every ray from the clearing within the reach, so its outside is a far face (over
+  each of the sun's directions, the outline's corner farthest along it plus the reach), its sides (the rays from the
+  corner farthest out to each side) and the rims between. Every point of it is an outline corner on the ground or
+  the reach from one along a ray; nothing is on a grid. On a made-up clearing (May to November, 8 h, 750 ft): 1,400
+  triangles in 0.01 s, where 0.105.19 made 6,364 in 0.17 s.
+- **"The mesh shows the full clearings areas worth, but the linework for the banana only shows from the middle. Could
+  we have the linework and the mesh be the same, but in terms of the lines that go up, keep them simplified"**: the
+  arcs and the hour lines are points of the shape's far face; six lines go up (the far face's four corners and each
+  end month's noon), each from an outline corner on the ground, up the shape's side and along its rim to the arc's
+  own point, so every line meets another; and the far face's morning and evening edges. 8 lines where there were
+  21 from the middle. QGIS's flat banana is drawn from the same far face.
+- **"Could you make the color of the mesh gradiate from Yellow for the summer solstice to blue for the winter
+  solstice ... maybe just month by month"**: each month's part of the shape, and its line in QGIS, in its month's
+  color: June the summer color, December the winter's, the others between by how high their sun is (south of the
+  equator the other way round).
+- **"Lets put an 'advanced tab' under clearing where these colors and the label sizes can be changed. Also put the
+  banana reach there too"**, and **"Can you have an input that makes the labels bigger?"**: Advanced (Clearing), in
+  both apps: Banana reach, Summer color, Winter color, Label size (0.5 to 4 times the other labels). The colors and
+  the size are display only: changing them works nothing out again.
+- **"Let make the solar banana reach 750 feet by default"**: Banana reach not set is 750 ft (it was worked out, 150 to
+  600 ft). A clearing worked out before chooses its trees again at its next Refresh (`RULE` 3).
+- **"In sections, work areas, etc coudl the banana mesh be cut too? Right now the lines do"**: sections, plans and
+  work areas cut the shape (Blender), as an open surface, its months' colors kept, no outline drawn round the cut.
+- **The outline is drawn by its hull.** A clearing's outline with a notch is drawn as though it had none: what is
+  cut is still every ray from the outline itself, so in a notch the shape drawn is a little larger than what cuts.
+- With no hours of sun asked (0), nothing is cut and no banana is drawn (it drew every hour the sun was up).
+
+**Not tested**: the banana in a real window of either app on Site E (made-up clearings only, and the tests); a Mac.
+**Seen**: (see the build's report).
+
 ## 0.105.19: A solar clearing cuts what its banana shows, from every edge, as far as you set
 Fen 261222, testing 0.105.18 on Site E, with pictures.
 

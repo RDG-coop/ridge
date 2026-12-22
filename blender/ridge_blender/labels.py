@@ -366,19 +366,20 @@ def _draw_banana_labels(region, rv3d):
     try:
         from . import solar_view
 
-        points = solar_view.label_points()
+        points = solar_view.labels_to_draw()
     except Exception:  # never let a label break the viewport
         return
     if not points:
         return
     font = 0
-    blf.size(font, label_size(STATION_SIZE, rv3d))
+    base = label_size(STATION_SIZE, rv3d)
     blf.color(font, 1.0, 0.72, 0.1, 1.0)
     blf.enable(font, blf.SHADOW)
     blf.shadow(font, 3, 0.0, 0.0, 0.0, 0.8)
-    for text, xyz in points:
+    for text, xyz, size in points:  # (0.105.20: each clearing's Label size)
         at = location_3d_to_region_2d(region, rv3d, xyz)
         if at is not None:
+            blf.size(font, base * size)
             blf.position(font, at.x + 5, at.y + 5, 0)
             blf.draw(font, text)
     blf.disable(font, blf.SHADOW)

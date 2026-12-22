@@ -38,20 +38,45 @@ Then `RIDGE_QGIS_PYTHON=/usr/bin/python3.12 PYTHONPATH=~/ridge-qgis-deps` for th
 built for (here it was 3.13), QGIS's bindings fail to import with "No module named 'PyQt5.sip'": name QGIS's
 own Python.
 
-## On Windows (not tried yet, 22 Dec 2026)
+## On Windows (Fen's PC, 22 Dec 2026: the suites in WSL)
 
-Nobody has run the suites on Windows. What reading the code says to expect; correct this section once it is done:
+The three suites run on Fen's Windows PC inside **WSL** (Ubuntu 26.04), the way the maintainers' Claude works there;
+QGIS and Blender for Windows are installed too but are not what the tests use. Nobody has run the suites with
+Windows' own Python yet (below). What was done, as a user, with no administrator password: `uv` puts each Python in
+the user's own folder.
 
-- **core**: `py -3.12 -m venv`, then the list above. Set `PYTHONUTF8=1` for every command: the tools read files
-  without naming an encoding, and Windows' own is not UTF-8.
-- **qgis**: QGIS's Python is started by a `.bat` in its install folder (`python-qgis.bat` or `python-qgis-ltr.bat` under
-  `bin`); name it in `RIDGE_QGIS_PYTHON`, with Ridge's dependencies in a folder of their own on `PYTHONPATH`, without
-  their numpy, as above.
-- **blender**: a Python 3.13 venv with `bpy`, as on the Mac.
-- **The full core run will not start as it is**: `tools/test.py` hands each chunk its tests by name, and a core
-  chunk's names are about 36,000 characters, over Windows' 32,767 for a command. More chunks (`CHUNKS`), or the names
-  in a file, mends it. A `.bat` takes far less (8,191): QGIS's chunks (about 50 tests) are near that.
-- Otherwise WSL with Ubuntu 24.04 runs all three as "On Linux" says, without a real window.
+    uv python install 3.12 3.13                       # 3.12 for core (as GitHub's check), 3.13 for bpy
+    uv venv -p 3.12 ~/venvs/ridge-core
+    VIRTUAL_ENV=~/venvs/ridge-core uv pip install -e "core[intake,files,test]" "laspy[lazrs]" pydelatin pythoncdt \
+        xlrd tifffile matplotlib scipy ezdxf ruff pytest-xdist
+    uv venv -p 3.13 ~/venvs/ridge-bpy
+    VIRTUAL_ENV=~/venvs/ridge-bpy uv pip install "bpy==5.3.*" "ifcopenshell>=0.9,<0.10" "laspy[lazrs]" tifffile \
+        pytest numpy shapely pyproj pydelatin pythoncdt rasterio pyogrio
+    # QGIS 4.2.3 from Ubuntu's packages runs on the system's Python 3.14
+    /usr/bin/python3.14 -m pip install --break-system-packages --target ~/venvs/ridge-qgis-deps \
+        "ifcopenshell>=0.9,<0.10" pydelatin pythoncdt "laspy[lazrs]" pytest pytest-timeout tifffile xlrd rasterio pyogrio
+    rm -rf ~/venvs/ridge-qgis-deps/numpy ~/venvs/ridge-qgis-deps/numpy-* ~/venvs/ridge-qgis-deps/numpy.libs
+
+Then, for the suites:
+
+    export RIDGE_QGIS_PYTHON=/usr/bin/python3.14
+    export PYTHONPATH=/usr/share/qgis/python:$HOME/venvs/ridge-qgis-deps   # QGIS's own first: see below
+    export RIDGE_BLENDER_PYTHON=~/venvs/ridge-bpy/bin/python
+
+- **QGIS's bindings are in `/usr/share/qgis/python`** with Ubuntu's own QGIS 4 packages, found only because a line in
+  `~/.bashrc` puts that folder on `PYTHONPATH`. Setting `PYTHONPATH` to the dependencies' folder alone hides it, and
+  the QGIS suite stops at once with "No module named 'qgis'": name both.
+- **bpy 5.3** (the Blender Fen runs) is on PyPI for Python 3.13; the suites pass with it.
+- **ruff** is in the core environment: `~/venvs/ridge-core/bin/ruff`, the same newest release GitHub's check installs.
+- **GitHub's check, run here**: `cd core && python -m pytest -q -n 4 tests` with `RIDGE_STRICT=1` and the made-up
+  site, as `.github/workflows/checks.yml` does (GitHub's machine has 4 processors). It reproduced GitHub's one
+  failure of 22 Dec 2026, which the suite chunked by `tools/test.py` never had.
+
+With Windows' own Python (not tried): set `PYTHONUTF8=1` for every command (the tools read files without naming an
+encoding, and Windows' own is not UTF-8); QGIS's Python is started by a `.bat` in its install folder
+(`python-qgis.bat` under `bin`); and the full core run will not start as it is, since `tools/test.py` hands each chunk
+its tests by name and a core chunk's names are about 36,000 characters, over Windows' 32,767 for a command (more
+chunks, `CHUNKS`, or the names in a file, mends it; a `.bat` takes 8,191, and QGIS's chunks are near that).
 
 ## Running the tests (quick while working, the full run once before delivering)
 

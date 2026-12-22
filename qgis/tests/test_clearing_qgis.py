@@ -106,6 +106,12 @@ def test_a_solar_clearings_lines_on_the_map(session):  # noqa: F811
     banana = s.layer("solar_banana")
     labels = {f["label"] for f in banana.getFeatures()}
     assert {"Apr", "Sep", "noon"} <= labels and any(f["kind"] == "sweep" for f in banana.getFeatures())
+    # 0.105.20 (Fen 261222): each month's line its color, summer to winter, as Blender's; its labels' size
+    months = {f["label"]: f["colour"] for f in banana.getFeatures() if f["kind"] == "month"}
+    assert months["Jun"] == "#FFD126" and len(set(months.values())) == 6
+    s.kept_set_option("clearing", guid, "LabelSize", 2.0)
+    s.load_clearings()
+    assert {f["size"] for f in s.layer("solar_banana").getFeatures()} == {2.0}
     limits = s.layer("clearing_limits")
     # 0.105.19: each limit in its own color, as wide as Interface › Lines says
     from ridge_qgis.ridge_core import linework

@@ -123,6 +123,8 @@ class ClearingService:
             clearing.set_kind(self.project, el, str(value))
         elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Reach"):
             clearing.set_solar(self.project, el, key, value)
+        elif key in ("BananaSummer", "BananaWinter", "LabelSize"):  # (0.105.20: how the banana looks)
+            clearing.set_banana_style(self.project, el, key, value)
         elif key in (
             "ShowTrees",
             "ShowBanana",

@@ -5,11 +5,15 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.19** (branch `build/0.105.19` on Fen's fork): a solar clearing cuts what its banana shows, from every
-  edge, as far as Banana reach; the clearing's rails heavy lines set under Interface › Lines. Before it 0.105.14 to
-  0.105.18 were Fen's testing rounds (snow, clearings, Ridge Points, paving held by a wall, sturdier section cuts).
-  Every version is in `docs/CHANGELOG.md`.
-- **Released**: see the repository's Releases (Fen publishes them).
+- **Built: 0.105.20** (branch `build/0.105.20` on Fen's fork): the solar banana worked out clean (no grid), its lines
+  and its shape one, colored month by month from summer to winter, cut by sections, plans and work areas; Advanced
+  (Clearing) with the colors, the label size and Banana reach (750 ft unless set). 0.105.19 (merged 22 Dec 2026): a
+  solar clearing cuts what its banana shows, from every edge; and GitHub's first check on the new home found an old
+  fault in the property sets' memory, mended there. Every version is in `docs/CHANGELOG.md`.
+- **Released**: see the repository's Releases. From 0.105.20 the maintainers' Claude publishes a release when Fen
+  says so for it, and RDG's plugin repository (`RDG-coop/RDG-Plugins`) offers it (`docs/MAINTAINING.md`, step 10).
+- **The maintainers' Claude works on Fen's PC from 22 Dec 2026** (WSL Ubuntu): all three suites run there
+  (`docs/DEVELOPMENT.md`, "On Fen's PC").
 - **The repository moved on 22 Dec 2026**: the home is `RDG-coop/ridge` (public), work is done on forks, the first
   repository is `fenjoh/ridge-archive` (private, dormant, with the history before the move).
 - **Where the work stands, for whoever takes it up next**: `docs/briefs/2026-12-22-claude-handoff-0.105.19.md`.
@@ -17,7 +21,13 @@ version is in `docs/CHANGELOG.md`.
 
 ## Next
 
-0. **Left from 0.105.16 to 0.105.19** (Fen 261222; what was built is in the changelog):
+0. **Asked for, for a later build** (Fen 261222, while testing 0.105.19):
+   - **A clearing above the ground**: a pulldown, Draped on the ground (the default) or Free floating, to move one onto
+     a roof for solar panels; the sun then worked out from that height.
+   - **Protected trees**: a tree no clearing ever cuts, even worked out again; how many hours of sun keeping it
+     costs; easy to spot in both apps ("We're using this to save oaks that are hundreds of years old"). Never cut
+     (0.105.17) holds for solar clearings only: an Area clearing still removes a plant marked Never cut.
+1. **Left from 0.105.16 to 0.105.19** (Fen 261222; what was built is in the changelog):
    - **Snow on Site D's own house**: the band on the gable wall and the cut's fill were reproduced and fixed on a
      made-up gable house (0.105.18); the house itself is an architect's linked model, not in the file sent. A roof
      of it that is not a closed solid will still be seen through where it is cut: the linked IFC is needed (asked).

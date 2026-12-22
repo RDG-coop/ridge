@@ -2006,6 +2006,7 @@ _MONTH_CHOICES = tuple((str(i + 1), m) for i, m in enumerate(
     ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
      "December")))  # fmt: skip
 CLEARED_GROUP = "Trees cleared"
+CLEARING_ADVANCED = "Advanced (Clearing)"  # (0.105.20)
 FIELDS["Clearing"] = (
     Field("ClearingPhase", "Phase", "choice", "The phase it is cleared in: what it clears is gone from then on"),
     # 0.93.0 (Fen 261217): Solar Clearing, the trees cut to let the sun in
@@ -2037,11 +2038,6 @@ FIELDS["Clearing"] = (
     Field("KeepOff", "Keep trees off the property", "bool", "On: trees in the sun's way that stand outside the "
           "property line are left (and listed). Off: every tree in the sun's path is cut, whoever's it is",
           depends="Kind=solar"),
-    # 0.105.19 (Fen 261222: "expose the setting for how far the banana goes right in its settings")
-    Field("Reach", "Banana reach", "float", "How far the sun's path goes from the clearing, along a ray. It is "
-          "drawn, cuts trees and clears point clouds this far. 0: worked out, far enough to pass over a tree 200 ft "
-          "tall at the lowest sun wanted (150 to 600 ft)", min=0.0, max=10000.0, step=50.0, decimals=0, unit="L",
-          depends="Kind=solar"),
     # 0.105.17 (Fen 261222: "Hours-of-sun heat map ... by day, or cumulative over the period, or option for both?")
     Field("SunMap", "Hours of sun map", "choice", "The hours of direct sun a day drawn over the clearing, in four "
           "colors (under 4 h dark blue, 4 to 6 light blue, 6 to 8 yellow, 8 and more red): on average over its "
@@ -2067,6 +2063,19 @@ FIELDS["Clearing"] = (
     Field("TreeHeight", "Tree height", "float", "QGIS's flat solar banana: its month and hour lines are "
           "where a tree this tall stands to be in the sun's way (0: the banana's own reach)",
           min=0.0, max=10000.0, step=10.0, decimals=0, unit="L", depends="Kind=solar"),
+    # 0.105.20 (Fen 261222: "lets put an 'advanced tab' under clearing where these colors and the label sizes can be
+    # changed. Also put the banana reach there too"; "make the solar banana reach 750 feet by default")
+    Field("Reach", "Banana reach", "float", "How far the sun's path goes from the clearing, along a ray. It is "
+          "drawn, cuts trees and clears point clouds this far. 0: 750 ft", min=0.0, max=10000.0, step=50.0,
+          decimals=0, unit="L", depends="Kind=solar", group=CLEARING_ADVANCED),
+    Field("BananaSummer", "Summer color", "color", "The solar banana's color at the summer solstice; the months "
+          "between it and the winter one are colored between the two", depends="Kind=solar",
+          group=CLEARING_ADVANCED),
+    Field("BananaWinter", "Winter color", "color", "The solar banana's color at the winter solstice",
+          depends="Kind=solar", group=CLEARING_ADVANCED),
+    Field("LabelSize", "Label size", "float", "The solar banana's month and hour labels, as many times the size of "
+          "the other labels (0.5 to 4)", min=0.5, max=4.0, step=0.25, decimals=2, unit="x", depends="Kind=solar",
+          group=CLEARING_ADVANCED),
     # 0.105.15 (Fen 261222: "show the trees cleared under a caret ... a toggle under the caret at the top which
     # shows the trees, and then you can select which to keep there"), both kinds
     Field("ShowTrees", "List the trees", "bool", "Each tree it clears as a button: press one to keep that tree, "
@@ -2163,6 +2172,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         **s,
         "KeepOff": clearing.keeps_neighbours(el),
         "Reach": s.get("Reach") or solarclearing.reach(project, el),
+        **clearing.banana_style(el),
         "ShowBanana": clearing.banana_shown(el),
         "SunMap": which,
         "SunMapCut": "after" if after else "before",
@@ -2170,6 +2180,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "SunMapHow": "exact" if clearing.sun_map_exact(el) else "quick",
         "SunMapOver": clearing.sun_map_over(el),
     }
+    s["BananaSummer"], s["BananaWinter"] = s.pop("Summer"), s.pop("Winter")
     v.fields += [(f, str(s[f.key]) if f.type == "choice" else s[f.key]) for f in fields]
     v.lines = solarclearing.lines(project, el)
     # (0.105.16, Fen 261222: "Why does it still have the 'work out again' button?": worked out whenever what it asks
