@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import shapely
 import shapely.affinity
+import shapely.ops
 
 from . import log
 
@@ -166,6 +167,47 @@ PATH_STEP_H = 0.25  # the sun's path every so many hours (at most)
 PATH_BETWEEN = 3  # steps from one month's day to the next's
 
 
+def _hull(pts) -> np.ndarray:
+    """The convex hull of points ((n, 3)) as triangles ((m, 3) indices, facing out). Ridge's own (no scipy in what
+    Blender loads): a first tetrahedron, then each point outside it added by replacing the faces it sees with a fan
+    from their horizon. Points within a hair of a face are taken as on it."""
+    p = np.asarray(pts, float)
+    span = float(np.ptp(p, axis=0).max()) or 1.0
+    eps = 1e-9 * span
+    a = int(np.argmin(p[:, 0]))
+    b = int(np.argmax(np.linalg.norm(p - p[a], axis=1)))
+    ab = p[b] - p[a]
+    c = int(np.argmax(np.linalg.norm(np.cross(p - p[a], ab), axis=1)))
+    nrm = np.cross(ab, p[c] - p[a])
+    side = (p - p[a]) @ nrm
+    dd = int(np.argmax(np.abs(side)))
+    if abs(side[dd]) <= eps * np.linalg.norm(nrm):
+        return np.zeros((0, 3), np.int64)  # (all in one plane: no solid)
+    faces = [(a, b, c), (a, c, dd), (a, dd, b), (b, dd, c)] if side[dd] < 0 else [(a, c, b), (a, dd, c), (a, b, dd),
+                                                                                (b, c, dd)]  # fmt: skip
+    f = np.array(faces, np.int64)
+    done = {a, b, c, dd}
+    far = np.argsort(-np.linalg.norm(p - p[[a, b, c, dd]].mean(axis=0), axis=1))  # (the farthest first: fewer redone)
+    for q in far:
+        q = int(q)
+        if q in done:
+            continue
+        v0, v1, v2 = p[f[:, 0]], p[f[:, 1]], p[f[:, 2]]
+        nn = np.cross(v1 - v0, v2 - v0)
+        ln = np.linalg.norm(nn, axis=1)
+        sees = ((p[q] - v0) * nn).sum(axis=1) > eps * np.maximum(ln, 1e-300)
+        if not sees.any():
+            continue
+        gone = f[sees]
+        edges = np.concatenate([gone[:, [0, 1]], gone[:, [1, 2]], gone[:, [2, 0]]])
+        back = {(int(y), int(x)) for x, y in edges}
+        rim = [
+            (int(x), int(y)) for x, y in edges if (int(x), int(y)) not in back
+        ]  # (the horizon: seen from one side)
+        f = np.vstack([f[~sees], np.array([(x, y, q) for x, y in rim], np.int64).reshape(-1, 3)])
+    return f
+
+
 class SunPath:
     """The sun's path down to a solar clearing (0.105.19, Fen 261222: "trees that land in it should be cut"; "the
     yellow volume should include all the edges of the clearing area"): every point from which a ray of the hours
@@ -288,52 +330,23 @@ class SunPath:
         out = shapely.union_all(parts)
         return out if out.geom_type == "Polygon" else out.convex_hull
 
-    def hull(self) -> np.ndarray:
-        """The outline's convex hull on the clearing's plane: its corners (k, 3), anticlockwise."""
-        h = shapely.convex_hull(self.poly)
-        if h.geom_type != "Polygon":
-            h = h.buffer(1e-3 * self.ft)
-        xy = np.asarray(shapely.orient_polygons(h).exterior.coords)[:-1, :2]
-        return np.column_stack([xy, self.ground(xy)])
+    def centre(self) -> np.ndarray:
+        """The clearing's middle on its plane (local, (3,)): where its dome is drawn from."""
+        c = self.poly.centroid
+        return np.array([c.x, c.y, float(self.ground([[c.x, c.y]])[0])])
 
-    def far(self, d) -> np.ndarray:
-        """Where the path ends along each direction d (..., 3), on its outside: the outline's corner farthest along
-        d, then the reach along d. The path is every ray from the clearing (its corners on its plane) within the
-        reach; its outer face, facing d, is there (0.105.20)."""
-        d = np.asarray(d, float)
-        return self.support(d) + self.reach * d
+    def dome(self, d) -> np.ndarray:
+        """The banana's far side along each direction d (..., 3): the reach out from the clearing's middle (0.105.23;
+        the arcs and hour lines are on it)."""
+        return self.centre() + self.reach * np.asarray(d, float)
 
-    def support(self, n) -> np.ndarray:
-        """The outline's hull corner farthest along each n (..., 3)."""
-        n = np.asarray(n, float)
-        hull = self.hull()
-        k = (n.reshape(-1, 3) @ hull.T).argmax(axis=1)
-        return hull[k].reshape(n.shape)
-
-    def _border(self) -> list:
-        """The path's directions round their edge, [(row, column, outward)]: the first month's row, the evening
-        column, the last month's row backwards, the morning column backwards. Outward: across the sky, away from
-        the directions inside, square to the direction itself. A corner comes twice, once for each of its sides."""
-        d = self.dirs
-        rows, cols = d.shape[:2]
-
-        def square(v, dd):
-            v = v - (v * dd).sum(axis=-1, keepdims=True) * dd
-            return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
-
-        along = np.gradient(d, axis=1)  # (along each row: the day's way)
-        across = np.cross(along, d)  # (square to the day's way, in the sky)
-        if rows > 1 and (across[0] * (d[0] - d[1])).sum() < 0:
-            across = -across
-        out = []
-        for j in range(cols):
-            out.append((0, j, square(across[0, j], d[0, j])))
-        for i in range(rows):
-            out.append((i, cols - 1, square(d[i, cols - 1] - d[i, cols - 2], d[i, cols - 1])))
-        for j in range(cols - 1, -1, -1):
-            out.append((rows - 1, j, square(-across[rows - 1, j], d[rows - 1, j])))
-        for i in range(rows - 1, -1, -1):
-            out.append((i, 0, square(d[i, 0] - d[i, 1], d[i, 0])))
+    def border(self) -> list:
+        """The dome's edge as [(row, column)], round once: the first month's row, the latest hour's column, the last
+        month's row back, the earliest hour's column back; each sample once."""
+        rows, cols = self.dirs.shape[:2]
+        out = [(0, j) for j in range(cols)] + [(i, cols - 1) for i in range(1, rows)]
+        if rows > 1:
+            out += [(rows - 1, j) for j in range(cols - 2, -1, -1)] + [(i, 0) for i in range(rows - 2, 0, -1)]
         return out
 
     def month_of_row(self, i: float) -> int:
@@ -342,115 +355,39 @@ class SunPath:
         return self.months[min(max(k, 0), len(self.months) - 1)]
 
     def surface(self) -> dict:
-        """The path as a shape to draw (0.105.20, Fen 261222: "the mesh for the banana could be cleaned up, right now
-        it looks blocky, ideally it should be cleanly fit between the wireframe of the actual data. Dont want any
-        residue"): {"points": [(x, y, z)], "tris": [(a, b, c)], "months": [the month of each triangle]}.
+        """The path as a shape to draw (0.105.23, Fen 261222: "It almost seems like it should have the boundary on the
+        ground, and the arc of the banana at the outside, and loft between the two boundaries ... Right now the
+        geometry is oddly formed and crossing itself. And still has those weird fins"): {"points", "tris", "months",
+        "ground": how many of the first points are the clearing's, on the ground}.
 
-        The path is every ray from the clearing within the reach. Its outside is made of three parts, each worked
-        out, not sampled on a grid:
-
-        * **its far face**: over each of the sun's directions, `far` (the outline's farthest corner, then the
-          reach): a grid of the months and the hours, the same points as its arcs;
-        * **its sides**: along the edge of the directions (the first and last month, the first and last hour), the
-          rays from the outline's corner farthest out to the side, straight from the ground to the far face;
-        * **their rims**: between the two, on the far outline itself.
-
-        Open only on the clearing's ground. The outline is taken by its hull: an outline with a notch is drawn as
-        though it had none (what is cut is still each ray from the outline itself, `holds`, `catches`)."""
-        empty = {"points": [], "tris": [], "months": []}
+        The dome (over each of the sun's directions, the reach out from the clearing's middle: its arcs and hour lines
+        are on it) and the clearing's outline on the ground, wrapped as tightly as a skin can be drawn round both:
+        their convex hull (`_hull`), less its floor. A hull has no fins and cannot cross itself, whatever the
+        outline's shape. It is a picture of the path: an outline with a notch is wrapped as though it had none, and
+        what is cut is still every ray from the outline itself (`holds`, `catches`). Each triangle has its month.
+        (0.105.20 to 0.105.22 drew the exact outside of the swept outline: it folded and stood fins.)"""
+        empty = {"points": [], "tris": [], "months": [], "ground": 0}
         if not self.dirs.size:
             return empty
         d = self.dirs
         rows, cols = d.shape[:2]
-        cap = self.far(d)
-        pts = [*cap.reshape(-1, 3)]
-        tris, months = [], []
-
-        def at(i, j):
-            return i * cols + j
-
-        for i in range(rows - 1):
-            m = self.month_of_row(i + 0.5)
-            for j in range(cols - 1):
-                tris += [(at(i, j), at(i + 1, j), at(i + 1, j + 1)), (at(i, j), at(i + 1, j + 1), at(i, j + 1))]
-                months += [m, m]
-        # (0.105.21, Fen 261222: "these fins that come up the side": where the corner farthest out changes, the
-        # sides and the rims go round the clearing's edge corner by corner, never straight across it)
-        hull = self.hull()
-        k = len(hull)
-
-        def corner(n):
-            return int(np.argmax(hull @ np.asarray(n, float)))
-
-        def link(a, b):
-            """The hull's corners from a to b, the shorter way round."""
-            if a == b:
-                return [a]
-            fwd, back = (b - a) % k, (a - b) % k
-            return [(a + t) % k for t in range(fwd + 1)] if fwd <= back else [(a - t) % k for t in range(back + 1)]
-
-        def turning(n0, n1):
-            """The corners farthest out as the outward direction turns from n0 to n1, each next to the last."""
-            out = [corner(n0)]
-            for t in np.linspace(0.0, 1.0, 25)[1:]:
-                c = corner((1.0 - t) * np.asarray(n0) + t * np.asarray(n1))
-                if c != out[-1]:
-                    out += link(out[-1], c)[1:]
-            return out
-
-        def add(p):
-            pts.append(np.asarray(p, float))
-            return len(pts) - 1
-
-        def zipper(left, right, m):
-            """Triangles between two runs of points (indices) that start and end side by side."""
-            a = b = 0
-            while a < len(left) - 1 or b < len(right) - 1:
-                go_left = b == len(right) - 1 or (
-                    a < len(left) - 1
-                    and np.linalg.norm(pts[left[a + 1]] - pts[right[b]])
-                    <= np.linalg.norm(pts[left[a]] - pts[right[b + 1]])
-                )
-                if go_left:
-                    tris.append((left[a], right[b], left[a + 1]))
-                    a += 1
-                else:
-                    tris.append((left[a], right[b], right[b + 1]))
-                    b += 1
-                months.append(m)
-
-        border = self._border()
-        rims = []  # each border direction: the far outline from the far face's own corner to the side's corner
-        for i, j, n in border:
-            rims.append([at(i, j)] + [add(hull[c] + self.reach * d[i, j]) for c in turning(d[i, j], n)[1:]])
-        for b in range(len(border)):
-            c = (b + 1) % len(border)
-            (i, j, n), (i2, j2, n2) = border[b], border[c]
-            m = self.month_of_row((i + i2) / 2)
-            run = turning(n, n2)  # (the side: the outline's corners as the side turns from one to the next)
-            dirs = [d[i, j] * (1 - t) + d[i2, j2] * t for t in np.linspace(0.0, 1.0, len(run))]
-            feet = [add(hull[q]) for q in run]
-            tops = (
-                [rims[b][-1]]
-                + [add(hull[q] + self.reach * dd) for q, dd in zip(run[1:-1], dirs[1:-1], strict=True)]
-                + [rims[c][-1]]
-            )
-            if len(run) == 1:
-                tops = [rims[b][-1], rims[c][-1]]
-                feet = [feet[0], feet[0]]
-            zipper(rims[b] + tops[1:-1], rims[c], m)  # (the rim, to the side's top)
-            zipper(tops, feet, m)  # (the side, down to the ground)
-        pts = np.asarray(pts, float)
-        tris = np.asarray(tris, np.int64)
-        # (one point where two are the same: a rim where the far corner is the side's own, a side along one corner)
-        key = np.round(pts / (1e-6 * self.ft + 1e-12)).astype(np.int64)
-        _u, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-        tris = first[inv.ravel()][tris]
-        a, b, c = pts[tris[:, 0]], pts[tris[:, 1]], pts[tris[:, 2]]
-        keep = np.linalg.norm(np.cross(b - a, c - a), axis=1) > (1e-4 * self.ft) ** 2
-        tris, months = tris[keep], np.asarray(months)[keep]
+        ring = np.asarray(self.poly.exterior.coords)[:-1, :2]
+        foot = np.column_stack([ring, self.ground(ring)])
+        pts = np.vstack([foot, self.dome(d).reshape(-1, 3)])
+        g = len(foot)
+        tris = _hull(pts)
+        tris = tris[(tris >= g).any(axis=1)]  # (its floor, on the clearing, left open)
+        # each triangle its month: by how near the solstices its corners' days are, not by their place in the list
+        # (from April to December the sun crosses the same sky twice: April's and August's arcs lie together)
+        of_month = np.array([season(self.lat, m) for m in self.months])
+        at = np.arange(rows) / PATH_BETWEEN
+        of_row = np.interp(at, np.arange(len(self.months)), of_month)
+        row = np.where(tris >= g, (tris - g) // cols, 0)
+        mean = np.where(tris >= g, of_row[row], np.nan)
+        months = [self.months[int(np.argmin(np.abs(of_month - np.nanmean(r))))] for r in mean]
         used, inv = np.unique(tris, return_inverse=True)
-        return {"points": pts[used].tolist(), "tris": inv.reshape(-1, 3).tolist(), "months": months.tolist()}
+        return {"points": pts[used].tolist(), "tris": inv.reshape(-1, 3).tolist(), "months": months,
+                "ground": int((used < g).sum())}  # fmt: skip
 
     def _between(self, xy) -> tuple:
         """(lowest, highest) height a ray to the clearing passes over each point; nan where none does."""
@@ -795,8 +732,7 @@ def banana(project, el, ground=None) -> dict:
     s = clearing.solar_settings(el)
     style = clearing.banana_style(el)
     path = SunPath(project, el, ground)
-    c = np.array([path.poly.centroid.x, path.poly.centroid.y])
-    centre = np.array([c[0], c[1], float(path.ground(c)[0])])
+    centre = path.centre()
     colours = {m: month_colour(at[0], m, style["Summer"], style["Winter"]) for m in range(1, 13)}
     out = {"centre": centre.tolist(), "reach": float(path.reach), "arcs": [], "hours": [], "rays": [], "labels": [],
            "surface": path.surface(), "colours": colours, "label_size": style["LabelSize"]}  # fmt: skip
@@ -805,7 +741,7 @@ def banana(project, el, ground=None) -> dict:
     win = clearing.window_of(s)
     d = path.dirs
     rows, cols = d.shape[:2]
-    cap = path.far(d)
+    cap = path.dome(d)
     spans = {m: asked_hours(at[0], m, win, s["SunHours"]) for m in path.months}
     noon_alt = {}
     for k, m in enumerate(path.months):
@@ -821,25 +757,28 @@ def banana(project, el, ground=None) -> dict:
             if a - 1e-9 <= h <= b + 1e-9:
                 dh, alt = sun_at(at[0], m, [float(h)])
                 dh[:, 2] = np.maximum(dh[:, 2], math.sin(math.radians(MIN_ALT)))  # (as `path_directions`)
-                pts.append(path.far(dh)[0].tolist())
+                pts.append(path.dome(dh)[0].tolist())
                 ms.append(m)
         if len(pts) >= 2 or (len(pts) == 1 and len(path.months) == 1):
             out["hours"].append({"hour": h, "label": hour_text(h), "points": pts, "months": ms})
-    # the lines that go up, few (Fen: "keep them simplified so it doesnt get really messy"): along the sides, at the
-    # far face's four corners and at each end month's noon
-    border = path._border()
+    # the lines that go up, few (Fen: "keep them simplified so it doesnt get really messy"): strips of the loft, from
+    # the outline on the ground to the dome's four corners and each end month's noon (0.105.23: so they lie on it)
     want = {(0, 0), (0, cols - 1), (rows - 1, 0), (rows - 1, cols - 1)}
     for i in (0, rows - 1):
         a, b = spans[path.month_of_row(i)]
         want.add((i, int(round((12.0 - a) / max(b - a, 1e-9) * (cols - 1))) if a < 12.0 < b else cols // 2))
-    seen = set()
-    for i, j, n in border:
-        if (i, j) in want and (i, j) not in seen:
-            seen.add((i, j))
-            base = path.support(n)
-            # (up the side, then along the rim to the far face's own corner: every line meets another)
-            out["rays"].append([base.tolist(), (base + path.reach * d[i, j]).tolist(), cap[i, j].tolist()])
-    out["rays"] += [cap[:, 0].tolist(), cap[:, -1].tolist()]  # (the far face's morning and evening edges)
+    surf = out["surface"]
+    sp, st, sg = np.asarray(surf["points"]), np.asarray(surf["tris"]), surf["ground"]
+    for i, j in sorted(want):  # (an edge of the shape from the ground to that point of the dome, where it has one)
+        hit = np.flatnonzero(np.abs(sp - cap[i, j]).sum(axis=1) < 1e-6)
+        if not len(hit):
+            continue
+        with_it = st[(st == hit[0]).any(axis=1)]
+        low = sorted({int(v) for v in with_it.ravel() if v < sg})
+        if low:
+            near = min(low, key=lambda v: float(np.linalg.norm(sp[v] - cap[i, j])))
+            out["rays"].append([sp[near].tolist(), cap[i, j].tolist()])
+    out["rays"] += [cap[:, 0].tolist(), cap[:, -1].tolist()]  # (the dome's morning and evening edges)
     out["labels"] = [{"at": a["points"][0], "text": a["name"]} for a in out["arcs"]]
     high = max(noon_alt, key=noon_alt.get)
     for hr in out["hours"]:
@@ -888,9 +827,9 @@ def banana_plan(project, el) -> list:
             return np.zeros((len(hours), 2)), np.zeros(len(hours), bool)
         ok &= (hours >= want[0] - 1e-9) & (hours <= want[1] + 1e-9)
         d[:, 2] = np.maximum(d[:, 2], math.sin(math.radians(MIN_ALT)))
-        xy = path.far(d)[:, :2]
+        xy = path.dome(d)[:, :2]
         if tall > 0:
-            xy = path.support(d)[:, :2] + d[:, :2] / np.maximum(d[:, 2:3], 1e-9) * tall
+            xy = path.centre()[:2] + d[:, :2] / np.maximum(d[:, 2:3], 1e-9) * tall
             ok &= tall <= path.reach * d[:, 2]
         return xy, ok
 
