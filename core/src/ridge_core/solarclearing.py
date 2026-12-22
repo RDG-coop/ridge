@@ -122,7 +122,7 @@ OFF_GROUND_FT = 3.0  # a point of a cloud lower than this above the ground under
 _BANDS: dict = {}
 
 
-def _terraces(project, poly, ft) -> list:
+def _terraces(project, poly, ft, plane=None) -> list:
     """A clearing's ground as level pieces: [(piece of the outline, its ground's height)], the outline cut by the
     height of the ground under it, TERRACE_FT a step (0.105.15, Fen 261222: "clearing should understand
     topography"). One piece on level ground, or where there is no terrain."""
@@ -134,6 +134,8 @@ def _terraces(project, poly, ft) -> list:
         z = np.asarray(GradeSampler(project, states.BASE).sample(xy), float)
     except Exception:  # noqa: BLE001 (no terrain there: level with the origin)
         z = np.zeros(len(xy))
+    if plane is not None:  # (0.105.22: a clearing off the ground: its own plane's heights)
+        z = xy[:, 0] * plane[0] + xy[:, 1] * plane[1] + plane[2]
     ok = np.isfinite(z)
     if not ok.any():
         return [(poly, 0.0)]
@@ -193,7 +195,10 @@ class SunPath:
         z = np.zeros(len(xy)) if ground is None else np.asarray(ground(xy), float)
         ok = np.isfinite(z)
         self.plane = np.zeros(3)
-        if ok.sum() >= 3:
+        own = clearing.plane_of(el)  # (0.105.22: free floating, or on a roof's faces: its own plane)
+        if own is not None:
+            self.plane = np.asarray(own, float)
+        elif ok.sum() >= 3:
             c = xy[ok].mean(axis=0)
             a = np.column_stack([xy[ok] - c, np.ones(int(ok.sum()))])
             k = np.linalg.lstsq(a, z[ok], rcond=None)[0]
@@ -566,7 +571,7 @@ def sun_bands(project, el) -> list:
     far = reach_of(grid, s, ft)
     dirs = grid[:, ::2].reshape(-1, 3)
     flat = dirs[:, :2] / np.maximum(dirs[:, 2:3], 1e-9)  # (how far a ray goes sideways for each unit it climbs)
-    pieces = _terraces(project, poly, ft)
+    pieces = _terraces(project, poly, ft, clearing.plane_of(el))
     low, high = min(z for _g, z in pieces), max(z for _g, z in pieces)
     thick = SUN_BAND_FT * ft
     out = []
@@ -1219,7 +1224,7 @@ def _ground(project, sid, grid):
     grid.ground = z.reshape(grid.nx, grid.ny)
 
 
-def _buildings(project, pid, area, grid, notes) -> int:
+def _buildings(project, pid, area, grid, notes, skip: str = "") -> int:
     """The buildings standing at phase pid within `area` into the cubes (0.105.17, Fen 261222: "Buildings as shade
     ... would be amazing"): every part of each (walls, roofs, an architect's linked model's shapes), its triangles
     sampled closer than a cube apart. They stop the sun as the ground does and are never cut. Returns how many
@@ -1230,6 +1235,8 @@ def _buildings(project, pid, area, grid, notes) -> int:
     step = grid.v * 0.5
     for b in structures.buildings(project):
         try:
+            if b.GlobalId == skip:  # (0.105.22: the building a roof's clearing lies on is never its own shade)
+                continue
             if structures.hidden(b) or not fromscan.standing(project, b, pid):
                 continue
             fp = fromscan.footprint(project, b)  # (None for a building made here: its shapes say where it is)
@@ -1463,6 +1470,8 @@ def _work_out(project, el, sid) -> Result:
     if not len(gz):
         raise clearing.ClearingError("There is no ground under the solar clearing")
     z0, z1 = float(gz.min()) - 6.0 * ft, float(gz.max()) + tall + 40.0 * ft
+    if clearing.plane_of(el) is not None:  # (0.105.22: a roof above the trees: the cubes reach over it too)
+        z1 = max(z1, float(path.ground(samples(poly, ft)).max()) + 40.0 * ft)
     v = max(VOXEL_FT * ft, ((box[2] - box[0]) * (box[3] - box[1]) * (z1 - z0) / SITE_CUBES) ** (1.0 / 3.0))
     grid = _Grid(project, box, z0, z1, ft, v)
     _ground(project, psid, grid)
@@ -1476,7 +1485,7 @@ def _work_out(project, el, sid) -> Result:
         gz = 0.0 if not np.isfinite(gz) else float(gz)
         tree.crown = (gz + (base + top) / 2.0, max((top - base) / 2.0, grid.v / 2), float(radius))
     _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
-    built = _buildings(project, pid, area, grid, notes)
+    built = _buildings(project, pid, area, grid, notes, skip=clearing.on_building(el))
     from . import zones
 
     prop = zones.get(project).get("property")
@@ -1487,6 +1496,8 @@ def _work_out(project, el, sid) -> Result:
     xy = samples(poly, ft)
     ti, tj, _k = grid.ijk(np.column_stack([xy, np.zeros(len(xy))]))
     zs = grid.ground[np.clip(ti, 0, grid.nx - 1), np.clip(tj, 0, grid.ny - 1)] + 0.5 * ft
+    if clearing.plane_of(el) is not None:  # (0.105.22: off the ground: on its own plane, half a foot above it)
+        zs = path.ground(xy) + 0.5 * ft
     pts = np.column_stack([xy, np.where(np.isfinite(zs), zs, z0)])
     months = months_of(s["FromMonth"], s["ToMonth"])
     lat = at[0]
@@ -1552,7 +1563,8 @@ def _work_out(project, el, sid) -> Result:
             mid = np.array([[*trees[n].xy, trees[n].crown[0]] for n in crowned])
             size = np.array([[trees[n].crown[2], trees[n].crown[2], trees[n].crown[1]] for n in crowned])
             in_way[crowned] = path.catches(mid, size)
-            in_way[crowned] |= shapely.contains_xy(poly, mid[:, 0], mid[:, 1])
+            if clearing.placed(el) == "ground":  # (0.105.22: under a roof's clearing a tree is not in its way)
+                in_way[crowned] |= shapely.contains_xy(poly, mid[:, 0], mid[:, 1])
         for n in np.argsort(-taken):
             if in_way[n] and not ((trees[n].off and keep_off) or trees[n].kept):
                 cut[n] = True

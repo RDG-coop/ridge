@@ -2024,6 +2024,16 @@ FIELDS["Clearing"] = (
           choices=(("area", "Area"), ("solar", "Solar"))),
     *(Field(f"Clear{t}", label, "bool", f"Remove the {label[7:]} whose trunk is inside, and the point clouds' "
             f"{veg} vegetation there", depends="Kind=area") for t, (label, veg) in _CLEARS.items()),
+    # 0.105.22 (Fen 261222: "an optional pulldown to either shrinkwrap the mesh to the ground, or have it be free
+    # floating, so I can move it to a roof. Shrinkwrap by default"; "select the individual Blender face of a building
+    # and use that as the clearing ... one or more faces")
+    Field("Placed", "Placed", "choice", "Where the sun is wanted: on the ground (its outline draped on it), free "
+          "floating (level, at its Elevation), or on faces selected in Blender (a roof's, for solar panels: the "
+          "faces' own slope; their building is not counted as their shade). Its trees are worked out at Refresh",
+          choices=(("ground", "Draped on the ground"), ("float", "Free floating"),
+                   ("faces", "From selected faces (Blender)")), depends="Kind=solar"),
+    Field("Elevation", "Elevation", "float", "The height it floats at (the project's own heights)", min=-100000.0,
+          max=100000.0, step=1.0, decimals=2, unit="L", depends="Kind=solar&Placed=float"),
     Field("FromMonth", "From", "choice", "The first month the sun is wanted there", choices=_MONTH_CHOICES,
           depends="Kind=solar"),
     Field("ToMonth", "To", "choice", "The last month the sun is wanted there (to before from: over the new year)",
@@ -2189,6 +2199,8 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "Reach": s.get("Reach") or solarclearing.reach(project, el),
         **clearing.banana_style(el),
         "ShowBanana": clearing.banana_shown(el),
+        "Placed": clearing.placed(el),
+        "Elevation": (clearing.plane_of(el) or (0.0, 0.0, 0.0))[2] if clearing.placed(el) == "float" else 0.0,
         "ShowTreeLimit": clearing.limits_shown(el)["trees"],
         "ShowCloudLimit": clearing.limits_shown(el)["cloud"],
         "SunMap": which,
@@ -2200,6 +2212,11 @@ def _solar_options(project, el, v, fields) -> OptionsView:
     s["BananaSummer"], s["BananaWinter"] = s.pop("Summer"), s.pop("Winter")
     v.fields += [(f, str(s[f.key]) if f.type == "choice" else s[f.key]) for f in fields]
     v.lines = solarclearing.lines(project, el)
+    if clearing.placed(el) == "faces":  # (0.105.22: the faces given by the button, in Blender)
+        v.buttons.append(("clearing_faces", "Use selected faces"))
+        if clearing.plane_of(el) is None:
+            v.lines.insert(0, "No faces yet: select a roof's faces in Blender's view, then Use selected faces (until "
+                           "then it lies on the ground)")  # fmt: skip
     # (0.105.16, Fen 261222: "Why does it still have the 'work out again' button?": worked out whenever what it asks
     # changes and at Refresh; no button. The action stays, for a script.)
     cut = set(clearing.cuts(el))

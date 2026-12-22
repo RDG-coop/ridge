@@ -69,3 +69,23 @@ def test_a_species_is_added_with_plus_in_lib_plants(session):  # noqa: F811
     added = [k for k in plants.species_types(s.project) if k not in before]
     assert len(added) == 1 and s.project.model.by_guid(guid).Name.startswith("New ")
     assert not s.plants.plants_of_type(guid) and d.library_form is not None
+
+
+def test_planting_opacity_reaches_every_plant_layer(session):  # noqa: F811
+    """0.105.22 (Fen 261222: "a universal opacity setting ... at the top of the plantings panel ... from 0 to 100"):
+    Opacity at the top of Planting sets the plant layers' own opacity, kept with the QGIS project and given again to a
+    plant layer made later."""
+    from qgis.core import QgsProject
+
+    s = session
+    d = _panel(s)
+    box = d.plant_opacity_box
+    assert box.value() == 100
+    box.setValue(40)
+    assert abs(s.layer("plants").opacity() - 0.4) < 1e-6
+    assert QgsProject.instance().readNumEntry("ridge", "plant_opacity", 100)[0] == 40
+    s.layer("plants").setOpacity(1.0)  # (as a layer made again starts)
+    d._repaint()
+    assert abs(s.layer("plants").opacity() - 0.4) < 1e-6
+    box.setValue(100)
+    assert abs(s.layer("plants").opacity() - 1.0) < 1e-6

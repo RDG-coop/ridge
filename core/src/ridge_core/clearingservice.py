@@ -107,6 +107,17 @@ class ClearingService:
         self.clearings_pending = True
         self._preview(el)
 
+    def use_faces(self, guid, faces, building="") -> None:
+        """A solar clearing taken from faces (0.105.22, Fen 261222: "select the individual Blender face of a building
+        and use that as the clearing"): its outline and plane from them; its trees at Refresh."""
+        self._hold()
+        from . import clearing
+
+        el = self._own(guid)
+        clearing.set_from_faces(self.project, el, faces, building)
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+
     def set_clearing_option(self, guid, key, value):
         self._hold()
         from . import clearing
@@ -123,6 +134,10 @@ class ClearingService:
             clearing.set_kind(self.project, el, str(value))
         elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Reach"):
             clearing.set_solar(self.project, el, key, value)
+        elif key == "Placed":  # (0.105.22: on the ground, free floating, or from faces)
+            clearing.set_placed(self.project, el, str(value))
+        elif key == "Elevation":
+            clearing.set_elevation(self.project, el, float(value))
         elif key in ("BananaSummer", "BananaWinter", "LabelSize"):  # (0.105.20: how the banana looks)
             clearing.set_banana_style(self.project, el, key, value)
         elif key in (

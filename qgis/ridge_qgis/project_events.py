@@ -25,6 +25,7 @@ class ProjectEventsMixin:
                 self.restore_checks()
                 self.restore_overlays()  # (0.70.0)
             self.apply_section_switches()
+            self.set_plant_opacity()  # (0.105.22: a plant layer made again keeps Planting's Opacity)
         except Exception as e:  # never silently
             from .ridge_core import log as ridge_log
 

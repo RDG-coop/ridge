@@ -4,6 +4,28 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.22: A clearing on a roof's faces or floating; Planting's Opacity
+Fen 261222, asked for while 0.105.20 and 0.105.21 were being tested and built.
+
+- **"Could we have an option to offset the clearing above the ground? For like say roof solar panels ... an optional
+  pulldown to either shrinkwrap the mesh to the ground, or have it be free floating ... Shrinkwrap by default"**, and
+  **"if it were possible to actually select the individual Blender face of a building and use that as the clearing,
+  or one or more faces"**: a solar clearing's **Placed**: Draped on the ground (as before, the default), Free floating
+  (level, at its Elevation), From selected faces (Blender: select one or more faces of a roof, in Edit Mode or marked
+  selected, then **Use selected faces**). Its outline is what the faces cover seen from above, its plane fitted to
+  their corners (a roof's slope; faces of several slopes, their average). The sun's path starts on that plane; the
+  points that want the sun sit on it; the building the faces belong to is not counted as their shade; a tree standing
+  under a roof is not cut for standing there. Its outline and banana are drawn on the plane; QGIS draws it flat and
+  says the faces are Blender's. A change asks for Refresh, as any solar setting.
+- **"A universal opacity setting ... at the top of the plantings panel ... changing it to say 50% would make all the
+  plants show 50% transparent"**: Opacity, 0 to 100 %, at the top of Planting, for every plant, the Planting Areas'
+  too. QGIS: the plant layers' own opacity, kept with the QGIS project. Blender: one shared node in each plant
+  material (Material Preview and renders) and the materials' and plants' viewport color (Solid view); plants drawn
+  again keep it. Display only: nothing is written to the IFC.
+
+**Not tested**: a building's real roof from Ridge Points in a window (a made-up roof of two faces in the tests); the
+opacity with Botaniq's models (a plain material in the tests); a Mac.
+
 ## 0.105.21: The banana without fins and instant; forests' mixes shown; species added and moved; limits switched
 Fen 261222, testing 0.105.20 on Site E in Blender and QGIS, with pictures, the diagnostics and the file.
 

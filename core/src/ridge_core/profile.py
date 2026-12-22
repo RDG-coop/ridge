@@ -1177,6 +1177,15 @@ PSETS = (
             _p("TreeHeight", "float", AUTHORED, "0.105.15, Solar: the flat banana's tree height (0: its reach)"),
             _p("KeepOff", "bool", AUTHORED, "0.105.19, Solar: the trees off the property are left standing"),
             _p("Reach", "float", AUTHORED, "0.105.19, Solar: how far the sun's path goes (0: 750 ft, 0.105.20)"),
+            _p("Placed", "str", AUTHORED, "0.105.22, Solar: 'ground', 'float' or 'faces' (where the sun is wanted)"),
+            _p("Elevation", "float", AUTHORED, "0.105.22, Solar: a free-floating clearing's height (local)"),
+            _p(
+                "Plane",
+                "str",
+                AUTHORED,
+                "0.105.22, Solar: JSON [a, b, c], z = a x + b y + c, of the faces it was taken from",
+            ),
+            _p("OnBuilding", "str", AUTHORED, "0.105.22, Solar: the GlobalId of the building those faces belong to"),
             _p("ShowTreeLimit", "bool", AUTHORED, "0.105.21, Solar: its trees' limit drawn (unset: drawn)"),
             _p("ShowCloudLimit", "bool", AUTHORED, "0.105.21, Solar: its point cloud's limit drawn (unset: drawn)"),
             _p(

@@ -2797,6 +2797,21 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     lab.toggled.connect(self.set_plant_labels)
                     self.plant_labels_button = lab
                     bl.addWidget(lab)
+                    # 0.105.22 (Fen 261222: "a universal opacity setting ... from 0 to 100"): the plant layers' own
+                    from qgis.PyQt.QtWidgets import QSpinBox
+
+                    op_row = QHBoxLayout()
+                    op_row.addWidget(QLabel(panel.LABELS["plant_opacity"]))
+                    op = QSpinBox()
+                    op.setObjectName("ridge_plant_opacity")
+                    op.setRange(0, 100)
+                    op.setSuffix(" %")
+                    op.setValue(100)
+                    op.setToolTip(panel.TIPS["plant_opacity"])
+                    op.valueChanged.connect(self.set_plant_opacity)
+                    self.plant_opacity_box = op
+                    op_row.addWidget(op)
+                    bl.addLayout(op_row)
                 elif row == "plant_filter":  # Find, Type, Show: above the list (0.23, Fen 261203)
                     self.plant_filter_layout = QVBoxLayout()
                     self.plant_filter_layout.setContentsMargins(0, 0, 0, 0)
@@ -4084,6 +4099,33 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             s.plants.plants_pending = False
             s.load_plants()
             s.load_planting_areas()
+
+    PLANT_LAYERS = ("plants", "plant_outlines", "plant_lines", "planting_area_plants")
+
+    def set_plant_opacity(self, value=None) -> int:
+        """Planting's Opacity (0.105.22): every plant layer drawn so; kept with the QGIS project, and given again to a
+        plant layer made later (`_repaint`). Returns how many layers it reached."""
+        from qgis.core import QgsProject
+
+        if value is None:
+            value, ok = QgsProject.instance().readNumEntry("ridge", "plant_opacity", 100)
+            value = value if ok else 100
+            box = getattr(self, "plant_opacity_box", None)
+            if box is not None and box.value() != value:
+                box.blockSignals(True)
+                box.setValue(int(value))
+                box.blockSignals(False)
+        else:
+            QgsProject.instance().writeEntry("ridge", "plant_opacity", int(value))
+        n = 0
+        s = self.session
+        for role in self.PLANT_LAYERS:
+            lyr = s.layer(role) if s is not None else None
+            if lyr is not None and abs(lyr.opacity() - value / 100.0) > 1e-6:
+                lyr.setOpacity(value / 100.0)
+                lyr.triggerRepaint()
+                n += 1
+        return n
 
     def set_plant_labels(self, on):
         """Plant Labels (Fen 261125): the plants' labels on the map on and off."""

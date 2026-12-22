@@ -266,3 +266,87 @@ def test_each_limit_of_a_clearing_switched_off_is_not_drawn(opened):  # noqa: F8
     assert "cloud" in drawn()
     s.clearings.remove_clearing(guid)
     s.build_view()
+
+
+def test_a_clearing_taken_from_a_roofs_selected_faces(opened):  # noqa: F811
+    """0.105.22 (Fen 261222: "if it were possible to actually select the individual Blender face of a building and use
+    that as the clearing ... or one or more faces, that would be amazing"): Placed › From selected faces, then Use
+    selected faces: the faces selected on the active mesh (in Edit Mode or marked so) become its outline and plane; its
+    building, when it is one of Ridge's, is not its shade. Its outline and banana are drawn on that plane."""
+    import shapely
+
+    from ridge_blender import display, lists, solar_view
+    from ridge_blender.ridge_core import clearing
+
+    s = opened
+    if s.project.site_latlon() is None:
+        s.project.set_site_latlon(42.4, -72.6)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Panels")
+    s.build_view()
+    lists.sync_list("clearing")
+    lists.select("clearing", guid)
+    lists.set_option("clearing", guid, "Kind", "solar")
+    lists.set_option("clearing", guid, "Placed", "faces")
+    # a roof: two faces, 12 ft up at the eave rising 1 in 2 to the north, as a mesh in the view
+    sc, oz = s.scale, s.project.origin[2]
+    pts = [(0, 0, 12), (10, 0, 12), (10, 10, 17), (0, 10, 17), (20, 0, 12), (20, 10, 17)]
+    me = bpy.data.meshes.new("roof")
+    me.from_pydata([((x) * sc, (y) * sc, (z + oz) * sc) for x, y, z in pts], [], [(0, 1, 2, 3), (1, 4, 5, 2)])
+    roof = bpy.data.objects.new("roof", me)
+    bpy.context.scene.collection.objects.link(roof)
+    roof["ridge_building"] = "SOME-BUILDING"
+    for p in me.polygons:
+        p.select = True
+    bpy.context.view_layer.objects.active = roof
+    assert bpy.ops.ridge.list_action(key="clearing", action="clearing_faces") == {"FINISHED"}
+    el = s.project.model.by_guid(guid)
+    a, b, c = clearing.plane_of(el)
+    assert (
+        abs(a) < 1e-4 and abs(b - 0.5) < 1e-4 and abs(c - 12.0) < 1e-3 and clearing.on_building(el) == "SOME-BUILDING"
+    )
+    assert clearing.outline(el).equals(shapely.box(0, 0, 20, 10))
+    lists.set_option("clearing", guid, "ShowBanana", True)
+    (outline,) = [
+        o for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING and o.get("ridge_guid") == guid
+    ]
+    zs = [v.co.z / sc - oz for v in outline.data.vertices]
+    assert min(zs) > 11.9 and max(zs) < 17.1  # (on the roof, not on the ground)
+    (banana,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    assert min(v.co.z / sc - oz for v in banana.data.vertices) > 11.9
+    bpy.data.objects.remove(roof)
+    s.clearings.remove_clearing(guid)
+    s.build_view()
+
+
+def test_planting_opacity_makes_every_plant_see_through(opened):  # noqa: F811
+    """0.105.22 (Fen 261222: "a universal opacity setting ... at the top of the plantings panel ... changing it to say
+    50% would make all the plants show 50% transparent"): Opacity at the top of Planting: every plant's materials
+    through one shared node (its value the opacity) and their viewport color's alpha; nothing written to the IFC."""
+    from test_blender import _Layout
+
+    from ridge_blender import plant_opacity, ui
+
+    s = opened
+    sc = bpy.context.scene
+    assert s.plant_objects() and sc.ridge_plant_opacity == 100
+    log = []
+    ui.RIDGE_PT_planting.draw(type("P", (), {"layout": _Layout(log)})(), bpy.context)
+    assert any(x[0] == "label" for x in log)  # (drawn: its property checked by the stand-in layout)
+    dirty = s.ifc_dirty
+    sc.ridge_plant_opacity = 50
+    assert all(abs(o.color[3] - 0.5) < 1e-6 for o in s.plant_objects())
+    s.build_view()  # (drawn again: still see-through)
+    assert all(abs(o.color[3] - 0.5) < 1e-6 for o in s.plant_objects())
+    # a plant drawn with a material: through the shared node
+    mat = bpy.data.materials.new("plant look")
+    mat.use_nodes = True
+    s.plant_objects()[0].data.materials.append(mat)
+    plant_opacity.apply()
+    group = bpy.data.node_groups[plant_opacity.GROUP]
+    assert abs(group.nodes["Opacity"].outputs[0].default_value - 0.5) < 1e-6
+    assert mat.node_tree.nodes.get(plant_opacity.NODE) is not None and abs(mat.diffuse_color[3] - 0.5) < 1e-6
+    assert s.ifc_dirty == dirty  # (display only)
+    sc.ridge_plant_opacity = 100
+    assert abs(group.nodes["Opacity"].outputs[0].default_value - 1.0) < 1e-6 and abs(mat.diffuse_color[3] - 1) < 1e-6
+    assert all(abs(o.color[3] - 1.0) < 1e-6 for o in s.plant_objects())
+    s.plant_objects()[0].data.materials.clear()

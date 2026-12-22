@@ -125,7 +125,14 @@ def asks(el) -> str:
 
     # (0.105.19: and the rule its trees are chosen by: a file worked out by an older Ridge kept its old trees, since
     # nothing it asked had changed, Fen 261222: "the space between ... is still not being cleared")
-    said = (outline(el).wkt, sorted(solar_settings(el).items()), phase_of(el), RULE, keeps_neighbours(el))
+    said = (
+        outline(el).wkt,
+        sorted(solar_settings(el).items()),
+        phase_of(el),
+        RULE,
+        keeps_neighbours(el),
+        *((placed(el), plane_of(el), on_building(el)) if placed(el) != "ground" else ()),
+    )  # (0.105.22)
     return hashlib.sha1(repr(said).encode()).hexdigest()[:12]
 
 
@@ -355,6 +362,100 @@ def limits_shown(el) -> dict:
 def banana_shown(el) -> bool:
     """Whether a solar clearing's solar banana is drawn (0.105.15)."""
     return bool((cached_pset(el, PSET) or {}).get("ShowBanana"))
+
+
+# ---------- where a solar clearing is (0.105.22) ----------
+# Fen 261222: "could we have an option to offset the clearing above the ground? For like say roof solar panels ... an
+# optional pulldown to either shrinkwrap the mesh to the ground, or have it be free floating, so I can move it to a
+# roof. Shrinkwrap by default"; "if it were possible to actually select the individual Blender face of a building and
+# use that as the clearing ... one or more faces ... As one of the options for how a clearing shape is generated".
+PLACED = (("ground", "Draped on the ground"), ("float", "Free floating"), ("faces", "From selected faces (Blender)"))
+
+
+def placed(el) -> str:
+    """Where a solar clearing is: "ground" (on the ground, its default), "float" (level, at its Elevation) or
+    "faces" (on the plane of the faces it was taken from: a roof's, for solar panels)."""
+    v = str((cached_pset(el, PSET) or {}).get("Placed") or "ground")
+    return v if v in dict(PLACED) else "ground"
+
+
+def plane_of(el):
+    """The plane a solar clearing lies on, (a, b, c) for z = a x + b y + c (local), or None when it is on the ground
+    (the plane is then fitted to the ground under it, `solarclearing.SunPath`)."""
+    import json
+
+    p = cached_pset(el, PSET) or {}
+    where = placed(el)
+    if where == "float":
+        return (0.0, 0.0, float(p.get("Elevation") or 0.0))
+    if where == "faces":
+        try:
+            a, b, c = (float(v) for v in json.loads(p.get("Plane") or "null"))
+            return (a, b, c)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
+def on_building(el) -> str:
+    """The GlobalId of the building a clearing taken from faces lies on ("" for none): never shade for itself."""
+    return str((cached_pset(el, PSET) or {}).get("OnBuilding") or "") if placed(el) == "faces" else ""
+
+
+def set_placed(project, el, where: str, elevation=None) -> None:
+    """Draped on the ground, Free floating (at `elevation`, local; else where its outline's ground is now) or From
+    selected faces (only through `set_from_faces`, which gives the faces)."""
+    if where not in dict(PLACED):
+        raise ClearingError(f"A clearing is {', '.join(label for _k, label in PLACED)}")
+    values = {"Placed": where}
+    if where == "float":
+        if elevation is None:
+            elevation = (cached_pset(el, PSET) or {}).get("Elevation")
+        values["Elevation"] = float(elevation) if elevation is not None else _ground_height(project, el)
+    project._set_pset(el, PSET, values)
+    _CACHE.clear()
+
+
+def set_elevation(project, el, value) -> None:
+    project._set_pset(el, PSET, {"Elevation": float(value)})
+    _CACHE.clear()
+
+
+def _ground_height(project, el) -> float:
+    from . import states
+    from .sampling import GradeSampler
+
+    c = outline(el).representative_point()
+    try:
+        z = float(np.asarray(GradeSampler(project, states.BASE).sample(np.array([[c.x, c.y]])), float)[0])
+    except Exception:  # noqa: BLE001 (no terrain there)
+        return 0.0
+    return z if np.isfinite(z) else 0.0
+
+
+def set_from_faces(project, el, faces, building: str = "") -> None:
+    """A solar clearing taken from faces (0.105.22): faces as [[(x, y, z) local, ...], ...] (each a flat face, its
+    corners in order). Its outline is what they cover seen from above; its plane is fitted to their corners (one
+    plane: faces of one roof slope; faces of several slopes give their average); `building`: the GlobalId of the
+    building they belong to, never shade for it."""
+    import json
+
+    rings = [np.asarray(f, float) for f in faces if len(f) >= 3]
+    if not rings:
+        raise ClearingError("No face selected: select one or more faces in Blender (a roof's)")
+    polys = [shapely.Polygon(r[:, :2]).buffer(0) for r in rings]
+    shape = shapely.union_all([p for p in polys if not p.is_empty])
+    if shape.is_empty or shape.area <= 0:
+        raise ClearingError("The faces selected are seen edge on from above: pick faces that face the sky")
+    if shape.geom_type != "Polygon":  # (faces apart: the hull round them, as one clearing)
+        shape = shape.convex_hull
+    pts = np.vstack(rings)
+    a = np.column_stack([pts[:, 0], pts[:, 1], np.ones(len(pts))])
+    k = np.linalg.lstsq(a, pts[:, 2], rcond=None)[0]
+    set_outline(project, el, shape)
+    project._set_pset(el, PSET, {"Placed": "faces", "Plane": json.dumps([float(v) for v in k]),
+                                 "OnBuilding": str(building or "")})  # fmt: skip
+    _CACHE.clear()
 
 
 LABEL_SIZES = (0.5, 4.0)  # the banana's labels: from half to four times the size of other labels
