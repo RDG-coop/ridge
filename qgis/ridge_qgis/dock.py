@@ -2216,7 +2216,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_earthworks()
         if getattr(self, "dem_info", None) is not None:
             self._show_surveys()
-        for lst in self.lists.values():
+        for lst in list(self.lists.values()):  # (a list shown may add another: a Forest's mix, 0.105.21)
             lst.refresh()
         try:  # the timeline, the Plant library, the plant defaults, New Contours (0.18.6)
             self.refresh_new_contours()

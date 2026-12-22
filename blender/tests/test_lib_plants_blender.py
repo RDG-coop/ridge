@@ -46,7 +46,7 @@ def test_lib_plants_and_the_pencil_from_bio(opened, tmp_path, monkeypatch):  # n
     # Bio: the species' row has its status and the species with the pencil, which comes here
     view = s.plants.plant_options(oak.GlobalId)
     keys = [f.key for f, _v in view.fields]  # (0.87.0: then how its plants were planted, for all of them)
-    assert keys[:2] == ["PlantStatus", "Species"] and all(k.startswith("run:") for k in keys[2:])
+    assert keys[:2] == ["Species", "PlantStatus"] and all(k.startswith("run:") for k in keys[2:])  # (0.105.21)
     wm.ridge_tab = "bio"
     assert bpy.ops.ridge.go_lib(section="plant_species", value=oak.GlobalId) == {"FINISHED"}
     assert wm.ridge_tab == "lib" and lists.current("plant_species") == oak.GlobalId

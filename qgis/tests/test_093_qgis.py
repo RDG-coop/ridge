@@ -43,7 +43,9 @@ def test_a_solar_clearing_in_qgis(session):  # noqa: F811
     assert {f.key for f, _v in v.fields} >= {"Kind", "FromMonth", "ToMonth", "SunHours"}
     pid = phases.phase_of_state(p, s.sid)
     # (0.105.15, Fen 261222: worked out by itself, "until I hit refresh": nothing cut, nothing cleared before it)
-    # (0.105.16: its trees worked out at once, for its list and lines; what it clears still waits for Refresh)
+    # (0.105.21, Fen 261222: "isn't automatically doing the cutting prior to refresh": its trees at Refresh too)
+    assert clearing.cuts(p.model.by_guid(guid)) == [] and clearing.stale(p.model.by_guid(guid))
+    s.clearings.work_out_stale()  # (what Refresh does)
     assert clearing.cuts(p.model.by_guid(guid)) == [f"plant:{south.GlobalId}"] and clearing.held(p)
     assert plants.status_in(p, south, pid) != "Remove"
     s.refresh()
