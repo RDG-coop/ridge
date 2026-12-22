@@ -56,14 +56,17 @@ KINDS = {
         Kind("soil_crossing", "Where grading crosses a horizon", (0.18, 0.55, 0.22), 0.35, 1.0, (1.0, 1.5)),
         Kind("water_table", "Water table", (0.18, 0.44, 0.82), 0.35, 0.5, (1.0, 1.5)),  # (Blender 0.5: Fen 261207)
         Kind("context", "Context", (0.0, 0.0, 0.0), 0.25, 0.8),
-        Kind("clearing", "Clearing outlines", (0.55, 0.15, 0.10), 0.35, 1.0, (3.0, 1.5)),
+        # 0.105.19 (Fen 261222: "make the rails grease pencils ... Make them by default about 5x as big line weight so
+        # their visible"): the clearing's three rails, solid (dots this thick run together)
+        Kind("clearing", "Clearing: outline", (0.55, 0.15, 0.10), 1.75, 5.0),
         # 0.105.16 (Fen 261222: "the rails are just showing as wireframe, can you make them grease pencil colors like
         # the rail preview"): the limits of clearing, the trees' and the point cloud's
-        Kind("clearing_limit", "Limit of clearing: trees", (0.95, 0.62, 0.05), 0.35, 1.0, (1.0, 1.5)),
+        Kind("clearing_limit", "Clearing: limit, trees", (0.95, 0.62, 0.05), 1.75, 5.0),
         # (0.105.17) the trees as the sun sees them: the crowns of those cut, and of those kept
         Kind("clearing_crown_cut", "Solar clearing: crowns cut", (0.85, 0.12, 0.10), 0.25, 1.0, None, False),
         Kind("clearing_crown_kept", "Solar clearing: crowns kept", (0.15, 0.55, 0.20), 0.25, 1.0, None, False),
-        Kind("clearing_limit_cloud", "Limit of clearing: point cloud", (0.10, 0.50, 0.85), 0.35, 1.0, (1.0, 1.5)),
+        Kind("clearing_limit_cloud", "Clearing: limit, point cloud", (0.10, 0.50, 0.85), 1.75, 5.0),
+        Kind("solar_banana", "Clearing: solar banana's lines", (0.95, 0.70, 0.05), 0.5, 2.0, None, False),
         Kind("building", "Building edges", (0.15, 0.15, 0.15), 0.35, 1.0, None, False),
         Kind("trunk", "Tree trunks (scan)", (0.40, 0.26, 0.13), 0.35, 2.0, None, False),  # 0.33: Ridge Points
         Kind("section_line", "Section lines", (0.0, 0.0, 0.0), 0.50, 0.5, None, False),  # (Blender: Fen 261207)

@@ -107,6 +107,16 @@ def test_a_solar_clearings_lines_on_the_map(session):  # noqa: F811
     labels = {f["label"] for f in banana.getFeatures()}
     assert {"Apr", "Sep", "noon"} <= labels and any(f["kind"] == "sweep" for f in banana.getFeatures())
     limits = s.layer("clearing_limits")
+    # 0.105.19: each limit in its own color, as wide as Interface › Lines says
+    from ridge_qgis.ridge_core import linework
+
+    def widths():
+        return [c.symbol().symbolLayer(0).strokeWidth() for c in limits.renderer().categories()]
+
+    assert widths() == [1.75, 1.75]
+    linework.set_weight(s.project, "clearing_limit_cloud", "mm", 0.8)
+    s.load_clearings()
+    assert widths() == [1.75, 0.8]
     assert sorted(f["label"] for f in limits.getFeatures()) == ["Limit of clearing: point cloud",
                                                                 "Limit of clearing: trees"]  # fmt: skip
     s.kept_set_option("clearing", guid, "ShowBanana", False)

@@ -20,6 +20,7 @@ from .ridge_core import log as ridge_log
 
 KIND, GUID = "ridge_kind", "ridge_guid"
 BANANA = "solar_banana"
+BANANA_LINES = "solar_banana_lines"  # (0.105.19)
 LABEL = "solar_banana_label"  # (the empties a first draft made: taken away when met)
 TEXT = "ridge_labels"
 COLOUR = (1.0, 0.72, 0.1, 1.0)
@@ -47,11 +48,12 @@ def _banana_material():
 
 def build(session) -> int:
     """Every solar clearing's banana that is asked for, drawn; the others' taken away. Returns how many are drawn."""
-    from . import soil_view
+    from . import linestyle, soil_view
     from .ridge_core import clearing, solarclearing
     from .ridge_core.sampling import GradeSampler
 
     meshes = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == BANANA}
+    drawn = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == BANANA_LINES}
     stale = [o for o in bpy.data.objects if o.get(KIND) == LABEL]
     project = session.project
     parent = view.collection("group:terrain") if project is not None else None
@@ -73,27 +75,29 @@ def build(session) -> int:
         def place(p, oz=oz, sc=sc):
             return ((np.asarray(p, float) + (0.0, 0.0, oz)) * sc).tolist()
 
-        verts, edges = [], []
-        for line in [a["points"] for a in b["arcs"]] + [h["points"] for h in b["hours"]] + b["rays"]:
-            n0 = len(verts)
-            verts += [place(p) for p in line]
-            edges += [(n0 + k, n0 + k + 1) for k in range(len(line) - 1)]
-        # 0.105.18 (Fen 261222: "could it be meshed with a transparent yellow so it looks a little more solid but
-        # translucent"): its closed shape, see-through yellow, under its lines
-        n0 = len(verts)
-        surf = b.get("surface") or {"points": [], "tris": []}
-        verts += [place(p) for p in surf["points"]]
-        faces = [tuple(n0 + i for i in t) for t in surf["tris"]]
+        # 0.105.19: its shape alone here (Fen 261222: "the yellow volume should include all the edges of the clearing
+        # area"); its lines are an object of their own, of the lines' kind "solar_banana" (Interface › Lines)
+        surf = b["surface"]
+        verts = [place(p) for p in surf["points"]]
+        faces = [tuple(t) for t in surf["tris"]]
         name = f"Solar banana {el.Name or ''}".strip()
-        obj = soil_view._mesh_object(session, name, BANANA, verts, edges, faces, col, soil_view._key(verts), COLOUR,
+        obj = soil_view._mesh_object(session, name, BANANA, verts, [], faces, col, soil_view._key(verts), COLOUR,
                                      el.GlobalId, meshes.pop(el.GlobalId, None))  # fmt: skip
         if not obj.data.materials:
             obj.data.materials.append(_banana_material())
         obj.hide_select, obj.hide_render = True, True
+        polylines = [a["points"] for a in b["arcs"]] + [h["points"] for h in b["hours"]] + b["rays"]
+        tag = {KIND: BANANA_LINES, GUID: el.GlobalId}
+        lo = linestyle.lines(session, f"{name} lines", "solar_banana", col, polylines=polylines, ground=False,
+                             old=drawn.pop(el.GlobalId, None), tag=tag)  # fmt: skip
+        if lo is not None:
+            lo.show_in_front = lo.hide_render = True
         said = json.dumps([[lab["text"], [round(float(v), 4) for v in place(lab["at"])]] for lab in b["labels"]])
         if obj.get(TEXT) != said:  # (the months and hours, drawn as text over the view: labels._draw)
             obj[TEXT] = said
         n += 1
+    for o in drawn.values():
+        linestyle.remove(o)
     for o in [*meshes.values(), *stale]:
         soil_view._remove(o)
     return n
@@ -191,7 +195,7 @@ def exact_hours(session, el, points) -> np.ndarray:
     dirs, each, n_months = solarclearing.sun_rays(session.project, el, which, month)
     sc, oz = session.scale, session.project.origin[2]
     scene = bpy.context.scene
-    own = (SUN_MAP, CROWNS, BANANA, "clearing_outline", "clearing_limit", "clearing_line")
+    own = (SUN_MAP, CROWNS, BANANA, BANANA_LINES, "clearing_outline", "clearing_limit", "clearing_line")
     mine = [o for o in bpy.data.objects if o.get(KIND) in own and not o.hide_viewport]
     for o in mine:
         o.hide_viewport = True

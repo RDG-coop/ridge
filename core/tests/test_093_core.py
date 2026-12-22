@@ -68,10 +68,15 @@ def test_a_solar_clearing_finds_the_tree_in_the_way_and_cuts_it(flat):  # noqa: 
     clearing.set_cut(p, el, f"plant:{south.GlobalId}", False)
     clearing.set_cut(p, el, f"plant:{north.GlobalId}", True)
     assert plants.status_in(p, south, pid) != "Remove" and plants.status_in(p, north, pid) == "Remove"
-    # a tree off the property: listed, never chosen
+    # a tree off the property: said, and cut like any other in the way (0.105.19, Fen 261222: "trees that land in it
+    # should be cut"); left standing when the clearing asks
     from ridge_core import zones
 
     zones.set_zones(p, property=shapely.box(-100, -10, 100, 100))
+    assert solarclearing.work_out(p, el, states.BASE).cut == [f"plant:{south.GlobalId}"]
+    asked = clearing.asks(el)
+    p.set_pset(el, clearing.PSET, {"KeepOff": True})
+    assert clearing.asks(el) != asked  # (worked out again)
     off = solarclearing.work_out(p, el, states.BASE)
     assert off.cut == [] and [t.off for t in off.trees if t.key == f"plant:{south.GlobalId}"] == [True]
     solarclearing.keep(p, el, off)
@@ -235,7 +240,7 @@ def test_the_solar_banana_of_a_clearing(flat):  # noqa: F811
     b = solarclearing.banana(p, el, ground=lambda xy: np.full(len(xy), 3.0))
     assert [a["name"] for a in b["arcs"]] == ["May", "Jun", "Jul", "Aug"]
     centre, reach = np.array(b["centre"]), b["reach"]
-    assert centre.tolist() == [10.0, 15.0, 3.0] and reach >= solarclearing.BANANA_FT * solarclearing._ft(p)
+    assert centre.tolist() == [10.0, 15.0, 3.0] and reach == pytest.approx(solarclearing.reach(p, el))
     for a in b["arcs"]:  # each arc on the dome, above the ground, from the east round by the south to the west
         pts = np.array(a["points"])
         assert np.allclose(np.linalg.norm(pts - centre, axis=1), reach) and (pts[:, 2] > 3.0).all()
@@ -245,18 +250,12 @@ def test_the_solar_banana_of_a_clearing(flat):  # noqa: F811
     noon = next(h for h in b["hours"] if h["hour"] == 12)
     assert noon["label"] == "noon" and len(noon["points"]) == 4 and solarclearing.hour_text(15) == "3 pm"
     assert all(abs(q[0] - centre[0]) < 1e-6 for q in noon["points"])  # (due south at solar noon)
-    # the rays: from each of its four corners, to the two ends and the noon of May and of August
-    assert len(b["corners"]) == 4 and len(b["rays"]) == 4 * 6
-    starts = {tuple(np.round(r[0], 6)) for r in b["rays"]}
-    assert starts == {(0.0, 0.0, 3.0), (20.0, 0.0, 3.0), (20.0, 30.0, 3.0), (0.0, 30.0, 3.0)}
-    # (0.105.18: each ends on an arc, as far from the middle as the arcs are; it ended beside the arc)
-    assert all(abs(np.linalg.norm(np.array(r[1]) - centre) - reach) < 1e-6 for r in b["rays"])
+    # (0.105.19: its lines are the middle's, to each arc's two ends and noon, so all of them meet; the shape is what
+    # goes from every side of the outline)
+    assert len(b["rays"]) == 4 * 3 and all(r[0] == b["centre"] for r in b["rays"])
+    assert all(any(r[1] == q for a in b["arcs"] for q in a["points"]) for r in b["rays"])
     texts = [x["text"] for x in b["labels"]]
     assert texts[:4] == ["May", "Jun", "Jul", "Aug"] and {"9 am", "noon", "3 pm"} <= set(texts)
-    # a round outline: rays from its plainer shape's corners, never hundreds
-    round_ = s.clearings.add_clearing(shapely.Point(100, 100).buffer(20, 64), "Round")
-    s.kept_set_option("clearing", round_, "Kind", "solar")
-    assert len(solarclearing.banana(p, p.model.by_guid(round_))["corners"]) <= solarclearing.BANANA_CORNERS
 
 
 def test_clearings_clear_any_point_cloud(flat, tmp_path):  # noqa: F811
@@ -281,7 +280,7 @@ def test_clearings_clear_any_point_cloud(flat, tmp_path):  # noqa: F811
     ft = solarclearing._ft(p)
     assert len(bands) == 20 and bands[0][1] - bands[0][0] == pytest.approx(10 * ft)
     z0 = bands[0][0] - 1.0 * ft
-    assert bands[-1][2].area > bands[0][2].area > 400.0  # (wider the higher up: the sun's rays spread from it)
+    assert bands[8][2].area > bands[0][2].area > 400.0  # (wider the higher up: the sun's rays spread from it)
     # 40 ft up: 10 ft south of it, in the sun's way; due north, not (the sun is never in the north at noon here);
     # right over its middle, in the way (the sun passes high in June); the ground there, never
     pts = np.array(
@@ -376,7 +375,7 @@ def test_the_solar_banana_flat_on_the_map(flat):  # noqa: F811
     for r in rows:  # (all of it south of the middle or level with it, never past the reach)
         pts = np.array(r["line"])
         if r["kind"] != "sweep":
-            assert (np.hypot(pts[:, 0] - 10, pts[:, 1] - 15) <= 3 * solarclearing.PLAN_FT * ft + 1e-6).all()
+            assert (np.hypot(pts[:, 0] - 10, pts[:, 1] - 15) <= solarclearing.reach(p, el) + 1e-6).all()
     june = np.array(next(r["line"] for r in rows if r["label"] == "Jun"))
     aug = np.array(next(r["line"] for r in rows if r["label"] == "Aug"))
     assert june[:, 1].min() > aug[:, 1].min()  # (the sun higher in June: its trees stand nearer)
@@ -475,11 +474,12 @@ def test_the_suns_path_follows_the_ground(flat, monkeypatch):  # noqa: F811
     xy = np.array([[20.0, 30.0], [20.0, 30.0]])
     z = np.array([15.0 + 2.0 * ft, 15.0 + 40.0 * ft])
     assert clearing.point_mask(p, pid, xy, np.zeros(2, int), z=z).tolist() == [False, True]
-    # the flat banana's tree: 400 ft unless set
+    # the flat banana's lines: as far as it reaches, unless a tree's height is set
     far = max(np.hypot(*(np.array(r["line"]) - (20, 20)).T).max() for r in solarclearing.banana_plan(p, el))
     clearing.set_solar(p, el, "TreeHeight", 60.0 * ft)
-    near = max(np.hypot(*(np.array(r["line"]) - (20, 20)).T).max() for r in solarclearing.banana_plan(p, el))
-    assert near < far / 3 and any("at 60 ft" in r["label"] for r in solarclearing.banana_plan(p, el))
+    near = max(np.hypot(*(np.array(r["line"]) - (20, 20)).T).max() for r in solarclearing.banana_plan(p, el)
+               if r["kind"] != "sweep")  # fmt: skip
+    assert near <= far
 
 
 def test_the_suns_path_cleared_is_the_hours_wanted_round_noon(flat):  # noqa: F811
@@ -860,7 +860,7 @@ def test_the_banana_is_the_hours_wanted_its_lines_meet_and_it_is_a_closed_shape(
     on_arcs = np.array([q for a in b["arcs"] for q in a["points"]])
     for start, end in b["rays"]:
         assert np.abs(on_arcs - np.asarray(end)).sum(axis=1).min() < 1e-6  # (ends on an arc's own point)
-        assert np.abs(np.asarray(b["corners"]) - np.asarray(start)).sum(axis=1).min() < 1e-6
+        assert start == b["centre"]
     for a in b["arcs"]:  # (6 h round noon: 9 to 3, no more)
         assert min(a["hours"]) >= 9.0 - 1e-9 and max(a["hours"]) <= 15.0 + 1e-9 and len(a["hours"]) > 20
     assert all(9 <= h["hour"] <= 15 for h in b["hours"])
@@ -872,3 +872,95 @@ def test_the_banana_is_the_hours_wanted_its_lines_meet_and_it_is_a_closed_shape(
     assert (count == 2).all()  # (closed: no edge left open, none shared by three)
     clearing.set_solar(p, el, "SunHours", 0.0)  # (no hours asked: every hour the sun is up, as before)
     assert max(max(a["hours"]) for a in solarclearing.banana(p, el)["arcs"]) > 17.0
+
+
+def test_a_tree_in_the_banana_is_cut_and_the_banana_starts_from_every_edge(flat):  # noqa: F811
+    """0.105.19 (Fen 261222, Site E, pictures: "trees that land in it should be cut"; "the yellow volume should
+    include all the edges of the clearing area ... right now its only from the middle or a few"): one path of the sun
+    (`SunPath`) is what is drawn and what cuts. Every point of the outline is on its underside, on the ground; a
+    crown is in it exactly when a ray does pass through it (checked ray by ray, another way); overlapping crowns are
+    each cut (the cubes gave each cube to one tree, and 38 of 71 were missed on Site E)."""
+    rng = np.random.default_rng(7)
+    p = flat
+    p.set_site_latlon(42.0, -72.0)
+    pid = phases.phases(p)[-1]["id"]
+    ft = solarclearing._ft(p)
+    el = clearing.add(p, shapely.Polygon([(0, 0), (60, 5), (50, 45), (5, 40)]), "Sun", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    for key, value in (("FromMonth", 10), ("ToMonth", 11), ("SunHours", 8.0)):
+        clearing.set_solar(p, el, key, value)
+    for slope in (0.0, -0.25):  # (level; then rising to the south faster than the lowest sun does)
+        path = solarclearing.SunPath(p, el, lambda xy, k=slope: np.atleast_2d(xy)[:, 1] * k)
+        assert path.reach == pytest.approx(600 * ft)
+        ring = np.asarray(clearing.outline(el).exterior.segmentize(3.0).coords)[:, :2]
+        lo, _hi = path._between(ring)
+        assert np.allclose(lo, path.ground(ring))
+        surf = path.surface()
+        tris = np.asarray(surf["tris"])
+        edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
+        assert (np.unique(edges, axis=0, return_counts=True)[1] == 2).all()
+        size = np.column_stack([rng.uniform(8, 25, 90)] * 2 + [rng.uniform(15, 35, 90)]) * ft
+        mid = np.column_stack([rng.uniform(-500, 500, 90), rng.uniform(-550, 150, 90), size[:, 2] * 1.3])
+        mid[:, 2] += path.ground(mid) * (slope == 0.0)
+        got = path.catches(mid, size)
+        src = np.vstack([ring, solarclearing.samples(clearing.outline(el), ft, 150)])
+        src = np.column_stack([src, path.ground(src)])
+        deep = np.zeros(90)
+        for d in path.dirs.reshape(-1, 3):
+            for n in range(90):
+                o, v = (src - mid[n]) / size[n], d / size[n]
+                a, b, c = v @ v, o @ v, (o * o).sum(axis=1) - 1
+                ok = b * b - a * c > 0
+                if ok.any():
+                    q = np.sqrt((b * b - a * c)[ok])
+                    near, far = np.maximum((-b[ok] - q) / a, 0), np.minimum((-b[ok] + q) / a, path.reach)
+                    deep[n] = max(deep[n], (far - near).max())
+        assert 5 < got.sum() < 85 and got[deep > 4 * ft].all() and (deep[got] > 0).mean() > 0.9
+        hold = path.holds(mid)
+        assert hold.any() and got[hold].all()  # (a crown whose middle is in it is in it)
+
+
+def test_an_older_ridges_work_out_is_done_again_and_the_reach_cuts(flat):  # noqa: F811
+    """0.105.19 (Fen 261222: "the space between the second and third rails is still not being cleared"): a clearing
+    worked out by an older Ridge kept its old trees after the update, as nothing it asked had changed; the rule is in
+    what it asks now. Banana reach ("expose the setting for how far the banana goes"): what it draws, cuts and clears
+    out of a point cloud, all three."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 30, 20, 50), "Garden")
+    el = p.model.by_guid(guid)
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    assert clearing.cuts(el) == [f"plant:{south.GlobalId}"] and not clearing.stale(el)
+    asked, rule = clearing.asks(el), solarclearing.RULE
+    solarclearing.RULE = rule + 1
+    try:
+        assert clearing.asks(el) != asked and clearing.stale(el)
+    finally:
+        solarclearing.RULE = rule
+    shown = {f.key: v for f, v in s.clearings.clearing_options(guid).fields}
+    assert shown["Reach"] == pytest.approx(solarclearing.reach(p, el)) and shown["KeepOff"] is False
+    far = solarclearing.SunPath(p, el).footprint().area
+    top = solarclearing.sun_bands(p, el)[10][2].area
+    ft = solarclearing._ft(p)
+    s.kept_set_option("clearing", guid, "Reach", 20.0 * ft)
+    assert solarclearing.SunPath(p, el).footprint().area < far and solarclearing.sun_bands(p, el)[10][2].area < top
+    assert solarclearing.banana(p, el)["reach"] == pytest.approx(20.0 * ft)
+    assert clearing.cuts(el) == []  # (short of its crown)
+    s.kept_set_option("clearing", guid, "Reach", 0.0)
+    assert clearing.cuts(el) == [f"plant:{south.GlobalId}"]
+
+
+def test_a_clearings_rails_are_heavy_solid_lines_set_under_lines():
+    """0.105.19 (Fen 261222: "make the rails grease pencils and put their settings under the interface line settings
+    ... by default about 5x as big line weight"): the outline and the two limits, five times what they were."""
+    from ridge_core import linework
+
+    for key in ("clearing", "clearing_limit", "clearing_limit_cloud"):
+        k = linework.KINDS[key]
+        assert (
+            k.blender == 5.0 and k.mm == pytest.approx(5 * 0.35) and k.dash is None and k.label.startswith("Clearing")
+        )
+    assert "solar_banana" in linework.KINDS

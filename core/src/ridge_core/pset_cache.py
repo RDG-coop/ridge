@@ -30,6 +30,8 @@ Quantity sets and elements without a GlobalId are not remembered: they are read 
 
 from __future__ import annotations
 
+import weakref
+
 import ifcopenshell
 import ifcopenshell.api
 import ifcopenshell.util.element
@@ -37,6 +39,7 @@ import ifcopenshell.util.element
 _BY_MODEL: dict[int, dict] = {}  # _key(model) -> {(element number, GlobalId, set name, inherit): values}
 _MISSES = [0]  # how many times the IFC was really read (the tests count them)
 _WRITES: dict[int, int] = {}  # _key(model) -> how many property writes the API has told us of
+_OWNER: dict[int, object] = {}  # _key(model) -> the token of the watch whose model is there now
 
 
 def _key(model) -> int:
@@ -66,6 +69,7 @@ def watch(model, fresh: bool = False) -> None:
     if model is None:
         return
     _listen()
+    _forget_when_gone(model)
     if fresh or _key(model) not in _BY_MODEL:
         # 0.52: a model newly watched starts from nothing. The count is kept by the model's place in memory, and
         # another file may have left its own there: a bare IfcOpenShell file nobody watched, or a project's that
@@ -74,11 +78,33 @@ def watch(model, fresh: bool = False) -> None:
     _BY_MODEL.setdefault(_key(model), {})
 
 
+def _forget_when_gone(model) -> None:
+    """(0.105.19) Forget the model's memory the moment its Python object is let go, released or not.
+
+    IfcOpenShell puts a new file where the last one was let go (`_key` is that place), and only the object that
+    opened a file frees it, so this always runs before anything else can be put there. Without it a project dropped
+    without `release` left its memory behind, and a file opened later at its place was answered from it: GitHub's
+    check found it (a bare file counted as read from memory), and a file saved and opened again by hand was given
+    the old project's unsaved values (test_pset_cache: "a project dropped without release leaves nothing").
+    A model watched again gets a new token: only the latest watch of a place clears it."""
+    token = object()
+    _OWNER[_key(model)] = token
+    weakref.finalize(model, _gone, _key(model), token)
+
+
+def _gone(key: int, token: object) -> None:
+    if _OWNER.get(key) is token:
+        _OWNER.pop(key, None)
+        _BY_MODEL.pop(key, None)
+        _WRITES.pop(key, None)
+
+
 def unwatch(model) -> None:
     """Stop remembering a model (it was replaced or its project closed)."""
     if model is not None:
         _BY_MODEL.pop(_key(model), None)
         _WRITES.pop(_key(model), None)
+        _OWNER.pop(_key(model), None)
 
 
 def forget(model, element=None) -> None:

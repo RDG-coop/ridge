@@ -2252,6 +2252,9 @@ class LayersMixin:
         lyr = self._sync_vector("clearings", "MultiPolygon", Names.layer("clearings"), fields, features,
                                 styles.style_clearings, group)  # fmt: skip
         lyr.setReadOnly(False)
+        from .ridge_core import linework
+
+        styles.line_weight(lyr, linework.kind(self.project, "clearing").mm)  # (0.105.19: Interface › Lines)
         # 0.105.15 (Fen 261222: "an outline where the solar banana 'daylights' the last bit of canopy"): each solar
         # clearing's limit of clearing; display only
         # (0.105.17: each row's eye hides what is drawn for it; its outline stays in the layer, which is edited)
@@ -2275,6 +2278,7 @@ class LayersMixin:
                           [make_field("name", "str"), make_field("ridge_guid", "str"), make_field("label", "str")],
                           limit_features,
                           styles.style_clearing_limits, group)  # fmt: skip
+        styles.weigh_clearing_limits(self.layer("clearing_limits"), self.project)
         return roles | {"clearing_limits"}
 
     def _load_crowns(self, found, group) -> set:
@@ -2365,6 +2369,9 @@ class LayersMixin:
                   make_field("label", "str")]  # fmt: skip
         self._sync_vector("solar_banana", "LineString", Names.layer("solar_banana"), fields, features,
                           styles.style_solar_banana, group)  # fmt: skip
+        from .ridge_core import linework
+
+        styles.line_weight(self.layer("solar_banana"), linework.kind(self.project, "solar_banana").mm)
         return {"solar_banana"}
 
     def load_buildings(self, group=None) -> set:

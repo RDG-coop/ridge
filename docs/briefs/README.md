@@ -9,5 +9,5 @@ Named `YYYY-MM-DD-<author>-<topic>.md`, so they sort by date. Write only your ow
 
 The older notes here came from before the shared repository: reviews of Ridge, build plans, early design notes
 (`*-design-*`), Fen's earlier work before Ridge (`*-fen-earlier-*`) and the handoff between accounts at 0.56
-(`2026-12-12-claude-handoff-0.56.md`). Some describe things since changed: `docs/ARCHITECTURE.md` is how Ridge
+(`2026-12-12-claude-handoff-0.56.md`). The newest handoff is `2026-12-22-claude-handoff-0.105.19.md`. Some describe things since changed: `docs/ARCHITECTURE.md` is how Ridge
 works now.

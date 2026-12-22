@@ -88,6 +88,15 @@ def test_the_plus_offers_the_two_ways_qgis_does(opened):  # noqa: F811
     assert (
         lim.hide_select and lim.get("ridge_guid") == el.GlobalId and display.CLEARING_LIMIT not in view.ELEMENT_KINDS
     )
+    # 0.105.19 (Fen 261222: "make the rails grease pencils and put their settings under the interface line settings ...
+    # about 5x as big line weight"): its weight is Interface › Lines', in front of the trees
+    from ridge_blender import linestyle
+
+    assert lim.show_in_front and linestyle._SOURCE[lim.name][4] == 5.0
+    row = next(r for r in bpy.context.window_manager.ridge_line_weights if r.key == "clearing_limit")
+    row.weight = 2.0
+    assert linestyle._SOURCE[lim.name][4] == 2.0
+    row.weight = 5.0
     ys = [v.co.y / s.scale for v in lim.data.vertices]
     assert min(ys) < -130.0 and shapely.box(-80, -90, -20, -30).area > 0
     assert not s.pending_edits()

@@ -297,3 +297,51 @@ def test_a_file_in_metres_stands_at_its_heights_in_a_project_in_feet(site, tmp_p
     roof = np.array([q for r in data["roofs"] for q in r["points"]])
     assert roof[:, 2].min() > 10 * m_ft and roof[:, 2].max() < 25 * m_ft
     assert abs(data["ground"] - min(base)) < 0.1  # (the house's own ground, where its walls start)
+
+
+def test_ridge_points_own_results_file_comes_in_whole():
+    """0.105.19: Ridge Points' own shared results file (contract 6, made by its code at a made-up place, its release
+    0.8.9.3; `core/tests/data/golden_contract6.gpkg`), so a change on either side that breaks what the two agreed
+    shows here, not on a site. Every tree and building in it comes in, each tree where the file has it: all that is
+    expected is read from the file, no place written here. When Ridge Points says its file changed, copy it again."""
+    import sqlite3
+    from pathlib import Path
+
+    gp = Path(__file__).parent / "data" / "golden_contract6.gpkg"
+    con = sqlite3.connect(f"file:{gp}?mode=ro", uri=True)
+    try:
+        major = con.execute("select contract_version from run_info").fetchone()[0]
+        srs, x0, y0 = con.execute(
+            "select srs_id, min_x, min_y from gpkg_contents where table_name = 'trees'"
+        ).fetchone()
+        trees = {int(i): (z, h) for i, z, h in con.execute("select tree_id, ground_z, height from trees")}
+        walls = con.execute("select count(*) from building_walls").fetchone()[0]
+        roofs = con.execute("select count(*) from building_roofs").fetchone()[0]
+        low = min(z for z, _h in trees.values())
+    finally:
+        con.close()
+    assert major == 6 and len(trees) >= 4 and walls >= 4
+    e, n = np.floor(np.array([x0, y0]) / 100.0) * 100.0  # (a round corner of its own)
+    p = RidgeProject.create("Golden", srs, float(e), float(n), float(np.floor(low)), tile_size=100.0,
+                            unit=US_SURVEY_FOOT)  # fmt: skip
+    fromscan.set_settings(p, within=fromscan.WITHIN_ALL)
+    run = fromscan.open_run(gp)
+    assert run.version == 6
+    where = {int(r["tree_id"]): shapely.get_coordinates(r["geom"])[0][:2] for r in run.rows("trees")}
+    got = fromscan.bring_in_trees(p, run)
+    assert got.added == len(trees) and not got.left_out
+    from ridge_core import states
+
+    seen = set()
+    for el in fromscan.scanned(p, "tree"):
+        pset = ifcopenshell.util.element.get_pset(el, fromscan.PSET)
+        k = int(pset["SourceId"])
+        seen.add(k)
+        x, y, _z = states.position(p, el, states.BASE)
+        assert np.allclose((x, y), p.to_local_xy(*where[k]), atol=0.01), k
+    assert seen == set(trees)
+    assert fromscan.bring_in_buildings(p, run, as_="ifc").added == 1
+    (b,) = fromscan.scanned(p, "building")
+    parts = ifcopenshell.util.element.get_decomposition(b)
+    assert len([w for w in parts if w.is_a("IfcWall") and not fromscan.is_roof_step(w)]) == walls and roofs >= 2
+    assert not fromscan.bring_in_trees(p, run).added  # (again: nothing twice)

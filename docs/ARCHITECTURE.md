@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.18 | 22 Dec 2026 (261222) | covers Ridge 0.105.18
+Regenerative Design Group | v0.105.19 | 22 Dec 2026 (261222) | covers Ridge 0.105.19
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.18, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.19, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -212,7 +212,7 @@ Windows secondary. Structured to port to IFCX (IFC5).
 | manifold3d | Fast manifold booleans for corridor cut/fill | **Open**: benchmark with the grading engine |
 | IfcTester (IDS) | Validating the Ridge Profile | **Planned** |
 | IfcDiff, git, Git LFS | Review and versioning | **Planned** (git by hand today) |
-| ezdxf | DXF eject | **Planned** |
+| ezdxf | DXF | Not used: Ridge writes its own R12 DXF (§13.1); one test reads with it |
 | Sverchok | Not used (ties the system to Sverchok); referenced only for ideas | Decided 261105 |
 
 ## 4. System architecture
@@ -1654,9 +1654,9 @@ day wanted (on average over those months, over all of it; 80% of it until 0.105.
   TreeID; one brought in from Ridge Points as a plant is that plant).
 - **Leaves**: a crown in leaf lets 10% of the sun through; a deciduous one out of leaf (its own Leaf out and Leaf
   fall) 60%. A cloud's tree with no plant is in leaf all year.
-- **The trees chosen**: again and again the tree whose cutting brings most points to the hours wanted, until enough or
-  none helps; whole trees. A tree off the property (the project's property outline) is listed, never chosen. The
-  person cuts or keeps any tree by its button; Work out again replaces what is ticked.
+- **The trees chosen**: every one whose crown is in the sun's path (0.105.19, `SunPath`, below; until 0.105.18 the
+  fewest that brought the hours); whole trees. A tree off the property (the project's property outline) is cut too,
+  unless Keep trees off the property. The person cuts or keeps any tree by its button; Work out again replaces what is ticked.
 - **What a cut does**: a plant is removed at the clearing's phase whatever phase it was planted in (an Existing tree
   cut from Proposed; one planted after the clearing's phase is not there to cut). A point cloud's tree is left out of
   the cloud from that phase on: Blender drops its points; QGIS filters the layer by TreeID, as Show scanned trees as
@@ -1707,6 +1707,16 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.19** (Fen 261222: "trees that land in it should be cut"): **one path of the sun**, `solarclearing.SunPath`: every
+point from which a ray of the hours wanted comes down inside the outline, as far as `reach` along the ray (`Reach`, or
+`reach_of`), the clearing's ground one plane fitted to it. The banana draws it (`surface`: over each point of its
+footprint, from the lowest to the highest a ray passes); a tree is cut when its crown is in it (`catches`: exact for
+each direction, the crown's shadow along it on the plane against the outline; points spread over a crown miss the
+thin sheet a low sun makes along a slope); a point cloud is cleared along the same directions and as far
+(`sun_bands`). The cubes (`_Grid`) are only for the hours of sun. A tree off the property is cut unless `KeepOff`.
+What a clearing asks (`clearing.asks`) has `RULE` in it: raise it when the way trees are chosen changes, or a file
+worked out before keeps its old trees.
 
 **0.105.18** (Fen 261222: "Any tree where the top interferes with the sun should be cut"): a solar clearing cuts
 every tree a ray of the hours wanted (`wanted_sun`) passes through on its way to any point of it (`_work_out`: the
@@ -2410,8 +2420,8 @@ zones keep files small.
   model is scaled with its origin under its middle at its bottom, so it sits on a table anywhere; a full-size one
   on sloping ground floats by how far its lowest point lies below the standing point, which the export now says
   (with what to do: stand at the lowest spot, or show less with a Work Area).
-- **Eject to CAD** (Planned): DXF (ezdxf) with layers per class, plants as attributed blocks,
-  contours and armature linework as lines and arcs; a styled QGIS project. True DWG later
+- **Eject to CAD** (Partial): the linework as DXF is built (§13.1). Planned: plants as attributed blocks,
+  armature linework as arcs; a styled QGIS project. True DWG later
   (acadrust, via Open CAD Studio's library).
 
 ### 13.1 The DXF export and the office's coordinate system (Built 0.41, 0.43)
@@ -2497,7 +2507,7 @@ Nothing here may fail an opening or a Refresh: a failure is said in the log and 
 | 2 | Armatures and grading: design document first, then Bezier armatures, profiles, corridor engine as terrain operations, earthworks per armature | **Done** (0.8.6–0.18; refined since) |
 | 3 | Collaboration: git behind plain actions, save modes, conflict presentation, update channels | **Partial** (Working Together and conflicts 0.21; git planned) |
 | 4 | Planting: species library, tiers and fallback, Deep Tree/Botaniq display, growth, seasons | **Done** (0.13–0.25) |
-| 5 | Hardscape, design drawings, eject | **Partial** (hardscape 0.12, assemblies and section drawings 0.26–0.30, Structures 0.33; plan drawings and eject planned) |
+| 5 | Hardscape, design drawings, eject | **Partial** (hardscape 0.12, assemblies and section drawings 0.26–0.30, Structures 0.33, the DXF export 0.41; plan drawings and the rest of eject planned) |
 | 5+ (added) | Soils, carbon, Clearing, Ridge Points, the linework hub | **Done** (0.27–0.33) |
 | 6+ | Federation, detailed scheduling, LandXML, hosted web viewer, IFCX, drafting environment | Planned |
 
@@ -2537,7 +2547,7 @@ Next targets: QGIS redraw after a refresh (2 s), Blender reload in Bonsai mode, 
 
 ## 17. Flags: issues to watch
 
-*The open ones are tracked as GitHub issues (labels `watch`, `bug`, `needs Fen`; #49 to #64 on 16 Dec 2026).
+*The open ones are tracked as GitHub issues (labels `watch`, `bug`, `needs Fen`; the archive's #49 to #64 on 16 Dec 2026, copied to `RDG-coop/ridge`).
 This section keeps the detail.*
 
 | Flag | Concern and mitigation |
@@ -2685,7 +2695,7 @@ This section keeps the detail.*
 
 ## 18. Deferred and future work
 
-*Tracked as GitHub issues (label `future`; #49 to #64 on 16 Dec 2026). This section keeps the detail.*
+*Tracked as GitHub issues (label `future`; the archive's #49 to #64 on 16 Dec 2026, copied to `RDG-coop/ridge`). This section keeps the detail.*
 Gathered from the conversation; dates are when each was raised (yymmdd).
 - **Wetness Index: ground cover in its runoff weights** (261215, Fen: "it should ideally, but we'll have to roll that
   in when we have more control and understanding of the ground cover"). The Wetness Index (planned 0.65.0: SAGA's

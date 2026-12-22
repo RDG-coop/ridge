@@ -38,6 +38,21 @@ Then `RIDGE_QGIS_PYTHON=/usr/bin/python3.12 PYTHONPATH=~/ridge-qgis-deps` for th
 built for (here it was 3.13), QGIS's bindings fail to import with "No module named 'PyQt5.sip'": name QGIS's
 own Python.
 
+## On Windows (not tried yet, 22 Dec 2026)
+
+Nobody has run the suites on Windows. What reading the code says to expect; correct this section once it is done:
+
+- **core**: `py -3.12 -m venv`, then the list above. Set `PYTHONUTF8=1` for every command: the tools read files
+  without naming an encoding, and Windows' own is not UTF-8.
+- **qgis**: QGIS's Python is started by a `.bat` in its install folder (`python-qgis.bat` or `python-qgis-ltr.bat` under
+  `bin`); name it in `RIDGE_QGIS_PYTHON`, with Ridge's dependencies in a folder of their own on `PYTHONPATH`, without
+  their numpy, as above.
+- **blender**: a Python 3.13 venv with `bpy`, as on the Mac.
+- **The full core run will not start as it is**: `tools/test.py` hands each chunk its tests by name, and a core
+  chunk's names are about 36,000 characters, over Windows' 32,767 for a command. More chunks (`CHUNKS`), or the names
+  in a file, mends it. A `.bat` takes far less (8,191): QGIS's chunks (about 50 tests) are near that.
+- Otherwise WSL with Ubuntu 24.04 runs all three as "On Linux" says, without a real window.
+
 ## Running the tests (quick while working, the full run once before delivering)
 
     python tools/test.py core -- -k rails          # quick: tests matching a word, one process
@@ -78,10 +93,10 @@ Blender suites are not run there (too many minutes for the account): run them he
     export RIDGE_SITE_DATA=<folder with the DEM and the Shapefiles>      # real-data tests skip without it
     export RIDGE_STRICT=0                                                # strict mode off (on by default)
     export RIDGE_CONTOURS_DATA=<folder with the site's lidar DEM and the two contour shapefiles>
-    export RIDGE_STATE_LIDAR=<RDG's the state lidar points (.copc.laz)>
+    export RIDGE_STATE_LIDAR=<the state's lidar points (.copc.laz)>
     export RIDGE_PDAL_HOME=<a folder with bin/pdal, e.g. a conda-forge env: pdal python-pdal pdal_wrench>
     export RIDGE_LANDFX_DATA=<the unzipped Land_FX_Points_Processor_Sheets>
-    export RIDGE_SCAN=<path to Lidar_Scan_Barn_Processed_261010_copc.laz>
+    export RIDGE_SCAN=<path to a classified scan, .copc.laz>
     export RIDGE_QGIS_PYTHON=<QGIS's python>
     export RIDGE_BLENDER_PYTHON=~/venvs/ridge-bpy/bin/python
     export RIDGE_BLENDER_FIXTURE=<path>/ridge-fixture.ifc               # build it once, see below
@@ -134,17 +149,16 @@ file names (`AGENTS.md`, rule 4; `python tools/check_private.py`). A maintainer 
 as well keeps it on their own computer, with its corner in a `SITE_ANCHOR.txt` beside it, which the tests read
 (`core/tests/sitecoords.py`).
 
-## Expected results (0.81.0)
+## Expected results (0.105.19)
 
 | Suite | Result | With |
 |---|---|---|
-| core | 680 passed | The made-up site, ifcmerge not set (16 Dec 2026, Linux) |
-| qgis | 250 passed | QGIS 3.34 on Python 3.12, the made-up site |
-| blender | 311 passed | bpy 5.2, the made-up site and its fixture |
+| core | 901 passed, 29 skipped | The made-up site, on Linux (22 Dec 2026) |
+| qgis | 293 passed, 5 skipped | QGIS 3.34 on Python 3.12, the made-up site |
+| blender | 395 passed, 4 skipped | bpy 5.2, the made-up site and its fixture |
 
-GitHub does not run the tests (its runs were refused by the account's spending limit; the test jobs were taken
-out on 16 Dec 2026). The maintainers run every suite by hand before each build and merge; contributors run the
-suites their change touches and say which in their brief.
+GitHub runs only the core suite, on a pull request (above). The maintainers run every suite by hand before each build
+and merge; contributors run the suites their change touches and say which in their brief.
 
 The real-data tests are the valuable ones; if you see many skips, the env vars are not set.
 
@@ -173,7 +187,7 @@ The project is opened and regraded in memory (its DEM beside it) and never saved
 | The mesh | Triangles steeper than 1:1 off the wall, thin triangles, points where two tiles disagree | Spikes, slivers, seams |
 | The body | Its pieces and heights | |
 
-### Site A' wall ("Retain": 24.6 ft with a bend, the pickleball pad below, its path above)
+### Site A' wall ("Retain": 24.6 ft with a bend, a pad below, a path above)
 
 | | 0.56.1 | 0.56.2 |
 |---|---|---|
@@ -278,7 +292,7 @@ steep triangles fewer in most (7 for 8), tiles disagree 0, kinks unchanged.
 
 ### 0.61.0: round the outside of a corner, each point along its own way (Fen 261214)
 
-Site A' wall in Lower Pickleball, by the pickleball path: "its still missing that corner". A point in the wedge
+Site A' wall, by the path: "its still missing that corner". A point in the wedge
 round the outside of the wall's corner took the corner's own mitre line's distance to the path (4.9 ft) and past it was
 left as it was; now it looks along its own way from the corner's face (`Shape._fan`). The wall's signature changed, so
 every wall is graded once more.
