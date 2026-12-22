@@ -32,7 +32,7 @@ version is in `docs/CHANGELOG.md`.
 
 ## Next
 
-0. **Left from 0.105.16 to 0.105.18** (Fen 261222; what was built is in the changelog):
+0. **Left from 0.105.16 to 0.105.19** (Fen 261222; what was built is in the changelog):
    - **Snow on Site D's own house**: the band on the gable wall and the cut's fill were reproduced and fixed on a
      made-up gable house (0.105.18); the house itself is an architect's linked model, not in the file sent. A roof
      of it that is not a closed solid will still be seen through where it is cut: the linked IFC is needed (asked).

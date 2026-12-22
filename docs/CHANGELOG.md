@@ -4,6 +4,33 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.19: A solar clearing cuts what its banana shows, from every edge, as far as you set
+Fen 261222, testing 0.105.18 on Site E, with pictures.
+
+- **"The space between the second and third rails is still not being cleared ... please check to make sure the
+  clearing is working properly, it still seems off"; "trees that land in [the banana] should be cut"**. It was off,
+  four ways, each measured on his file (October to November, 8 h):
+  - a clearing worked out by an older Ridge kept its old trees after the update: nothing it asked had changed, so
+    Refresh left it (15 trees). The rule the trees are chosen by is now part of what it asks (`RULE`);
+  - the trees were looked for in the cubes the hours of sun are worked out with, where each cube is one tree's only:
+    in a wood, crowns overlap, and 38 of the 71 trees in the way within 300 ft were missed;
+  - trees off the property were never cut (261217), and nothing but the list said so. Now they are cut like any
+    other; **Keep trees off the property** leaves them, and the clearing's lines say how many there are;
+  - it looked no farther than 300 ft, where the low sun of November passes an 85 ft tree at 500.
+  One path of the sun (`solarclearing.SunPath`) is now what is drawn, what cuts and what clears a point cloud: 137
+  trees on his file, 86 of them off the property, in 3 s. Checked ray by ray another way: all 130 crowns a ray passes
+  through are cut, and 6 more that are only touched (and one that stands in the clearing).
+- **"The yellow volume should include all the edges of the clearing area ... right now its only from the middle or a
+  few"**: the banana's shape comes down on every side of the outline, on the clearing's own slope, closed; its lines
+  (an arc a month, a line an hour) are its middle's, so they all meet.
+- **"Expose the setting for how far the banana goes right in its settings"**: Banana reach, under Show solar banana:
+  what it draws, cuts and clears. Not set, it is worked out: far enough to pass over a 200 ft tree at the lowest sun
+  wanted (150 to 600 ft; 600 on Site E).
+- **"Make the rails grease pencils and put their settings under the interface line settings ... by default about 5x
+  as big line weight"**: the clearing's outline and its two limits were Grease Pencil strokes already, dotted and too
+  thin to tell; now solid, five times the weight, seen through the trees, each a row of Interface › Lines ("Clearing:
+  ..."), with the banana's lines. In QGIS the same colors and weights, and Lines sets them there too (it did not).
+
 ## 0.105.18: A section's cut made sturdy, the snow's band on the gable wall, Ridge Points under Import
 Fen 261222, after 0.105.17, with Site D's file.
 

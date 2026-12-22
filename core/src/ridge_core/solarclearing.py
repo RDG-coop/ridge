@@ -240,7 +240,8 @@ class SunPath:
         ring = np.column_stack([ring, self.ground(ring)])
         shapely.prepare(self.poly)
         ang = np.linspace(0.0, 2 * np.pi, 20, endpoint=False)
-        cos, sin = np.cos(ang)[None, :, None], np.sin(ang)[None, :, None]
+        wide = 1.0 / math.cos(math.pi / 20)  # (twenty sides drawn round the crown, never inside it)
+        cos, sin = wide * np.cos(ang)[None, :, None], wide * np.sin(ang)[None, :, None]
         for d in self.dirs.reshape(-1, 3):
             f = d[:2] / d[2]
             den = 1.0 - f @ self.plane[:2]

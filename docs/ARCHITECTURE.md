@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.18 | 22 Dec 2026 (261222) | covers Ridge 0.105.18
+Regenerative Design Group | v0.105.19 | 22 Dec 2026 (261222) | covers Ridge 0.105.19
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.18, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.19, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1654,9 +1654,9 @@ day wanted (on average over those months, over all of it; 80% of it until 0.105.
   TreeID; one brought in from Ridge Points as a plant is that plant).
 - **Leaves**: a crown in leaf lets 10% of the sun through; a deciduous one out of leaf (its own Leaf out and Leaf
   fall) 60%. A cloud's tree with no plant is in leaf all year.
-- **The trees chosen**: again and again the tree whose cutting brings most points to the hours wanted, until enough or
-  none helps; whole trees. A tree off the property (the project's property outline) is listed, never chosen. The
-  person cuts or keeps any tree by its button; Work out again replaces what is ticked.
+- **The trees chosen**: every one whose crown is in the sun's path (0.105.19, `SunPath`, below; until 0.105.18 the
+  fewest that brought the hours); whole trees. A tree off the property (the project's property outline) is cut too,
+  unless Keep trees off the property. The person cuts or keeps any tree by its button; Work out again replaces what is ticked.
 - **What a cut does**: a plant is removed at the clearing's phase whatever phase it was planted in (an Existing tree
   cut from Proposed; one planted after the clearing's phase is not there to cut). A point cloud's tree is left out of
   the cloud from that phase on: Blender drops its points; QGIS filters the layer by TreeID, as Show scanned trees as
@@ -1707,6 +1707,16 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.19** (Fen 261222: "trees that land in it should be cut"): **one path of the sun**, `solarclearing.SunPath`: every
+point from which a ray of the hours wanted comes down inside the outline, as far as `reach` along the ray (`Reach`, or
+`reach_of`), the clearing's ground one plane fitted to it. The banana draws it (`surface`: over each point of its
+footprint, from the lowest to the highest a ray passes); a tree is cut when its crown is in it (`catches`: exact for
+each direction, the crown's shadow along it on the plane against the outline; points spread over a crown miss the
+thin sheet a low sun makes along a slope); a point cloud is cleared along the same directions and as far
+(`sun_bands`). The cubes (`_Grid`) are only for the hours of sun. A tree off the property is cut unless `KeepOff`.
+What a clearing asks (`clearing.asks`) has `RULE` in it: raise it when the way trees are chosen changes, or a file
+worked out before keeps its old trees.
 
 **0.105.18** (Fen 261222: "Any tree where the top interferes with the sun should be cut"): a solar clearing cuts
 every tree a ray of the hours wanted (`wanted_sun`) passes through on its way to any point of it (`_work_out`: the
