@@ -3,10 +3,13 @@
 This folder is where Ridge leaves word for **Ridge Points** (github.com/RDG-coop/ridge-points), RDG's point-cloud
 classifier, and for whoever works on it (Fen, or Ridge Points' own agent). Point Ridge Points here.
 
-- **What Ridge reads** is Ridge Points' own `docs/CONTRACT.md` (its version 5 now). That document is the contract;
-  this folder never replaces it. Ridge reads it with `core/src/ridge_core/fromscan.py` (contracts 1 to 5).
+- **What Ridge reads** is Ridge Points' own `docs/CONTRACT.md` (its version 6 now). That document is the contract;
+  this folder never replaces it. Ridge reads it with `core/src/ridge_core/fromscan.py` (contracts 1 to 6).
 - **A change Ridge asks for** is a brief here, one file each: `YYYY-MM-DD-<topic>.md`, newest last. Each says what
   Ridge needs, why, whether Ridge already copes without it, and how Ridge will read it once made.
+- **The results file both test against** is Ridge Points' own `core/tests/data/golden_contract6.gpkg`, made at a
+  made-up place; Ridge keeps a copy at the same path (`core/tests/test_fromscan.py`). When Ridge Points makes it
+  again, copy it here again and run that test.
 - **When Ridge Points makes one**, it changes its `docs/CONTRACT.md` (a new contract version if a layer or field
   is added) and says so in its own changelog; Ridge then adds the version to `fromscan.CONTRACTS`. Neither imports
   the other's code.

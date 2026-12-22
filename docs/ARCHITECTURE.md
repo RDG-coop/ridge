@@ -212,7 +212,7 @@ Windows secondary. Structured to port to IFCX (IFC5).
 | manifold3d | Fast manifold booleans for corridor cut/fill | **Open**: benchmark with the grading engine |
 | IfcTester (IDS) | Validating the Ridge Profile | **Planned** |
 | IfcDiff, git, Git LFS | Review and versioning | **Planned** (git by hand today) |
-| ezdxf | DXF eject | **Planned** |
+| ezdxf | DXF | Not used: Ridge writes its own R12 DXF (§13.1); one test reads with it |
 | Sverchok | Not used (ties the system to Sverchok); referenced only for ideas | Decided 261105 |
 
 ## 4. System architecture
@@ -2420,8 +2420,8 @@ zones keep files small.
   model is scaled with its origin under its middle at its bottom, so it sits on a table anywhere; a full-size one
   on sloping ground floats by how far its lowest point lies below the standing point, which the export now says
   (with what to do: stand at the lowest spot, or show less with a Work Area).
-- **Eject to CAD** (Planned): DXF (ezdxf) with layers per class, plants as attributed blocks,
-  contours and armature linework as lines and arcs; a styled QGIS project. True DWG later
+- **Eject to CAD** (Partial): the linework as DXF is built (§13.1). Planned: plants as attributed blocks,
+  armature linework as arcs; a styled QGIS project. True DWG later
   (acadrust, via Open CAD Studio's library).
 
 ### 13.1 The DXF export and the office's coordinate system (Built 0.41, 0.43)
@@ -2507,7 +2507,7 @@ Nothing here may fail an opening or a Refresh: a failure is said in the log and 
 | 2 | Armatures and grading: design document first, then Bezier armatures, profiles, corridor engine as terrain operations, earthworks per armature | **Done** (0.8.6–0.18; refined since) |
 | 3 | Collaboration: git behind plain actions, save modes, conflict presentation, update channels | **Partial** (Working Together and conflicts 0.21; git planned) |
 | 4 | Planting: species library, tiers and fallback, Deep Tree/Botaniq display, growth, seasons | **Done** (0.13–0.25) |
-| 5 | Hardscape, design drawings, eject | **Partial** (hardscape 0.12, assemblies and section drawings 0.26–0.30, Structures 0.33; plan drawings and eject planned) |
+| 5 | Hardscape, design drawings, eject | **Partial** (hardscape 0.12, assemblies and section drawings 0.26–0.30, Structures 0.33, the DXF export 0.41; plan drawings and the rest of eject planned) |
 | 5+ (added) | Soils, carbon, Clearing, Ridge Points, the linework hub | **Done** (0.27–0.33) |
 | 6+ | Federation, detailed scheduling, LandXML, hosted web viewer, IFCX, drafting environment | Planned |
 
@@ -2547,7 +2547,7 @@ Next targets: QGIS redraw after a refresh (2 s), Blender reload in Bonsai mode, 
 
 ## 17. Flags: issues to watch
 
-*The open ones are tracked as GitHub issues (labels `watch`, `bug`, `needs Fen`; #49 to #64 on 16 Dec 2026).
+*The open ones are tracked as GitHub issues (labels `watch`, `bug`, `needs Fen`; the archive's #49 to #64 on 16 Dec 2026, copied to `RDG-coop/ridge`).
 This section keeps the detail.*
 
 | Flag | Concern and mitigation |
@@ -2695,7 +2695,7 @@ This section keeps the detail.*
 
 ## 18. Deferred and future work
 
-*Tracked as GitHub issues (label `future`; #49 to #64 on 16 Dec 2026). This section keeps the detail.*
+*Tracked as GitHub issues (label `future`; the archive's #49 to #64 on 16 Dec 2026, copied to `RDG-coop/ridge`). This section keeps the detail.*
 Gathered from the conversation; dates are when each was raised (yymmdd).
 - **Wetness Index: ground cover in its runoff weights** (261215, Fen: "it should ideally, but we'll have to roll that
   in when we have more control and understanding of the ground cover"). The Wetness Index (planned 0.65.0: SAGA's
