@@ -686,8 +686,10 @@ class Clearings(KeptList):
 
             got = s.selected_faces()
             if not got or not got[0]:
-                raise ClearingError("Select one or more faces (a roof's) in Blender's view, then Use selected faces: "
-                                    "QGIS has no faces to pick")  # fmt: skip
+                raise ClearingError(
+                    "No faces selected: in Blender, select one or more faces of a roof (in Edit Mode, or with its "
+                    "faces selected), then Use selected faces. QGIS has no faces to pick: do this in Blender"
+                )
             faces, building = got
             s.clearings.use_faces(ident, faces, building)
             return f"Taken from {len(faces)} face{'s' if len(faces) != 1 else ''}" + (

@@ -297,7 +297,12 @@ def test_a_clearing_taken_from_a_roofs_selected_faces(opened):  # noqa: F811
     roof["ridge_building"] = "SOME-BUILDING"
     for p in me.polygons:
         p.select = True
-    bpy.context.view_layer.objects.active = roof
+    # (as in a window: picking the clearing in its list made its outline the active object; the roof only selected)
+    outline = next(
+        o for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING and o.get("ridge_guid") == guid
+    )
+    bpy.context.view_layer.objects.active = outline
+    roof.select_set(True)
     assert bpy.ops.ridge.list_action(key="clearing", action="clearing_faces") == {"FINISHED"}
     el = s.project.model.by_guid(guid)
     a, b, c = clearing.plane_of(el)

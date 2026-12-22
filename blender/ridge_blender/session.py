@@ -53,16 +53,22 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         or the faces marked selected on the active mesh; local coordinates; and the Ridge building it belongs to."""
         import bmesh
 
-        obj = bpy.context.view_layer.objects.active
-        if obj is None or obj.type != "MESH":
-            return None
-        mw = obj.matrix_world
-        if obj.mode == "EDIT":
-            bm = bmesh.from_edit_mesh(obj.data)
-            polys = [[mw @ v.co for v in f.verts] for f in bm.faces if f.select]
-        else:
-            me = obj.data
-            polys = [[mw @ me.vertices[k].co for k in p.vertices] for p in me.polygons if p.select]
+        # (the active object, else any other selected: picking the clearing in its list makes its outline active)
+        active = bpy.context.view_layer.objects.active
+        polys, obj = [], None
+        for cand in [active, *bpy.context.selected_objects]:
+            if cand is None or cand.type != "MESH" or cand.get("ridge_kind") in ("clearing_outline", "clearing_line"):
+                continue
+            mw = cand.matrix_world
+            if cand.mode == "EDIT":
+                bm = bmesh.from_edit_mesh(cand.data)
+                polys = [[mw @ v.co for v in f.verts] for f in bm.faces if f.select]
+            else:
+                me = cand.data
+                polys = [[mw @ me.vertices[k].co for k in p.vertices] for p in me.polygons if p.select]
+            if polys:
+                obj = cand
+                break
         if not polys:
             return None
         sc, oz = self.scale, self.project.origin[2]
