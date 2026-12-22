@@ -5,7 +5,9 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.20** (branch `build/0.105.20` on Fen's fork): the solar banana worked out clean (no grid), its lines
+- **Built: 0.105.21** (branch `build/0.105.21`): the banana without fins and drawn at once (its trees at Refresh);
+  each limit its own checkbox; a Forest's mix shown when picked; + for a species; Species above Status; messages as
+  words. 0.105.20 (released 22 Dec 2026): the solar banana worked out clean (no grid), its lines
   and its shape one, colored month by month from summer to winter, cut by sections, plans and work areas; Advanced
   (Clearing) with the colors, the label size and Banana reach (750 ft unless set). 0.105.19 (merged 22 Dec 2026): a
   solar clearing cuts what its banana shows, from every edge; and GitHub's first check on the new home found an old
@@ -21,9 +23,10 @@ version is in `docs/CHANGELOG.md`.
 
 ## Next
 
-0. **Asked for, for a later build** (Fen 261222, while testing 0.105.19):
-   - **A clearing above the ground**: a pulldown, Draped on the ground (the default) or Free floating, to move one onto
-     a roof for solar panels; the sun then worked out from that height.
+0. **Asked for, for a later build** (Fen 261222, while testing 0.105.19 and 0.105.20):
+   - **A clearing above the ground** (0.105.22): a pulldown, Draped on the ground (the default), Free floating, or From
+     selected faces (one or more faces of a building in Blender: "for solar panels"); the sun from there.
+   - **Plants' opacity** (0.105.22): one setting at the top of Planting, 0 to 100 %, every plant drawn so.
    - **Protected trees**: a tree no clearing ever cuts, even worked out again; how many hours of sun keeping it
      costs; easy to spot in both apps ("We're using this to save oaks that are hundreds of years old"). Never cut
      (0.105.17) holds for solar clearings only: an Area clearing still removes a plant marked Never cut.

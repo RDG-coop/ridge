@@ -15,7 +15,7 @@ def test_a_plants_options_are_its_status_and_how_it_was_planted(site):  # noqa: 
     s, _t, els = site
     oak1 = els[0]
     keys = [f.key for f, _v in s.plants.plant_options(oak1.GlobalId).fields]
-    assert keys[:2] == ["PlantStatus", "Species"]
+    assert keys[:2] == ["Species", "PlantStatus"]  # (0.105.21, Fen 261222: its species above its status)
     assert {"PlantedSize", "PlantedHeight", "PlantedWidth", "PlantedAge", "PlantedDate"} <= set(keys)
     assert "MatureHeight" not in keys and "LeafOut" not in keys  # (the species' own, in Lib › Plants)
     fields = dict((f.key, f) for f, _v in s.plants.plant_options(oak1.GlobalId).fields)

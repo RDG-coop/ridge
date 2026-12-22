@@ -126,6 +126,8 @@ class ClearingService:
         elif key in ("BananaSummer", "BananaWinter", "LabelSize"):  # (0.105.20: how the banana looks)
             clearing.set_banana_style(self.project, el, key, value)
         elif key in (
+            "ShowTreeLimit",  # (0.105.21: each limit its own checkbox)
+            "ShowCloudLimit",
             "ShowTrees",
             "ShowBanana",
             "ShowCrowns",
@@ -137,6 +139,11 @@ class ClearingService:
             "SunMapCut",
             "SunMapHow",
             "SunMapOver",
+            "ShowTreeLimit",  # (0.105.21)
+            "ShowCloudLimit",
+            "BananaSummer",  # (0.105.20: how the banana looks)
+            "BananaWinter",
+            "LabelSize",
         ):  # (0.105.17: its hours-of-sun map, of what, and how)
             from . import solarclearing
 
@@ -170,17 +177,16 @@ class ClearingService:
         return el.GlobalId if el.GlobalId != guid else None  # (0.105.17: its copy in this design state)
 
     def _preview(self, el) -> None:
-        """A solar clearing's trees worked out again as soon as what it asks changed (0.105.16, Fen 261222: "can
-        just these previews be more in real time like the rail previews and not require a refresh?"): its list, its
-        limits and its lines follow at once. What it clears is still held until Refresh (`clearing.hold`)."""
-        from . import clearing, log
+        """What follows a change to a solar clearing at once: its outline and its banana, drawn by the app from what
+        it asks (`solarclearing.banana`, a hundredth of a second). Its trees are worked out at Refresh
+        (`work_out_stale`), and its lines say so until then.
 
-        if not clearing.stale(el):
-            return
-        try:
-            self.work_out_solar(el.GlobalId)
-        except Exception as e:  # never silently: its lines say it changed; Refresh works it out
-            log.caught(e, f"working out the trees of the solar clearing “{el.Name}”")
+        0.105.16 to 0.105.20 worked the trees out here, at every change (Fen 261222: "can just these previews be more
+        in real time like the rail previews"): 4 s on Site E, and the banana waited for it. 0.105.21 (Fen 261222:
+        "the solar banana and its mesh should be very simple computationally and should be very responsive in real
+        time ... and isn't automatically doing the cutting prior to refresh"; asked which, "1": the trees, their
+        list and limits at Refresh): nothing is worked out here."""
+        return None
 
     def sun_maps(self) -> list:
         """[(clearing, solarclearing.sun_map's dict)] for every solar clearing that shows its hours-of-sun map

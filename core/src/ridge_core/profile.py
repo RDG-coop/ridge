@@ -1177,6 +1177,8 @@ PSETS = (
             _p("TreeHeight", "float", AUTHORED, "0.105.15, Solar: the flat banana's tree height (0: its reach)"),
             _p("KeepOff", "bool", AUTHORED, "0.105.19, Solar: the trees off the property are left standing"),
             _p("Reach", "float", AUTHORED, "0.105.19, Solar: how far the sun's path goes (0: 750 ft, 0.105.20)"),
+            _p("ShowTreeLimit", "bool", AUTHORED, "0.105.21, Solar: its trees' limit drawn (unset: drawn)"),
+            _p("ShowCloudLimit", "bool", AUTHORED, "0.105.21, Solar: its point cloud's limit drawn (unset: drawn)"),
             _p(
                 "BananaSummer", "str", AUTHORED, "0.105.20, Solar: the banana's color at the summer solstice, #RRGGBB"
             ),

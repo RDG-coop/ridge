@@ -2037,6 +2037,12 @@ FIELDS["Clearing"] = (
           decimals=1, unit="h", depends="Kind=solar"),
     Field("ToHour", "Sun to", "float", "Only the sun to this hour of the day counts (24: to sunset). Solar time",
           min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar"),
+    # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
+    # just above the solar banana checkbox")
+    Field("ShowTreeLimit", "Trees' limit", "bool", "The line round the trees it cuts (orange), drawn or not",
+          depends="Kind=solar"),
+    Field("ShowCloudLimit", "Point cloud's limit", "bool", "The line round the points it takes out of the point "
+          "clouds (blue), drawn or not", depends="Kind=solar", beside="ShowTreeLimit"),
     # 0.105.15 (Fen 261222: "a toggle called 'show solar banana'")
     Field("ShowBanana", "Show solar banana", "bool", "The part of the sky the sun crosses in those months, seen "
           "from the clearing. Blender: the sun's whole path down to the clearing as a see-through shape, from every "
@@ -2183,6 +2189,8 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "Reach": s.get("Reach") or solarclearing.reach(project, el),
         **clearing.banana_style(el),
         "ShowBanana": clearing.banana_shown(el),
+        "ShowTreeLimit": clearing.limits_shown(el)["trees"],
+        "ShowCloudLimit": clearing.limits_shown(el)["cloud"],
         "SunMap": which,
         "SunMapCut": "after" if after else "before",
         "ShowCrowns": clearing.crowns_shown(el),
