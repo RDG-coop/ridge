@@ -30,6 +30,9 @@ Fen 261222, testing 0.105.18 on Site E, with pictures.
   as big line weight"**: the clearing's outline and its two limits were Grease Pencil strokes already, dotted and too
   thin to tell; now solid, five times the weight, seen through the trees, each a row of Interface › Lines ("Clearing:
   ..."), with the banana's lines. In QGIS the same colors and weights, and Lines sets them there too (it did not).
+- **Ridge's tests read Ridge Points' own results file** (its note of 261222; `core/tests/data/golden_contract6.gpkg`,
+  from its release 0.8.9.3, at a made-up place): every tree and building in it brought in where the file has it, so a
+  change on either side that breaks what the two agreed shows in the tests. Ridge had no copy before.
 
 ## 0.105.18: A section's cut made sturdy, the snow's band on the gable wall, Ridge Points under Import
 Fen 261222, after 0.105.17, with Site D's file.
