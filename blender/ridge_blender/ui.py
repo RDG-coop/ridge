@@ -1207,6 +1207,9 @@ class RIDGE_PT_planting(_RidgeSection, bpy.types.Panel):
     def draw(self, ctx):
         # for every plant, so above the list (Fen 261125): how they're drawn, and their labels
         top = self.layout.column()
+        lists.split_row(top, panel.LABELS["plant_opacity"]).prop(
+            ctx.scene, "ridge_plant_opacity", text=""
+        )  # 0.105.22
         row = lists.split_row(top, "Plants show")
         row.prop(ctx.scene, "ridge_plant_level", text="")
         sc = ctx.scene

@@ -1112,3 +1112,51 @@ def test_a_clearings_rails_are_heavy_solid_lines_set_under_lines():
             k.blender == 5.0 and k.mm == pytest.approx(5 * 0.35) and k.dash is None and k.label.startswith("Clearing")
         )
     assert "solar_banana" in linework.KINDS
+
+
+def test_a_clearing_floats_or_lies_on_a_roofs_faces(flat):  # noqa: F811
+    """0.105.22 (Fen 261222: "an optional pulldown to either shrinkwrap the mesh to the ground, or have it be free
+    floating, so I can move it to a roof. Shrinkwrap by default"; "select the individual Blender face of a building
+    and use that as the clearing ... for solar panels"): Placed: Draped on the ground (as before), Free floating (level
+    at its Elevation) or From selected faces (their plane: a roof's slope). Its sun's path starts on that plane; a tree
+    under it is not in its way for standing there; its building is not its own shade; changing it asks for Refresh."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Roof")
+    el = p.model.by_guid(guid)
+    for key, value in (("Kind", "solar"), ("SunHours", 12.0)):
+        s.kept_set_option("clearing", guid, key, value)
+    assert clearing.placed(el) == "ground" and clearing.plane_of(el) is None
+    fields = {f.key: (f, v) for f, v in s.clearings.clearing_options(guid).fields}
+    assert fields["Placed"][1] == "ground" and dict(fields["Placed"][0].choices)["faces"].startswith("From selected")
+    s.clearings.work_out_stale()
+    low = solarclearing.SunPath(p, el).ground([[10.0, 10.0]])[0]
+    asked = clearing.asks(el)
+    s.kept_set_option("clearing", guid, "Placed", "float")
+    s.kept_set_option("clearing", guid, "Elevation", 200.0)  # (above every tree: nothing in its way)
+    assert clearing.asks(el) != asked and clearing.stale(el)
+    assert solarclearing.SunPath(p, el).ground([[10.0, 10.0]])[0] == pytest.approx(200.0) != pytest.approx(low)
+    s.clearings.work_out_stale()
+    assert clearing.cuts(el) == []
+    b = solarclearing.banana(p, el)
+    assert min(q[2] for q in b["surface"]["points"]) == pytest.approx(200.0)
+    s.kept_set_option("clearing", guid, "Placed", "faces")  # (no faces taken yet: on the ground, and said)
+    v = s.clearings.clearing_options(guid)
+    assert clearing.plane_of(el) is None and ("clearing_faces", "Use selected faces") in v.buttons
+    assert v.lines[0].startswith("No faces yet")
+    # two faces of a roof sloping down to the south, 12 ft up at the eave, 1 in 2
+    faces = [[(0, 0, 12), (10, 0, 12), (10, 10, 17), (0, 10, 17)], [(10, 0, 12), (20, 0, 12), (20, 10, 17),
+                                                                       (10, 10, 17)]]  # fmt: skip
+    s.clearings.use_faces(guid, faces, "BUILDING-ID")
+    assert clearing.placed(el) == "faces" and clearing.on_building(el) == "BUILDING-ID"
+    a, bb, c = clearing.plane_of(el)
+    assert a == pytest.approx(0.0, abs=1e-9) and bb == pytest.approx(0.5) and c == pytest.approx(12.0)
+    assert clearing.outline(el).equals(shapely.box(0, 0, 20, 10))
+    assert solarclearing.SunPath(p, el).ground([[5.0, 5.0]])[0] == pytest.approx(14.5)
+    with pytest.raises(clearing.ClearingError):
+        s.clearings.use_faces(guid, [], "")
+    s.kept_set_option("clearing", guid, "Placed", "ground")
+    assert clearing.plane_of(el) is None

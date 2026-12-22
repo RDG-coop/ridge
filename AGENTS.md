@@ -5,7 +5,7 @@ repository. Read it whole before changing anything. `docs/README.md` is the road
 is the rules, the contract and the map of the code.
 
 Ridge: one IFC 4.3 file holds a landscape design; QGIS and Blender are two editors of it; all logic is in Ridge
-Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.21** (file format 3).
+Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.22** (file format 3).
 
 ## Rules for everyone
 
@@ -170,7 +170,7 @@ Modules with no special rule beyond `CONTRIBUTING.md`. One line each; the module
 | Subject | Modules |
 |---|---|
 | The session and its edits | `session.py`, `edits.py` (changes in the Ridge tree into IFC edits), `entourage.py` (Blender objects added to the project), `draw_tool.py` (drawing with dimensions), `switches.py` (each section's switch), `enum_items.py` (dropdown items kept alive), `progress_ui.py`, `cloud_save.py` (clouds kept out of the .blend) |
-| Drawing | `water_view.py`, `pond_view.py`, `snow_view.py`, `textures_view.py` (0.95.0: the water, a pond's outline (0.99.0), the snow, the textures' materials), `wind_view.py`, `wind_run.py` (0.103.0: the wind studies' heat maps; a study run in the background), `solar_view.py` (0.105.15: a solar clearing's solar banana), `linestyle.py` (lines), `labels.py` (operations' names in the view), `tin_view.py`, `planting_view.py`, `plan_view.py`, `analysis_view.py`, `habitat_view.py`, `scan_view.py` (buildings), `cad_view.py`, `hud_view.py`, `readout_view.py`, `material_preview.py`, `xsection_preview.py`, `ar.py` (the model for AR), `speed.py` (how fast plants draw here) |
+| Drawing | `water_view.py`, `pond_view.py`, `snow_view.py`, `textures_view.py` (0.95.0: the water, a pond's outline (0.99.0), the snow, the textures' materials), `wind_view.py`, `wind_run.py` (0.103.0: the wind studies' heat maps; a study run in the background), `solar_view.py` (0.105.15: a solar clearing's solar banana), `plant_opacity.py` (0.105.22: Planting's Opacity, display only), `linestyle.py` (lines), `labels.py` (operations' names in the view), `tin_view.py`, `planting_view.py`, `plan_view.py`, `analysis_view.py`, `habitat_view.py`, `scan_view.py` (buildings), `cad_view.py`, `hud_view.py`, `readout_view.py`, `material_preview.py`, `xsection_preview.py`, `ar.py` (the model for AR), `speed.py` (how fast plants draw here) |
 
 **QGIS** (`qgis/ridge_qgis/`)
 

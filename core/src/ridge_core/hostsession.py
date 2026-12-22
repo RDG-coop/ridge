@@ -681,6 +681,11 @@ class ContextMixin:
         self.ifc_dirty = True
         return ident
 
+    def selected_faces(self):
+        """The faces selected in the app's view, for a clearing taken from faces (0.105.22): ([[(x, y, z) local, ...],
+        ...], the GlobalId of the building they belong to or ""), or None where the app has none (QGIS)."""
+        return None
+
     def kept_action(self, key, ident, action) -> str:
         return self.kept_list(key).action(self, ident, action)
 

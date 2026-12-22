@@ -459,6 +459,12 @@ class DisplayMixin:
             solar_view.build_crowns(self)
         except Exception as e:  # never silently
             ridge_log.caught(e, "drawing the solar banana")
+        try:  # (0.105.22) Planting's Opacity, on plants drawn again too
+            from . import plant_opacity
+
+            plant_opacity.apply()
+        except Exception as e:  # never silently
+            ridge_log.caught(e, "the plants' opacity")
         try:  # buildings from a scan (0.32): those standing in this phase
             from . import scan_view
 
@@ -1494,8 +1500,20 @@ def _clearing_outlines(session) -> int:
     for el in found:
         poly = shapely.segmentize(clearing.outline(el), 5.0 * soil_view.soils._ft(session.project))
         verts, edges = [], []
+        plane = clearing.plane_of(el)  # (0.105.22: free floating or on a roof: drawn on its own plane)
+
+        def on_it(xy, plane=plane):
+            if plane is None:
+                return grade(xy)
+            xy = np.atleast_2d(np.asarray(xy, float))
+            return xy[:, 0] * plane[0] + xy[:, 1] * plane[1] + plane[2]
+
         for ring in [poly.exterior, *poly.interiors]:
-            pts = soil_view._on_ground(session, np.asarray(ring.coords)[:-1])
+            if plane is None:
+                pts = soil_view._on_ground(session, np.asarray(ring.coords)[:-1])
+            else:
+                xy = np.asarray(ring.coords)[:-1, :2]
+                pts = np.column_stack([xy, on_it(xy) + session.project.origin[2]]) * session.scale
             n0 = len(verts)
             verts += pts.tolist()
             edges += [(n0 + k, n0 + (k + 1) % len(pts)) for k in range(len(pts))]
@@ -1509,7 +1527,7 @@ def _clearing_outlines(session) -> int:
         # like the rail preview"): the clearing's own outline too, as a styled line over the wire that is reshaped
         ring = np.asarray(poly.exterior.coords)
         lo = linestyle.lines(session, f"Clearing outline {el.Name or ''}".strip(), "clearing", col,
-                             polylines=[ring[:, :2]], old=styled.pop(el.GlobalId, None), ground=grade,
+                             polylines=[ring[:, :2]], old=styled.pop(el.GlobalId, None), ground=on_it,
                              tag={KIND: CLEARING_LINE, GUID: el.GlobalId})  # fmt: skip
         if lo is not None:
             lo.hide_select = lo.show_in_front = True  # (0.105.19: seen through the trees, as the rail preview is)

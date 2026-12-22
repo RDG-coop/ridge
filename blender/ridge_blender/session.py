@@ -48,6 +48,34 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
     closed_by_hand = ""  # the file Bonsai had when the project was closed with the X (0.42: it stays closed)
     eject_note = ""  # what the emergency export at the last Save said ("" when that preference is off)
 
+    def selected_faces(self):
+        """The faces selected in the view (0.105.22, a clearing from a roof's faces): those of the mesh being edited,
+        or the faces marked selected on the active mesh; local coordinates; and the Ridge building it belongs to."""
+        import bmesh
+
+        # (the active object, else any other selected: picking the clearing in its list makes its outline active)
+        active = bpy.context.view_layer.objects.active
+        polys, obj = [], None
+        for cand in [active, *bpy.context.selected_objects]:
+            if cand is None or cand.type != "MESH" or cand.get("ridge_kind") in ("clearing_outline", "clearing_line"):
+                continue
+            mw = cand.matrix_world
+            if cand.mode == "EDIT":
+                bm = bmesh.from_edit_mesh(cand.data)
+                polys = [[mw @ v.co for v in f.verts] for f in bm.faces if f.select]
+            else:
+                me = cand.data
+                polys = [[mw @ me.vertices[k].co for k in p.vertices] for p in me.polygons if p.select]
+            if polys:
+                obj = cand
+                break
+        if not polys:
+            return None
+        sc, oz = self.scale, self.project.origin[2]
+        faces = [[(v.x / sc, v.y / sc, v.z / sc - oz) for v in poly] for poly in polys]
+        building = str(obj.get("ridge_building") or "")
+        return faces, building
+
     def __init__(self):
         self.project: RidgeProject | None = None
         self.sid = states.BASE

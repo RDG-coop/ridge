@@ -222,6 +222,7 @@ LABELS = {
     "vertices": "Vertices",  # 0.33.4: a Linear's vertices, under its stations
     "vertex_even": "Straight grade between them",
     "plant_labels": "Show plant labels",  # Fen 261125/261201: the plants' labels on and off, above the list
+    "plant_opacity": "Opacity",  # 0.105.22 (Fen 261222: "a universal opacity setting ... from 0 to 100")
     "plants_live": "Update as you change them",  # Fen 261130: in Planting's and Planting Areas' Advanced
     "landfx_import": "Import LandFX template…",  # 0.83.0: in Planting › Advanced
     "landfx_export": "Export plants for LandFX (.dxf)…",
@@ -705,6 +706,8 @@ TIPS = {
     "side, in purple (off: its number and station, in gray)",
     "vertex_even": "Every vertex between From and To set on one straight grade, by distance (From and To stay)",
     "plant_labels": "Show or hide the plants' labels (their names) on the plan or in the view",
+    "plant_opacity": "Every plant (the Plantings' and the Planting Areas') drawn this opaque: 100 % as they are, "
+    "less to see through them. Only how they are drawn: nothing is written to the file",
     "timeline": "The plants on a date: their size by their age (planted at their Planted size in the phase they are "
     "New in, Existing ones mature), dead past their Death age. Not to scale: each phase gets the same room and "
     "the years after the last are squeezed. It starts at the current phase's date.",
@@ -956,6 +959,8 @@ TIPS = {
     "its map position puts it, moved and turned as one, its layers shown or hidden here",
     "habitat_work_out": "Work the habitat pattern out again for the state shown (after the design has changed)",
     "habitat_effect": "Woodland and interior with and without this clearing, and which of Forman's changes it is",
+    "clearing_faces": "Take the faces selected in Blender's view (one or more of a roof's, in Edit Mode or marked "
+    "selected) as this clearing: what they cover seen from above, on their plane; their building is not its shade",
     "solar_work_out": "Follow the sun over the clearing, month by month, and cut every tree whose crown "
     "is in its path. Ridge does this by itself when "
     "its months, hours or phase change: press this after moving its outline, or after the trees changed",

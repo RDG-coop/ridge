@@ -1678,6 +1678,19 @@ def register():
         step=10,
         update=undo.marks(lambda scene, ctx: _lines_restyled()),
     )
+
+    def _plant_opacity(self, ctx):
+        from . import plant_opacity
+
+        plant_opacity.apply()
+
+    # 0.105.22 (Fen 261222: "a universal opacity setting ... from 0 to 100"): every plant drawn so; display only
+    bpy.types.Scene.ridge_plant_opacity = bpy.props.IntProperty(
+        name="Opacity", min=0, max=100, default=100, subtype="PERCENTAGE",
+        description="Every plant (the Plantings' and the Planting Areas') drawn this opaque: 100 % as they are, less "
+        "to see through them. Only how they are drawn: nothing is written to the file",
+        update=undo.marks(_plant_opacity),
+    )  # fmt: skip
     bpy.types.Scene.ridge_plant_level = bpy.props.EnumProperty(
         name="Plants show",
         items=[("BILLBOARD_OUTLINE", "Billboard outlined", "One plane per plant cut to its outline, one flat color, "

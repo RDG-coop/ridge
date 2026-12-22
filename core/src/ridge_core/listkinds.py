@@ -681,6 +681,20 @@ class Clearings(KeptList):
         if action == "habitat_effect":
             s.habitat.clearing_habitat_effect(ident)
             return "Its effect on the habitat pattern, worked out"
+        if action == "clearing_faces":  # (0.105.22: a roof's faces, selected in Blender, as the clearing)
+            from .clearing import ClearingError
+
+            got = s.selected_faces()
+            if not got or not got[0]:
+                raise ClearingError(
+                    "No faces selected: in Blender, select one or more faces of a roof (in Edit Mode, or with its "
+                    "faces selected), then Use selected faces. QGIS has no faces to pick: do this in Blender"
+                )
+            faces, building = got
+            s.clearings.use_faces(ident, faces, building)
+            return f"Taken from {len(faces)} face{'s' if len(faces) != 1 else ''}" + (
+                ": its building is not counted as its shade" if building else ""
+            )
         raise KeyError(action)
 
 

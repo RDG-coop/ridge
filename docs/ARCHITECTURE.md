@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.21 | 22 Dec 2026 (261222) | covers Ridge 0.105.21
+Regenerative Design Group | v0.105.22 | 22 Dec 2026 (261222) | covers Ridge 0.105.22
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.21, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.22, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,13 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.22** (Fen 261222): a solar clearing's place (`clearing.placed`: "ground", "float", "faces"; `plane_of`,
+`on_building`; `set_from_faces` from the faces Blender gives, `RidgeBlenderSession.selected_faces`). Off the ground,
+`SunPath` takes its plane rather than fitting one to the ground, the work-out's points lie on it, the cubes reach above
+it, the point cloud's terraces follow it, its building is left out of the shade (`_buildings(skip=)`) and a tree
+under it is not in its way for standing there. Planting's Opacity: display only (Blender `plant_opacity.py`: one
+shared node group in each plant material, the viewport colors; QGIS: the plant layers' opacity, `set_plant_opacity`).
 
 **0.105.21** (Fen 261222, Site E): the banana's sides and rims go round the clearing's hull corner by corner as the
 outward direction turns (`surface`: `turning`, `link`; runs joined by `zipper`), never straight across it; at a corner
