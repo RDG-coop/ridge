@@ -459,6 +459,13 @@ class DisplayMixin:
             solar_view.build_crowns(self)
         except Exception as e:  # never silently
             ridge_log.caught(e, "drawing the solar banana")
+        try:  # (0.105.23) the Clearing section's switch as the file has it for this design state
+            from . import switches
+
+            if switches.is_on("clearing") != self.clearings.all_on():
+                setattr(bpy.context.scene, switches.prop("clearing"), self.clearings.all_on())
+        except Exception as e:  # never silently
+            ridge_log.caught(e, "the Clearing section's switch")
         try:  # (0.105.22) Planting's Opacity, on plants drawn again too
             from . import plant_opacity
 

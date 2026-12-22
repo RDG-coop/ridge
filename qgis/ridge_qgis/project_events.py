@@ -26,6 +26,10 @@ class ProjectEventsMixin:
                 self.restore_overlays()  # (0.70.0)
             self.apply_section_switches()
             self.set_plant_opacity()  # (0.105.22: a plant layer made again keeps Planting's Opacity)
+            box = getattr(self, "_switch_boxes", {}).get("clearing")  # (0.105.23: as the file has it, this state)
+            if box is not None and self.session and self.session.project:
+                if box.isChecked() != self.session.clearings.all_on():
+                    box.setChecked(self.session.clearings.all_on())
         except Exception as e:  # never silently
             from .ridge_core import log as ridge_log
 

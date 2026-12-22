@@ -107,6 +107,25 @@ class ClearingService:
         self.clearings_pending = True
         self._preview(el)
 
+    def all_on(self) -> bool:
+        from . import clearing
+
+        return self.project is None or clearing.all_on(self.project, self.session.sid)
+
+    def set_all_on(self, on: bool) -> bool:
+        """The Clearing section's own switch (0.105.23): off, no clearing clears in this design state from the next
+        Refresh (its trees back, its point clouds whole); on, each that is itself on clears again. Returns whether
+        it changed."""
+        self._hold()
+        from . import clearing
+
+        if clearing.all_on(self.project, self.session.sid) == bool(on):
+            return False
+        clearing.set_all_on(self.project, bool(on), self.session.sid)
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        return True
+
     def use_faces(self, guid, faces, building="") -> None:
         """A solar clearing taken from faces (0.105.22, Fen 261222: "select the individual Blender face of a building
         and use that as the clearing"): its outline and plane from them; its trees at Refresh."""
@@ -236,7 +255,7 @@ class ClearingService:
 
         n = 0
         for el in clearing.all_clearings(self.project):
-            if not clearing.enabled(self.project, el) or not clearing.stale_in(self.project, el):
+            if not clearing.clears(self.project, el) or not clearing.stale_in(self.project, el):
                 continue  # (0.105.17: in the list's order, each after those above it; one switched off waits)
             try:
                 self.work_out_solar(el.GlobalId)

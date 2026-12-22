@@ -144,6 +144,16 @@ def switched(key):
             _analyses(scene, is_on(key))
         if key == "operations" and SESSION.project is not None:
             _operations(scene, is_on(key))
+        if key == "clearing" and SESSION.project is not None and not getattr(SESSION, "building_view", False):
+            # (0.105.23, Fen 261222: "The main check box next to its panel carrot should shut off or start up the
+            # entire process below it": no clearing clears from the next Refresh, not only its lines hidden)
+            try:
+                if SESSION.clearings.set_all_on(is_on(key)):
+                    from . import lists
+
+                    lists._note("Clearing switched " + ("on" if is_on(key) else "off") + ": Refresh to apply")
+            except Exception as e:  # never silently
+                ridge_log.caught(e, "switching all clearing")
         if key == "labels":  # (0.56: drawn over the view, not objects: the views drawn again)
             for win in getattr(ctx.window_manager, "windows", ()) if ctx is not None else ():
                 for area in win.screen.areas:

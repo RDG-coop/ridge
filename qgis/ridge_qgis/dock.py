@@ -1864,6 +1864,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if s is None or s.project is None:
             return
         self._tell_sections_off()
+        if key == "clearing":  # (0.105.23: off, no clearing clears from the next Refresh)
+            try:
+                if s.clearings.set_all_on(bool(on)):
+                    self.result("INFO", "Clearing switched " + ("on" if on else "off") + ": Refresh to apply")
+            except Exception as e:  # never silently
+                self._report(e)
         try:
             if key == "operations":
                 self._operations_switched(bool(on))

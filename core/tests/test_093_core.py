@@ -1161,3 +1161,30 @@ def test_a_clearing_floats_or_lies_on_a_roofs_faces(flat):  # noqa: F811
         s.clearings.use_faces(guid, [], "")
     s.kept_set_option("clearing", guid, "Placed", "ground")
     assert clearing.plane_of(el) is None
+
+
+def test_the_clearing_sections_switch_stops_all_clearing(flat):  # noqa: F811
+    """0.105.23 (Fen 261222: "when I toggle the clearing off in the main panel, and refresh, the clearing stays
+    cleared. The main check box next to its panel carrot should shut off or start up the entire process below it"):
+    off, at the next Refresh nothing is cleared in that design state (the tree is back), each clearing's own switch,
+    settings and trees kept; on again, it clears again."""
+    from test_grading import _session
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    el = p.model.by_guid(guid)
+    for key, value in (("Kind", "solar"), ("SunHours", 12.0)):
+        s.kept_set_option("clearing", guid, key, value)
+    s.core_refresh(recovery=False)
+    pid = phases.phase_of_state(p, s.sid)
+    assert plants.status_in(p, south, pid) == "Remove" and s.clearings.all_on()
+    assert s.clearings.set_all_on(False) and s.clearings.clearings_pending and not s.clearings.set_all_on(False)
+    assert plants.status_in(p, south, pid) == "Remove"  # (held until Refresh)
+    s.core_refresh(recovery=False)
+    assert plants.status_in(p, south, pid) != "Remove" and clearing.enabled(p, el) and clearing.cuts(el)
+    assert not clearing.clears(p, el) and not s.clearings.all_on()
+    s.clearings.set_all_on(True)
+    s.core_refresh(recovery=False)
+    assert plants.status_in(p, south, pid) == "Remove"
