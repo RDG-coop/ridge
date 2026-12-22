@@ -174,13 +174,13 @@ file names (`AGENTS.md`, rule 4; `python tools/check_private.py`). A maintainer 
 as well keeps it on their own computer, with its corner in a `SITE_ANCHOR.txt` beside it, which the tests read
 (`core/tests/sitecoords.py`).
 
-## Expected results (0.105.19)
+## Expected results (0.105.20)
 
 | Suite | Result | With |
 |---|---|---|
-| core | 901 passed, 29 skipped | The made-up site, on Linux (22 Dec 2026) |
-| qgis | 293 passed, 5 skipped | QGIS 3.34 on Python 3.12, the made-up site |
-| blender | 395 passed, 4 skipped | bpy 5.2, the made-up site and its fixture |
+| core | 901 passed, 32 skipped | The made-up site, on Fen's PC in WSL (Python 3.12; 0.105.20, 22 Dec 2026) |
+| qgis | 290 passed, 6 skipped, 3 failing | QGIS 4.2.3 on Python 3.14, the made-up site (the three: `docs/STATUS.md`; 293 passed on QGIS 3.34 at 0.105.19) |
+| blender | 394 passed, 5 skipped | bpy 5.3, the made-up site and its fixture |
 
 GitHub runs only the core suite, on a pull request (above). The maintainers run every suite by hand before each build
 and merge; contributors run the suites their change touches and say which in their brief.

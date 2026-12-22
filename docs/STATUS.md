@@ -63,7 +63,7 @@ version is in `docs/CHANGELOG.md`.
 ## Known, found at 0.105.20 (the first runs on QGIS 4.2, Fen's PC)
 
 The QGIS suite was written and run on QGIS 3.34. On QGIS 4.2 (Ubuntu 26.04's packages) three of its tests fail, on
-0.105.19 as on 0.105.20, the rest passing (300):
+0.105.19 as on 0.105.20 (290 passed, 6 skipped on 0.105.20):
 - `test_text_added_to_a_closed_section_is_not_drawn_over_its_title`: a hint label still visible in a closed box.
 - `test_the_terrain_coloured_by_its_elevation`: the ramp's breaks differ from `elevation.ramp` (959.064 for 959.679).
 - `test_the_cross_sections_list_and_its_retaining_walls_in_qgis`: in the full run only (it passes alone), a Qt slot
