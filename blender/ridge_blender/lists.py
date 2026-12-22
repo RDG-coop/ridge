@@ -2476,6 +2476,7 @@ def _selected(key):
         if key in ("plants", "plant_species"):
             SESSION.species_from = key  # (Plant Visualization shows the species last picked, in either list)
             sync_options("plant_library")  # (Plant Visualization shows the picked species: 0.18.6, 0.81.0)
+            sync_list("forest_mix")  # (0.105.21, Fen 261222: a Forest's mix showed empty until it was changed)
         coll = getattr(ctx.window_manager, f"ridge_list_{key}")
         i = getattr(ctx.window_manager, f"ridge_list_{key}_index")
         if 0 <= i < len(coll) and SESSION.project is not None and not _FROM_VIEW[0]:
@@ -3491,6 +3492,7 @@ from .list_ops import (  # noqa: E402, F401
     RIDGE_OT_add_planting_area,
     RIDGE_OT_add_section,
     RIDGE_OT_add_slope_break,
+    RIDGE_OT_add_species,
     RIDGE_OT_add_stairs_between,
     RIDGE_OT_add_target,
     RIDGE_OT_add_test_pit,
@@ -3675,6 +3677,7 @@ CLASSES = [
     RIDGE_OT_add_as_plant,
     RIDGE_OT_add_area_mix,
     RIDGE_OT_add_forest_mix,
+    RIDGE_OT_add_species,
     RIDGE_OT_add_xsection,
     RIDGE_OT_add_xsection_piece,
     RIDGE_MT_add_xsection_piece,

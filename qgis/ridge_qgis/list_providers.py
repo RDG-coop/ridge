@@ -3433,6 +3433,19 @@ class _Species(_Provider):
         """Plant Visualization under the list shows the picked species (0.81.0, Fen 261217)."""
         self.dock.show_plant_library(ids[0] if ids else None)
 
+    def add(self, button=None):
+        """+ (0.105.21, Fen 261222: "there is no plus sign to add a species"): a species with no plants yet, of the
+        picked row's type, picked in Lib › Plants for its look."""
+        lst = self.dock.lists.get(self.key)
+        try:
+            guid = self.s.plants.add_new_species(lst.current_id() if lst is not None else None)
+        except Exception as e:
+            return self.dock._report(e)
+        self.dock.show_plant_library(guid)
+        self.dock.result("INFO", f"Added {self.s.project.model.by_guid(guid).Name}: give it its look in Lib › Plants")
+        self.dock.refresh_ui()
+        return guid
+
     def remove(self, i):
         """The bin: the species and its plants in this state, as the plants list's bin (it asks first)."""
         from . import panel_qt

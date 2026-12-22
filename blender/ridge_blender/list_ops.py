@@ -2533,6 +2533,26 @@ class RIDGE_OT_add_forest_mix(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class RIDGE_OT_add_species(bpy.types.Operator):
+    """Add a species with no plants yet, of the picked row's type: give it its look, then add it to a Forest's mix"""
+
+    bl_idname = "ridge.add_species"
+    bl_label = "Add a species"
+
+    def execute(self, ctx):
+        from .ops import _fail
+
+        try:  # (of the type of the row last picked, in either list)
+            guid = SESSION.plants.add_new_species(lists.current(getattr(SESSION, "species_from", "plants")))
+        except Exception as e:
+            return _fail(self, e)
+        lists.sync_list("plant_species")
+        lists.sync_list("plants")
+        lists.select("plant_species", guid)  # (Plant Visualization shows it: its look set there)
+        self.report({"INFO"}, f"Added {SESSION.project.model.by_guid(guid).Name}: give it its look below")
+        return {"FINISHED"}
+
+
 class RIDGE_OT_add_area_mix(bpy.types.Operator):
     """Add a plant to the mix (its plant and weight in its options)"""
 

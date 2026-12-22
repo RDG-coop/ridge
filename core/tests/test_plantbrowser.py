@@ -119,7 +119,7 @@ def test_every_level_has_every_option_and_says_whose_it_is(site):
     # (0.43, Fen 261209: a species' values are in Lib › Plants; its Bio row has its status and the species' pencil)
     bio = [f.key for f, _v in s.plants.plant_options(t["oak"].GlobalId).fields]
     # (0.87.0: and how its plants were planted, set for all of them: "run:" fields)
-    assert bio[:2] == ["PlantStatus", "Species"] and "MatureAge" not in bio
+    assert bio[:2] == ["Species", "PlantStatus"] and "MatureAge" not in bio  # (0.105.21: the species above)
     assert all(k.startswith("run:") for k in bio[2:])
     sp = {f.key: (f, v) for f, v in s.plants.species_options(t["oak"].GlobalId).fields}
     assert sp["MatureAge"][0].inherited  # (its type's default: grey)
@@ -208,9 +208,9 @@ def test_a_plant_has_its_own_planted_size_and_date(site):
     one = els[0].GlobalId
     view = s.plants.plant_options(one)
     keys = [f.key for f, _v in view.fields]
-    assert keys[:7] == [
-        "PlantStatus",
+    assert keys[:7] == [  # (0.105.21, Fen 261222: its species above its status)
         "Species",
+        "PlantStatus",
         "PlantedSize",
         "PlantedHeight",
         "PlantedWidth",

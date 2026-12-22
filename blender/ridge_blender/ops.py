@@ -73,7 +73,10 @@ def _fail(op, e):
         _remember_result("ERROR", f"Merge conflict: {n} change(s) also edited elsewhere. Nothing saved.")
     else:
         traceback.print_exc()
-        op.report({"ERROR"}, f"{e.__class__.__name__}: {e}")
+        # (0.105.21, Fen 261222: "ValueError: Every species ..."): what Ridge says to the person, its words alone;
+        # a fault in the code keeps its kind, so it is seen to be one
+        said = ridge_log.said(e)
+        op.report({"ERROR"}, str(e) if said else f"{e.__class__.__name__}: {e}")
         _remember_result("ERROR", str(e))
         # where it happened, in Copy diagnostics' handled problems (Fen 261125: a bare
         # "'NoneType' object has no attribute 'by_type'" said nothing of where)

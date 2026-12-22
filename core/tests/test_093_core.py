@@ -879,11 +879,8 @@ def test_the_banana_is_the_hours_wanted_its_lines_meet_and_it_is_a_closed_shape(
     tris = np.asarray(s["tris"])
     assert len(tris) > 50 and tris.max() < len(s["points"]) and (tris[:, 0] != tris[:, 1]).all()
     edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
-    u, count = np.unique(edges, axis=0, return_counts=True)
-    # (0.105.20: closed but on the clearing's own ground: an edge open, or where two sides stand on one of the
-    # outline's, only there; above the ground every edge is between two triangles)
-    pts = np.asarray(s["points"])
-    assert np.allclose(pts[u[count != 2].ravel(), 2], 0.0) and (count <= 3).all()
+    # (0.105.20: closed but on the clearing's own ground; 0.105.21: and the far end's flat face)
+    _closed_but_the_ground_and_the_far_end(solarclearing.SunPath(p, el), s)
     clearing.set_solar(p, el, "SunHours", 0.0)  # (0.105.20: no hours asked, nothing cut: no banana either)
     empty = solarclearing.banana(p, el)
     assert empty["arcs"] == [] and empty["surface"]["tris"] == []
@@ -941,6 +938,50 @@ def test_the_banana_is_worked_out_clean_colored_by_month_and_set_under_advanced(
         s.kept_set_option("clearing", guid, "BananaWinter", "blue")
 
 
+def _closed_but_the_ground_and_the_far_end(path, surf):
+    """(0.105.21) Every edge of the banana between two triangles, except on the clearing's ground (open there) and at
+    the path's far end, where its flat end face is the outline moved out along one ray: edges there may be shared
+    otherwise. Nowhere else."""
+    pts, tris = np.asarray(surf["points"]), np.asarray(surf["tris"])
+    u, count = np.unique(np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1),
+                         axis=0, return_counts=True)  # fmt: skip
+    hull = path.hull()
+    for a, b in u[count != 2]:
+        p, q = pts[a], pts[b]
+        if np.isclose(p[2], path.ground(p)[0]) and np.isclose(q[2], path.ground(q)[0]):
+            continue
+        moved = [(p - h) for h in hull if abs(np.linalg.norm(p - h) - path.reach) < 1e-6]
+        assert any(np.abs(np.linalg.norm(q - hull - m, axis=1)).min() < 1e-6 for m in moved), (p, q)
+
+
+def test_the_banana_has_no_fins_its_sides_go_round_the_clearings_edge(flat):  # noqa: F811
+    """0.105.21 (Fen 261222, Site E, a picture: "the geometry is a little funky, these fins that come up the side"):
+    where the clearing's corner farthest out changed from one to another that is not its neighbour, the side or the
+    rim was one flat panel straight across the clearing, standing inside the shape (8 of 104 on Site E). Now no edge
+    of the shape joins two corners of the clearing that are not neighbours, at the same reach along a ray."""
+    p = flat
+    p.set_site_latlon(42.2, -73.0)
+    pid = phases.phases(p)[-1]["id"]
+    for outline in ([(0, 0), (140, 10), (120, 95), (10, 80)], [(0, 0), (60, 5), (50, 45), (5, 40)],
+                    [(0, 0), (90, 0), (120, 40), (90, 80), (0, 80), (-30, 40)]):  # fmt: skip
+        el = clearing.add(p, shapely.Polygon(outline), "Sun", pid, types=())
+        clearing.set_kind(p, el, clearing.KIND_SOLAR)
+        for key, value in (("FromMonth", 5), ("ToMonth", 11), ("SunHours", 8.0), ("Reach", 800.0)):
+            clearing.set_solar(p, el, key, value)
+        path = solarclearing.SunPath(p, el)
+        hull, k = path.hull(), len(path.hull())
+        far = [(a, b) for a in range(k) for b in range(k) if min((a - b) % k, (b - a) % k) > 1]
+        surf = path.surface()
+        pts, tris = np.asarray(surf["points"]), np.asarray(surf["tris"])
+        edges = np.unique(
+            np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1), axis=0
+        )
+        step = pts[edges[:, 1]] - pts[edges[:, 0]]
+        across = [np.abs(np.abs(step) - np.abs(hull[a] - hull[b])).max(axis=1) < 1e-6 for a, b in far]
+        assert not np.any(across), outline  # (no edge straight across the clearing)
+        _closed_but_the_ground_and_the_far_end(path, surf)
+
+
 def test_a_tree_in_the_banana_is_cut_and_the_banana_starts_from_every_edge(flat):  # noqa: F811
     """0.105.19 (Fen 261222, Site E, pictures: "trees that land in it should be cut"; "the yellow volume should
     include all the edges of the clearing area ... right now its only from the middle or a few"): one path of the sun
@@ -965,9 +1006,7 @@ def test_a_tree_in_the_banana_is_cut_and_the_banana_starts_from_every_edge(flat)
         surf = path.surface()
         tris = np.asarray(surf["tris"])
         edges = np.sort(np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]]), axis=1)
-        u, count = np.unique(edges, axis=0, return_counts=True)
-        top = np.asarray(surf["points"])[u[count != 2].ravel()]
-        assert np.allclose(top[:, 2], path.ground(top))  # (open, or doubled, only on the clearing's ground)
+        _closed_but_the_ground_and_the_far_end(path, surf)  # (0.105.21)
         size = np.column_stack([rng.uniform(8, 25, 90)] * 2 + [rng.uniform(15, 35, 90)]) * ft
         mid = np.column_stack([rng.uniform(-500, 500, 90), rng.uniform(-550, 150, 90), size[:, 2] * 1.3])
         mid[:, 2] += path.ground(mid) * (slope == 0.0)

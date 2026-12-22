@@ -369,21 +369,72 @@ class SunPath:
             for j in range(cols - 1):
                 tris += [(at(i, j), at(i + 1, j), at(i + 1, j + 1)), (at(i, j), at(i + 1, j + 1), at(i, j + 1))]
                 months += [m, m]
+        # (0.105.21, Fen 261222: "these fins that come up the side": where the corner farthest out changes, the
+        # sides and the rims go round the clearing's edge corner by corner, never straight across it)
+        hull = self.hull()
+        k = len(hull)
+
+        def corner(n):
+            return int(np.argmax(hull @ np.asarray(n, float)))
+
+        def link(a, b):
+            """The hull's corners from a to b, the shorter way round."""
+            if a == b:
+                return [a]
+            fwd, back = (b - a) % k, (a - b) % k
+            return [(a + t) % k for t in range(fwd + 1)] if fwd <= back else [(a - t) % k for t in range(back + 1)]
+
+        def turning(n0, n1):
+            """The corners farthest out as the outward direction turns from n0 to n1, each next to the last."""
+            out = [corner(n0)]
+            for t in np.linspace(0.0, 1.0, 25)[1:]:
+                c = corner((1.0 - t) * np.asarray(n0) + t * np.asarray(n1))
+                if c != out[-1]:
+                    out += link(out[-1], c)[1:]
+            return out
+
+        def add(p):
+            pts.append(np.asarray(p, float))
+            return len(pts) - 1
+
+        def zipper(left, right, m):
+            """Triangles between two runs of points (indices) that start and end side by side."""
+            a = b = 0
+            while a < len(left) - 1 or b < len(right) - 1:
+                go_left = b == len(right) - 1 or (
+                    a < len(left) - 1
+                    and np.linalg.norm(pts[left[a + 1]] - pts[right[b]])
+                    <= np.linalg.norm(pts[left[a]] - pts[right[b + 1]])
+                )
+                if go_left:
+                    tris.append((left[a], right[b], left[a + 1]))
+                    a += 1
+                else:
+                    tris.append((left[a], right[b], right[b + 1]))
+                    b += 1
+                months.append(m)
+
         border = self._border()
-        top, foot = [], []
+        rims = []  # each border direction: the far outline from the far face's own corner to the side's corner
         for i, j, n in border:
-            base = self.support(n)
-            foot.append(len(pts))
-            pts.append(base)
-            top.append(len(pts))
-            pts.append(base + self.reach * d[i, j])
+            rims.append([at(i, j)] + [add(hull[c] + self.reach * d[i, j]) for c in turning(d[i, j], n)[1:]])
         for b in range(len(border)):
             c = (b + 1) % len(border)
-            (i, j, _n), (i2, j2, _n2) = border[b], border[c]
+            (i, j, n), (i2, j2, n2) = border[b], border[c]
             m = self.month_of_row((i + i2) / 2)
-            tris += [(at(i, j), top[b], top[c]), (at(i, j), top[c], at(i2, j2))]  # (the rim)
-            tris += [(top[b], foot[b], foot[c]), (top[b], foot[c], top[c])]  # (the side)
-            months += [m, m, m, m]
+            run = turning(n, n2)  # (the side: the outline's corners as the side turns from one to the next)
+            dirs = [d[i, j] * (1 - t) + d[i2, j2] * t for t in np.linspace(0.0, 1.0, len(run))]
+            feet = [add(hull[q]) for q in run]
+            tops = (
+                [rims[b][-1]]
+                + [add(hull[q] + self.reach * dd) for q, dd in zip(run[1:-1], dirs[1:-1], strict=True)]
+                + [rims[c][-1]]
+            )
+            if len(run) == 1:
+                tops = [rims[b][-1], rims[c][-1]]
+                feet = [feet[0], feet[0]]
+            zipper(rims[b] + tops[1:-1], rims[c], m)  # (the rim, to the side's top)
+            zipper(tops, feet, m)  # (the side, down to the ground)
         pts = np.asarray(pts, float)
         tris = np.asarray(tris, np.int64)
         # (one point where two are the same: a rim where the far corner is the side's own, a side along one corner)
