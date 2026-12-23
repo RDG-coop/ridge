@@ -48,3 +48,30 @@ def test_a_standard_list_keeps_to_the_standard(s, key):
 def test_no_project_no_rows():
     s = HostSession()
     assert all(s.kept_items(k) == [] and s.kept_options(k, "x") is None for k in KEYS)
+
+
+def test_every_section_says_whether_it_follows_the_design_state():
+    """0.105.24 (Fen 261222: "Everything in the Lib panel is independent of design states, everything else is by
+    design state"; "I guess we should have some kind of list of these ... a table in the Manual"): every section of
+    every tab has its line; Lib's are all the library; no other is; the Manual prints the table."""
+    from ridge_core import helpdocs
+
+    shown = [k for keys in panel.TAB_SECTIONS.values() for k in keys]
+    assert set(shown) == set(panel.STATE_SCOPE), set(shown) ^ set(panel.STATE_SCOPE)
+    for key in shown:
+        scope, what = panel.STATE_SCOPE[key]
+        assert scope in (panel.BY_STATE, panel.EVERY_STATE, panel.LIBRARY) and what
+        assert (scope == panel.LIBRARY) == (key in panel.TAB_SECTIONS["lib"]), key
+    for key in (
+        "operations",
+        "planting",
+        "planting_areas",
+        "clearing",
+        "hardscape",
+        "structures",
+        "objects",
+        "water",
+    ):
+        assert panel.STATE_SCOPE[key][0] == panel.BY_STATE
+    text = helpdocs.manual("blender")
+    assert "Design states: what follows them" in text and "<td>Structures</td><td>By design state</td>" in text
