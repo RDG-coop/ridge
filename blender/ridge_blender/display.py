@@ -1728,7 +1728,11 @@ def _contours_hidden_under(session):
             except Exception as e:  # (one that can't be worked out hides nothing; said)
                 ridge_log.caught(e, f"{b.Name}'s outline, to hide the contours under it")
                 continue
-            if g is not None and not g.is_empty:
+            if g is None or g.is_empty:  # (a building made here has no walls' lines: the ground under its parts)
+                under = [shapely.MultiPoint(np.asarray(sh["verts"], float)[:, :2]).convex_hull
+                         for sh in fromscan.shapes(p, b, session.sid) if sh["kind"] != "opening"]  # fmt: skip
+                g = shapely.union_all(under) if under else None
+            if g is not None and not g.is_empty and g.area > 0:
                 parts.append(g)
         cover = shapely.union_all(parts) if parts else None
         if cover is not None:
