@@ -55,6 +55,11 @@ this crazy concentric plant. Can you look into?"
 - On a copy of the colleague's file (kept outside the repository), its stacked trees spread again, in Blender
   without a window: before the change 35 trees read as moved when the cut went on; after, none, under either cut,
   and none moved by Refresh.
+- Seen in a real Blender window (5.3, Linux, the built zip, the made-up site): 29 trees under an exact cut, 15
+  switched off and 4 trimmed, none pending, all 29 on their own places after Refresh; a linked model's two walls
+  share one origin under the model and the gizmo sits there with both selected; Remove selected from building took
+  one out (the link says so, Put back removed parts appears); the other deleted with X was pending and taken out
+  at Refresh; Put back drew both again.
 - **Not tested**: Windows; Blender 5.2; a real QGIS window; the colleague's own Blender session; bringing their
   trees in again from their Ridge Points file (not here: tested on the made-up scan).
 
