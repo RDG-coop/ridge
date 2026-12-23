@@ -36,7 +36,10 @@ See `docs/CHANGELOG.md`, 0.105.27. Files: `states.py` (`value`, `set_value`), `p
 Added, passing: core `test_states.py` (Follow ground and land cover by state; a plant changed in an iteration is
 a copy there, the original as it was; a species change keeps an iteration's plant there), `test_10527_core.py` (a
 leaning crown kept from a made-up cloud, the cubes filled inside it only; a tree with too few points; not read
-again), `test_plansymbols.py` (the Office symbol pulldown). The full runs: in the pull request.
+again), `test_plansymbols.py` (the Office symbol pulldown). The full runs: core all passed; Blender all passed (20 processes); QGIS all but
+`test_text_added_to_a_closed_section_is_not_drawn_over_its_title` (known since 0.105.19). The build was installed in
+a real Blender (5.3, Linux) and a copy of Site E opened with its point cloud: 2,661 of 2,697 trees' crowns kept,
+then a Refresh (6.9 s).
 
 **Not tested, or not seen:**
 
