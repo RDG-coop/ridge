@@ -394,6 +394,8 @@ def test_the_ridge_caret_and_the_tabs_in_blender(opened, monkeypatch):  # noqa: 
             "plans",
             "work_area",
             "labels",
+            "dimensions",  # (0.105.36)
+            "leaders",
         ]  # fmt: skip  (0.105.15: Context at the top)
         assert [x.key for x in panel.tab_sections("geo", "blender")] == [
             "terrain", "operations", "grading", "soils", "water", "wind"]  # fmt: skip

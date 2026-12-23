@@ -2671,7 +2671,7 @@ FIELDS["Dimension"] = (
           "stands for the distance (\"<> clear\", \"<> typ.\")"),
 )  # fmt: skip
 FIELDS["Leader"] = (
-    Field("LeaderText", "Text", "str", "What it says"),
+    Field("LeaderText", "Text", "str", "What the leader says, beside its landing line"),
     _NOTE_SIZE,
     Field("LeaderEnds", "End", "choice", "What is drawn at the point",
           choices=(("arrow", "Arrow"), ("dot", "Dot"), ("none", "None"))),

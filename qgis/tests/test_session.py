@@ -1356,7 +1356,8 @@ def test_the_ridge_caret_and_the_tabs_in_qgis(session):
     # (0.105.15, Fen 261222: "in the views tab, context should go at the top")
     # (0.105.18, Fen 261222: "place point clouds under Views at the top of the list")
     assert [x.key for x in panel.tab_sections("views", "qgis")] == ["point_clouds", "context", "sections", "plans",
-                                                                     "work_area", "labels"]  # fmt: skip
+                                                                     "work_area", "labels", "dimensions",
+                                                                     "leaders"]  # fmt: skip
     # (0.58.0, Fen 261213: "timeline ... would be under the bio tab and be the top carrot above Planting")
     assert [x.key for x in panel.tab_sections("bio", "qgis")][:3] == ["timeline", "seasons", "planting"]
     assert [x.key for x in panel.tab_sections("geo", "qgis")] == [
@@ -2158,6 +2159,8 @@ def test_lists_have_headers_and_the_same_buttons(session):
             "vehicles",  # (0.105.29: a list with no order)
             "materials",  # (0.44: by name)
             "spots",  # (0.45: in the order made)
+            "dimensions",  # (0.105.36: in the order made)
+            "leaders",
         ):  # (0.34: cross-sections by name, as in each dropdown)
             want -= {"up", "down"}
         if lst.key == "habitat":  # (0.47: worked out, not drawn: nothing to remove or order)
@@ -3048,7 +3051,7 @@ STYLES = {
     "style_clearings": (1, "a6ebaf1bc5"), "style_buildings": (1, "4897bb9443"),
     "style_clearing_limits": (1, "28c10107db"), "style_solar_banana": (2, "edebf957a6"),  # (0.105.15; 0.105.20)
     "style_spot_elevations": (1, "49ebfa8ed6"), "style_seams": (1, "869617dc64"), "style_habitat": (2, "8857ca7ead"),
-    "style_wind": (1, "4ae2033d88"),
+    "style_wind": (1, "4ae2033d88"), "style_notes": (1, "47a1eb34b9"),  # (0.105.36)
     "style_water": (1, "9a6a888dc7"), "style_water_flow": (1, "1514973a74"), "style_snow": (1, "6de02a4b6c"),
 }  # fmt: skip  # fmt: skip
 

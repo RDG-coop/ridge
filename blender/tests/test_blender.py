@@ -723,6 +723,8 @@ def test_native_panels_in_the_n_panel(addon):
         "RIDGE_PT_plans",  # (0.71.0)
         "RIDGE_PT_work_area",  # (0.43; 0.58.0: just under Section Views)
         "RIDGE_PT_labels",  # (0.45)
+        "RIDGE_PT_dimensions",  # (0.105.36)
+        "RIDGE_PT_leaders",
         "RIDGE_PT_terrain",
         "RIDGE_PT_operations",
         "RIDGE_PT_grading",
