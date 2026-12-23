@@ -50,7 +50,7 @@ def test_the_pop_up_menu_has_each_tabs_sections():
     assert [t for t, _l, _s in tabs] == [k for k, _l in panel.TABS]
     views = dict((t, s) for t, _l, s in tabs)["views"]
     assert [k for k, _t in views] == ["point_clouds", "context", "sections", "plans", "work_area", "labels"]
-    assert panel.TABS_KEY == "Ctrl+Shift+R" and "Pop-up menu" in panel.LABELS["tabs_pie"]
+    assert panel.TABS_KEY == "Alt+3" and "Pop-up menu" in panel.LABELS["tabs_pie"]
 
 
 def test_interface_has_a_caret_and_a_sentence_for_each():
@@ -64,7 +64,7 @@ def test_interface_has_a_caret_and_a_sentence_for_each():
         about = [r for r in x.rows if r.startswith("about:")]
         assert about, x.key
         assert panel.about(about[0]).endswith(".") and panel.about(about[0]).count(".") >= 1
-    assert panel.HUD_KEY == "Ctrl+Shift+T" and panel.HUD_KEY in panel.about("about:click_options")
+    assert panel.HUD_KEY == "Alt+`" and panel.HUD_KEY in panel.about("about:click_options")
     assert panel.TABS_KEY in panel.about("about:popup_menu")
     assert panel.LABELS["hud"] == panel.LABELS["popup"] == "Click for options"
 

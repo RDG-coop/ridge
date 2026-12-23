@@ -54,7 +54,7 @@ def test_a_plants_own_values_are_marked(opened):  # noqa: F811
     one = els[0].GlobalId
     SESSION.plants.set_plant_option(one, "PlantedHeight", 6.0)
     assert any(f.own for f, _v in SESSION.plants.plant_options(one).fields if f.key == "PlantedHeight")
-    assert "SEQUENCE_COLOR_04" in inspect.getsource(lists)
+    assert lists.OWN_ICON != "NONE"  # (0.105.30: an icon this Blender has: 5.3 renamed it)
     SESSION.plants.set_plant_filter("PlantShow", "edited")
     assert all(it.level < 2 or it.own for it in SESSION.plants.plant_items())
     SESSION.plants.set_plant_filter("PlantShow", "all")

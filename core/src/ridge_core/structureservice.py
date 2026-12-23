@@ -32,8 +32,16 @@ class StructureService:
         from . import structures
 
         b = structures.new_building(self.project, name, self.session.sid)  # (0.105.24: in an iteration, its own)
+        self._built_now(b)
         self.session.ifc_dirty = True
         return b.GlobalId
+
+    def _built_now(self, b) -> None:
+        """A building made or linked here is built in the phase shown (0.105.30, Fen 261223: "a building created in
+        proposed phase, shows up in existing too"); one brought in from a scan stands from the start."""
+        from . import fromscan
+
+        fromscan.set_built_in(self.project, b, phases.phase_of_state(self.project, self.session.sid))
 
     def add_to_building(self, guid, element_guids) -> list[str]:
         """Put elements (their GlobalIds) in the building; what was done, said (never silently)."""
@@ -85,6 +93,7 @@ class StructureService:
         from . import linked
 
         b = linked.link(self.project, path, name)
+        self._built_now(b)  # (0.105.30: built in the phase shown)
         self.session.ifc_dirty = True
         return b.GlobalId
 
@@ -111,9 +120,13 @@ class StructureService:
             linked.set_param(self.project, self.project.model.by_guid(guid), key, value)
             self.session.ifc_dirty = True
             return
+        b = self.project.model.by_guid(guid)
+        if key == "BuildingBuilt":  # (0.105.30)
+            fromscan.set_built_in(self.project, b, "" if value in (None, "", panel.EXISTING_BUILDING) else str(value))
+            self.session.ifc_dirty = True
+            return
         if key != "BuildingDemolished":
             raise KeyError(key)
-        b = self.project.model.by_guid(guid)
         fromscan.set_demolished(self.project, b, "" if value in (None, "", panel.KEEP_BUILDING) else str(value))
         self.session.ifc_dirty = True
 

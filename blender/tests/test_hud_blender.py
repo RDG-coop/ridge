@@ -1,5 +1,5 @@
 """The HUD in Blender (0.16, Fen 261124): a click near an Alignment, its vertex or a plant picks it, and
-the compact popup draws its basic settings (the panel's own fields, nothing Advanced)."""
+the popup draws its settings (the panel's own fields; all of them since 0.105.30)."""
 
 from types import SimpleNamespace
 
@@ -63,7 +63,8 @@ def test_a_click_picks_a_linear_its_vertex_and_a_plant_and_the_popup_draws(opene
                                region=SimpleNamespace(width=300), active_object=None, view_layer=bpy.context.view_layer)  # fmt: skip
         hud_view.RIDGE_PT_hud.draw(SimpleNamespace(layout=_Layout(log)), dctx)
         assert ("label", target.title) in log
-        assert not any(x[0] == "label" and "Advanced" in str(x[1]) for x in log)
+        # (0.105.30, Fen 261223: "For info mode, Id always like to see all the options": no longer the short form)
+        assert len(log) > 1
     # the vertex's height, typed
     wm = bpy.context.window_manager
     hud_view.STATE["target"] = s.hud.hud_target(lin.GlobalId, (0.0, -40.0), 1.0)

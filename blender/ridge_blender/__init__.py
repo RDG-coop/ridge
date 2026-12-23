@@ -86,8 +86,6 @@ class RidgePreferences(bpy.types.AddonPreferences):
     )
 
     def draw(self, ctx):
-        import rna_keymap_ui
-
         col = self.layout.column()
         box = col.box()
         box.label(text="Extensions (RDG's tools, inside Ridge)")
@@ -110,13 +108,7 @@ class RidgePreferences(bpy.types.AddonPreferences):
         col.prop(self, "point_budget")
         col.prop(self, "contour_interval")
         col.separator()
-        col.label(text="Shortcut for Ridge Refresh (change it here):")
-        kc = ctx.window_manager.keyconfigs.user
-        km = kc.keymaps.get("3D View")
-        if km:
-            for kmi in km.keymap_items:
-                if kmi.idname == "ridge.refresh":
-                    rna_keymap_ui.draw_kmi([], kc, km, kmi, col, 0)
+        draw_keys(col, ctx)  # (0.105.30: Refresh, the pop-up menu and Click for options, each changed here)
 
 
 @persistent
@@ -158,6 +150,47 @@ def _on_load_post(*_):
         return None
 
     bpy.app.timers.register(reconnect, first_interval=0.1)
+
+
+_DIGITS = dict(zip("0123456789", ("ZERO", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE")))
+
+
+def blender_key(text: str) -> tuple:
+    """A key as the panel words it ("Alt+X", "Alt+3", "Alt+`") as Blender names it: (its key, {ctrl, shift, alt})."""
+    *mods, key = text.split("+")
+    names = {"`": "ACCENT_GRAVE", **_DIGITS}
+    return names.get(key, key.upper()), {m.lower(): True for m in mods}
+
+
+def ridge_keys() -> list:
+    """The keys Ridge sets (0.105.30, Fen 261223: "Alt X for Refresh, Alt 3 for pop up menu, and Alt ~ for the info
+    menu ... changable in the settings"): [(what it is, the operator, the key as the panel words it, its menu)].
+    One list: what is bound at register, and what the add-on's preferences show to be changed."""
+    from .ridge_core import panel
+
+    return [
+        ("Refresh", "ridge.refresh", panel.REFRESH_KEY, ""),
+        ("Pop-up menu", "wm.call_menu", panel.TABS_KEY, "RIDGE_MT_tabs"),
+        ("Click for options", "ridge.hud_toggle", panel.HUD_KEY, ""),
+    ]
+
+
+def draw_keys(layout, ctx) -> None:
+    """Ridge's keys in the add-on's preferences, each to be changed there (Blender keeps a changed one itself)."""
+    import rna_keymap_ui
+
+    kc = ctx.window_manager.keyconfigs.user
+    km = kc.keymaps.get("3D View") if kc else None
+    col = layout.column()
+    col.label(text="Keys (in the 3D View; click one to change it)")
+    for what, idname, text, menu in ridge_keys():
+        kmi = next((k for k in km.keymap_items if k.idname == idname
+                    and (not menu or getattr(k.properties, "name", "") == menu)), None) if km else None  # fmt: skip
+        if kmi is None:
+            col.label(text=f"{what}: {text} (not found in the keymap)", icon="ERROR")
+            continue
+        col.context_pointer_set("keymap", km)
+        rna_keymap_ui.draw_kmi([], kc, km, kmi, col, 0)
 
 
 _APART: set = set()  # files Ridge has opened on its own because Bonsai had them (tried once each)
@@ -707,15 +740,12 @@ def register():
     kc = bpy.context.window_manager.keyconfigs.addon if bpy.context.window_manager else None
     if kc:
         km = kc.keymaps.new(name="3D View", space_type="VIEW_3D")
-        kmi = km.keymap_items.new("ridge.refresh", "E", "PRESS", ctrl=True, shift=True)
-        _keymaps.append((km, kmi))
-        # Click for options (0.16; 0.91.0, Fen 261217: "Ctrl Shift T would be better"; Ctrl+Alt+H until then)
-        kmi = km.keymap_items.new("ridge.hud_toggle", "T", "PRESS", ctrl=True, shift=True)
-        _keymaps.append((km, kmi))
-        key, mods = ui.SECTIONS_KEY  # Ridge's sections by the mouse, numbered (Fen 261202)
-        kmi = km.keymap_items.new("wm.call_menu", key, "PRESS", **mods)
-        kmi.properties.name = "RIDGE_MT_sections"
-        _keymaps.append((km, kmi))
+        for _what, idname, text, menu in ridge_keys():
+            key, mods = blender_key(text)
+            kmi = km.keymap_items.new(idname, key, "PRESS", **mods)
+            if menu:
+                kmi.properties.name = menu
+            _keymaps.append((km, kmi))
 
 
 def unregister():

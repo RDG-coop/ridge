@@ -85,7 +85,7 @@ class HudService:
         return hud.Target("stations", f"{guid}#{key}", f"Station {st.ident} {st.name or ''} on {label}".strip())
 
     def hud_options(self, target):
-        """The target's basic settings (nothing Advanced)."""
+        """The target's settings: all of them since 0.105.30 (until then nothing Advanced)."""
         from . import hud
 
         if target is None or self.session._element(target.guid) is None:
@@ -111,7 +111,7 @@ class HudService:
             v = self.session.planting.planting_area_options(target.ident)
         else:
             return None
-        return hud.basic(v)
+        return hud.whole(v)  # (0.105.30: every option, not the short form)
 
     def hud_set(self, target, key, value):
         """Change one of the target's settings; returns the target now (an iteration's copy keeps

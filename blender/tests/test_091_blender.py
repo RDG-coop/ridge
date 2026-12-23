@@ -31,8 +31,9 @@ def test_the_pop_up_menu_lists_a_tabs_sections(opened):  # noqa: F811
     for k in ("general", "views", "geo", "bio", "anthro", "lib"):
         assert hasattr(bpy.types, f"RIDGE_MT_tab_{k}")
     wm = bpy.context.window_manager
-    assert bpy.ops.ridge.show_tab(tab="views", sections=True) == {"FINISHED"} and wm.ridge_tab == "views"
-    assert "sections = True" in inspect.getsource(ridge_menu.RIDGE_MT_tabs_pie.draw)
+    assert bpy.ops.ridge.show_tab(tab="views") == {"FINISHED"} and wm.ridge_tab == "views"
+    # (0.105.30: a plain menu, each tab with its sections as a menu beside it; it was a pie)
+    assert "RIDGE_MT_tab_" in inspect.getsource(ridge_menu.RIDGE_MT_tabs.draw)
 
 
 def test_click_for_options_its_key_and_what_ends_it(opened):  # noqa: F811
@@ -42,7 +43,8 @@ def test_click_for_options_its_key_and_what_ends_it(opened):  # noqa: F811
     km = kc.keymaps.get("3D View") if kc else None
     if km is not None:
         kmi = [k for k in km.keymap_items if k.idname == "ridge.hud_toggle"]
-        assert kmi and kmi[0].type == "T" and kmi[0].ctrl and kmi[0].shift and not kmi[0].alt
+        # (0.105.30, Fen 261223: "Alt ~ for the info menu"; it was Ctrl+Shift+T)
+        assert kmi and kmi[0].type == "ACCENT_GRAVE" and kmi[0].alt and not kmi[0].ctrl and not kmi[0].shift
     ev = SimpleNamespace
     assert hud_view.ends(ev(type="RIGHTMOUSE", value="PRESS"))
     assert hud_view.ends(ev(type="ESC", value="PRESS")) and hud_view.ends(ev(type="A", value="PRESS"))

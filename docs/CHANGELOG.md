@@ -4,6 +4,77 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.30: what Fen found testing 0.105.29; new keys; the pop-up menu; Built in; a clearing follows its building
+Fen 261223, testing 0.105.29 on his Mac.
+
+**Found broken**
+
+- **"When I have a template open and then open a Ridge file into it, it makes a totally new blender file"; "I
+  imported the ridge points buildings, but nothing comes into the layer or the viewport"**: one cause. The panel's
+  **Open** went through Bonsai whenever Bonsai was installed, against "Ridge always standalone" (0.55). In Bonsai
+  mode Ridge draws no building (Bonsai's are the buildings), and Bonsai draws only what was in the file when it
+  loaded it; and a second project opened there starts a new Blender file. Open is now Ridge's own, into the Blender
+  file that is open. Bonsai mode is only what "Open in Bonsai" and "Use Bonsai project" ask for.
+- **A Python error in Planting** whenever the picked row had a setting of its own: Blender 5.3 renamed an icon
+  (`SEQUENCE_COLOR_04`, the green mark beside such a setting). The same test that now names every icon Ridge
+  writes out found a second one 5.3 does not have (`MOD_BOUNDARY`, in Plans' and Work Areas' menus).
+- **"I just added a clearing and hit refresh a few times, and it keeps saying 'not worked out yet'"**: Refresh had
+  tried each time; why it could not (the file had no latitude) was only in the log. A solar clearing that can't be
+  worked out says why in its own lines, and Refresh's sentence says so too.
+- **"The project was made fresh in QGIS, why wasnt it assigned then?"; "is there any way to force QGIS to write it
+  immediately?"**: the latitude and longitude were worked out by QGIS and written only at a later Save there. A new
+  project is given them when it is made; QGIS writes them into a file that has none as soon as it is opened (it is
+  then a change to save); and every Save leaves a line in the diagnostics (the file, written or merged, whether it
+  has its latitude), which nothing did.
+- **"I see vehicles in the Lib, but under an alignment, no vehicles show up as options"** (Blender): the dropdown
+  was made once, when Ridge loaded, with "None" alone. It is a menu of Lib's vehicles.
+- **"The new building I added ... arent showing in QGIS"**: a concept volume (a mesh added to a building made
+  here) has no wall, and a building's outline was taken from its walls. Its outline is what its parts cover; and its
+  line says "1 object added to it (a volume: no walls or roof of its own)", not "0 walls, 0 roof faces, 0 windows,
+  0 doors".
+- **"The limits previews for clearing are very strange for tree, and arent showing for points"**: the trees' limit
+  was a ring round each tree standing apart (0.105.25's answer to the corridors of 0.105.16). Fen: "I imagine it as
+  a kind of outward boundary, like every last point where the banana hits a tree ... connected like connect the
+  dots": it is one line, straight from one outermost tree to the next and round the clearing, a crown's width
+  outside them. His project had no point cloud, so there was no limit in one to draw: the clearing's lines now say
+  so.
+
+**Asked for**
+
+- **"Alt X for Refresh, Alt 3 for pop up menu, and Alt ~ for the info menu ... noted around the doc in the help etc
+  and changable in the settings"**: the three keys (they were Ctrl+Shift+E, Ctrl+Shift+R and Ctrl+Shift+T), in the
+  hover texts and Help › Shortcuts. Changed in Blender in the add-on's preferences (all three are drawn there) or
+  Preferences › Keymap; in QGIS in Settings › Keyboard Shortcuts (each is an action registered with QGIS). Sections
+  by the mouse has no key of its own any more (it was Ctrl+Alt+R); it is still in the Ridge menu's Help.
+- **"I kinda like the way it does it in QGIS ... just a clean menu and you get the sub menu. Can you do this in
+  Blender?"**: the pop-up menu in Blender is a plain menu, each tab with its sections beside it, in the tabs'
+  order. The pie is gone.
+- **"Once you click the second tier, ideally this would just show that second tier menu as the only carrot open in
+  the NPanel, no need for a pop up"; "same thing with the search bar"**: a section picked from the menu or the
+  search is shown alone, open, under the tabs; All sections, or a tab, shows the rest again. No floating panel.
+  (QGIS already opened the section in its panel and closed the others.) The search's results are left-aligned in
+  Blender.
+- **"For info mode, Id always like to see all the options"**: Click for options shows every setting of what was
+  clicked (it showed a short form: a plant's Status alone), in a box wide enough for their labels.
+- **"For buildings, there needs to be a phase created pulldown. Right now a building created in proposed phase,
+  shows up in existing too"**: **Built in**, above Demolished in. A building made or linked here is built in the
+  phase shown; one from a scan stands from the start. Before its phase it is not there: not drawn, no shade, no
+  outline in QGIS, nothing of it in the wind or the snow. Demolished in can't be set before Built in, nor the other
+  way round. Buildings already in a file stand from the start until set.
+- **"When I move a building that a clearing was added to its face, the clearing doesnt move with the building. Can
+  this be parametric ... Stays stuck to those faces, even if they move or are changed in shape?"**: a clearing taken
+  from faces keeps the faces' corners and the building's points. At Refresh each corner goes where its point is
+  now: moved, turned, resized or reshaped point by point, the clearing goes with it and is worked out again. With
+  other points than when it was taken (faces added or removed) it moves as far as the building's middle and says
+  "Use selected faces again". One taken before this version says the same once.
+- **"Where do I set them in Lib? ... I dont see where"; "an option to select a specific file path to it? Maybe a
+  pulldown in the Lib asking if its in the office folder or custom"**: Lib › Plants › Office plant library has
+  **Plan symbols from** (the office library's folder, or a file I choose) and says what it found: the file and how
+  many symbols, or where it looked. The file chosen is kept on each computer, not in the project.
+
+Not in this build: Bezier Alignments (one that goes straight at Refresh, not reproduced; a Blender Bezier drawn as
+arcs in QGIS): the next.
+
 ## 0.105.29: vehicles: Lib › Vehicles, a Vehicle on each Alignment shown with the rail preview, turnarounds
 Fen 261222.
 

@@ -33,6 +33,7 @@ from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; eve
     HEADER_CHECKS,
     HUD_KEY,
     IMPORT_CARETS,
+    KEYS_CHANGED_IN,
     LIB_OF,
     LIBRARY,
     MENU,
@@ -579,7 +580,7 @@ LIST_HEADERS = {
     "spots": "Elevation",  # 0.45
     "phases": "Date",  # 0.45
     "states": "",  # 0.45
-    "buildings": "Demolished",  # 0.32: the phase that demolishes it, if any
+    "buildings": "Built – Demolished",  # 0.32: the phase that demolishes it, if any; 0.105.30: and builds it
     "plants": "Plants",
     "operations": "Time",
     "point_clouds": "Date",
@@ -3149,6 +3150,14 @@ FIELDS["OfficeLibrary"] = (
     Field("LibraryFolder", "Folder", "str", "The office plant library's folder on the shared drive (its four "
           "tables: Species, As Planted Sizes, Growth Rates, Height and Width Reference). Chosen once on this "
           "computer, for both apps", buttons=(("library_choose", "…"),)),
+    # 0.105.30 (Fen 261223: "an option to select a specific file path to it? Maybe a pulldown in the Lib asking if
+    # its in the office folder or custom")
+    Field("SymbolsFrom", "Plan symbols from", "choice", "Where the office's plan symbols for plants (QGIS) are "
+          "read from: the style database in the office library's folder (or its Styles folder), or a file chosen "
+          "on this computer",
+          choices=(("office", "The office library's folder"), ("file", "A file I choose"))),
+    Field("SymbolsFile", "File", "str", "The QGIS style database (.db) the plan symbols are read from. Chosen once "
+          "on this computer, for both apps", buttons=(("symbols_choose", "…"),)),
 )  # fmt: skip
 FIELDS["PlantDefaults"] = (DEFAULTS_TYPE,)
 
@@ -4942,7 +4951,7 @@ def readout_levels() -> list:
 
 def popup_key_text() -> str:
     """Click for options' key as a line."""
-    return f"Key: {HUD_KEY} (Control+Shift+T on a Mac)"
+    return f"Key: {HUD_KEY} (Option+` on a Mac); to change it: Ridge's keys, in the app's own settings"
 
 
 # 0.91.0 (Fen 261217: "Each item under the interface should have a one sentence description of what it does down
@@ -4950,11 +4959,11 @@ def popup_key_text() -> str:
 ABOUT = {
     "firm": "Written into every IFC Ridge saves: the firm as its organization, with its address, and the author. "
     "Empty: nothing written, and nothing taken out of a file that has them.",
-    "popup_menu": f"Press {TABS_KEY} (Control+Shift+R on a Mac) anywhere: the panel's tabs come up by the mouse, "
-    "and choosing one lists its sections; choosing a section opens it.",
-    "click_options": f"Press {HUD_KEY} (Control+Shift+T on a Mac): the cursor becomes a question mark, and clicking "
-    "anything Ridge drew shows its settings by the cursor, as in the panel; a right click, Esc or any other key ends "
-    "it.",
+    "popup_menu": f"Press {TABS_KEY} (Option+3 on a Mac) anywhere: the panel's tabs come up by the mouse, each with "
+    "its sections beside it; choosing a section shows it alone, open, in the panel.",
+    "click_options": f"Press {HUD_KEY} (Option+` on a Mac): the cursor becomes a question mark, and clicking "
+    "anything Ridge drew shows all its settings by the cursor, as in the panel; a right click, Esc or any other key "
+    "ends it.",
     "readout": "The volumes and carbon of what is selected and of the whole project, written in the corner of the "
     "view.",
     "lines": "Every kind of line Ridge draws and how heavy it is, for this project.",
@@ -4980,7 +4989,13 @@ def readout_source() -> str:
 # ---------- from the point cloud plugin (0.32, Fen 261206; ridge_core.fromscan) ----------
 
 KEEP_BUILDING = "keep"  # the Demolished in choice that keeps it
+EXISTING_BUILDING = "start"  # the Built in choice of a building that stands from the first phase on
 FIELDS["Building"] = (
+    # 0.105.30 (Fen 261223: "there needs to be a phase created pulldown. Right now a building created in proposed
+    # phase, shows up in existing too")
+    Field("BuildingBuilt", "Built in", "choice",
+          "The phase that builds it: not there before it (not drawn, no shade, no outline cut into the ground). A "
+          "scanned building stands from the start; one made or linked here is built in the phase it was added in"),
     Field("BuildingDemolished", "Demolished in", "choice",
           "The phase that takes it down: drawn in that phase, gone after it"),
 )  # fmt: skip
@@ -5145,7 +5160,12 @@ def building_items(project, sid=None) -> list:
     out = []
     for b in structures.buildings(project, sid):
         pid = fromscan.demolished_in(project, b)
-        it = Item(b.GlobalId, b.Name or "Building", None, names.get(pid, "—") if pid else "—", "building")
+        # (0.105.30: the phase that builds it, then the one that demolishes it, if any)
+        built = fromscan.built_in(project, b)
+        gone = names.get(pid, "—") if pid else ""
+        # (from the start: the phase that demolishes it, as before; built later: that phase, then the other)
+        when = f"{names.get(built, '?')}{' – ' + gone if gone else ''}" if built else gone or "—"
+        it = Item(b.GlobalId, b.Name or "Building", None, when, "building")
         it.renamable = True
         it.shown = not structures.hidden(b)
         it.note = ORIGIN_TEXT[structures.origin(b)]
@@ -5160,9 +5180,13 @@ def building_options(project, guid) -> OptionsView:
 
     b = project.model.by_guid(guid)
     v = OptionsView(length=unit_text(project))
-    (f,) = FIELDS["Building"]
-    choices = ((KEEP_BUILDING, "Not demolished"), *((p["id"], p["name"]) for p in phases.phases(project)))
-    v.fields = [(replace(f, choices=choices), fromscan.demolished_in(project, b) or KEEP_BUILDING)]
+    built_f, f = FIELDS["Building"]
+    every = phases.phases(project)
+    choices = ((KEEP_BUILDING, "Not demolished"), *((p["id"], p["name"]) for p in every))
+    first = every[0]["name"] if every else "the start"
+    built = ((EXISTING_BUILDING, f"{first} (from the start)"), *((p["id"], p["name"]) for p in every[1:]))
+    v.fields = [(replace(built_f, choices=built), fromscan.built_in(project, b) or EXISTING_BUILDING),
+                (replace(f, choices=choices), fromscan.demolished_in(project, b) or KEEP_BUILDING)]  # fmt: skip
     from .. import linked
 
     if linked.is_linked(b):  # (0.46) an architect's model: where it goes, its layers below

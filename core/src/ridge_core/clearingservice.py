@@ -91,6 +91,9 @@ class ClearingService:
         said = (getattr(self.session.habitat, "_habitat_effects", None) or {}).get((guid, self.session.sid))
         if said:  # (0.47: worked out when asked, with its button)
             v.lines += said
+        if clearing.placed(el) == "faces" and clearing.on_building(el):  # (0.105.30: it follows its building)
+            note = self.face_notes.get(guid) or clearing.follow_faces(self.project, el, self.session.sid)[1]
+            v.lines.insert(0, note or "Follows its building: moved or reshaped, it goes with those faces at Refresh")
         return v
 
     def add_clearing(self, poly, name="") -> str:
@@ -195,9 +198,38 @@ class ClearingService:
         from . import clearing
 
         el = self._own(guid)
-        clearing.set_from_faces(self.project, el, faces, building)
+        clearing.set_from_faces(self.project, el, faces, building, self.session.sid)
+        self.face_notes.pop(el.GlobalId, None)
         self.session.ifc_dirty = True
         self.clearings_pending = True
+
+    face_notes: dict = {}  # clearing GlobalId -> what following its building said at the last Refresh (0.105.30)
+
+    def follow_buildings(self) -> int:
+        """Every clearing taken from a building's faces put where those faces are now (0.105.30, at Refresh): the
+        building moved, turned or reshaped takes it along. Returns how many moved; what could not be followed is
+        said in the clearing's own lines (`face_notes`)."""
+        from . import clearing, states
+
+        p, sid = self.project, self.session.sid
+        n, notes = 0, {}
+        for el in list(clearing.all_clearings(p)):
+            if clearing.placed(el) != "faces" or not states.visible(p, el, sid):
+                continue
+            faces, note = clearing.follow_faces(p, el, sid)
+            if faces is not None:
+                own = self._own(el.GlobalId)
+                # (its building's points the same ones, moved: kept as they are now, to be followed from; other
+                # points than when its faces were taken: only put where they are, what was taken stays)
+                if clearing.set_from_faces(p, own, faces, clearing.on_building(own), sid, keep=not note):
+                    self.session.ifc_dirty = True
+                    self.clearings_pending = True
+                    n += 1
+                el = own
+            if note:
+                notes[el.GlobalId] = note
+        self.face_notes = notes
+        return n
 
     def set_clearing_option(self, guid, key, value):
         self._hold()
@@ -323,10 +355,15 @@ class ClearingService:
         from . import clearing, log
 
         n = 0
+        self.could_not = []
         try:  # (0.105.28: those that follow a hardscape take its outline as it is now, before any is worked out)
             self.follow_hardscape()
         except Exception as e:  # never silently, never in the way of the Refresh
             log.caught(e, "the clearings that follow a hardscape")
+        try:  # (0.105.30: those taken from a building's faces go where the faces are now)
+            self.follow_buildings()
+        except Exception as e:  # never silently, never in the way of the Refresh
+            log.caught(e, "the clearings that follow a building's faces")
         clouds = self._clouds_now()
         for el in clearing.all_clearings(self.project):
             if not clearing.clears(self.project, el):
@@ -343,13 +380,21 @@ class ClearingService:
                         self.session.ifc_dirty = True
                         n += 1
                 continue  # (0.105.17: in the list's order, each after those above it)
+            from . import solarclearing
+
             try:
                 self._crowns_once()
                 self.work_out_solar(el.GlobalId)
+                solarclearing.cannot(self.project, el, None)
                 n += 1
             except Exception as e:  # never silently
                 log.caught(e, f"working out the trees of the solar clearing “{el.Name}”")
+                # (0.105.30: said in its own lines and in Refresh's result, not only in the log)
+                solarclearing.cannot(self.project, el, str(e))
+                self.could_not.append(f"{el.Name}: {e}")
         return n
+
+    could_not: list = []  # the clearings the last Refresh could not work out, each with why (0.105.30)
 
     _crowns_looked = False
 

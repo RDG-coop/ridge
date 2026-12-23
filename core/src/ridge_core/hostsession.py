@@ -227,6 +227,7 @@ class PhaseOpsMixin:
         from . import solarclearing as _solar
 
         _solar._MAPS.clear()  # (0.105.17: the rays an hours-of-sun map is made from)
+        _solar._CANT.clear()  # (0.105.30: why a clearing could not be worked out)
         _solar._BANDS.clear()
         _solar._SITE.clear()
         if getattr(self, "clearings", None) is not None:
@@ -1702,6 +1703,8 @@ class HostSession(
         was_held = _clearing.release(self.project)  # (0.105.15: the clearings as they are now, from here on)
         try:  # 0.105.15 (Fen 261222): the solar clearings that changed, worked out now
             worked = self.clearings.work_out_stale()
+            if self.clearings.could_not:  # (0.105.30: said where the Refresh is said)
+                report["clearings_not"] = list(self.clearings.could_not)
             if worked:
                 report["clearings"] = worked
                 self._pending_before = True
@@ -1800,6 +1803,9 @@ class HostSession(
         if waiting:  # (0.43, Fen 261209: said, never read by itself)
             parts.append(f"drawing{'' if len(waiting) == 1 else 's'} changed, not read ({', '.join(waiting)}): "
                          "Read the drawing again to bring it in")  # fmt: skip
+        cant = report.get("clearings_not") or ()
+        if cant:  # (0.105.30, Fen 261223: a solar clearing Refresh could not work out, said only in the log)
+            parts.append(f"clearing{'' if len(cant) == 1 else 's'} not worked out ({'; '.join(cant)})")
         if not n and not redrawn and len(parts) == 1:
             said = "Nothing changed"
         else:

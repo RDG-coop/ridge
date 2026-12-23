@@ -1017,7 +1017,8 @@ class LayersMixin:
         ]
         from .ridge_core import plansymbols
 
-        office = self.library.library_folder() if getattr(self, "library", None) is not None else ""
+        # (0.105.30: the file chosen on this computer, else the office library's folder)
+        office = self.library.symbols_source() if getattr(self, "library", None) is not None else ""
         office_db = plansymbols.database(office)
         office_of, office_used = {}, set()
         canopy_on, crowns = bool(self.plants.canopy_outline_on), []  # (0.105.26: the trees' crowns as one shape)

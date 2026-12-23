@@ -436,8 +436,9 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
     def note_site_latlon(self) -> bool:
         """The project's center as latitude and longitude, kept on the IfcSite (0.42, Fen 261209: for Sun Position
         in Blender, which can't convert the project's coordinate system, and to check in a map). Worked out here
-        (when the project is opened or made) and written with the next Save: by itself it is not a change to
-        save or to draw again. Returns whether the IFC has it now."""
+        (when the project is opened or made). A file that has none is given it at once and is then a change to save
+        (0.105.30); one that has it is written with the next Save: by itself not a change to save or to draw again.
+        Returns whether the IFC has it now."""
         from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject
 
         from .ridge_core import log as ridge_log
@@ -453,7 +454,15 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
             self._latlon = (float(at.y()), float(at.x()))
         except Exception as ex:  # never in the way of opening
             ridge_log.caught(ex, "working out the site's latitude and longitude")
-            self._latlon = None
+            self._latlon = p.work_out_latlon()  # (0.105.30: the core's own way, where QGIS's failed)
+        # 0.105.30 (Fen 261223: "is there any way to force QGIS to write it immediately?"; a project made fresh in
+        # QGIS and opened next in Blender had none, and its solar clearing could not be worked out): a file with
+        # none is given it now, and is a change to save; one that has it is left until a Save, as before
+        if self._latlon is not None and p.site_latlon() is None and not getattr(p, "read_only", False):
+            if p.set_site_latlon(*self._latlon):
+                self.ifc_dirty = True
+                ridge_log.note("The site's latitude and longitude written into the project (it had none): Save keeps "
+                               "them, for Blender's sun")  # fmt: skip
         return p.site_latlon() is not None
 
     def _write_site_latlon(self, project) -> None:

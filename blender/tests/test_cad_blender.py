@@ -312,7 +312,10 @@ def test_ridge_sections_by_the_mouse(opened):  # noqa: F811
     kc = bpy.context.window_manager.keyconfigs.addon
     hits = [k for km in kc.keymaps for k in km.keymap_items
             if k.idname == "wm.call_menu" and k.properties.name == "RIDGE_MT_sections"]  # fmt: skip
-    assert hits and hits[0].type == "R" and hits[0].ctrl and hits[0].alt and not hits[0].shift
+    assert not hits  # (0.105.30: no key of its own: the pop-up menu, Alt+3, lists the sections under their tabs)
+    pop = [k for km in kc.keymaps for k in km.keymap_items
+           if k.idname == "wm.call_menu" and k.properties.name == "RIDGE_MT_tabs"]  # fmt: skip
+    assert pop and pop[0].type == "THREE" and pop[0].alt and not pop[0].ctrl and not pop[0].shift
 
 
 def t_in(title, secs):

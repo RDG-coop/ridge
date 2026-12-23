@@ -1352,6 +1352,12 @@ def _analyses_on_changed(self, ctx):
         area.tag_redraw()
 
 
+def _tab_picked(self, ctx):
+    """A tab clicked: every section of it again (0.105.30: a section shown alone is let go)."""
+    self.ridge_focus = ""
+    self.ridge_focus_sub = ""
+
+
 def register():
     for name, prop in _terrain_display_props().items():
         setattr(bpy.types.WindowManager, name, prop)
@@ -2166,7 +2172,16 @@ def register():
         description="The group of sections shown below",
         items=[(k, label, _panel.TAB_TIPS[k]) for k, label in _panel.TABS],
         default="general",
+        update=undo.marks(_tab_picked),
     )
+    # 0.105.30: one section shown alone in the panel (its panel's id; a section inside it to open), ui.show_alone
+    bpy.types.WindowManager.ridge_focus = bpy.props.StringProperty(
+        name="Section shown alone", options={"SKIP_SAVE"},
+        description="The one section shown alone in the Ridge panel (picked from the pop-up menu or the search); "
+        "All sections, or a tab, shows every section again")  # fmt: skip
+    bpy.types.WindowManager.ridge_focus_sub = bpy.props.StringProperty(
+        name="Section inside it", options={"SKIP_SAVE"},
+        description="The section inside the one shown alone that the search asked for: opened with it")  # fmt: skip
     bpy.types.WindowManager.ridge_search = bpy.props.StringProperty(  # (0.91.0, Fen 261217)
         name="Search", description=_panel.TIPS["search"], options={"TEXTEDIT_UPDATE"}
     )
@@ -2282,6 +2297,8 @@ def unregister():
     for owner, name in ((bpy.types.WindowManager, "ridge_status_open"), (bpy.types.Object, "ridge_point_size"),
                         (bpy.types.WindowManager, "ridge_tab"),
                         (bpy.types.WindowManager, "ridge_search"),
+                        (bpy.types.WindowManager, "ridge_focus"),
+                        (bpy.types.WindowManager, "ridge_focus_sub"),
                         (bpy.types.WindowManager, "ridge_office_crs"),
                         (bpy.types.WindowManager, "ridge_lidar_cloud"),
                         (bpy.types.WindowManager, "ridge_zone_property"),

@@ -326,6 +326,7 @@ def save(project, path=None) -> str:
         project.save(path)
         take_snapshot(project, path)
         _logged(project, path, "saved", before)
+        _said_saved(project, path, "written")
         return "written"
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -364,7 +365,18 @@ def save(project, path=None) -> str:
     project.clear_recovery()
     take_snapshot(project, path)
     _logged(project, path, "saved", before, merged_in=True)
+    _said_saved(project, path, "merged with the changes on disk")
     return "merged"
+
+
+def _said_saved(project, path, how: str) -> None:
+    """A line in the diagnostics at every Save (0.105.30, Fen 261223: a latitude that never reached the file, and
+    nothing in either app's log to say whether its Save had run): the file, how, and whether it has its latitude."""
+    try:
+        at = project.latlon_text()
+        log.note(f"Saved {Path(path).name} ({how}); latitude and longitude: {at or 'not in the file yet'}")
+    except Exception as e:  # noqa: BLE001 (never in the way of a save)
+        log.caught(e, "noting the save in the diagnostics")
 
 
 # ---------- two rebuilt terrains (0.24.1) ----------
@@ -814,6 +826,7 @@ def overwrite(project, path=None) -> str:
     project.save(path)  # keeps the version it replaces as a backup
     take_snapshot(project, path)
     _logged(project, path, "saved", before)
+    _said_saved(project, path, "over the version on disk, kept as a backup")
     project.clear_recovery()
     return str(project.backups()[0]) if project.backups() else ""
 

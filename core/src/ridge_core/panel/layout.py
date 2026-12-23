@@ -21,7 +21,16 @@ class Section:
     parent: str = ""  # drawn as a sub-section at the bottom of this section (no info icon of its own)
 
 
-REFRESH_KEY = "Ctrl+Shift+E"
+# 0.105.30 (Fen 261223: "CTRL+SHIFT+R isnt quite ergonomic. Is there anything with one less key, closer down to the
+# bottom left of the keyboard, or using Alt (Option) instead?"; "Alt X for Refresh, Alt 3 for pop up menu, and Alt ~
+# for the info menu ... noted around the doc in the help etc and changable in the settings"): two keys each, the left
+# hand's; free in Blender 5.3's own keymap (read from its file) and, as far as is known, in QGIS. These are the keys
+# Ridge sets; each app's own settings change them (KEYS_CHANGED_IN)
+REFRESH_KEY = "Alt+X"  # (Ctrl+Shift+E until 0.105.30)
+KEYS_CHANGED_IN = {
+    "blender": "Edit › Preferences › Add-ons › Ridge › Keys (or Preferences › Keymap, searching for Ridge)",
+    "qgis": "Settings › Keyboard Shortcuts, searching for Ridge",
+}
 
 SECTIONS = (
     Section(
@@ -565,7 +574,7 @@ MENU = (
 )
 MENU_TOP = ("refresh", "undo", "redo")  # entries at the top of the menu itself, before the headings
 CONTEXT_MENU = ("refresh", "hud", "station_labels", "-", *(f"tab:{k}" for k, _l in TABS))
-TABS_KEY = "Ctrl+Shift+R"  # 0.43: the tabs by the mouse (Blender: a pie; QGIS: a small menu)
+TABS_KEY = "Alt+3"  # the pop-up menu: the tabs and their sections by the mouse (Ctrl+Shift+R until 0.105.30)
 
 
 def menu_label(entry) -> str:
@@ -588,10 +597,11 @@ def menu_outline() -> str:
     return "\n".join(lines) + "\n"
 
 
-SECTIONS_KEY = "Ctrl+Alt+R"  # Ridge's sections by the mouse, numbered (Fen 261202; QGIS too 0.22: Fen 261203)
+SECTIONS_KEY = ""  # Ridge's sections by the mouse, numbered: no key since 0.105.30 (the pop-up menu lists them
+# under their tabs); still in the Ridge menu's Help. It was Ctrl+Alt+R (Fen 261202; QGIS too 0.22: Fen 261203)
 # Click for options (0.91.0, Fen 261217: "Ctrl Shift H available? Or Ctrl Shift T would be better"; until 0.91
 # Ctrl+Alt+H, a switch): the key starts it; right click, Esc or any other key ends it
-HUD_KEY = "Ctrl+Shift+T"
+HUD_KEY = "Alt+`"  # (Ctrl+Shift+T until 0.105.30; the key under Esc)
 STATE_TOOLS = ("new_state", "promote", "delete_state")  # icons to the right of the State dropdown
 # A new iteration based on nothing of its phase (Fen 261201: "[Empty] in brackets so its clear its not
 # a state"): the last choice of "Based on"

@@ -1150,6 +1150,7 @@ PSETS = (
         (
             _p("Events", "str", AUTHORED, "JSON {phase id: 'Existing'|'Remove'}: its status from that phase on"),
             _p("MadeHere", "bool", AUTHORED, "0.33: made with Structures' New building"),
+            _p("BuiltIn", "str", AUTHORED, "0.105.30: the phase it is built in (none: it stands from the start)"),
             _p(
                 "OnlyIn",
                 "str",
@@ -1223,6 +1224,8 @@ PSETS = (
                 "0.105.22, Solar: JSON [a, b, c], z = a x + b y + c, of the faces it was taken from",
             ),
             _p("OnBuilding", "str", AUTHORED, "0.105.22, Solar: the GlobalId of the building those faces belong to"),
+            _p("Faces", "str", AUTHORED, "0.105.30, Solar: JSON, the faces it was taken from, each its corners"),
+            _p("FaceRef", "str", AUTHORED, "0.105.30, Solar: JSON, that building's points when they were taken"),
             _p("ShowTreeLimit", "bool", AUTHORED, "0.105.21, Solar: its trees' limit drawn (unset: drawn)"),
             _p("ShowCloudLimit", "bool", AUTHORED, "0.105.21, Solar: its point cloud's limit drawn (unset: drawn)"),
             _p(

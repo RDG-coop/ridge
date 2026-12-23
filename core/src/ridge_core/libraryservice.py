@@ -70,12 +70,23 @@ class LibraryService:
 
         view = panel.OptionsView()
         folder = self.library_folder()
-        view.fields = [(panel.FIELDS["OfficeLibrary"][0], folder)]
+        folder_f, from_f, file_f = panel.FIELDS["OfficeLibrary"]
+        view.fields = [(folder_f, folder)]
+        # (0.105.30: where the plan symbols are read from, and what was found there)
+        from . import plansymbols
+
+        chosen = self.symbols_file()
+        custom = bool(chosen) or self._symbols_custom
+        view.fields.append((from_f, "file" if custom else "office"))
+        if custom:
+            view.fields.append((file_f, chosen))
+        symbols = plansymbols.said(self.symbols_source(), custom)
         lib = self.plant_library(quiet=True)
         if lib is None:
-            view.lines = [self._library_error or "No office library chosen yet: pick its folder (…)"]
+            view.lines = [self._library_error or "No office library chosen yet: pick its folder (…)", symbols]
             return view
-        view.lines = [f"{len(lib.species)} species, {len(lib.sizes)} planted sizes, {len(lib.rates)} growth rates"]
+        view.lines = [f"{len(lib.species)} species, {len(lib.sizes)} planted sizes, {len(lib.rates)} growth rates",
+                      symbols]  # fmt: skip
         if self.project is not None:
             types = list(plants.species_types(self.project).values())
             missing = [t for t in types if plantlibrary.needs(self.project, t)]
@@ -104,7 +115,35 @@ class LibraryService:
     def set_library_option(self, key, value) -> str:
         if key == "LibraryFolder":
             return self.set_library_folder(value) if str(value or "").strip() else ""
+        if key == "SymbolsFrom":  # (0.105.30)
+            self._symbols_custom = str(value) == "file"
+            return self.set_symbols_file("") if not self._symbols_custom and self.symbols_file() else ""
+        if key == "SymbolsFile":
+            return self.set_symbols_file(value)
         raise KeyError(key)
+
+    _symbols_custom = False  # "A file I choose" picked, its file not chosen yet (the field shown to choose it)
+
+    def symbols_file(self) -> str:
+        from . import plantlibrary
+
+        return plantlibrary.symbols_setting()
+
+    def symbols_source(self) -> str:
+        """Where the office's plan symbols are read from: the file chosen on this computer, else the office
+        library's folder (0.105.30)."""
+        return self.symbols_file() or self.library_folder()
+
+    def set_symbols_file(self, path) -> str:
+        """The style database the plan symbols are read from ("" : the office library's folder again)."""
+        from . import plansymbols, plantlibrary
+
+        path = str(path or "").strip()
+        plantlibrary.set_symbols_setting(path)
+        plansymbols.forget()
+        if path:
+            self._symbols_custom = True
+        return plansymbols.said(self.symbols_source(), bool(path))
 
     def library_fill(self) -> str:
         """The library's values onto this project's species that have none (said in words)."""

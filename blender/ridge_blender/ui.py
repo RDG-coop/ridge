@@ -15,6 +15,20 @@ from .ridge_core import log as ridge_log
 from .ridge_core import panel, plantlife
 from .session import SESSION, bonsai_tool
 
+# (0.105.30: Blender 5.3 has no MOD_BOUNDARY; the first of these it has)
+BOUNDARY_ICON = lists._icon("MOD_BOUNDARY", "PIVOT_BOUNDBOX", "SELECT_SET")
+
+
+def focus_of(ctx) -> str:
+    """The one section shown alone in the panel (its panel's id), "" for every section of the tab (0.105.30)."""
+    pid = str(getattr(ctx.window_manager, "ridge_focus", "") or "")
+    return pid if pid and hasattr(bpy.types, pid) else ""
+
+
+def focused_away(cls, ctx) -> bool:
+    """Whether a section is left out because one is shown alone (in the Ridge caret, which stays: draw_alone)."""
+    return bool(focus_of(ctx)) and cls.__name__ != "RIDGE_PT_bar"
+
 
 class _Ridge:
     bl_space_type = "VIEW_3D"
@@ -38,7 +52,7 @@ class _Ridge:
 
     @classmethod
     def poll(cls, ctx):
-        return cls.in_tab(ctx)
+        return cls.in_tab(ctx) and not focused_away(cls, ctx)
 
     def draw_header(self, ctx):
         """A section's own switch before its title (0.34, Fen 261207), where it has one."""
@@ -290,6 +304,7 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
             lists.info_line(warn, SESSION.undo_said)
         if SESSION.project is None:
             _draw_tabs(self.layout, ctx)
+            draw_alone(self.layout, ctx)
             return
         if DISK_CHANGED[0]:  # 0.61.0 (Fen 261214): saved elsewhere since it was opened, as QGIS's bar says
             box = col.box()
@@ -318,6 +333,7 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
         ticks.prop(ctx.scene, "ridge_plans_on", text=panel.LABELS["top_plan"])
         _draw_search(col, ctx)
         _draw_tabs(self.layout, ctx)
+        draw_alone(self.layout, ctx)
 
 
 ATTENTION = [""]  # the tab that needs attention (0.91.0), worked out with the top bar's status
@@ -339,12 +355,15 @@ def _draw_search(col, ctx):
         box.label(text="Nothing found")
         return
     for f in found:
-        op = box.operator("ridge.go_to_found", text=f"{f.text}  —  {f.where}", emboss=False)
+        # (0.105.30, Fen 261223: "if the search results can be left aligned instead of center")
+        row = box.row()
+        row.alignment = "LEFT"
+        op = row.operator("ridge.go_to_found", text=f"{f.text}  —  {f.where}", emboss=False)
         op.section, op.row = f.section, f.row
 
 
 class RIDGE_OT_go_to_found(bpy.types.Operator):
-    """Go to what the search found: its tab shown and its section opened by the mouse"""
+    """Go to what the search found: its tab shown, and its section alone and open in the panel"""
 
     bl_idname = "ridge.go_to_found"
     bl_label = "Go to"
@@ -357,18 +376,125 @@ class RIDGE_OT_go_to_found(bpy.types.Operator):
         top = panel.section(self.section)
         while top.parent:
             top = panel.section(top.parent)
-        ctx.window_manager.ridge_tab = panel.tab_of(top.key)
-        pid = dict((t, p) for t, p in section_panels()).get(panel.section(self.section).title)
-        if pid is None:
-            pid = dict((t, p) for t, p in section_panels()).get(top.title)
-        if pid is not None and not bpy.app.background and ctx.window is not None:  # (no window: the tab is shown)
+        by_title = dict(section_panels())
+        pid = by_title.get(top.title)
+        # 0.105.30 (Fen 261223: "when you select something from that list after searching, it just opens only the
+        # correct carrot in the NPanel interface"): no floating panel by the mouse
+        show_alone(ctx, panel.tab_of(top.key), pid or "", sub=by_title.get(panel.section(self.section).title, ""))
+        ctx.window_manager.ridge_search = ""
+        return {"FINISHED"}
+
+
+def show_alone(ctx, tab: str, pid: str, sub: str = "") -> None:
+    """The Ridge panel on `tab`, with the section `pid` (a panel's id) shown alone and open ("" : every section of
+    the tab); `sub`: a section inside it to open too. The sidebar is opened if it was hidden, and its Ridge tab
+    brought in front where Blender lets a script do so (5.3 does)."""
+    wm = ctx.window_manager
+    wm.ridge_tab = tab  # (its update lets go of the section shown alone before)
+    wm.ridge_focus = pid if pid and hasattr(bpy.types, pid) else ""
+    wm.ridge_focus_sub = sub if sub and sub != pid else ""
+    for area in ctx.screen.areas if getattr(ctx, "screen", None) else []:
+        if area.type == "VIEW_3D":
+            for sp in area.spaces:
+                if sp.type == "VIEW_3D" and not sp.show_region_ui:
+                    sp.show_region_ui = True
+            for region in area.regions:  # (the sidebar's Ridge tab in front: Blender 5.3 lets a script say so;
+                # seen in a real window, where another tab, Item, was in front)
+                if region.type == "UI":
+                    try:
+                        region.active_panel_category = "Ridge"
+                    except (AttributeError, TypeError, RuntimeError):  # (an older Blender: the tab is clicked)
+                        pass
+            area.tag_redraw()
+
+
+class _As:
+    """A section's panel class drawn into another layout: what its draw reads of `self` (its layout, and the
+    class's own values and functions)."""
+
+    def __init__(self, cls, layout):
+        self._cls, self.layout = cls, layout
+
+    def __getattr__(self, name):
+        import inspect
+
+        v = inspect.getattr_static(self._cls, name)
+        if isinstance(v, (classmethod, staticmethod)) or inspect.isfunction(v):
+            return v.__get__(self, self._cls)
+        return getattr(self._cls, name)
+
+
+def draw_alone(lay, ctx) -> None:
+    """One section shown alone, open, under the tabs (0.105.30, Fen 261223: "once you click the second tier,
+    ideally this would just show that second tier menu as the only carrot open in the NPanel, no need for a pop
+    up"; the same from the search). Blender has no call that opens a panel's caret, so the section picked is drawn
+    here, whole (the sections inside it as carets), as the last rows of the Ridge caret, and the tab's other
+    sections are left out until All sections, or a tab, is clicked. (Drawn in the Ridge caret, not a panel of its
+    own: seen in a real window, Blender puts a panel with no title line above every other, the Ridge caret too.)"""
+    if not focus_of(ctx) or SESSION.busy:
+        return
+    cls = getattr(bpy.types, focus_of(ctx))
+    lay.separator(factor=0.6)
+    head = lay.row(align=True)
+    left = head.row(align=True)
+    left.alignment = "LEFT"
+    try:
+        cls.draw_header(_As(cls, left), ctx)
+    except Exception as e:  # never silently, never in the way of the section
+        from .ridge_core import log as ridge_log
+
+        ridge_log.caught(e, f"the switch of the section shown alone ({cls.__name__})")
+    left.label(text=cls.bl_label)
+    right = head.row(align=True)
+    right.alignment = "RIGHT"
+    right.operator("ridge.focus_clear", text="All sections", icon="X")
+    if SESSION.project is None and cls.__name__ != "RIDGE_PT_general":
+        lay.label(text="Open a project to see this section", icon="INFO")
+        return
+    try:
+        cls.draw(_As(cls, lay.column()), ctx)
+    except Exception as e:  # never silently: the Ridge caret's own rows above stay drawn
+        from .ridge_core import log as ridge_log
+
+        ridge_log.caught(e, f"drawing {cls.__name__} as the section shown alone")
+        lay.label(text=f"Problem: {e}", icon="ERROR")
+        return
+    for child in _children_of(cls):
+        want = getattr(ctx.window_manager, "ridge_focus_sub", "") == child.bl_idname
+        header, body = lay.panel(f"ridge_focus_{child.__name__}", default_closed=not want)
+        header.label(text=child.bl_label)
+        if body is not None:
             try:
-                bpy.ops.wm.call_panel(name=pid, keep_open=True)
-            except RuntimeError as e:  # (no window to show it in, as in the tests: the tab is shown)
+                child.draw(_As(child, body), ctx)
+                for grand in _children_of(child):
+                    h2, b2 = body.panel(f"ridge_focus_{grand.__name__}", default_closed=True)
+                    h2.label(text=grand.bl_label)
+                    if b2 is not None:
+                        grand.draw(_As(grand, b2), ctx)
+            except Exception as e:  # never silently
                 from .ridge_core import log as ridge_log
 
-                ridge_log.caught(e, "opening the section the search found")
-        ctx.window_manager.ridge_search = ""
+                ridge_log.caught(e, f"drawing {child.__name__} in the section shown alone")
+                body.label(text=f"Problem: {e}", icon="ERROR")
+
+
+def _children_of(cls) -> list:
+    """The sections inside a section (the panels whose parent it is), in Ridge's order."""
+    pid = getattr(cls, "bl_idname", "") or cls.__name__
+    return [c for c in CLASSES if isinstance(c, type) and issubclass(c, bpy.types.Panel)
+            and getattr(c, "bl_parent_id", "") == pid]  # fmt: skip
+
+
+class RIDGE_OT_focus_clear(bpy.types.Operator):
+    """Show every section of this tab again"""
+
+    bl_idname = "ridge.focus_clear"
+    bl_label = "All sections"
+    bl_options = {"INTERNAL"}
+
+    def execute(self, ctx):
+        ctx.window_manager.ridge_focus = ""
+        ctx.window_manager.ridge_focus_sub = ""
         return {"FINISHED"}
 
 
@@ -466,7 +592,8 @@ class _RidgeSection(_Ridge):
     @classmethod
     def poll(cls, ctx):
         # hidden while a Refresh runs (0.9.0); only its tab's sections (0.40)
-        return SESSION.project is not None and not SESSION.busy and cls.in_tab(ctx)
+        return (SESSION.project is not None and not SESSION.busy and cls.in_tab(ctx)
+                and not focused_away(cls, ctx))  # fmt: skip
 
 
 def _wrap(text, ctx, limit=6):
@@ -1070,7 +1197,7 @@ class RIDGE_MT_add_plans(bpy.types.Menu):
 
     def draw(self, ctx):
         lay = self.layout
-        for how, icon in (("plan_draw", "GREASEPENCIL"), ("plan_work_area", "MOD_BOUNDARY"),
+        for how, icon in (("plan_draw", "GREASEPENCIL"), ("plan_work_area", BOUNDARY_ICON),
                           ("plan_selected", "SELECT_SET")):  # fmt: skip
             op = lay.operator("ridge.kept_add", text=panel.LABELS[how], icon=icon)
             op.key, op.how = "plans", how
@@ -1085,7 +1212,7 @@ class RIDGE_MT_add_work_area(bpy.types.Menu):
         lay = self.layout
         lay.operator("ridge.work_area_set", text=panel.LABELS["work_area_set_new"], icon="SELECT_SET")
         lay.operator("ridge.work_area_draw", text=panel.LABELS["work_area_draw"], icon="GREASEPENCIL")
-        lay.operator("ridge.work_area_property", text=panel.LABELS["work_area_property"], icon="MOD_BOUNDARY")
+        lay.operator("ridge.work_area_property", text=panel.LABELS["work_area_property"], icon=BOUNDARY_ICON)
 
 
 class RIDGE_PT_survey_points(_RidgeSection, bpy.types.Panel):
@@ -1959,7 +2086,7 @@ class RIDGE_PT_advanced(_Ridge, bpy.types.Panel):
 
     @classmethod
     def poll(cls, ctx):
-        return not SESSION.busy and cls.in_tab(ctx)
+        return not SESSION.busy and cls.in_tab(ctx) and not focused_away(cls, ctx)
 
     def draw(self, ctx):
         col = self.layout.column(align=True)
@@ -2038,9 +2165,6 @@ def _prefs():
     return None
 
 
-SECTIONS_KEY = ("R", {"ctrl": True, "alt": True})  # Ctrl+Alt+R: free in Blender 5's default keymap
-
-
 def section_panels() -> list:
     """[(title, panel id)]: the Ridge sections Blender draws, in the panel's order (General first)."""
     by_label = {c.bl_label: getattr(c, "bl_idname", "") or c.__name__ for c in CLASSES
@@ -2068,7 +2192,7 @@ class RIDGE_MT_sections(bpy.types.Menu):
 
 
 class RIDGE_OT_open_section(bpy.types.Operator):
-    """Open this Ridge section next to the mouse (the same section as in the sidebar)"""
+    """Show this Ridge section alone, open, in the Ridge panel"""
 
     bl_idname = "ridge.open_section"
     bl_label = "Open Ridge section"
@@ -2081,11 +2205,12 @@ class RIDGE_OT_open_section(bpy.types.Operator):
             self.report({"WARNING"}, f"No Ridge section {self.panel}")
             return {"CANCELLED"}
         cls = getattr(bpy.types, self.panel)
-        try:  # (0.40) its tab picked, so the sidebar shows the same section
-            ctx.window_manager.ridge_tab = panel.tab_of(panel.SECTION_KEYS[cls.bl_order])
+        try:
+            tab = panel.tab_of(panel.SECTION_KEYS[cls.bl_order])
         except (IndexError, TypeError, StopIteration):
-            pass
-        bpy.ops.wm.call_panel(name=self.panel, keep_open=True)  # Blender's own floating panel: drawn once
+            tab = ctx.window_manager.ridge_tab
+        # 0.105.30 (Fen 261223: "no need for a pop up"): in the panel, alone; it was a floating panel by the mouse
+        show_alone(ctx, tab, self.panel)
         return {"FINISHED"}
 
 
@@ -2142,6 +2267,7 @@ CLASSES = [
     RIDGE_PT_advanced,
     RIDGE_MT_sections,
     RIDGE_OT_open_section,
+    RIDGE_OT_focus_clear,
     RIDGE_OT_go_to_found,
 ]
 

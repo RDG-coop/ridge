@@ -2499,6 +2499,7 @@ CHOICE_MENUS = (
     _choice_menu("hardscape", "ToStation", "To station"),
     _choice_menu("clearing", "ClearingPhase", "Phase"),  # (0.31: the project's phases)
     _choice_menu("buildings", "BuildingDemolished", "Demolished in"),  # (0.32: the project's phases)
+    _choice_menu("buildings", "BuildingBuilt", "Built in"),  # (0.105.30)
     _choice_menu("area_mix", "plant", "Plant"),
     _choice_menu("forest_mix", "plant", "Species"),
     _choice_menu("plants", "Species", "Species"),  # (0.105.23)
@@ -2514,6 +2515,7 @@ CHOICE_MENUS = (
     _choice_menu("operations", "WallFrontSection", "Bench in front"),
     _choice_menu("stations", "wall_behind_section", "Bench behind"),
     _choice_menu("stations", "wall_front_section", "Bench in front"),
+    _choice_menu("operations", "Vehicle", "Vehicle"),  # (0.105.30: Lib's vehicles)
 )
 
 
@@ -2646,7 +2648,7 @@ def plant_level_items():
 
 
 class RIDGE_OT_analyses_on(bpy.types.Operator):
-    """On: the analyses run again at each Refresh (Ctrl+Shift+E). Off: only with Run analysis"""
+    """On: the analyses run again at each Refresh (Alt+X). Off: only with Run analysis"""
 
     bl_idname = "ridge.analyses_on"
     bl_label = "Analyses on"

@@ -341,10 +341,11 @@ def test_saving_the_blend_saves_the_ifc(opened, tmp_path):
     assert x == pytest.approx(next(o for o in s.plant_objects() if o["ridge_guid"] == guid).location.x, abs=1e-3)
 
 
-def test_refresh_shortcut_is_ctrl_shift_e(addon):
+def test_refresh_shortcut_is_alt_x(addon):
+    """0.105.30 (Fen 261223: "Alt X for Refresh"); it was Ctrl+Shift+E."""
     km = bpy.context.window_manager.keyconfigs.addon.keymaps.get("3D View")
     kmi = next(k for k in km.keymap_items if k.idname == "ridge.refresh")
-    assert (kmi.type, kmi.ctrl, kmi.shift, kmi.alt) == ("E", True, True, False)
+    assert (kmi.type, bool(kmi.ctrl), bool(kmi.shift), bool(kmi.alt)) == ("X", False, False, True)
 
 
 def _cube(name, size=1.0):

@@ -237,6 +237,7 @@ def test_every_choice_field_has_its_choices_listed():
         "MeshMaterial",
         "ClearingPhase",
         "BuildingDemolished",  # (0.32: the project's phases)
+        "BuildingBuilt",  # (0.105.30: the project's phases)
         "start",  # (0.45: a phase's, the earlier phases)
         "op",  # (0.45: a spot's terrain operation)
         "at",  # (0.45: its vertex or station)

@@ -54,6 +54,15 @@ def basic(view):
     )
 
 
+def whole(view):
+    """view with every field and line, Advanced too (0.105.30, Fen 261223: "For info mode, Id always like to see all
+    the options"; it was `basic`); the buttons still only the status ones, and no list inside it: those need the
+    panel's own rows (Blender's box draws the panel's rows themselves, QGIS's box only fields)."""
+    if view is None:
+        return None
+    return replace(view, buttons=[(a, label) for a, label in view.buttons if a.startswith("status_")], sublist="")
+
+
 def vertex_view(project, sid, guid, index):
     """One vertex of a Pad or Alignment: its height (true elevation) when the line keeps its own
     heights (Keep Z); otherwise a line saying where its heights come from."""

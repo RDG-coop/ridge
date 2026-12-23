@@ -188,7 +188,8 @@ def test_the_panel_brings_in_and_lists_and_demolishes(site, tmp_path):
     (it,) = s.structures.building_items()
     assert it.info == "—" and len(s.structures.buildings_to_draw()) == 1
     v = s.structures.building_options(it.id)
-    f, val = v.fields[0]
+    f, val = v.fields[1]  # (0.105.30: Built in first: from the start, for a scanned building)
+    assert v.fields[0][1] == panel.EXISTING_BUILDING
     assert val == panel.KEEP_BUILDING and f.choices[0] == (panel.KEEP_BUILDING, "Not demolished")
     first = phases.phases(site)[0]["id"]
     s.structures.set_building_option(it.id, "BuildingDemolished", first)
