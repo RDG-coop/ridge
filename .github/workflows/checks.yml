@@ -1,5 +1,6 @@
 name: Checks
-# 0.104.0 (the outside review of 0.102.0, R1; Fen 261220): a pull request shows red when it breaks the core. Linux only,
+# 0.104.0 (the outside review of 0.102.0, R1; Fen 261220): a pull request shows red when it breaks the core. Linux
+# (0.105.39: and, not yet held to, Windows and a Mac),
 # the core suite on the made-up site, ruff and the documents' check: about 10 to 15 minutes. QGIS, Blender and the Mac
 # stay with the maintainers' full run before every merge (tools/test.py). Runs on pull requests and by hand (Actions >
 # Checks > Run workflow), never on every push, to keep within the account's free minutes. When GitHub refuses the job
@@ -29,5 +30,30 @@ jobs:
       - run: ruff check core/src qgis/ridge_qgis blender/ridge_blender tools
       - run: ruff format --check core qgis blender
       - run: python tools/check_docs.py
+      - run: python tools/make_sample_site.py "$RIDGE_SITE_DATA"
+      - run: cd core && python -m pytest -q -n auto tests
+
+  # 0.105.39 (Fen 261223: "please add the windows and mac tests to github too"): the core suite on Windows and on a
+  # Mac. Three faults in a week were of the system, not of the code's logic, and none shows on Linux: a time format
+  # Windows does not have, a path written with backslashes that a Mac reads as one name, an index type that is
+  # another size on Windows. Free for a public repository. Not yet a check a merge waits for (`continue-on-error`):
+  # its first runs say which tests assume Linux; once it is green it becomes one. No ruff or documents' check here:
+  # they say the same on every system.
+  core-other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e "core[intake,files,test]"
       - run: python tools/make_sample_site.py "$RIDGE_SITE_DATA"
       - run: cd core && python -m pytest -q -n auto tests
