@@ -1078,14 +1078,26 @@ def layer_style(role, layer):
         if sl is not None and hasattr(sl, "strokeColor"):
             line = rgba(sl.strokeColor())
             width = float(sl.strokeWidth()) if hasattr(sl, "strokeWidth") else None
+            width = _in_mm(width, sl.strokeWidthUnit() if hasattr(sl, "strokeWidthUnit") else None)
         if fill[3] == 0:
             fill = None
     elif kind == Qgis.SymbolType.Line:
         line = rgba(sym.color())
-        width = float(sym.width())
+        width = _in_mm(float(sym.width()), sl.widthUnit() if sl is not None and hasattr(sl, "widthUnit") else None)
     else:
         fill = rgba(sym.color())
     return LayerStyle(role, fill, line, width, _dash(sl, width))
+
+
+def _in_mm(width, unit):
+    """A line's width in millimetres, whatever unit QGIS has it in (0.105.39, Fen 261223: context "line styles ...
+    dont seem to come in looking right in Blender": a width set in points or pixels was kept as so many
+    millimetres, so a 2 point line came in near three times as heavy). Points, pixels and inches are paper
+    lengths; a width in map units or meters at scale has none (it depends on the zoom) and is kept as it is."""
+    if width is None or unit is None:
+        return width
+    per = {Qgis.RenderUnit.Points: 25.4 / 72.0, Qgis.RenderUnit.Pixels: 25.4 / 96.0, Qgis.RenderUnit.Inches: 25.4}
+    return round(float(width) * per.get(unit, 1.0), 4)
 
 
 # Qt's pen styles as dash patterns, in line widths (QPen: dash 4, gap 2; dot 1, gap 2)

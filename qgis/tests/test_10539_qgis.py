@@ -168,3 +168,22 @@ def test_a_project_made_on_another_computer_keeps_one_group_in_the_layers_panel(
                and c.customProperty(s.SUBGROUP_MARK) == "group:terrain") == 1  # fmt: skip
     QgsProject.instance().removeMapLayer(extra.id())
     QgsProject.instance().removeMapLayer(loose.id())
+
+
+def test_a_line_width_in_points_or_pixels_is_kept_in_millimetres(session):  # noqa: F811
+    """Fen 261223: "When context is imported with QGIS line styles ... They dont seem to come in looking right in
+    Blender". A width QGIS has in points or pixels was kept as so many millimetres."""
+    import pytest
+    from qgis.core import Qgis, QgsLineSymbol, QgsSingleSymbolRenderer, QgsVectorLayer
+
+    from ridge_qgis.styles import layer_style
+
+    lyr = QgsVectorLayer("LineString?crs=EPSG:6590", "roads", "memory")
+    for unit, mm in ((Qgis.RenderUnit.Millimeters, 2.0), (Qgis.RenderUnit.Points, 2.0 * 25.4 / 72.0),
+                     (Qgis.RenderUnit.Pixels, 2.0 * 25.4 / 96.0), (Qgis.RenderUnit.Inches, 50.8)):  # fmt: skip
+        sym = QgsLineSymbol.createSimple({"color": "200,30,30", "width": "2"})
+        sym.setWidthUnit(unit)
+        lyr.setRenderer(QgsSingleSymbolRenderer(sym))
+        st = layer_style("context:roads", lyr)
+        assert st.width_mm == pytest.approx(mm, abs=1e-3), (unit, st.width_mm)
+        assert st.line[:3] == pytest.approx((200 / 255, 30 / 255, 30 / 255), abs=1e-3)
