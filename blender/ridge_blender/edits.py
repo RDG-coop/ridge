@@ -105,6 +105,10 @@ class EditsMixin:
         # (Fen 261203: asking each object for its collections looks through every collection in the
         # file; with Bonsai's thousands that made the panel freeze for seconds at every redraw)
         in_tins = {o.name for c in bpy.data.collections if c.get("ridge_tin") for o in c.all_objects}
+        for role in ("areas", "linears"):  # (0.105.34: each Area and Alignment an object of its own)
+            changes, extra = self._grading_changes(role)
+            out["grading"] += changes
+            out["strays"] += extra
         for obj, col in view.tree_objects():
             guid = obj.get(GUID)
             kind = obj.get(KIND)
@@ -113,8 +117,7 @@ class EditsMixin:
                     seen.add(guid)
                 continue  # a TIN's breaks, spots and boundary: see tin_view
             if kind in ("areas", "linears"):
-                out["grading"] += self._grading_changes(obj, kind)
-                continue
+                continue  # (0.105.34: an object each; looked at together below, by their ids)
             if kind == "targets":
                 out["targets"] += self._target_changes(obj)
                 continue
@@ -240,30 +243,47 @@ class EditsMixin:
             out.append(tuple(hs))
         return out
 
-    def _grading_changes(self, obj, role) -> list:
-        """The Areas or Alignments curve object against what Ridge drew in it (ridge_core.bundles):
-        [(action, kind, guid, points, name)], action "add", "edit" or "delete"."""
+    def _line_objects(self, role) -> list:
+        """The Areas' (or Alignments') objects in the Ridge tree."""
+        return [o for o, _col in view.tree_objects() if o.get(KIND) == role and o.type == "CURVE"]
+
+    def _grading_changes(self, role) -> tuple:
+        """The Areas' or Alignments' objects against what Ridge drew: ([(action, kind, guid, points, name,
+        handles)], [objects to take away once applied]), action "add", "edit" or "delete".
+
+        0.105.34 (Fen 261223: "Each Area as its own object"): an object is the Area whose id it carries, however
+        far it was moved or reshaped: nothing is compared (until then they were splines of one object, matched to
+        what Ridge drew by shape, `ridge_core.bundles`). Its first spline is its line; a spline more in it (added
+        in Edit Mode) is a new line. An object without an id (started with +, or drawn), and a copy of one
+        (Duplicate copies the id: the object Ridge drew is the Area, the copy is new), are new lines, taken away
+        once Refresh has made them Areas. An Area whose object is gone, or has no spline left, is deleted. A line
+        closed or opened changes kind: a new one of the other kind, the old one deleted."""
         kind = grading.AREA if role == "areas" else grading.LINEAR
-        old = self.loaded.get(f"bundle:{role}", {}).get("lines", [])
-        now = self._splines(obj)
-        hs_now = self._spline_handles(obj)
-        hs_before = self.loaded.get(f"bundle:{role}", {}).get("handles", {})
-        ids = bundles.match(old, [pts for pts, _closed in now])
-        before = dict(old)
-        out = []
-        for gid, (pts, closed), h in zip(ids, now, hs_now):
-            k = grading.AREA if closed else grading.LINEAR  # a spline opened or closed changes kind
-            if gid is None or k != kind:
-                out.append(("add", k, None, pts, None, h))
-                if gid is not None:
-                    out.append(("delete", kind, gid, None, None, None))
-            elif (len(before[gid]) != len(pts) or not np.allclose(np.asarray(before[gid]), pts, atol=1e-4)
-                  or not _same_handles(h, hs_before.get(gid))):  # fmt: skip
-                out.append(("edit", kind, gid, pts, None, h))
-        for gid, _pts in old:
-            if gid not in ids:
-                out.append(("delete", kind, gid, None, None, None))
-        return out
+        drawn = self.loaded.get(f"bundle:{role}", {})
+        before = dict(drawn.get("lines", []))
+        hs_before = drawn.get("handles", {})
+        names = drawn.get("objects", {})
+        objs = self._line_objects(role)
+        # the object Ridge drew for an id comes first, so a copy of it never takes its place
+        objs.sort(key=lambda o: 0 if names.get(o.get(GUID)) == o.name else 1)
+        out, extra, seen = [], [], set()
+        for obj in objs:
+            gid = obj.get(GUID)
+            mine = gid in before and gid not in seen
+            lines = list(zip(self._splines(obj), self._spline_handles(obj)))
+            for n, ((pts, closed), h) in enumerate(lines):
+                k = grading.AREA if closed else grading.LINEAR
+                if n == 0 and mine and k == kind:
+                    seen.add(gid)
+                    if (len(before[gid]) != len(pts) or not np.allclose(np.asarray(before[gid]), pts, atol=1e-4)
+                            or not _same_handles(h, hs_before.get(gid))):  # fmt: skip
+                        out.append(("edit", kind, gid, pts, None, h))
+                else:  # (a new line; or this one closed or opened: its old kind's is deleted below)
+                    out.append(("add", k, None, pts, None if gid else obj.name, h))
+            if not mine:
+                extra.append(obj)
+        out += [("delete", kind, gid, None, None, None) for gid in before if gid not in seen]
+        return out, extra
 
     def _target_changes(self, obj) -> list:
         """The Targets curve object against what Ridge drew (as for Areas and Alignments)."""
@@ -286,10 +306,7 @@ class EditsMixin:
         rail preview follows them, RDG request 0.8.8)."""
         out = {}
         for role in ("areas", "linears"):
-            obj = next((o for o in bpy.data.objects if o.get("ridge_kind") == role and o.type == "CURVE"), None)
-            if obj is None:
-                continue
-            for action, kind, gid, pts, _name, _h in self._grading_changes(obj, role):
+            for action, kind, gid, pts, _name, _h in self._grading_changes(role)[0]:
                 if action == "edit":
                     el = self.project.model.by_guid(gid)
                     out[gid] = (grading.stored_heights(el, pts[:, :2], kind == grading.AREA)

@@ -946,7 +946,8 @@ class RIDGE_OT_add_tin(bpy.types.Operator):
 
 
 def _bundle(role):
-    """The Areas or Alignments curve object (made if there is none yet)."""
+    """The Targets curve object (made if there is none yet). (Areas and Alignments are an object each since
+    0.105.34: `display.new_line_object`.)"""
     from . import display
     from .ridge_core.naming import Names
     from .view import KIND as _K
@@ -960,11 +961,14 @@ def _bundle(role):
 
 
 def _start_line(role, ctx) -> int:
-    """Add a starting spline at the 3D cursor to the Areas (a square) or Alignments (a line) object,
-    on the ground there, selected and ready to reshape in Edit Mode. Returns its index."""
+    """A starting line at the 3D cursor, on the ground there, selected and ready to reshape in Edit Mode: an Area (a
+    square) or an Alignment (a line) as an object of its own (0.105.34), a Target as a spline of the Targets
+    object. Returns its spline's index in its object."""
     import numpy as np
 
+    from . import display
     from .ridge_core.sampling import GradeSampler
+    from .view import collection, link_only_to
 
     p, sc = SESSION.project, SESSION.scale
     c = np.array(ctx.scene.cursor.location, float) / sc
@@ -975,21 +979,26 @@ def _start_line(role, ctx) -> int:
         xy = [(-half, -half), (half, -half), (half, half), (-half, half)]
     else:
         xy = [(-2 * half, 0.0), (2 * half, 0.0)]
-    obj = _bundle(role)
-    if role == "targets":
-        obj.show_in_front = True
-    for sp in obj.data.splines:
+    world = [((c[0] + dx) * sc, (c[1] + dy) * sc, z * sc) for dx, dy in xy]
+    if role in ("areas", "linears"):
+        obj = display.new_line_object(role, world, role == "areas")
+        link_only_to(obj, collection("group:terrain"))
+        sp = obj.data.splines[0]
         for q in sp.points:
-            q.select = False
-    sp = obj.data.splines.new("POLY")
-    sp.points.add(len(xy) - 1)
-    from . import display
-
-    for q, (dx, dy) in zip(sp.points, xy):
-        # (0.105.32: the object's origin is the middle of its lines, not the world's zero)
-        q.co = (*display.bundle_local(obj, ((c[0] + dx) * sc, (c[1] + dy) * sc, z * sc)), 1.0)
-        q.select = True
-    sp.use_cyclic_u = role == "areas"
+            q.select = True
+    else:
+        obj = _bundle(role)
+        obj.show_in_front = True
+        for sp in obj.data.splines:
+            for q in sp.points:
+                q.select = False
+        sp = obj.data.splines.new("POLY")
+        sp.points.add(len(xy) - 1)
+        for q, w in zip(sp.points, world):
+            # (0.105.32: the object's origin is the middle of its lines, not the world's zero)
+            q.co = (*display.bundle_local(obj, w), 1.0)
+            q.select = True
+        sp.use_cyclic_u = False
     try:
         for o in ctx.selected_objects:
             o.select_set(False)

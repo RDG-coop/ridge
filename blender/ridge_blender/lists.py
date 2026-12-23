@@ -2391,17 +2391,17 @@ def select_in_view(ctx, key, ident) -> None:
         kind = grading.kind_of(el)
         if kind is not None:
             role = "areas" if kind == grading.AREA else "linears"
-            obj = next((o for o in bpy.data.objects if o.get("ridge_kind") == role and o.type == "CURVE"), None)
-            lines = SESSION.loaded.get(f"bundle:{role}", {}).get("lines", [])
-            k = next((n for n, (g, _p) in enumerate(lines) if g == ident), None)
-            if obj is not None and k is not None and k < len(obj.data.splines):
-                for n, sp in enumerate(obj.data.splines):
+            # (0.105.34: its own object, by its id: selected, its points too, ready for Tab)
+            obj = next((o for o in bpy.data.objects if o.get("ridge_kind") == role and o.type == "CURVE"
+                        and o.get("ridge_guid") == ident), None)  # fmt: skip
+            if obj is not None:
+                for sp in obj.data.splines:
                     if sp.type == "BEZIER":
                         for q in sp.bezier_points:
-                            q.select_control_point = n == k
+                            q.select_control_point = True
                     else:
                         for q in sp.points:
-                            q.select = n == k
+                            q.select = True
                 _select_only(ctx, [obj])
             return
         lc = _tin_layer_collection(ident)
