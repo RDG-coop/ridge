@@ -398,3 +398,42 @@ def test_contours_are_not_drawn_inside_what_the_draw_order_puts_over_them(opened
     for _ in range(3):
         bpy.ops.ridge.draw_order_move(kind="contours", up=False)
     assert draworder.order(s.project) == list(draworder.DEFAULT)
+
+
+def test_a_qgis_raster_is_draped_on_the_ground(opened, tmp_path):  # noqa: F811
+    """0.105.28 (Fen 261222: "raster context ... draped on the terrain"). A raster kept in the project (QGIS's
+    picture of a raster layer) is a mesh on the ground, a little above it, the picture on it, under Context; a
+    redraw with nothing changed leaves it as it is; its eye hides it; taken off, it is gone."""
+    from ridge_blender import raster_view
+    from ridge_blender.ridge_core import ctxrasters
+
+    s = opened
+    p = s.project
+    if p.path is None:
+        p.save(tmp_path / "site.ifc")
+    path = ctxrasters.file_for(p, "Aerial")
+    img = bpy.data.images.new("ridge_test_aerial", 8, 8)
+    img.filepath_raw, img.file_format = str(path), "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+    ident = s.keep_raster("Aerial", path, (-40.0, -30.0, 40.0, 30.0))
+    s.build_view()
+    obj = raster_view._objects()[ident]
+    assert obj.name == "Raster: Aerial" and obj.get("ridge_kind") == "context_raster" and obj.hide_select
+    sc, oz = s.scale, p.origin[2]
+    co = np.array([v.co[:] for v in obj.data.vertices]) / sc
+    assert abs(co[:, 0].min() + 40.0) < 1e-3 and abs(co[:, 0].max() - 40.0) < 1e-3
+    z = np.asarray(s.grade().sample(co[:, :2]), float) + oz
+    assert np.allclose(co[:, 2] - z, 0.1, atol=0.02)  # (a tenth of a foot over the ground)
+    uv = np.array([d.uv[:] for d in obj.data.uv_layers[0].data])
+    assert uv.min() >= -1e-6 and uv.max() <= 1 + 1e-6 and len(obj.data.materials) == 1
+    tex = obj.data.materials[0].node_tree.nodes["ridge_picture"]
+    assert tex.image is not None and bpy.path.abspath(tex.image.filepath).endswith("Aerial.png")
+    mesh = obj.data.name
+    s.build_view()  # (nothing changed: nothing made again)
+    assert raster_view._objects()[ident].data.name == mesh
+    assert bpy.ops.ridge.raster(ident=ident, what="eye") == {"FINISHED"}
+    assert ident not in raster_view._objects() and s.raster_rows()[0]["hidden"]
+    assert bpy.ops.ridge.raster(ident=ident, what="eye") == {"FINISHED"} and ident in raster_view._objects()
+    assert bpy.ops.ridge.raster(ident=ident, what="remove") == {"FINISHED"}
+    assert s.raster_rows() == [] and raster_view._objects() == {} and path.exists()

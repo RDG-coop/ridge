@@ -172,6 +172,9 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         from . import display
 
         display._HIDES.clear()  # (0.105.26: what hides the contours, by the draw order)
+        from . import raster_view
+
+        raster_view.reset()  # (0.105.28: the draped rasters' materials)
         from . import hardscape_view
 
         hardscape_view.TOPS[0] = None  # (0.62.0: the paving's tops the terrain's edge keeps under)
