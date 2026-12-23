@@ -120,6 +120,8 @@ def cover(project, sid):
     grade = GradeSampler(project, sid)
     parts = []
     for el in hardscape.elements(project, sid):
+        if hardscape.lost(project, el, sid):
+            continue  # (0.105.25: its Alignment is not in this state: it covers nothing, said on its own row)
         try:
             g = hardscape.footprint(project, el, sid, grade)
         except Exception as e:  # (one that can't be worked out covers nothing; noted)

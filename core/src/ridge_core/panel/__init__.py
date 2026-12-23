@@ -3733,6 +3733,7 @@ def hardscape_items(project, sid) -> list[Item]:
         prm = hardscape.params(el)
         over = pavinghold.found(project, sid, el.GlobalId)  # (0.89.0: graded over by a later operation, not held)
         warn = over.text(project) if over is not None and over.by and not over.held else ""
+        warn = hardscape.lost(project, el, sid) or warn  # (0.105.25: its Alignment not in this state)
         out.append(Item(el.GlobalId, el.Name or "", None, prm["Shape"], prm["Shape"], renamable=True,
                         tag=hardscape.tag_of(el), error=warn))  # fmt: skip
     # 0.39 (Fen 261208: "the retaining walls under hardscape"): each wall of a Linear's cross-sections, a row
@@ -3974,6 +3975,9 @@ def hardscape_options(project, sid, guid, grade=None) -> OptionsView:
     over = pavinghold.note(project, sid, guid)  # (0.89.0: an operation later in the list graded over it)
     if over:
         v.lines.append(over)
+    gone = hardscape.lost(project, el, sid)  # (0.105.25)
+    if gone:
+        v.lines.insert(0, f"⚠ {gone}")
     if prm["Shape"] == "Stairs":  # (0.46) its risers and runs, and too steep said
         from .. import stairs as stairs_mod
         from ..sampling import GradeSampler
