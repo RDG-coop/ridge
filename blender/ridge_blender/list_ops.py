@@ -3416,7 +3416,12 @@ def _drawn_shapes(ctx) -> list:
 
     tool = display.bonsai_tool()
     out = []
+    from . import scan_view
+
     for o in ctx.selected_objects or []:
+        if o.type == "MESH" and scan_view.is_copy(o) and len(o.data.polygons):
+            out.append(o)  # (0.105.39: a copy of a building's part made by hand: a new shape, not its original)
+            continue
         if o.type != "MESH" or o.get(display.GUID) or o.get("ridge_kind") or not len(o.data.polygons):
             continue
         if tool is not None and tool.Ifc.get_entity(o) is not None:
@@ -3431,7 +3436,11 @@ def _selected_guids(ctx) -> list:
 
     out = []
     tool = display.bonsai_tool()
+    from . import scan_view
+
     for obj in ctx.selected_objects or []:
+        if scan_view.is_copy(obj):  # (0.105.39: its original's id is not its own: `_drawn_shapes` has it)
+            continue
         g = obj.get(display.GUID)
         if obj.get("ridge_parts"):  # (0.102.0: a Ridge Points building drawn as one object: every part of it)
             out.extend(x for x in str(obj["ridge_parts"]).split(",") if x)

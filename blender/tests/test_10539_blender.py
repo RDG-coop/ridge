@@ -328,3 +328,67 @@ def test_no_picture_of_ridges_is_left_for_blender_to_ask_about(tmp_path):
         assert [i.name for i in bpy.data.images if i.is_dirty] == []
     finally:
         SESSION.close()
+
+
+def test_a_copy_of_a_buildings_part_is_a_part_of_its_own(tmp_path):
+    """Fen 261223: "When in a structure that has an object in that structure… if I want to duplicate that object
+    and do so by copying that object and pasting, then adding to the structure, it gets confused, I think the two
+    might conflict in Ridge because of some ID and then one gets deleted haphazardly"."""
+    import numpy as np
+    from mathutils import Matrix
+
+    from ridge_blender import lists, scan_view
+    from ridge_blender.ridge_core import fromscan, structures
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        p = s.project
+        b = structures.new_building(p, "Decks")
+        v = np.array(
+            [[0, 0, 1], [8, 0, 1], [8, 6, 1], [0, 6, 1], [0, 0, 1.5], [8, 0, 1.5], [8, 6, 1.5], [0, 6, 1.5]], float
+        )
+        f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+        first = structures.make_part(p, b, "SLAB", "Deck", v, f)
+        s.ifc_dirty = True
+        s.build_view()
+        lists.sync_list("buildings")
+        lists.select("buildings", b.GlobalId)
+        (orig,) = [o for o in bpy.data.objects if o.get(scan_view.BUILDING) == b.GlobalId]
+        assert not scan_view.is_copy(orig) and not s.pending_edits()
+        # copied and pasted, then moved 14 north: everything Ridge wrote on the original is on the copy too
+        copy = orig.copy()
+        copy.data = orig.data.copy()
+        for col in orig.users_collection:
+            col.objects.link(copy)
+        copy.matrix_world = Matrix.Translation((0.0, 14.0 * s.scale, 0.0)) @ copy.matrix_world
+        assert copy["ridge_guid"] == orig["ridge_guid"] and scan_view.is_copy(copy) and not scan_view.is_copy(orig)
+        assert s.pending_edits().get("buildings moved") == 1  # (said as a change waiting, not the original moved)
+        s.build_view()  # (a redraw before Refresh: neither is removed, neither is taken for the other)
+        assert orig.name in bpy.data.objects and copy.name in bpy.data.objects
+        # added to the structure: a part of its own; the original is where it was, and is still itself
+        for o in bpy.context.selected_objects:
+            o.select_set(False)
+        copy.select_set(True)
+        assert bpy.ops.ridge.structure_add(what="SLAB") == {"FINISHED"}
+        parts = fromscan.shapes(p, b)
+        assert len(parts) == 2 and first.GlobalId in {q["guid"] for q in parts}
+        ys = sorted(round(float(np.asarray(q["verts"])[:, 1].min()), 2) for q in parts)
+        assert ys == [0.0, 14.0]
+        assert len([o for o in bpy.data.objects if o.get(scan_view.BUILDING) == b.GlobalId]) == 2
+        assert not scan_view.copies() and not s.pending_edits()
+        # a copy left as it is: a part of its own at Refresh
+        orig = next(o for o in bpy.data.objects if o.get("ridge_guid") == first.GlobalId)
+        again = orig.copy()
+        again.data = orig.data.copy()
+        for col in orig.users_collection:
+            col.objects.link(again)
+        again.matrix_world = Matrix.Translation((20.0 * s.scale, 0.0, 0.0)) @ again.matrix_world
+        assert bpy.ops.ridge.refresh() == {"FINISHED"}
+        assert len(fromscan.shapes(p, b)) == 3 and not scan_view.copies() and not s.pending_edits()
+        assert fromscan.footprint(p, b).geom_type == "MultiPolygon" and len(fromscan.footprint(p, b).geoms) == 3
+    finally:
+        SESSION.close()
