@@ -67,7 +67,8 @@ def show_trunks(session):
     old = next((o for o in bpy.data.objects if o.get(KIND) == TRUNKS), None)
     p = session.project
     lines = []
-    if p is not None and fromscan.settings(p)["show"] != "plants":
+    # (0.105.39, Fen 261223: "We dont need this trunk data": not drawn, those kept from before neither)
+    if p is not None and fromscan.trunks_shown(p) and fromscan.settings(p)["show"] != "plants":
         for el in fromscan.scanned(p, "tree"):
             lines += [np.asarray(t, float) for t in fromscan.trunks(el)]
     parent = view.collection("group:planting")

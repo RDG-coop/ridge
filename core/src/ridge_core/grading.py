@@ -785,17 +785,32 @@ class Design:
             cuts = np.linspace(0.0, ring.length, n + 1)
             pieces = [substring(ring, a, b) for a, b in zip(cuts[:-1], cuts[1:])]
             reach = float(self.reach_distance(self._ground))
-            cache = self._leg_cache = (pieces, shapely.STRtree(pieces), reach, step)
-        pieces, tree, reach, step = cache
+            cache = self._leg_cache = (np.array(pieces, dtype=object), shapely.STRtree(pieces), reach, step,
+                                       cuts[:-1])  # fmt: skip
+        pieces, tree, reach, step, starts = cache
         pts = shapely.points(xy)
         ip, ic = tree.query(pts, predicate="dwithin", distance=reach)
         if not len(ip):
             return z1
-        lines = np.array(pieces, dtype=object)[ic]
+        # how far along the edge each point's own nearest place is: looked for once a point, on the piece it lies on
+        # (0.105.39, Site E's Road, 25 s of every Refresh: it was looked for along the whole edge, thousands of
+        # points long, for every point and every piece near it)
+        own, back = np.unique(ip, return_inverse=True)
+        on_edge = shapely.points(edge1[own])
+        k1 = tree.nearest(on_edge)
+        s1 = (starts[k1] + shapely.line_locate_point(pieces[k1], on_edge))[back]
+        # a piece all of which lies within the reach of the point's own stretch of the edge cannot hold another
+        # leg's place (the test below, taken at the piece's farthest end): left out before anything is measured
+        mid = np.abs(starts[ic] + step / 2.0 - s1)
+        mid = np.minimum(mid, ring.length - mid)
+        maybe = mid + step > np.maximum(4.0 * d1[ip], 2.0 * step)
+        if not maybe.any():
+            return z1
+        ip, ic, s1 = ip[maybe], ic[maybe], s1[maybe]
+        lines = pieces[ic]
         e2 = shapely.get_coordinates(shapely.shortest_line(lines, pts[ip]))[0::2]
         d2 = np.hypot(*(e2 - xy[ip]).T)
-        s1 = shapely.line_locate_point(ring, shapely.points(edge1))[ip]
-        s2 = shapely.line_locate_point(ring, shapely.points(e2))
+        s2 = starts[ic] + shapely.line_locate_point(lines, shapely.points(e2))
         gap = np.abs(s2 - s1)
         gap = np.minimum(gap, ring.length - gap)
         far = gap > np.maximum(4.0 * d1[ip], 2.0 * step)

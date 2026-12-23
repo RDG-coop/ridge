@@ -95,3 +95,29 @@ def test_an_area_says_when_its_cross_section_has_a_wall_it_does_not_build(flat):
     grading.edit(p, line, s.sid, Profile="Retaining Wall Patio")
     line = grading.elements(p, grading.LINEAR, sid=s.sid)[0]
     assert not any("does not build" in x for x in panel.operation_options(p, s.sid, line.GlobalId).lines)
+
+
+def test_traced_trunks_do_not_come_in_unless_asked_for(tmp_path):
+    """Fen 261223: "There appears to be trunk data importing with the Ridge Points import, but I dont know where
+    its being stored in the IFC, I cant seem to turn them off. We dont need this trunk data, so it shouldnt come
+    in with the import"."""
+    from test_fromscan import E0, H0, N0
+
+    from ridge_core import fromscan
+    from ridge_core.fromscan_sample import sample
+    from ridge_core.project import RidgeProject
+    from ridge_core.units import US_SURVEY_FOOT
+
+    p = RidgeProject.create("Scan", 6590, E0, N0, H0, tile_size=100.0, unit=US_SURVEY_FOOT)
+    p.path = tmp_path / "site.ifc"
+    run = fromscan.open_run(sample(tmp_path / "site_points.gpkg", E0, N0, H0, version=5))
+    assert len(run.rows("trunks")) == 1 and not fromscan.trunks_shown(p)
+    fromscan.bring_in_trees(p, run)
+    assert all(fromscan.trunks(e) == [] for e in fromscan.scanned(p, "tree"))
+    # asked for: brought in at the next bring-in; let go of again: taken off the trees at the next
+    fromscan.set_settings(p, trunks=True)
+    fromscan.bring_in_trees(p, run)
+    assert fromscan.trunks_shown(p) and sum(len(fromscan.trunks(e)) for e in fromscan.scanned(p, "tree")) == 1
+    fromscan.set_settings(p, trunks=False)
+    fromscan.bring_in_trees(p, run)
+    assert not fromscan.trunks_shown(p) and all(fromscan.trunks(e) == [] for e in fromscan.scanned(p, "tree"))
