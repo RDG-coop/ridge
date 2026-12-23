@@ -24,6 +24,9 @@ also cant move it up."
 
 And: "Under hardscape, where do I select an assembly for the hardscape?"
 
+And: "Somehow while doing design states with terrain operations and hardscapes, the hardscape for the area paving
+got disconnected from the terrain operation" (with diagnostics).
+
 ## Done
 
 See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_arcs`, `to_parts(fit=)`, `put_back`,
@@ -35,6 +38,8 @@ The clearing: `clearing.py` (`_counted`, used by `removals` and `removals_all`),
 
 The iteration's copy: `clearing.py` (`COPIED`, `NOT_COPIED`); core `test_10531.py` holds the list to every
 declared setting of a clearing, so one added later can't be left out again.
+
+The Area that became a new one: `bundles.py` (`match`), `test_bundles.py`.
 
 A hardscape's Assembly: Blender `lists.py` (a choice with no control of its own is a pulldown,
 `ridge.pick_choice`), `list_ops.py`; `test_10531_blender.py`.
@@ -57,6 +62,12 @@ The switch: Blender `labels.py` (`linear_lines`, `label_points`, `_draw_lines`).
 - While a solar clearing is worked out, every clearing after it in the list is left out of what takes plants
   away, the Area ones too. Only the solar ones were, which is how a lower Area clearing took its trees first. The
   point clouds' part (which points an Area clearing hides) is left as it was: Fen's case is the plants.
+- `bundles.match`: with as many lines changed as there were, each is the line it was, in order, however far
+  it moved. This turns round a rule the test held ("a spline moved far away is a new one"). What it costs: one
+  line deleted and another drawn in the same edit, before a Refresh, is taken for the deleted one moved, and the
+  new line has its id and settings. Moving an Area is everyday work and losing its id cuts loose whatever
+  follows it; deleting one and drawing another between two Refreshes is rarer, and seen at once. The cause is
+  read from Fen's log (the operations' order changed), not reproduced on his file.
 - In Blender a choice field with neither a property nor a menu was passed over in silence; that is how a
   hardscape's Assembly, and before it an Alignment's Vehicle, went missing. It is drawn as a pulldown whose items
   are read when it opens. Other kinds of field with no control are still passed over: not looked into here.

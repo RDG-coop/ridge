@@ -22,6 +22,14 @@ Fen 261223.
   ground again, had no building to follow, and stood in that building's own shade (its "0%"). The copy carries
   everything the clearing is, so it follows the building there too. A copy made by an older version is put right
   by Use selected faces, once.
+- **"Somehow while doing design states with terrain operations and hardscapes, the hardscape for the area paving
+  got disconnected from the terrain operation"** (Blender; "It follows A1, which isn't in this state"): his log
+  shows the Area run after the Alignment where it had run before it: a new operation. A Blender spline carries no
+  id, so Ridge tells which curve is which Area by comparing them with what it drew, and one moved or reshaped
+  further than one and a half times its size was taken for a new Area and the old one for deleted: a new id, and
+  the paving that followed A1 lost it. With as many curves as before (none added, none deleted) each is now the
+  Area or Alignment it was, however far it was moved. A paving already cut loose is joined again by choosing the
+  Area under its Follows.
 - **"Under hardscape, where do I select an assembly for the hardscape?"** (Blender): the Assembly pulldown, the
   first row of a hardscape's settings with its pencil to Lib › Assemblies, was drawn in QGIS and left out in
   Blender without a word: its choices are the project's own assemblies, so it had neither a property made when
