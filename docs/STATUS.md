@@ -5,7 +5,18 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.23** (branch `build/0.105.23`): the banana a clean skin round its dome and the clearing's outline;
+- **Built: 0.105.24** (branch `build/0.105.24`): design states kept to (buildings, their parts' readers, the trees
+  solar clearings and snow read, ponds), with the table of what follows them in the Manual; the Refresh needed badge
+  that stayed; the DEM kept in Ridge Files › Sources at a Save; a newer Ridge said at the top, with Update.
+  **Next (0.105.25), agreed with Fen:** the rest of the design-state list (a plant's species and own size, an
+  object's Kind and Follow ground, a Planting Area's land cover, a hardscape's texture, a linked building's place,
+  a building's eye, snow pile areas, wind results); Replace DEM… in QGIS (the difference said, everything rebuilt);
+  a draw order list under General (terrain, hardscape, contours, plants and objects, buildings; context ticked
+  Always show above in front); QGIS Rasters under Context (linked, rendered to an image in Ridge Files, draped in
+  Blender); the office's plan symbols for plants in QGIS from its style database in the office library
+  (Deciduous-07, Evergreen-03, Shrub-02 by default), sized to the crown. **Then:** Over hardscape clearings;
+  vehicles (Lib › Vehicles, a Vehicle on each Alignment, turnarounds).
+- 0.105.23 (branch `build/0.105.23`): the banana a clean skin round its dome and the clearing's outline;
   all clearing switched by the section's checkbox; the hours-of-sun map on the ground, with its legend; a Refresh
   after a clearing change quicker (Site E's copy: 12.3 s to about 7 s; the rest of what Fen saw, 35 s, not measured
   here: no point cloud); + › From selected faces; a tree's Type and Species, a mix row's Share, a species' Name and

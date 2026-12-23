@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.23 | 22 Dec 2026 (261222) | covers Ridge 0.105.23
+Regenerative Design Group | v0.105.24 | 22 Dec 2026 (261222) | covers Ridge 0.105.24
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.23, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.24, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,19 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.24** (Fen 261222): **what follows the design state.** Lib is the same in every state; what describes the
+site and the tools for looking at it are the project's; everything else is the design, and a change in an iteration
+is made there only. It is declared once, a line a section (`panel.STATE_SCOPE`), printed in the Manual and held by
+a test. Made so in this build: a building's existence (`structures.in_state`, `remove_in_state`: Ridge_Building
+OnlyIn, RemovedIn), a whole building's move (`structures.move(sid=)`: its parts reshaped in that state), its
+footprint (`fromscan.footprint(sid=)`), the readers of buildings and their parts (plans, snow, wind, the DXF, the
+solar shade, habitat, soil carbon), the trees solar clearings and snow read (`solarclearing._plants(sid=)`), and
+ponds (`water.ponds(sid)`: a record's own values by state, `only`, `gone`; a name is one name). A phase left alone
+for want of the DEM is noted as dealt with (`regrade.regrade`), so it is not out of date for ever. The DEM is kept
+with the project at a Save (`sources.keep_dem`: Ridge Files › Sources). A newer Ridge in RDG's plugin repository is
+said at the top of the panel (`updates.py`: the public listing, once a day, in the background; each app's own
+updater does the installing).
 
 **0.105.23** (Fen 261222). The banana's shape is the convex hull of two sets of points (`SunPath.surface`, Ridge's
 own `_hull`: no scipy in what Blender loads): the dome (`SunPath.dome`: each of the sun's directions, the reach out
