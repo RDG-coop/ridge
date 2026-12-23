@@ -91,8 +91,6 @@ See `docs/CHANGELOG.md`, 0.105.30. Files:
 
 ## Tested
 
-(The full runs are filled in below once run.)
-
 Added: core `test_10530.py` (the latitude worked out and kept; a Save said; a clearing that can't be worked out
 says why; Built in; a building of added objects; a clearing follows its building moved, turned, reshaped and with
 other points), `test_093_core.py` (the limit one boundary), `test_plansymbols.py` (the file chosen); Blender
@@ -100,7 +98,28 @@ other points), `test_093_core.py` (the limit one boundary), `test_plansymbols.py
 written out exists; the Vehicle's menu; a section shown alone, the menu, the search; the keys); QGIS
 `test_091_qgis.py` (the keys), `test_stations.py` (the latitude at once).
 
+The full runs: core all passed (458 s); QGIS all but
+`test_text_added_to_a_closed_section_is_not_drawn_over_its_title` (known since 0.105.19); Blender all passed
+(353 s). Those were on the commit before the last one, which followed the look below (the section drawn in the
+Ridge caret; the Ridge tab brought in front; a clearing switched off says so): after it, core `test_10530.py` and
+twelve Blender tests round the panels were run and passed, and Blender's full suite was run again on the last
+commit (its result is in the pull request).
+
+**Seen in a real Blender window** (5.3, Linux), on a scratch copy of the file Fen sent (Site E), with the add-on
+built from this branch: Open with Bonsai installed there opened it on Ridge's own, into the file that was open
+(its path unchanged), and the three buildings were drawn (two scanned, the one of an added object); the three keys
+are in the keymap, and nothing else of Blender's is on them in the 3D View's keymaps; a section picked is drawn
+alone under the tabs with All sections beside its title, and the sidebar's Ridge tab came in front (it was on
+Item). That look changed the build twice: the section was first a panel of its own, which Blender put above the
+Ridge caret; and the clearing in that file, switched off in the state shown, read "Not worked out yet: Refresh
+works out the trees to cut", which Refresh would not do.
+
 **Not tested, or not seen:**
+
+- The pop-up menu itself in a real window (it was called, and came up by the mouse at the window's edge, cut
+  off); Click for options' box with every setting; the search's results left-aligned; Built in's pulldown; a
+  clearing following a building moved by hand; the plan symbols' file chooser. All of these are held by tests
+  only.
 
 - Why Fen's first Save from QGIS did not put the latitude in his file. His file then had none; a later one did.
   The merge was ruled out (the latitude saved from one session and other changes from a second, in both orders, on
