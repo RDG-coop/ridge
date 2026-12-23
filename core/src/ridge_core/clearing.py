@@ -982,7 +982,13 @@ COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHou
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
           "ShowBanana",
           "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff",
-          "Follows", "Buffer")  # fmt: skip
+          "Follows", "Buffer",
+          # 0.105.31 (Fen 261223, in an iteration: "when I moved a structure vertically, the proposed roof clearing
+          # area didnt follow"): where it lies was never copied (since 0.105.22), so an iteration's copy of a
+          # clearing taken from faces lay on the ground again, with no building to follow, in that building's shade
+          "Placed", "Elevation", "Plane", "OnBuilding", "Faces", "FaceRef",
+          "ShowTreeLimit", "ShowCloudLimit", "LabelSize", "BananaSummer", "BananaWinter")  # fmt: skip
+NOT_COPIED = ("RidgeKind", "Enabled", "Order")  # its kind is written when it is made; these two are by state
 
 
 def own(project, el, sid=None):

@@ -16,6 +16,12 @@ Fen 261223.
   whatever the lower one does. Every solar clearing worked out before is worked out again, once, at the next
   Refresh.
 
+- **"In one iteration, when I moved a structure vertically, the proposed roof clearing area didnt follow, and I
+  also cant move it up"**: a clearing changed in an iteration becomes a copy of itself there, and the copy left
+  out where it lies (its faces, their plane, its building: missing since 0.105.22). In the iteration it lay on the
+  ground again, had no building to follow, and stood in that building's own shade (its "0%"). The copy carries
+  everything the clearing is, so it follows the building there too. A copy made by an older version is put right
+  by Use selected faces, once.
 - **"When terrain operations are toggled off, the alignment is still visible. Shouldnt be"** (Blender): its curve
   was hidden; the thick line Ridge draws over the view for an Alignment, its dotted graded line and its id were not
   (they looked at the eye, not at the section's switch). All three go with the switch.

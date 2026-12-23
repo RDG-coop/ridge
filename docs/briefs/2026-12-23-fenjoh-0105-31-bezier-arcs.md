@@ -19,6 +19,9 @@ therefore arent cleared. Can you roll this into the build thats going now?"
 Then: "when terrain operations are toggled off, the alignment is still visible. Shouldnt be"; "Can the phases and
 design states carrot menus also both be closed by default when you open the general panel?"
 
+And: "In one iteration, when I moved a structure vertically, the proposed roof clearing area didnt follow, and I
+also cant move it up."
+
 ## Done
 
 See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_arcs`, `to_parts(fit=)`, `put_back`,
@@ -27,6 +30,9 @@ See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_ar
 The first of the two asks, the Alignment going straight at Refresh, is **not fixed: it was not found.**
 
 The clearing: `clearing.py` (`_counted`, used by `removals` and `removals_all`), `solarclearing.py` (`RULE` 4).
+
+The iteration's copy: `clearing.py` (`COPIED`, `NOT_COPIED`); core `test_10531.py` holds the list to every
+declared setting of a clearing, so one added later can't be left out again.
 
 The switch: Blender `labels.py` (`linear_lines`, `label_points`, `_draw_lines`). The carets: Blender `ui.py`, QGIS
 `dock.py`.

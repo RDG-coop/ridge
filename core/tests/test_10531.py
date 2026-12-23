@@ -130,3 +130,36 @@ def test_an_area_clearing_lower_in_the_list_does_not_take_a_solar_clearings_tree
     s.core_refresh(recovery=False)
     assert plants.status_in(p, south, pid) == "Remove"  # (the paving's clearing off: still cut, for the sun)
     assert key in clearing.cuts(p.model.by_guid(sun)) and not clearing.stale(p.model.by_guid(sun))
+
+
+def test_an_iterations_copy_of_a_clearing_carries_everything_it_is(flat):  # noqa: F811
+    """Fen 261223, in an iteration: "when I moved a structure vertically, the proposed roof clearing area didnt
+    follow, and I also cant move it up". A clearing changed in an iteration becomes a copy of itself there, and the
+    copy was given a list of its settings that left out where it lies (on faces, on which building, at what
+    height): there it lay on the ground, followed nothing and stood in its own building's shade. Every setting a
+    clearing has is copied, and one added later can't be forgotten: the list is held to the declared ones."""
+    import shapely
+    from test_grading import _session
+
+    from ridge_core import clearing, profile, states, structures
+
+    declared = {q.name for ps in profile.PSETS if ps.name == clearing.PSET for q in ps.props}
+    assert declared and declared - set(clearing.COPIED) - set(clearing.NOT_COPIED) == set()
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    s = _session(p)
+    b = structures.new_building(p, "Shed")
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 5, 5), "Roof")
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    roof = [[(0, 0, 12), (30, 0, 12), (30, 20, 14), (0, 20, 14)]]
+    s.clearings.use_faces(guid, roof, b.GlobalId)
+    base = p.model.by_guid(guid)
+    it = states.create_state(p, "Iteration 1", parent=s.sid)
+    s.set_state(it)
+    mine = clearing.own(p, base, it)
+    assert mine.GlobalId != guid
+    assert clearing.placed(mine) == "faces" and clearing.on_building(mine) == b.GlobalId
+    assert clearing.plane_of(mine) == clearing.plane_of(base)
+    faces, _ref = clearing.faces_of(mine)
+    assert faces is not None and len(faces) == 1 and len(faces[0]) == 4
+    assert clearing.asks(mine) == clearing.asks(base)  # (the same clearing: nothing to work out again for the copy)
