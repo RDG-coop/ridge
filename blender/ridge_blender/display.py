@@ -1543,10 +1543,13 @@ def _clearing_outlines(session) -> int:
         # 0.105.16 (Fen 261222: "the rails are just showing as wireframe, can you make them grease pencil colors like
         # the rail preview"): each limit a line of its own kind (ridge_core.linework), styled as the rail preview is
         for kind, label, lim in clearing.limits(session.project, el):
-            ring = np.asarray(shapely.segmentize(lim.exterior, 5.0 * soil_view.soils._ft(session.project)).coords)
+            step = 5.0 * soil_view.soils._ft(session.project)
+            rings = [
+                np.asarray(shapely.segmentize(g.exterior, step).coords)[:, :2] for g in shapely.get_parts(lim)
+            ]  # fmt: skip (0.105.25: a ring each where trees stand apart)
             lo = linestyle.lines(session, f"{label} {el.Name or ''}".strip(),
                                  "clearing_limit" if kind == "trees" else "clearing_limit_cloud", col,
-                                 polylines=[ring[:, :2]], old=limits.pop((el.GlobalId, kind), None), ground=grade,
+                                 polylines=rings, old=limits.pop((el.GlobalId, kind), None), ground=grade,
                                  tag={KIND: CLEARING_LIMIT, GUID: el.GlobalId, "ridge_limit": kind})  # fmt: skip
             if lo is not None:
                 lo.hide_select = lo.show_in_front = True
