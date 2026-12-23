@@ -122,3 +122,26 @@ def test_a_solar_clearings_secondary_sun_is_a_second_set_of_lines(opened):  # no
     lists.set_option("clearing", guid, "SunBy", "window")
     assert dict((f.key, v) for f, v in lists.options("clearing", guid).fields)["SunBy"] == "window"
     assert s.clearings.clearings_pending  # (what is cleared changes: Refresh)
+
+
+def test_the_next_project_does_not_take_the_last_ones_way_of_cutting(tmp_path):
+    """A project closed with the draft cut chosen left the next project opened in the same Blender on the draft cut
+    (two test files failed when run in one Blender, each passing alone): what the views did with the last file is
+    not the next file's."""
+    import shutil
+
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    assert SESSION.sections.section_exact
+    SESSION.sections.section_exact = False
+    SESSION.close()
+    other = tmp_path / "other.ifc"
+    shutil.copyfile(FIXTURE, other)
+    SESSION.open_standalone(str(other))
+    try:
+        assert SESSION.sections.section_exact and not SESSION.sections.section_cutting
+    finally:
+        SESSION.close()
