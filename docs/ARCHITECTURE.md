@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.34 | 23 Dec 2026 (261223) | covers Ridge 0.105.34
+Regenerative Design Group | v0.105.35 | 23 Dec 2026 (261223) | covers Ridge 0.105.35
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.34, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.35, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1779,6 +1779,22 @@ kind and the old one deleted. At a redraw an object whose id is no longer drawn 
 state) is removed, as is the one object of all of them from a .blend saved before. The Targets are still one
 object told apart by `ridge_core.bundles`. **The latitude after a Save** (QGIS, `session._latlon_kept`): looked
 for in the file after `merge.save`, written and saved again when it is not there.
+
+**0.105.35** (Fen 261223). **Where a plant stands, read as an edit** (Blender, `edits.plant_where`): its
+`matrix_basis` (it has no parent) and, only when its mesh is its own (Apply Location makes it so; every plant Ridge
+draws shares its species' model), the bounds of that mesh's own vertices. Never `bound_box` or `matrix_world`: the
+first is the shape after the modifiers (the section's cut trims a tree with one), the second is not worked out for
+an object switched off. `_diff` never reads a plant with `hide_viewport` as moved. `fromscan._stacked`: the scanned
+trees that share a place with another; `bring_in_trees` moves those back to the scan's place and stamps them again
+(`Brought.unstacked`). **A part of a building taken out** (`structures.remove_part`, `structureservice.remove_parts`):
+a linked model's by `linked.remove_parts` (the part's GlobalId in their file added to `Ridge_LinkedModel.Removed`;
+`linked.shapes` leaves those out; `restore_parts`); a part in this file removed with its openings and their fillings
+in a Base or when it exists only in the state shown, otherwise hidden in that state (`states.set_override`); a light
+building refused in words. In Blender `scan_view.show` notes each part it draws (`session.building_parts`); one
+whose object is gone is `scan_view.removed`, counted with the buildings' pending edits and applied first in
+`take_edits`. **A building's origin** (`scan_view.AT`): a scanned building's one object and every part of a linked
+model are written about one point under the building at its foot and placed there; `moved` reads the move as the
+object's matrix times the inverse of that placing.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

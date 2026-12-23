@@ -5,7 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.34** (branch `build/0.105.34`): each Area and Alignment an object of its own in Blender, with
+- **Built: 0.105.35** (branch `build/0.105.35`): a tree the section's cut trims is never read as moved (a
+  colleague's project had 648 trees written onto one spot), and bringing trees in again puts stacked ones back; one
+  part of a building taken out, a linked model's staying out when its file is read again; scanned and linked
+  buildings' origin under the building; the saved time said in QGIS on Windows. **Next:** the same as below, and
+  whether the colleague's trees come back with Bring in again.
+- 0.105.34 (branch `build/0.105.34`): each Area and Alignment an object of its own in Blender, with
   its id (nothing is worked out by comparing curves any more); QGIS writes the latitude again after a Save that
   lost it. **Next:** a line that goes back to where it was in a new design state and the Bezier Alignment that
   goes straight at Refresh, if they happen on this version (never reproduced); the Targets as objects of their own
