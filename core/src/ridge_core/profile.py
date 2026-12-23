@@ -59,6 +59,7 @@ PSETS = (
             _p("RidgeVersion", "str", DERIVED, "The Ridge version that last wrote the file"),
             _p("ClearingsOff", "str", AUTHORED, "0.105.23: JSON, the design states in which no clearing clears"),
             _p("DrawOrder", "str", AUTHORED, "0.105.26: JSON, the major elements' draw order, bottom to top"),
+            _p("Vehicles", "str", AUTHORED, "0.105.29: JSON, Lib › Vehicles: each one's name and lengths"),
             _p(
                 "ContextRasters",
                 "str",
@@ -1187,6 +1188,12 @@ PSETS = (
                 "JSON {kind: {'mm': weight in QGIS and on the page, 'blender': in Blender}}",
             ),
         ),
+    ),
+    Pset(
+        "Ridge_Vehicle",
+        ("IfcAnnotation", "IfcAlignment", "IfcGeographicElement"),
+        "0.105.29: the vehicle an Alignment is checked for (Lib › Vehicles): display and a note, never graded from.",
+        (_p("Vehicle", "id", AUTHORED, "The vehicle's id in the project's Vehicles list"),),
     ),
     Pset(
         "Ridge_Clearing",
