@@ -19,6 +19,7 @@ year and "YYYYMMDD" for a day.
 from __future__ import annotations
 
 import datetime
+import functools
 import json
 import math
 
@@ -152,7 +153,14 @@ def mmdd_text(mmdd: str) -> str:
 
 def day_of_year(mmdd: str) -> int:
     """ "0515" → 135 (in a common year: 1 to 365); no date (an evergreen's leaf dates) → 0."""
-    if str(mmdd or "").strip() in ("", NO_DATE):
+    return _day_of_year(str(mmdd or "").strip())
+
+
+@functools.lru_cache(maxsize=2048)
+def _day_of_year(mmdd: str) -> int:
+    # (0.105.25: remembered by its text: read from the same few dates for every plant of a species, it was a third
+    # of a second for a Forest of 2,697 trees, at every redraw of the panel)
+    if mmdd in ("", NO_DATE):
         return 0
     d = datetime.datetime.strptime(f"2001{parse_mmdd(mmdd)}", "%Y%m%d")
     return d.timetuple().tm_yday
