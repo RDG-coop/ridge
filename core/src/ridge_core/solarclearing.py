@@ -1031,7 +1031,7 @@ def site_sun_map(project, el, sid, when="period", after=True, month=None) -> dic
     for n, (tree, pxy, base, top, radius, pel) in enumerate(found):
         trees.append(tree)
         keys_of_plants[pel.GlobalId] = tree.key
-        _fill_plant(grid, n, pxy, base, top, max(radius, v / 2))
+        _fill_tree(grid, n, tree, pxy, base, top, max(radius, v / 2), pel)
     with clearing.as_they_are(project), clearing.without(el, project):
         _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
     _buildings(project, pid, area, grid, notes, sid=sid)
@@ -1123,6 +1123,7 @@ class Tree:
     off: bool = False  # off the property (listed, and said; kept when the clearing asks, 0.105.19)
     kept: bool = False  # (0.105.17) marked Never cut on the plant itself: listed, never chosen
     crown: tuple | None = None  # (0.105.17) its crown as the sun sees it: (z of its middle, half its height, radius)
+    hull: bool = False  # (0.105.27) shaded by its own crown, kept from the scan's points, not a rounded one
 
 
 @dataclass
@@ -1297,6 +1298,58 @@ def _fill_plant(grid, idx, xy, base, top, radius):
     return int(inside.sum())
 
 
+def _fill_hull(grid, idx, pts) -> int:
+    """A scanned tree's own crown into the cubes (0.105.27): every cube whose middle is inside the convex hull of
+    its spanning points (local coordinates). Returns how many (0: none, the caller falls back on its rounded
+    crown)."""
+    p = np.asarray(pts, float)
+    try:
+        tris = _hull(p)
+    except Exception:  # noqa: BLE001 (points in a plane or a line: no hull; the rounded crown stands in)
+        return 0
+    if not len(tris):
+        return 0
+    a, b, c = p[tris[:, 0]], p[tris[:, 1]], p[tris[:, 2]]
+    nrm = np.cross(b - a, c - a)
+    size = np.linalg.norm(nrm, axis=1)
+    ok = size > 1e-12
+    nrm, a = nrm[ok] / size[ok, None], a[ok]
+    d = np.einsum("ij,ij->i", nrm, a)
+    i0, j0, k0 = (int(v) for v in grid.ijk(p.min(axis=0)))
+    i1, j1, k1 = (int(v) for v in grid.ijk(p.max(axis=0)))
+    i0, j0, k0 = max(i0, 0), max(j0, 0), max(k0, 0)
+    i1, j1, k1 = min(i1, grid.nx - 1), min(j1, grid.ny - 1), min(k1, grid.nz - 1)
+    if i1 < i0 or j1 < j0 or k1 < k0:
+        return 0
+    ii, jj, kk = np.meshgrid(np.arange(i0, i1 + 1), np.arange(j0, j1 + 1), np.arange(k0, k1 + 1), indexing="ij")
+    x, y = grid.centres(ii, jj)
+    z = grid.z0 + (kk + 0.5) * grid.v
+    mid = np.stack([x, y, z], axis=-1).reshape(-1, 3)
+    inside = ((mid @ nrm.T) <= d + 1e-6).all(axis=1).reshape(ii.shape)
+    grid.tree[ii[inside], jj[inside], kk[inside]] = idx
+    return int(inside.sum())
+
+
+def _fill_tree(grid, n, tree, xy, base, top, radius, el) -> None:
+    """A plant into the cubes, and its crown as the sun sees it said on it. 0.105.27 (Fen 261222: "convex hull might
+    be better to get a good wrap of the canopy"): a scanned tree's own crown, kept from its points in the cloud
+    (`fromscan.keep_crowns`), where it has one; its rounded crown otherwise."""
+    from . import fromscan
+
+    ti, tj = grid.ijk(np.array([xy[0], xy[1], grid.z0]))[:2]
+    gz = grid.ground[min(max(int(ti), 0), grid.nx - 1), min(max(int(tj), 0), grid.ny - 1)]
+    gz = 0.0 if not np.isfinite(gz) else float(gz)
+    own = fromscan.crown_of(el)
+    if own is not None and _fill_hull(grid, n, own + (xy[0], xy[1], gz)):
+        lo, hi = float(own[:, 2].min()), float(own[:, 2].max())
+        wide = float(np.hypot(own[:, 0], own[:, 1]).max())
+        tree.crown = (gz + (lo + hi) / 2.0, max((hi - lo) / 2.0, grid.v / 2), wide)
+        tree.hull = True
+        return
+    _fill_plant(grid, n, xy, base, top, radius)
+    tree.crown = (gz + (base + top) / 2.0, max((top - base) / 2.0, grid.v / 2), float(radius))
+
+
 def _clouds(project, sid, area, grid, trees, keys_of_plants, notes):
     """Each point cloud's trees (by TreeID) inside `area` into the cubes; a tree that is also a plant brought in
     from Ridge Points is that plant (its key, its leaves)."""
@@ -1438,11 +1491,7 @@ def _work_out(project, el, sid) -> Result:
     for n, (tree, xy, base, top, radius, pel) in enumerate(found):
         trees.append(tree)
         keys_of_plants[pel.GlobalId] = tree.key
-        _fill_plant(grid, n, xy, base, top, radius)
-        ti, tj = grid.ijk(np.array([xy[0], xy[1], grid.z0]))[:2]
-        gz = grid.ground[min(max(int(ti), 0), grid.nx - 1), min(max(int(tj), 0), grid.ny - 1)]
-        gz = 0.0 if not np.isfinite(gz) else float(gz)
-        tree.crown = (gz + (base + top) / 2.0, max((top - base) / 2.0, grid.v / 2), float(radius))
+        _fill_tree(grid, n, tree, xy, base, top, radius, pel)
     _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
     built = _buildings(project, pid, area, grid, notes, skip=clearing.on_building(el), sid=sid)
     from . import zones

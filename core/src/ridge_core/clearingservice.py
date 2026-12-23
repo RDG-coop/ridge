@@ -280,11 +280,33 @@ class ClearingService:
                         n += 1
                 continue  # (0.105.17: in the list's order, each after those above it)
             try:
+                self._crowns_once()
                 self.work_out_solar(el.GlobalId)
                 n += 1
             except Exception as e:  # never silently
                 log.caught(e, f"working out the trees of the solar clearing “{el.Name}”")
         return n
+
+    _crowns_looked = False
+
+    def _crowns_once(self) -> None:
+        """Scanned trees brought in before 0.105.27 have no crown of their own yet: kept from the project's point
+        clouds before the first solar clearing of the session is worked out (one read of each cloud, then never
+        again: a tree with none is marked so). Never in the way: said in the log."""
+        if self._crowns_looked:
+            return
+        self._crowns_looked = True
+        from . import fromscan, log
+
+        try:
+            kept, notes = fromscan.keep_crowns(self.project, mark=True)
+            if kept:
+                log.note(f"{kept} scanned trees' own crowns kept from the point cloud (for their shade)")
+                self.session.ifc_dirty = True
+            for note in notes:
+                log.note(note)
+        except Exception as e:  # noqa: BLE001
+            log.caught(e, "keeping the scanned trees' crowns")
 
     def _clouds_now(self) -> list:
         """The point clouds that count now: the app's switched-off ones told to the core first (0.105.25)."""
