@@ -197,10 +197,10 @@ def cut_lines(project, sid, p, session=None) -> list:
     pts, tris = terrain.merged_view(terrain.terrain_view(project, sid))
     if len(tris):
         out.append(("ground", plane_segments(pts, tris, z)))
-    for b in structures.buildings(project):
+    for b in structures.buildings(project, sid):
         if structures.hidden(b):
             continue
-        for part in fromscan.shapes(project, b):
+        for part in fromscan.shapes(project, b, sid):  # (0.105.24: as this design state has them)
             if part["kind"] == "opening":
                 continue
             f = np.asarray(part["faces"])

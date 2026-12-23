@@ -348,6 +348,17 @@ def test_the_ridge_caret_and_the_tabs_in_blender(opened, monkeypatch):  # noqa: 
     log = []
     ui.RIDGE_PT_bar.draw(SimpleNamespace(layout=_Layout(log)), ctx)
     props = [x[1] for x in log if x[0] == "prop"]
+    # 0.105.24 (Fen 261222: updates "right in Ridge"): nothing said when no newer version is known; a newer one in
+    # RDG's listing said under the bar with its Update button; the switch is under Advanced
+    from ridge_blender.ridge_core import updates
+
+    assert ("operator", "ridge.update_plugin", None) not in log
+    monkeypatch.setattr(updates, "said", lambda app, mine, **k: "Ridge 9.9.9 is available")
+    ui._MEMO.clear()
+    again = []
+    ui.RIDGE_PT_bar.draw(SimpleNamespace(layout=_Layout(again)), ctx)
+    assert ("label", "Ridge 9.9.9 is available") in again and ("operator", "ridge.update_plugin", None) in again
+    assert hasattr(bpy.types.WindowManager, "ridge_check_updates")
     # 0.43 (Fen 261209): the tabs are the caret's last row, below Phase and State, as wide as its rows
     # 0.56.3 (Fen 261213: "add one to toggle work area just to the right of the section one")
     # (0.91.0: the search under them; the tabs drawn one by one, the one that needs attention in its alert color)

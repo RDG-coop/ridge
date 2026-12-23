@@ -1002,7 +1002,7 @@ def site_sun_map(project, el, sid, when="period", after=True, month=None) -> dic
     notes = []
     area = poly.buffer(REACH_FT * ft)
     with clearing.as_they_are(project), clearing.without(el, project):
-        found = _plants(project, pid, area, ft)
+        found = _plants(project, pid, area, ft, sid if phases.phase_of_state(project, sid) == pid else psid)
     tall = max([f[3] for f in found] + [80.0 * ft])
     box = area.bounds
     step = max(math.sqrt(poly.area / SITE_SAMPLES), 2.0 * ft)
@@ -1026,7 +1026,7 @@ def site_sun_map(project, el, sid, when="period", after=True, month=None) -> dic
         _fill_plant(grid, n, pxy, base, top, max(radius, v / 2))
     with clearing.as_they_are(project), clearing.without(el, project):
         _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
-    _buildings(project, pid, area, grid, notes)
+    _buildings(project, pid, area, grid, notes, sid=sid)
     pts = np.column_stack([xy, np.where(ok, zs, z0) + 0.5 * ft])
     win = clearing.window_of(s)
     starts, dirs, mon, point = [], [], [], []
@@ -1170,7 +1170,7 @@ def _ground(project, sid, grid):
     grid.ground = z.reshape(grid.nx, grid.ny)
 
 
-def _buildings(project, pid, area, grid, notes, skip: str = "") -> int:
+def _buildings(project, pid, area, grid, notes, skip: str = "", sid=None) -> int:
     """The buildings standing at phase pid within `area` into the cubes (0.105.17, Fen 261222: "Buildings as shade
     ... would be amazing"): every part of each (walls, roofs, an architect's linked model's shapes), its triangles
     sampled closer than a cube apart. They stop the sun as the ground does and are never cut. Returns how many
@@ -1179,17 +1179,17 @@ def _buildings(project, pid, area, grid, notes, skip: str = "") -> int:
 
     n = 0
     step = grid.v * 0.5
-    for b in structures.buildings(project):
+    for b in structures.buildings(project, sid):
         try:
             if b.GlobalId == skip:  # (0.105.22: the building a roof's clearing lies on is never its own shade)
                 continue
             if structures.hidden(b) or not fromscan.standing(project, b, pid):
                 continue
-            fp = fromscan.footprint(project, b)  # (None for a building made here: its shapes say where it is)
+            fp = fromscan.footprint(project, b, sid)  # (None for a building made here: its shapes say where it is)
             if fp is not None and not fp.is_empty and not fp.intersects(area):
                 continue
             hit = False
-            for part in fromscan.shapes(project, b):
+            for part in fromscan.shapes(project, b, sid):  # (0.105.24: as the design state has them)
                 if part.get("kind") in ("opening",):
                     continue
                 v = np.asarray(part["verts"], float).reshape(-1, 3)
@@ -1218,9 +1218,11 @@ def _buildings(project, pid, area, grid, notes, skip: str = "") -> int:
     return n
 
 
-def _plants(project, pid, area, ft) -> list:
+def _plants(project, pid, area, ft, sid=None) -> list:
     """[(Tree, centre xy, base z offset, top, radius, plant)] the plants (trees and shrubs) standing at phase pid
-    within `area`, at their size then."""
+    within `area`, at their size then. sid (0.105.24, the design-state audit): the design state: a tree added,
+    moved or taken out in an iteration is read as it is there (each was read where Base has it, whatever was
+    shown)."""
     import ifcopenshell.util.element
 
     from . import phases, plantlife, plants, states
@@ -1234,7 +1236,9 @@ def _plants(project, pid, area, ft) -> list:
         if plants.plant_type(t) not in ("Tree", "Shrub"):
             continue
         for el in plants.plants_of(project, t):
-            x, y, _z = states.position(project, el, states.BASE)
+            if sid is not None and not states.visible(project, el, sid):
+                continue
+            x, y, _z = states.position(project, el, sid or states.BASE)
             if not shapely.contains_xy(area, float(x), float(y)):
                 continue
             if plants.status_in(project, el, pid) in ("Remove", "Kill", plants.GONE):
@@ -1408,7 +1412,7 @@ def _work_out(project, el, sid) -> Result:
     # (what can shade it at any hour, for its hours of sun; and all the trees its path reaches)
     area = shapely.union_all([poly.buffer(REACH_FT * ft), path.footprint().buffer(40.0 * ft)])
     trees = []
-    found = _plants(project, pid, area, ft)
+    found = _plants(project, pid, area, ft, sid if phases.phase_of_state(project, sid) == pid else psid)
     tall = max([f[3] for f in found] + [80.0 * ft])
     box = area.bounds
     ends = np.asarray(grade.sample(np.vstack([samples(area, ft, 4000), samples(poly, ft)])), float)
@@ -1431,7 +1435,7 @@ def _work_out(project, el, sid) -> Result:
         gz = 0.0 if not np.isfinite(gz) else float(gz)
         tree.crown = (gz + (base + top) / 2.0, max((top - base) / 2.0, grid.v / 2), float(radius))
     _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
-    built = _buildings(project, pid, area, grid, notes, skip=clearing.on_building(el))
+    built = _buildings(project, pid, area, grid, notes, skip=clearing.on_building(el), sid=sid)
     from . import zones
 
     prop = zones.get(project).get("property")

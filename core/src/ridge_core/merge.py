@@ -309,6 +309,18 @@ def save(project, path=None) -> str:
     (project.last_conflicts); raises MergeConflict only when that can't be done."""
     check_writable(project)
     path = Path(path or project.path)
+    if project.path is not None and Path(project.path) == path:
+        try:  # (0.105.24: the DEM kept with the project, once; never in the way of the Save)
+            from . import log, sources
+
+            said = sources.keep_dem(project)
+            if said:
+                log.note(said)
+                project.kept_dem_said = said
+        except Exception as e:  # noqa: BLE001
+            from . import log
+
+            log.caught(e, "keeping a copy of the DEM with the project")
     before = getattr(project, "base_fp", None)
     if not changed_on_disk(project, path):
         project.save(path)

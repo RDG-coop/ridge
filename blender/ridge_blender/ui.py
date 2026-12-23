@@ -271,6 +271,19 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
         right = row.row(align=True)
         right.alignment = "RIGHT"
         _draw_toolbar(right, ctx, panel.BAR_RIGHT)
+        try:  # 0.105.24 (Fen 261222: updates "right in Ridge"): a newer version in RDG's repository, with Update
+            from .ridge_core import __version__, updates
+
+            newer = memo("update_said", lambda: updates.said("blender", __version__), at_most=60.0)
+        except Exception as e:  # never in the way of the bar
+            from .ridge_core import log as ridge_log
+
+            ridge_log.caught(e, "the update check")
+            newer = ""
+        if newer:
+            up = col.row(align=True)
+            up.label(text=newer, icon="IMPORT")
+            up.operator("ridge.update_plugin", text=panel.LABELS["update_plugin"])
         if getattr(SESSION, "undo_said", ""):  # an Undo Ridge could not follow: said, never silently (0.53)
             warn = col.column(align=True)
             warn.alert = True
@@ -659,7 +672,11 @@ def _terrain_advanced(layout, ctx):
     text, dem_missing = memo(("dem_status", id(SESSION.project)), SESSION.dem_status)  # the same words as in QGIS
     lists.info_line(col, text, icon="ERROR" if dem_missing else "MESH_GRID")
     row = col.row(align=True)
-    if dem_missing and memo(("dem_trouble", id(SESSION.project)), SESSION.dem_trouble) == "changed":
+    offered = SESSION.dem_offer()
+    if offered:  # (0.105.24: the file chosen with Locate DEM…, its content different: a button, here until pressed)
+        col.operator("ridge.use_dem_anyway", text=f"Use {offered} anyway", icon="CHECKMARK")
+        row = col.row(align=True)
+    elif dem_missing and memo(("dem_trouble", id(SESSION.project)), SESSION.dem_trouble) == "changed":
         row.operator("ridge.use_dem_anyway", icon="CHECKMARK")  # (0.105.23: there, but written into)
     row.operator("ridge.locate_dem", icon="FILEBROWSER")  # (0.105.23: always there, not only when it is missing)
     row.operator("ridge.collect_sources", icon="PACKAGE")
@@ -671,8 +688,9 @@ def _terrain_advanced(layout, ctx):
     split.use_property_decorate = False
     split.prop(ctx.scene, "ridge_earth_depth", text=panel.with_unit(panel.LABELS["earth_depth"], "L", unit))  # 0.33
     if prefs is not None:  # RDG request 0.8.5: the terrain's display settings live here
+        # (0.105.24, Fen 261222: "what is the 'contour interval' setting? Arent those set up top at the major and
+        # minor inputs": it was Minor contours' own number, a second time: only there now)
         split.separator()
-        split.prop(prefs, "contour_interval", text=panel.with_unit(panel.LABELS["contour_interval"], "L", unit))
         split.prop(prefs, "block_tiles", text="Display block (tiles)")
     split.prop(
         ctx.window_manager, "ridge_contour_snap", text=panel.with_unit(panel.LABELS["contour_snap"], "L", unit)
@@ -1893,6 +1911,7 @@ class RIDGE_PT_advanced(_Ridge, bpy.types.Panel):
     def draw(self, ctx):
         col = self.layout.column(align=True)
         col.label(text=panel.version_text())  # (Fen 261130: the version, first)
+        col.prop(ctx.window_manager, "ridge_check_updates")  # (0.105.24)
         prefs = _prefs()
         if prefs is not None:
             col.prop(prefs, "point_budget")  # (contour interval and display blocks: Advanced (Terrain))

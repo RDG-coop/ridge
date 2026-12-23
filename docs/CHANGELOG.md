@@ -4,6 +4,43 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.24: Design states kept to; the DEM kept with the project; updates said in Ridge
+Fen 261222.
+
+- **"Can you do an audit of the system ... that checks if any systems are not respond to the design states, and make
+  sure to fix?"**, then **"Everything in the Lib panel is independent of design states, everything else is by design
+  state"** (what describes the site, and the tools for looking at it, stay the project's: "keep the state
+  independent"). Made to follow the state in this build:
+  - a building made in an iteration is of it only; one removed in an iteration is removed there only;
+  - a whole building moved or turned in an iteration moves there only;
+  - plans, snow, wind, the DXF export, the solar shade, habitat and soil carbon read the buildings and their parts
+    as the state shown has them (they read Base's);
+  - solar clearings and snow read the trees as the state has them (a tree added, moved or removed in an iteration
+    was read as Base has it);
+  - ponds: level, outlet, outline, made and removed, by state.
+  Still the same in every state, to be done next: one plant's species and own size, an object's Kind and Follow
+  ground, a Planting Area's land cover, a hardscape's texture, a linked building's place, a building's eye, snow
+  pile areas, wind results.
+- **"Some kind of list of these ... a table in the Manual"**: Help › Manual has "Design states: what follows them",
+  a line a section.
+- **"My file keeps saying refresh is needed, but when I refresh is says nothing needs refreshed"**: with the DEM
+  away, a phase with no terrain operation was rightly left alone but never noted as dealt with. It is.
+- **"Since the DEM is so central, should a copy be stored in the Ridge Files folder?" ... "Agree to make that
+  default"**: at a Save the DEM is copied once into Ridge Files › Sources beside the IFC and the project pointed
+  at the copy (the original stays; one over 2 GB is left and said; point clouds are not copied). The DEM's line
+  says the folder it is expected in; the file picker names the file.
+- **"When I try to add the new dem, I get these errors and it still wont refresh"** (0.105.23 on a Mac: the
+  choice to use a file whose content differs was a popup that went when the mouse moved, under a red error): no
+  error and no popup. The file chosen is kept, the DEM's line says so, and Advanced (Terrain) has a button, **Use
+  *its name* anyway**, until it is pressed or another file is chosen.
+- **"Under terrain advanced, what is the 'contour interval' setting? Arent those set up top at the major and minor
+  inputs"**: it was Minor contours' own number a second time. Not drawn under Advanced any more.
+- **"Is there a way that the plugin itself in both apps can check if there's an update"**, **"roll that release
+  updates right in Ridge into the next build"**: once a day, in the background, Ridge reads RDG's plugin
+  repository's public listing; a newer version is said under the top bar with **Update…** (Blender: its extensions
+  updater; QGIS: its plugin manager on Upgradeable). Advanced › Check for updates switches it off. Nothing about
+  the person, the computer or the project is sent.
+
 ## 0.105.23: The banana a clean skin; clearing switched as a whole; planting and context fixes; a DEM said plainly
 Fen 261222, testing 0.105.22 on Site E.
 

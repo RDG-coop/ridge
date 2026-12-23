@@ -200,10 +200,10 @@ def build(project, sid_state, row, progress=None) -> windfoam.Study:
     pid = phases.phase_of_state(project, sid_state)
     # buildings standing
     bv, bt, n = [], [], 0
-    for b in structures.buildings(project):
+    for b in structures.buildings(project, sid_state):
         if structures.hidden(b) or not fromscan.standing(project, b, pid):
             continue
-        for p in fromscan.shapes(project, b):
+        for p in fromscan.shapes(project, b, sid_state):  # (0.105.24: as this design state has them)
             if p["kind"] == "opening" or not len(p["faces"]):
                 continue
             v = np.asarray(p["verts"], float) * m

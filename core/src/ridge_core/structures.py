@@ -22,9 +22,45 @@ PSET = "Ridge_Building"
 PARTS = ("IfcBuildingElement", "IfcBuiltElement", "IfcFurnishingElement", "IfcOpeningElement", "IfcCovering")
 
 
-def buildings(project) -> list:
-    """Every IfcBuilding in the project, by name."""
-    return sorted(project.model.by_type("IfcBuilding"), key=lambda b: ((b.Name or "").lower(), b.GlobalId))
+def buildings(project, sid=None) -> list:
+    """Every IfcBuilding in the project, by name. sid (0.105.24): only those of that design state (`in_state`)."""
+    out = sorted(project.model.by_type("IfcBuilding"), key=lambda b: ((b.Name or "").lower(), b.GlobalId))
+    return out if sid is None else [b for b in out if in_state(project, b, sid)]
+
+
+def _states_of(b, key) -> list:
+    import json
+
+    try:
+        return list(json.loads((cached_pset(b, PSET) or {}).get(key) or "[]"))
+    except (TypeError, ValueError):
+        return []
+
+
+def in_state(project, b, sid) -> bool:
+    """Whether a building is of a design state (0.105.24, the design-state audit: one made in an iteration was in
+    every state, and one removed in an iteration was removed from all): the nearest of the state and the states it
+    grew from that says so decides: removed there, not; made there, yes; none says: yes unless it was made in an
+    iteration (then only there and in what grows from it)."""
+    only, gone = _states_of(b, "OnlyIn"), _states_of(b, "RemovedIn")
+    for s in states.chain(project, sid):
+        if s in gone:
+            return False
+        if s in only:
+            return True
+    return not only
+
+
+def remove_in_state(project, b, sid) -> bool:
+    """A building taken out of a design state. Returns whether it is to be deleted from the file altogether: in a
+    Base, or one that was made in this very iteration; otherwise it is noted as removed there and stays for the
+    others."""
+    import json
+
+    if states.is_base(project, sid) or _states_of(b, "OnlyIn") == [sid]:
+        return True
+    project.set_pset(b, PSET, {"RemovedIn": json.dumps(sorted({*_states_of(b, "RemovedIn"), sid}))})
+    return False
 
 
 def origin(b) -> str:
@@ -48,7 +84,7 @@ def storey(project, b):
     return st
 
 
-def new_building(project, name: str = "") -> object:
+def new_building(project, name: str = "", sid=None) -> object:
     """An empty building under the site, with a ground storey: walls and roofs are drawn into it (Bonsai's
     tools) or added to it (Add selected to building)."""
     m = project.model
@@ -58,6 +94,10 @@ def new_building(project, name: str = "") -> object:
     ifcopenshell.api.run("geometry.edit_object_placement", m, product=b)
     storey(project, b)
     project.set_pset(b, PSET, {"MadeHere": True})
+    if sid is not None and not states.is_base(project, sid):  # (0.105.24: made in an iteration, of it only)
+        import json
+
+        project.set_pset(b, PSET, {"OnlyIn": json.dumps([sid])})
     return b
 
 
@@ -216,7 +256,7 @@ def parts(b) -> list:
     return list(out.values())
 
 
-def move(project, b, dx: float, dy: float, turn: float = 0.0, pivot=(0.0, 0.0)) -> int:
+def move(project, b, dx: float, dy: float, turn: float = 0.0, pivot=(0.0, 0.0), sid=None) -> int:
     """A building moved by (dx, dy) and turned by `turn` (radians, about the vertical through `pivot`), local project
     units (0.91.0, Fen 261217: "I also cant move a building in QGIS, the layer is locked"). A linked architect's
     building: its Shift and Turn, as Blender's G and R set them. Any other: every part's placement, and its openings'
@@ -231,6 +271,27 @@ def move(project, b, dx: float, dy: float, turn: float = 0.0, pivot=(0.0, 0.0)) 
     c, s = math.cos(turn), math.sin(turn)
     rot = np.array([[c, -s], [s, c]])
     px, py = float(pivot[0]), float(pivot[1])
+    if sid is not None and not states.is_base(project, sid) and not linked.is_linked(b):
+        # 0.105.24 (the design-state audit, Fen 261222: "check if any systems are not respond to the design states"):
+        # moved in an iteration, a building is moved there only: each of its parts shown there reshaped in that
+        # state (`reshape_in_state`: a copy of its own there), where every state's placements were moved before.
+        # Its parts become the meshes they are drawn as; a wall's openings are cut into them no longer there.
+        from . import fromscan
+
+        by = {}
+        for sh in fromscan.shapes(project, b, sid):
+            if sh["kind"] == "opening":
+                continue
+            v, f, n = by.setdefault(sh["guid"], ([], [], [0]))
+            v.append(np.asarray(sh["verts"], float))
+            f.extend([[int(k) + n[0] for k in face] for face in sh["faces"]])
+            n[0] += len(sh["verts"])
+        for guid, (v, f, _n) in by.items():
+            pts = np.vstack(v)
+            pts[:, :2] = (pts[:, :2] - (px, py)) @ rot.T + (px + dx, py + dy)
+            reshape_in_state(project, project.model.by_guid(guid), sid, pts, f)
+        project.forget("hardscape_outlines")
+        return len(by)
     if linked.is_linked(b):
         p = linked.params(b)
         x, y = rot @ np.array([p["ShiftX"] - px, p["ShiftY"] - py]) + (px + dx, py + dy)

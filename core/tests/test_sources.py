@@ -217,6 +217,23 @@ def test_a_dem_written_into_is_said_so_and_can_be_used_anyway(proj, monkeypatch)
     assert "isn't where the project expects it" in sources.dem_status(proj)[0]
 
 
+def test_a_phase_left_alone_for_want_of_the_dem_is_not_out_of_date_for_ever(proj):
+    """0.105.24 (Fen 261222: "my file keeps saying refresh is needed, but when I refresh is says nothing needs
+    refreshed"; Site E: its DEM not on that computer, its Existing phase with no terrain operation). A state with no
+    operation switched on has nothing to rebuild and is left as it is when the DEM is away (0.105.16); it was never
+    noted as dealt with, so its phase stayed out of date and every Refresh said nothing changed. After a Refresh no
+    phase is out of date."""
+    from ridge_core import regrade
+
+    survey.locate_dem(proj).unlink()
+    proj.forget()
+    assert regrade.stale(proj), "the project starts with nothing refreshed"
+    report = regrade.regrade(proj)
+    assert report and all(r["skipped"] for r in report.values())
+    assert regrade.stale(proj) == []
+    assert all(r["skipped"] for r in regrade.regrade(proj).values()) and regrade.stale(proj) == []
+
+
 def test_the_same_ground_made_again_as_another_file_can_be_located(proj, tmp_path, monkeypatch):
     """0.105.23 (Fen 261222: "deleted the old ridge points file, and reran it. So there is a new ground DEM in there
     that should be the same. But when I try it I get this error ... Seems like this is something we need to
@@ -231,10 +248,49 @@ def test_the_same_ground_made_again_as_another_file_can_be_located(proj, tmp_pat
     with pytest.raises(sources.ContentDiffers, match="can be used anyway"):
         s.locate_dem(again)
     assert survey.locate_dem(proj) is None
+    # 0.105.24 (Fen 261222, 0.105.23 on a Mac: "When I try to add the new dem, I get these errors and it still wont
+    # refresh": the choice was a popup that went with the mouse): the file chosen is kept and offered in the panel,
+    # by name, in the DEM's own line, until it is used or another is chosen
+    assert s.dem_offer() == "ground_again.tif" and "Use ground_again.tif anyway" in s.dem_status()[0]
+    other = tmp_path / "Project" / "other.tif"
+    other.write_bytes(b"another file")
+    with pytest.raises(sources.ContentDiffers):
+        s.locate_dem(other)
+    assert s.dem_offer() == "other.tif"
+    with pytest.raises(sources.ContentDiffers):
+        s.locate_dem(again)
+    monkeypatch.setattr(survey, "DemReader", lambda path: type("R", (), {"geotransform": (0, 1, 0, 0, 0, -1)})())
+    assert "ground_again.tif" in s.use_dem_anyway() and s.dem_offer() == ""
+    proj.forget()
+    assert survey.locate_dem(proj) == again and "Chosen" not in s.dem_status()[0]
+    again.write_bytes(b"the same ground, made a third time")  # (and once more, by the first way)
+    proj.forget()
     monkeypatch.setattr(survey, "DemReader", lambda path: type("R", (), {"geotransform": (0, 1, 0, 0, 0, -1)})())
     said = s.locate_dem(again, anyway=True)
     proj.forget()
     assert "ground_again.tif" in said and survey.locate_dem(proj) == again and s.ifc_dirty
-    assert sources.dem_status(proj) == ("DEM: ground_again.tif (undated)", False)
+    assert sources.dem_status(proj) == ("DEM: ground_again.tif (undated), in “Lidar” beside the project", False)
     with pytest.raises(FileNotFoundError):
         s.locate_dem(tmp_path / "nothing.tif", anyway=True)
+
+
+def test_the_dem_is_kept_with_the_project_at_a_save(proj, tmp_path):
+    """0.105.24 (Fen 261222: "since the DEM is so central, should a copy be stored in the Ridge Files folder?";
+    "Agree to make that default"): at a Save the DEM is copied once into Ridge Files > Sources and the project
+    pointed at the copy; the original is left; deleted afterwards (a Ridge Points folder made again), the project
+    still has its DEM. A second Save copies nothing more."""
+    from ridge_core import merge, team
+
+    original = survey.locate_dem(proj)
+    merge.save(proj)
+    kept = tmp_path / "Project" / team.FOLDER / team.SOURCES / "dem.tif"
+    assert kept.is_file() and original.is_file() and "kept with the project" in proj.kept_dem_said
+    proj.forget()
+    assert survey.locate_dem(proj) == kept
+    assert survey.reference(proj)["RelativePath"].replace("\\", "/") == f"{team.FOLDER}/{team.SOURCES}/dem.tif"
+    original.unlink()  # (the folder it came from deleted)
+    proj.forget()
+    assert survey.locate_dem(proj) == kept and sources.dem_status(proj)[1] is False
+    proj.kept_dem_said = ""
+    merge.save(proj)
+    assert proj.kept_dem_said == "" and sources.keep_dem(proj) == ""

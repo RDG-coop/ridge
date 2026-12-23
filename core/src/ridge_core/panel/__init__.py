@@ -22,9 +22,11 @@ from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; eve
     ANALYSIS_SWITCHES,
     BAR_LEFT,
     BAR_RIGHT,
+    BY_STATE,
     CARET_HOLDS_OPTIONS,
     CONTEXT_MENU,
     EMPTY_STATE,
+    EVERY_STATE,
     EXPORT_CARETS,
     FIELD_ICONS,
     GENERAL_CARETS,
@@ -32,6 +34,7 @@ from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; eve
     HUD_KEY,
     IMPORT_CARETS,
     LIB_OF,
+    LIBRARY,
     MENU,
     MENU_TOP,
     REDO_KEY,
@@ -41,6 +44,7 @@ from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; eve
     SECTIONS,
     SECTIONS_KEY,
     SHOW_SWITCHES,
+    STATE_SCOPE,
     STATE_TOOLS,
     SWITCH_OFF_AT_FIRST,
     TAB_SECTIONS,
@@ -5035,13 +5039,13 @@ FIELDS["LinkedModel"] = (
 ORIGIN_TEXT = {"scan": "Ridge Points", "here": "made here", "IFC": "from the IFC", "linked": "linked IFC"}
 
 
-def building_items(project) -> list:
+def building_items(project, sid=None) -> list:
     """Structures (0.33): every building, the phase that demolishes each, if any, first; the eye its own."""
     from .. import fromscan, phases, structures
 
     names = {p["id"]: p["name"] for p in phases.phases(project)}
     out = []
-    for b in structures.buildings(project):
+    for b in structures.buildings(project, sid):
         pid = fromscan.demolished_in(project, b)
         it = Item(b.GlobalId, b.Name or "Building", None, names.get(pid, "—") if pid else "—", "building")
         it.renamable = True

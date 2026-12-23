@@ -457,8 +457,8 @@ def design_pieces(project, sid) -> list[Piece]:
             raw.append(Piece(poly, None, el.Name or "Hardscape", "permeable"))
         else:
             raw.append(Piece(poly, "Impervious", el.Name or "Hardscape"))
-    for b in structures.buildings(project):
-        fp = fromscan.footprint(project, b)
+    for b in structures.buildings(project, sid):
+        fp = fromscan.footprint(project, b, sid)
         if fp is None or fp.is_empty:
             continue
         up_now, up_first = fromscan.standing(project, b, pid), fromscan.standing(project, b, first)

@@ -148,3 +148,44 @@ def test_update_from_zip_takes_a_zip_or_the_folder_it_was_opened_into(addon, tmp
 
     (tmp_path / "Site A.blend").write_bytes(b"x")
     assert bpy.ops.ridge.update_addon(filepath=str(tmp_path / "Site A.blend")) == {"CANCELLED"}
+
+
+def test_a_dem_whose_content_differs_is_offered_in_the_panel(opened, tmp_path):  # noqa: F811
+    """0.105.24 (Fen 261222, 0.105.23 on a Mac: "When I try to add the new dem, I get these errors and it still wont
+    refresh": the choice to use it anyway was a popup that went when the mouse moved, under a red error). Locate
+    DEM… pointed at a file whose content differs ends without an error; Advanced (Terrain) then has a button, "Use
+    <its name> anyway", until it is pressed; pressed, the file is the project's DEM. And the Contour interval that
+    was Minor contours' own number a second time is not drawn there."""
+    from types import SimpleNamespace
+
+    from test_blender import _Layout
+
+    from ridge_blender import ui
+
+    s = opened
+    again = tmp_path / "ground_again.tif"
+    again.write_bytes(b"the same ground, made again")
+    s.dem_offered = str(again)  # (as Locate DEM… leaves it for a file whose content differs: the core's own test)
+    assert s.dem_offer() == "ground_again.tif"
+
+    class Texts(_Layout):  # (the stand-in layout, noting each operator's text and each property drawn)
+        def _call(self, name, *a, **k):
+            if name == "operator":
+                self.log.append(("text", a[0], k.get("text", "")))
+            elif name == "prop":
+                self.log.append(("prop", a[1]))
+            out = super()._call(name, *a, **k)
+            return Texts(self.log) if isinstance(out, _Layout) else out
+
+    log = []
+    ctx = SimpleNamespace(scene=bpy.context.scene, window_manager=bpy.context.window_manager,
+                          region=SimpleNamespace(width=320))  # fmt: skip
+    ui._MEMO.clear()
+    ui._terrain_advanced(Texts(log), ctx)
+    assert ("text", "ridge.use_dem_anyway", "Use ground_again.tif anyway") in log
+    assert ("prop", "contour_interval") not in log and "contour_interval" not in str(log)
+    s.dem_offered = ""  # (used, or another file chosen)
+    log.clear()
+    ui._MEMO.clear()
+    ui._terrain_advanced(Texts(log), ctx)
+    assert not [x for x in log if x[:2] == ("text", "ridge.use_dem_anyway")]

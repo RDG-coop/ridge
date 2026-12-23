@@ -1401,6 +1401,11 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
         return SESSION.project is not None
 
     def invoke(self, ctx, event):
+        from .ridge_core import sources
+
+        src = sources.dem_source(SESSION.project)
+        if src is not None and src.name:  # (0.105.24: the name looked for, where the file picker shows it)
+            self.filepath = src.name
         ctx.window_manager.fileselect_add(self)
         return {"RUNNING_MODAL"}
 
@@ -1409,20 +1414,45 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
 
         try:
             return _ok(self, SESSION.locate_dem(self.filepath, anyway=self.anyway))
-        except sources.ContentDiffers as e:
-            # (0.105.23, Fen 261222: the same ground made again by Ridge Points, refused: offered, with the reason)
-            path = self.filepath
+        except sources.ContentDiffers:
+            # 0.105.24 (Fen 261222, a Mac: the popup of 0.105.23 went when the mouse moved, under a red error):
+            # no error and no popup: the panel offers it, under the DEM's line, until it is pressed
+            name = SESSION.dem_offer()
+            self.report({"WARNING"}, f"{name} is not the file the project was built from. If it is the same ground, "
+                                     f"press “Use {name} anyway” in Geo › Terrain › Advanced (Terrain)")  # fmt: skip
+            from . import ui
 
-            def ask(pop, _ctx):
-                pop.layout.label(text="If it is the same ground (the survey made again), it can be used.")
-                op = pop.layout.operator("ridge.locate_dem", text="Use this DEM anyway", icon="CHECKMARK")
-                op.filepath, op.anyway = path, True
-
-            if not bpy.app.background and ctx.window is not None:
-                ctx.window_manager.popup_menu(ask, title="Not the file the project was built from", icon="QUESTION")
-            return _fail(self, e)
+            ui.changed()
+            return {"FINISHED"}
         except (ValueError, OSError) as e:
             return _fail(self, e)
+
+
+class RIDGE_OT_update_plugin(bpy.types.Operator):
+    """Install the newer Ridge from RDG's plugin repository with Blender's own extensions updater. Save first: restart Blender afterwards"""  # noqa: E501
+
+    bl_idname = "ridge.update_plugin"
+    bl_label = "Update Ridge"
+
+    def invoke(self, ctx, event):
+        return ctx.window_manager.invoke_confirm(self, event)
+
+    def execute(self, ctx):
+        # (0.105.24, Fen 261222: updates "right in Ridge": Blender's own updater does the work, from the repository
+        # the extension came from; where it can't be started, its page of the preferences is opened and said)
+        try:
+            bpy.ops.extensions.repo_sync_all()
+            bpy.ops.extensions.package_upgrade_all()
+        except Exception as e:
+            ridge_log.caught(e, "starting Blender's extensions updater")
+            try:
+                bpy.ops.screen.userpref_show(section="EXTENSIONS")
+            except Exception as e2:
+                ridge_log.caught(e2, "opening Blender's preferences")
+            return _fail(self, ValueError("Blender's updater could not be started from here: in Preferences › Get "
+                                          "Extensions, press Update beside Ridge"))  # fmt: skip
+        return _ok(self, "Blender is updating its extensions: when Ridge shows the new version there, save and "
+                         "restart Blender")  # fmt: skip
 
 
 class RIDGE_OT_use_dem_anyway(bpy.types.Operator):
@@ -1765,5 +1795,6 @@ CLASSES = [
     RIDGE_OT_discard_recovery,
     RIDGE_OT_locate_dem,
     RIDGE_OT_use_dem_anyway,
+    RIDGE_OT_update_plugin,
     RIDGE_OT_collect_sources,
 ]

@@ -1821,6 +1821,12 @@ def register():
         setattr(bpy.types.Scene, f"ridge_lod_{key}_level", bpy.props.EnumProperty(
             name=name, items=choices, default=default, update=undo.marks(lambda scene, ctx: _redraw_plants()),
             description=f"How a plant {name.lower()} is drawn"))  # fmt: skip
+    from .ridge_core import updates as _updates
+
+    bpy.types.WindowManager.ridge_check_updates = bpy.props.BoolProperty(  # 0.105.24 (kept on this computer)
+        name=_labels.LABELS["check_updates"], description=_labels.TIPS["check_updates"],
+        get=lambda _wm: _updates.enabled(), set=lambda _wm, on: _updates.set_enabled(on),
+    )  # fmt: skip
     bpy.types.Scene.ridge_plant_by_distance_open = bpy.props.BoolProperty(
         name="By distance", default=False, description="Each distance and what shows within it"
     )  # (0.105.23: its caret, in the inputs' column)

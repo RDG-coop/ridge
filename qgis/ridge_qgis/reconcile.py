@@ -568,8 +568,15 @@ class ReconcileMixin:
             if abs(nc.x - oc.x) < 1e-6 and abs(nc.y - oc.y) < 1e-6 and abs(float(np.mean(angs))) < 1e-6:
                 continue
             pivot = p.to_local_xy(oc.x, oc.y)
-            structures.move(p, b, (nc.x - oc.x) / p.map_scale, (nc.y - oc.y) / p.map_scale, float(np.mean(angs)),
-                            pivot)  # fmt: skip
+            structures.move(
+                p,
+                b,
+                (nc.x - oc.x) / p.map_scale,
+                (nc.y - oc.y) / p.map_scale,
+                float(np.mean(angs)),
+                pivot,
+                sid=self.sid,
+            )  # fmt: skip (0.105.24: in an iteration, there only)
             moved += 1
         if a or d:
             ridge_log.note(f"Buildings: {len(a)} new and {len(d)} deleted outline(s) left as they were: buildings "

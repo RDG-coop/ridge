@@ -64,6 +64,43 @@ def test_a_plans_cut_passes_through_a_building_and_the_ground(flat):  # noqa: F8
     assert "building" in kinds
     walls = shapely.union_all([ln for k, ln in lines if k == "building"])
     assert walls.length == pytest.approx(36.0, abs=0.01)  # (the box's outline at 4 ft above the ground)
+    # 0.105.24 (Fen 261222: "an audit of the system ... that checks if any systems are not respond to the design
+    # states"): the part moved in an iteration: the plan cuts it there where it was put, and in Base where it was;
+    # the part itself is drawn by state too (`fromscan.shapes(sid=)`)
+    from ridge_core import fromscan, states
+
+    base = s.sid
+    part = structures.parts(b)[0]
+    it = states.create_state(flat, "Option B", parent=base)
+    structures.reshape_in_state(flat, part, it, v + (105.0, 5.0, 0.0), f)
+
+    def cut_at(sid):
+        s.sid = sid
+        return shapely.union_all([ln for k, ln in s.plan_cut_lines() if k == "building"])
+
+    assert cut_at(base).length == pytest.approx(36.0, abs=0.01) and cut_at(base).bounds[0] == pytest.approx(5.0)
+    assert cut_at(it).is_empty  # (out of the plan's outline there: at x 105)
+    assert np.asarray(fromscan.shapes(flat, b, it)[0]["verts"])[:, 0].min() == pytest.approx(105.0)
+    assert np.asarray(fromscan.shapes(flat, b, base)[0]["verts"])[:, 0].min() == pytest.approx(5.0)
+    assert np.asarray(fromscan.shapes(flat, b)[0]["verts"])[:, 0].min() == pytest.approx(5.0)  # (no state: Base's)
+    # a whole building moved in an iteration (0.105.24): moved there only; in a Base, everywhere that follows it
+    other = states.create_state(flat, "Option C", parent=base)
+    assert structures.move(flat, b, 0.0, 40.0, sid=other) == 1
+    low = lambda sid: np.asarray(fromscan.shapes(flat, b, sid)[0]["verts"])[:, :2].min(axis=0)  # noqa: E731
+    assert low(other) == pytest.approx([5.0, 45.0]) and low(base) == pytest.approx([5.0, 5.0])
+    assert low(it) == pytest.approx([105.0, 5.0]) and len(fromscan.shapes(flat, b, other)) == 1
+    # a building made in an iteration is of it only; one removed in an iteration is removed there only (0.105.24)
+    s.sid = other
+    shed = s.structures.new_building("Shed")
+    names = lambda sid: [i.name for i in panel.building_items(flat, sid)]  # noqa: E731
+    assert "Shed" in names(other) and "Shed" not in names(base) and "Shed" not in names(it)
+    s.structures.remove_building(b.GlobalId)  # (Base's building, removed in Option C)
+    assert b.Name not in names(other) and b.Name in names(base) and b.Name in names(it)
+    assert not [x for x, _p in s.structures.buildings_to_draw() if x == b]
+    s.structures.remove_building(shed)  # (made here: gone from the file)
+    assert all(x.GlobalId != shed for x in structures.buildings(flat))
+    s.sid = base
+    assert [x for x, _p in s.structures.buildings_to_draw() if x == b]
     s.kept_set_option("plans", ident, "Elevation", z0 + flat.origin[2] + 20.0)  # (above the box: nothing of it)
     assert not [k for k, _ln in s.plan_cut_lines() if k == "building"]
     s.kept_use("plans", "")

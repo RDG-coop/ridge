@@ -279,7 +279,7 @@ class Ponds(KeptList):
         if s.project is None:
             return []
         out = []  # (0.97.0: the whole site is Water from's other choice, no longer a row)
-        for p in water.ponds(s.project):
+        for p in water.ponds(s.project, s.sid):  # (0.105.24: this design state's)
             w = s.water.water_of(p["id"])
             if w is not None and w.table:
                 note = f"{w.level + s.project.origin[2]:,.1f}"
@@ -301,7 +301,7 @@ class Ponds(KeptList):
     def values(self, s, ident):
         from . import water
 
-        p = water.pond(s.project, ident)
+        p = water.pond(s.project, ident, s.sid)
         if p is None:
             return None
         w = s.water.water_of(ident)
@@ -343,7 +343,7 @@ class Ponds(KeptList):
         if key == "StormType":
             water.set_storm_type(s.project, value)
         else:
-            water.set_value(s.project, ident, key, value)
+            water.set_value(s.project, ident, key, value, s.sid)
 
     def rename(self, s, ident, name):
         from . import water
@@ -353,7 +353,7 @@ class Ponds(KeptList):
     def remove(self, s, ident):
         from . import water
 
-        done = water.remove(s.project, ident)
+        done = water.remove(s.project, ident, s.sid)
         if done:  # (0.97.0, Fen 261219: "When I try to use the can to delete one ... it doesnt delete": its water,
             # worked out before, stayed drawn)
             w = s.water.water_result()
@@ -368,7 +368,7 @@ class Ponds(KeptList):
 
         if geom is None:
             raise ValueError("Draw round the pond, or select its outline, first")
-        return water.add(s.project, geom, name)
+        return water.add(s.project, geom, name, s.sid)
 
     def action(self, s, ident, action):
         if action == "water_site":

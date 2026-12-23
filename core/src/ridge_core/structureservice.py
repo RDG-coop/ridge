@@ -25,13 +25,13 @@ class StructureService:
     def building_items(self) -> list:
         from . import panel
 
-        return panel.building_items(self.project)
+        return panel.building_items(self.project, self.session.sid)  # (0.105.24: this design state's)
 
     def new_building(self, name: str = ""):
         """An empty building in the IFC (Structures' +). Returns its GlobalId."""
         from . import structures
 
-        b = structures.new_building(self.project, name)
+        b = structures.new_building(self.project, name, self.session.sid)  # (0.105.24: in an iteration, its own)
         self.session.ifc_dirty = True
         return b.GlobalId
 
@@ -156,9 +156,12 @@ class StructureService:
 
     def remove_building(self, guid) -> None:
         """Out of the project, with its parts (one from Ridge Points: bringing the scan in again brings it back)."""
-        from . import fromscan
+        from . import fromscan, structures
 
-        fromscan._remove_building(self.project, self.project.model.by_guid(guid))
+        b = self.project.model.by_guid(guid)
+        # (0.105.24, the design-state audit: removed in an iteration, it is removed there only)
+        if structures.remove_in_state(self.project, b, self.session.sid):
+            fromscan._remove_building(self.project, b)
         self.session.ifc_dirty = True
 
     def buildings_to_draw(self) -> list:
@@ -168,5 +171,5 @@ class StructureService:
 
         pid = phases.phase_of_state(self.project, self.session.sid)
         sid = self.session.sid  # (0.105.24: its parts as this design state has them)
-        return [(b, fromscan.shapes(self.project, b, sid)) for b in structures.buildings(self.project)
+        return [(b, fromscan.shapes(self.project, b, sid)) for b in structures.buildings(self.project, sid)
                 if fromscan.standing(self.project, b, pid) and not structures.hidden(b)]  # fmt: skip

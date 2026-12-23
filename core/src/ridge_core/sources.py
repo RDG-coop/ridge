@@ -362,12 +362,49 @@ def collect(project, folder_name: str = COLLECT_FOLDER) -> dict:
     return report
 
 
+KEEP_MAX = 2 * 1024**3  # bytes: a DEM larger than this is not copied by itself (said; Collect files copies it)
+
+
+def keep_dem(project) -> str:
+    """The project's DEM kept with the project (0.105.24, Fen 261222, whose DEM was Ridge Points' own output, deleted
+    and made again: "since the DEM is so central, should a copy be stored in the Ridge Files folder?"; "Agree to
+    make that default"): copied once into Ridge Files › Sources beside the IFC, and the project pointed at the
+    copy, at a Save. The original stays where it is. Returns what to say ("" when there was nothing to do: no DEM
+    here, already there, or the project not saved yet). Point clouds are not copied (Collect files does)."""
+    from . import team
+
+    source = dem_source(project)
+    if source is None or project.path is None:
+        return ""
+    path = find(project, source)
+    if path is None:
+        return ""
+    target = team.folder(project.path, team.SOURCES, make=False)
+    if Path(path).resolve().parent == target.resolve():
+        return ""
+    if Path(path).stat().st_size > KEEP_MAX:
+        return (f"The DEM ({Path(path).name}) is over 2 GB and was not copied into the project's folder: Collect "
+                "files (Advanced, Terrain) does it")  # fmt: skip
+    dest = target / Path(path).name
+    target.mkdir(parents=True, exist_ok=True)
+    if not (dest.exists() and source.check(dest)):
+        shutil.copy2(path, dest)
+    _point_at(project, source, dest)
+    return f"The DEM is now kept with the project: a copy of {dest.name} in {team.FOLDER} › {team.SOURCES}"
+
+
 def dem_status(project, date: str = "") -> tuple[str, bool]:
     """(the panel's line about the DEM, whether it is missing on this computer)."""
     source = dem_source(project)
     if source is None:
         return "This project has no DEM reference.", False
     line = f"DEM: {source.name} ({date or 'undated'})"
+    # (0.105.24, Fen 261222: "is there a way to relocated the missing DEM? That shows me what the old file name
+    # was"): the folder it is expected in, beside the project's file
+    rel = str(source.ref.get("RelativePath") or "").replace("\\", "/")
+    where = rel.rsplit("/", 1)[0] if "/" in rel else ""
+    if where:
+        line += f", in “{where}” beside the project"
     why, _path = trouble(project, source)
     if not why:
         return line, False

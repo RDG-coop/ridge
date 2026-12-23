@@ -618,6 +618,18 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self.top_lay.setSpacing(3)
         self.top_lay.setContentsMargins(4, 8, 4, 4)
         self.top_lay.addWidget(self.toolbar_widget)
+        # 0.105.24 (Fen 261222: updates "right in Ridge"): a newer version in RDG's repository, said, with Update
+        self.update_row = QWidget()
+        ur = QHBoxLayout(self.update_row)
+        ur.setContentsMargins(0, 0, 0, 0)
+        self.update_label = QLabel("")
+        self.update_label.setObjectName("ridge_update_said")
+        ur.addWidget(self.update_label, 1)
+        ur.addWidget(
+            self._button(panel.LABELS["update_plugin"], self.update_from_repository, panel.TIPS["update_plugin"])
+        )
+        self.update_row.setVisible(False)
+        self.top_lay.addWidget(self.update_row)
         lay.addWidget(top)
         from .panel_qt import attention_tab_bar
 
@@ -2497,6 +2509,10 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.contour_label = QLabel(panel.with_unit(panel.LABELS["contour_interval"], "L"))
                     self.contour_label.setToolTip(panel.TIPS["contour_interval"])
                     form.addRow(self.contour_label, self.contour_step)
+                    # (0.105.24, Fen 261222: it is Minor contours' own number at the top of Terrain, a second time:
+                    # kept for what reads it, not shown)
+                    self.contour_label.setVisible(False)
+                    self.contour_step.setVisible(False)
                     self.contour_snap_spin = QDoubleSpinBox()  # 0.77.0 (Fen 261216), kept in the project
                     self.contour_snap_spin.setRange(0.0, 1.0)
                     self.contour_snap_spin.setDecimals(3)
@@ -3065,6 +3081,14 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     ver = QLabel(panel.version_text())
                     ver.setObjectName("ridge_version")
                     bl.addWidget(ver)
+                    from .ridge_core import updates
+
+                    chk = QCheckBox(panel.LABELS["check_updates"])  # (0.105.24: kept on this computer)
+                    chk.setObjectName("ridge_check_updates")
+                    chk.setToolTip(panel.TIPS["check_updates"])
+                    chk.setChecked(updates.enabled())
+                    chk.toggled.connect(lambda on: (updates.set_enabled(bool(on)), self.show_update()))
+                    bl.addWidget(chk)
                 elif row == "slot:settings":
                     bl.addWidget(self.settings_box)
                 elif row in ("slot:line_style", "slot:section_cut_plants", "slot:section_fill_plants"):
@@ -5016,9 +5040,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if current:
             self.area_combo.setCurrentIndex(max(0, self.area_combo.findData(current)))
         self._show_precision()
+        self.show_update()  # (0.105.24)
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
-        self.use_dem_button.setVisible(dem_missing and s.dem_trouble() == "changed")  # (0.105.23)
+        offered = s.dem_offer()  # (0.105.24: the file chosen with Locate DEM…, its content different)
+        self.use_dem_button.setVisible(bool(offered) or (dem_missing and s.dem_trouble() == "changed"))
+        self.use_dem_button.setText(f"Use {offered} anyway" if offered else "Use this DEM anyway")
 
     def _accordion(self, key, collapsed):
         """Opening one section closes the others of its tab. 0.58.0 (Fen 261213, a screenshot: "sometimes when a
@@ -6618,7 +6645,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if not (s and s.project):
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Locate the project's DEM", "", "Rasters (*.tif *.tiff);;All files (*)"
+            self, f"Locate the project's DEM ({self._dem_name()})", "", "Rasters (*.tif *.tiff);;All files (*)"
         )
         if not path:
             return
@@ -6638,6 +6665,38 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()
+
+    def _dem_name(self) -> str:
+        """The DEM's file name as the project has it, for the file picker's title (0.105.24)."""
+        from .ridge_core import sources
+
+        src = sources.dem_source(self.session.project) if self.session and self.session.project else None
+        return src.name if src is not None and src.name else "its file"
+
+    def show_update(self):
+        """The line under the bar when a newer Ridge is in RDG's repository (0.105.24); never waits for the
+        network."""
+        from .ridge_core import __version__, updates
+
+        try:
+            said = updates.said("qgis", __version__)
+        except Exception as e:  # never in the way of the panel
+            from .ridge_core import log as ridge_log
+
+            ridge_log.caught(e, "the update check")
+            said = ""
+        self.update_label.setText(said)
+        self.update_row.setVisible(bool(said))
+
+    def update_from_repository(self):
+        """QGIS's own plugin manager, on its Upgradeable tab (0.105.24): Ridge is upgraded there."""
+        from qgis.utils import iface
+
+        try:
+            iface.pluginManagerInterface().showPluginManager(3)
+            self.result("INFO", "Upgrade Ridge in the plugin manager, then restart QGIS")
+        except Exception as e:
+            self._report(e)
 
     def use_dem_anyway(self):
         """Advanced (Terrain), 0.105.23: the DEM is there but its content changed: use it, its grid compared."""

@@ -101,11 +101,11 @@ def _built(project, sid):
     parts = []
     for _el, poly in hardscape.footprints(project, sid):
         parts.append(poly)
-    for b in structures.buildings(project):
+    for b in structures.buildings(project, sid):
         if structures.hidden(b):
             continue
         try:
-            g = fromscan.footprint(project, b)
+            g = fromscan.footprint(project, b, sid)
         except Exception as e:  # (one that can't be outlined builds nothing here; noted)
             log.caught(e, f"habitat: {b.Name}'s outline")
             continue
