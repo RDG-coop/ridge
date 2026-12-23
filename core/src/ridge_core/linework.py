@@ -186,7 +186,9 @@ def drape(project, lines, ground, every: float | None = None, half: float = 0.0)
     half (0.105.23, Fen 261222, a property boundary drawn 5 mm wide in red showing only in bits: "it comes out
     really odd"): half the width the line is drawn with. A wide line is a flat ribbon; on a slope the ground beside
     its middle is higher than under it, and that half of it was under the ground. Each point is set on the highest
-    of the ground under its middle and under its two edges."""
+    of the ground under its middle and under its two edges, and lifted by half its width more: seen in a real window
+    on Site E, set on the ground alone it still dipped under every rise between its points, and seen from the side
+    (it is drawn facing the eye) its lower half stood in the ground."""
     if every is None:
         every = DRAPE_FT * 0.3048 / project.length_unit.metres
     up = lift(project)
@@ -211,7 +213,7 @@ def drape(project, lines, ground, every: float | None = None, half: float = 0.0)
             if miss.any():
                 idx = np.arange(len(z))
                 z[miss] = np.interp(idx[miss], idx[~miss], z[~miss])
-        out.append(np.column_stack([d[:, :2], z + up]))
+        out.append(np.column_stack([d[:, :2], z + up + max(float(half), 0.0)]))
     return out
 
 
