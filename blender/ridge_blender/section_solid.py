@@ -45,6 +45,7 @@ GHOST = "section_cut_ghost"  # 0.74.0: what a plan's cut took away, drawn faintl
 OUTLINE = "section_outline"  # the black lines round what the cut passes through
 SOURCE = "ridge_section_source"  # on a copy: its original's name
 OFF = "ridge_section_exact_off"  # on an original this switched off
+AT = "ridge_section_at"  # on a copy: where it was put (its world matrix), to see it moved by hand (0.105.39)
 LAST = {"seconds": 0.0, "copies": 0}  # how long the last cut took (speed.py and the tests read it)
 
 
@@ -146,6 +147,47 @@ def _side(corners, plane) -> int:
 
 def _copies() -> list:
     return [o for o in bpy.data.objects if o.get(KIND) == COPY]
+
+
+def stand_ins(obj) -> list:
+    """What is seen of an object under the cut: the object itself, or, when the cut switched it off and shows it
+    trimmed, its copies (none when all of it is outside the cut)."""
+    if not obj.get(OFF):
+        return [obj]
+    return [c for c in _copies() if c.get(SOURCE) == obj.name]
+
+
+def carry_moves() -> int:
+    """A cut copy moved by hand carries its original with it (0.105.39, Fen 261223: an architect's building under
+    a section's cut: "after hitting select its objects and moving, you can see it leaves behind a bunch of the
+    building elements"). What the cut slices is seen as a trimmed copy, its original switched off where it cannot
+    be selected or moved; a copy that is not where the cut put it (`AT`) was moved by hand, and its original is
+    moved, turned and scaled the same way. Before anything reads what was moved, and before the cut is made again
+    (from the originals). Returns how many originals were moved."""
+    from mathutils import Matrix
+
+    moved = {}
+    for c in _copies():
+        at = c.get(AT)
+        if at is None or len(at) != 16:
+            continue
+        was = Matrix([list(at[i : i + 4]) for i in range(0, 16, 4)])
+        now = c.matrix_world
+        if all(abs(a - b) < 1e-6 for ra, rb in zip(now, was, strict=True) for a, b in zip(ra, rb, strict=True)):
+            continue
+        try:
+            delta = now @ was.inverted()
+        except ValueError:  # (a copy squashed flat: nothing to carry)
+            continue
+        c[AT] = [float(v) for row in now for v in row]
+        moved.setdefault(str(c.get(SOURCE) or ""), delta)  # (an original cut in pieces: its first moved piece's)
+    n = 0
+    for name, delta in moved.items():
+        o = bpy.data.objects.get(name)
+        if o is not None:
+            o.matrix_world = delta @ o.matrix_world
+            n += 1
+    return n
 
 
 def missing() -> list:
@@ -642,6 +684,11 @@ def _cut_lines(o, blks) -> int:
 
 
 def build(session) -> dict:
+    carry_moves()  # (0.105.39: what was moved by its cut copy is where it was put, before the cut is made again)
+    return _build(session)
+
+
+def _build(session) -> dict:
     """The model cut as a solid on the cutting section (nothing when none is cutting). Returns
     {"copies", "runs", "seconds"}."""
     from . import section_view, soil_view, view
@@ -719,6 +766,7 @@ def build(session) -> dict:
                 shown = bpy.data.objects.new(o.name + " (cut)", me)
                 shown.matrix_world = o.matrix_world.copy()
                 shown[KIND], shown[SOURCE] = COPY, o.name
+                shown[AT] = [float(v) for row in shown.matrix_world for v in row]  # (where it was put: `carry_moves`)
                 shown["ridge_section_kind"] = kind  # (0.35: a section's switch finds its copies by this)
                 shown.hide_select = True
                 shown.color = o.color

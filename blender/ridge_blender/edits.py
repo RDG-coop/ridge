@@ -88,6 +88,9 @@ class EditsMixin:
 
     def _diff(self) -> dict:
         """Compare the Ridge tree with what was loaded from the IFC."""
+        from . import section_solid
+
+        section_solid.carry_moves()  # (0.105.39: an object moved by its cut copy is where it was put)
         bpy.context.view_layer.update()  # world matrices must be current before comparing
         out = {
             "moved": [],

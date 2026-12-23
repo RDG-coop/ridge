@@ -312,6 +312,7 @@ def _shape_key(obj) -> str:
 def reshaped(session) -> list:
     """The parts of buildings made here that were moved, turned, scaled or reshaped in the view since Ridge drew
     them (0.105.24): [object]. Read from the mesh as it is; one being edited (Edit Mode) is read once it is left."""
+    carry_unseen()  # (0.105.39: a part moved by its cut copy; one not seen at all, with its building)
     out = []
     for o in bpy.data.objects:
         if o.get(KIND) != PART or not o.get(SHAPE) or o.type != "MESH" or o.mode == "EDIT":
@@ -347,8 +348,45 @@ def take_reshaped(session) -> int:
     return n
 
 
+def carry_unseen() -> int:
+    """A building moved by hand under a cut takes its unseen parts with it (0.105.39, Fen 261223: "it leaves
+    behind a bunch of the building elements"). A part wholly outside the cut is switched off and nothing of it is
+    shown: it cannot be selected, so it stayed where it was while the rest of its building moved. Where every part
+    of a building that is seen was moved the same way from where Ridge drew it (`AT`), the parts that are not seen
+    are moved that way too. Returns how many."""
+    from mathutils import Matrix
+
+    from . import section_solid
+
+    section_solid.carry_moves()  # (first: the parts moved by their cut copies)
+    by = {}
+    for o in bpy.data.objects:
+        if o.get(KIND) == PART and o.get(BUILDING) and o.get(AT) is not None:
+            by.setdefault(o[BUILDING], []).append(o)
+    n = 0
+    for parts in by.values():
+        unseen = [o for o in parts if o.get(section_solid.OFF) and not section_solid.stand_ins(o)]
+        seen = [o for o in parts if o not in unseen]
+        if not unseen or not seen:
+            continue
+
+        def delta(o):
+            return o.matrix_world @ Matrix.Translation([-float(v) for v in o[AT]])
+
+        d0 = delta(seen[0])
+        same = all(np.allclose(np.array(delta(o)), np.array(d0), atol=1e-5) for o in seen[1:])
+        if not same or np.allclose(np.array(d0), np.eye(4), atol=1e-6):
+            continue  # (not moved, or its parts moved each their own way: nothing to follow)
+        for o in unseen:
+            if np.allclose(np.array(delta(o)), np.eye(4), atol=1e-6):
+                o.matrix_world = d0 @ o.matrix_world
+                n += 1
+    return n
+
+
 def moved(session) -> dict:
     """{building GlobalId: the 4x4 world matrix one of its linked parts was moved by} (none when none moved)."""
+    carry_unseen()  # (0.105.39: a part moved by its cut copy; one not seen at all, with its building)
     out = {}
     for o in bpy.data.objects:
         if o.get(KIND) != PART or not o.get(BUILDING) or o.get(BUILDING) in out or o.get(SHAPE):

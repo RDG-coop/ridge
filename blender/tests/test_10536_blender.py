@@ -113,7 +113,8 @@ def test_a_dimension_and_a_leader_placed_by_clicks_on_the_terrain(opened, monkey
 
     op, modal = tool("dimension")
     assert modal(_event("MOUSEMOVE", "NOTHING")) == {"PASS_THROUGH"}
-    assert modal(_event("LEFTMOUSE", x=900)) == {"PASS_THROUGH"}  # (in the sidebar: Blender's click)
+    assert "PASS_THROUGH" in modal(_event("LEFTMOUSE", x=900))  # (in the sidebar: Blender's click)
+    op, modal = tool("dimension")  # (0.105.39: that click ended the tool: started again)
     assert modal(_event("LEFTMOUSE")) == {"RUNNING_MODAL"} and "second point" in said[-1]
     assert modal(_event("LEFTMOUSE")) == {"RUNNING_MODAL"} and "where its line goes" in said[-1]
     assert lists._items_raw("dimensions") == []  # (not yet: its line's place is still to click)

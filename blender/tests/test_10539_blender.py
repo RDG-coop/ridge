@@ -141,3 +141,106 @@ def test_contours_are_hidden_under_each_deck_not_between_them(tmp_path):
         assert not cover.intersects(shapely.Point(4.0, 10.0))  # (the ground between the two decks)
     finally:
         SESSION.close()
+
+
+def test_a_building_under_a_sections_cut_is_selected_and_moved_whole(tmp_path):
+    """Fen 261223 (the architect's IFC, a section cutting it, to set its height): "I do a section cut and then
+    under Structures select its objects to select all of the building. But not all of the objects select. After
+    hitting select its objects and moving, you can see it leaves behind a bunch of the building elements". The
+    parts the cut slices are seen as trimmed copies, their originals switched off: only the uncut parts were
+    selected, and moved."""
+    import numpy as np
+    from mathutils import Matrix
+    from test_071_blender import _linked, _parts
+
+    from ridge_blender import lists, scan_view, section_solid, section_view
+    from ridge_blender.ridge_core import fromscan
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    bpy.context.scene.ridge_sections_on = True
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        guid = _linked(s, tmp_path)
+        b = s.project.model.by_guid(guid)
+        parts = _parts(guid)
+        world = np.vstack([np.array([o.matrix_world @ v.co for v in o.data.vertices]) for o in parts])
+        mid = (world.min(axis=0) + world.max(axis=0)) / 2
+        # a section along one of its walls, through the wall's thickness (so the cut slices it)
+        wall = parts[-1]
+        wv = np.array([wall.matrix_world @ v.co for v in wall.data.vertices])
+        wmid = (wv.min(axis=0) + wv.max(axis=0)) / 2
+        assert mid is not None
+        bpy.context.scene.cursor.location = (float(wmid[0]), float(wmid[1]), 0.0)
+        assert bpy.ops.ridge.add_section(how="CURSOR", length=80.0) == {"FINISHED"}
+        sec = lists.current("sections")
+        s.sections.section_exact = True
+        if s.sections.section_cutting != sec:
+            section_view.cut(s, sec)
+        parts = _parts(guid)
+        cut_off = [o for o in parts if o.get(section_solid.OFF)]
+        assert cut_off, "the test means nothing: the cut slices none of the building"
+        lists.select("buildings", guid)
+        assert bpy.ops.ridge.list_action(key="buildings", action="building_select") == {"FINISHED"}
+        picked = list(bpy.context.selected_objects)
+        seen = [x for o in parts for x in section_solid.stand_ins(o) if x.visible_get()]
+        assert {o.name for o in picked} == {o.name for o in seen}  # (all of it that is seen, copies included)
+        assert any(o.get("ridge_kind") == section_solid.COPY for o in picked)
+        # moved 3 up, as G then Z would
+        before = np.vstack([q["verts"] for q in fromscan.shapes(s.project, b)])
+        lift = Matrix.Translation((0.0, 0.0, 3.0 * s.scale))
+        for o in picked:
+            o.matrix_world = lift @ o.matrix_world
+        assert s.pending_edits().get("buildings moved") == 1
+        # every part of it went, the ones switched off too
+        zs = {round(float(o.matrix_world.translation.z), 4) for o in _parts(guid)}
+        assert len(zs) == 1
+        assert bpy.ops.ridge.refresh() == {"FINISHED"} and not s.pending_edits()
+        after = np.vstack([q["verts"] for q in fromscan.shapes(s.project, b)])
+        assert np.abs(after - (before + (0.0, 0.0, 3.0))).max() < 1e-3  # (the whole building, 3 up; nothing left)
+        assert scan_view.moved(s) == {}
+    finally:
+        section_view.cut(s, "")
+        SESSION.close()
+
+
+def test_a_click_on_a_panel_over_the_view_ends_the_click_tools(tmp_path, monkeypatch):
+    """Fen 261223: "When youre adding a new spot elevation, you can click the first one, but if you click off of
+    the terrain, say in the Npanel, it should stop. Right now ... it keeps placing Spot Elevations on the terrain
+    behind the NPanel". The sidebar is drawn over the view, so a click on it is inside the view's rectangle."""
+    from types import SimpleNamespace
+
+    from ridge_blender import lists
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        sc = s.scale
+        monkeypatch.setattr(lists, "_spot_ground", lambda ctx, r, rv, mouse: (5.0 * sc, 5.0 * sc, 0.0))
+        view = SimpleNamespace(type="WINDOW", x=0, y=0, width=800, height=600)
+        sidebar = SimpleNamespace(type="UI", x=560, y=0, width=240, height=600)  # (over the view's right side)
+        folded = SimpleNamespace(type="TOOLS", x=0, y=0, width=1, height=600)  # (closed: nothing to click on)
+        area = SimpleNamespace(
+            header_text_set=lambda t: None, tag_redraw=lambda: None, regions=[view, sidebar, folded]
+        )
+        ctx = SimpleNamespace(area=area, window=SimpleNamespace(cursor_modal_restore=lambda: None))
+
+        def ev(x, y=300):
+            return SimpleNamespace(type="LEFTMOUSE", value="PRESS", mouse_x=x, mouse_y=y)
+
+        assert lists.click_in_view(ctx, view, ev(200)) and not lists.click_in_view(ctx, view, ev(700))
+        assert lists.click_in_view(ctx, view, ev(0)) and not lists.click_in_view(ctx, view, ev(900))
+        op = SimpleNamespace(_region=view, _rv3d=None, placed=0, report=lambda *a: None)
+        op._end = lambda c: lists.RIDGE_OT_spot_click._end(op, c)
+        modal = getattr(lists.RIDGE_OT_spot_click.modal, "__wrapped__", lists.RIDGE_OT_spot_click.modal)
+        before = len(lists._items_raw("spots"))
+        assert modal(op, ctx, ev(200)) == {"RUNNING_MODAL"} and len(lists._items_raw("spots")) == before + 1
+        got = modal(op, ctx, ev(700))  # (on the sidebar)
+        assert got == {"FINISHED", "PASS_THROUGH"} and len(lists._items_raw("spots")) == before + 1
+    finally:
+        SESSION.close()

@@ -37,7 +37,8 @@ def test_spot_elevations_where_you_click_on_the_terrain(opened, monkeypatch):  #
     modal = getattr(modal, "__wrapped__", modal)  # (the undo watcher's wrapping needs a real operator)
     before = len(lists._items_raw("spots"))
     assert modal(op, ctx, _event("MOUSEMOVE", "NOTHING")) == {"PASS_THROUGH"}  # (the view still turns)
-    assert modal(op, ctx, _event("LEFTMOUSE", x=900)) == {"PASS_THROUGH"}  # (in the sidebar: Blender's click)
+    # (in the sidebar: Blender's click; 0.105.39: and the tool ends there, see test_10539_blender)
+    assert "PASS_THROUGH" in modal(op, ctx, _event("LEFTMOUSE", x=900))
     assert modal(op, ctx, _event("LEFTMOUSE")) == {"RUNNING_MODAL"}
     assert modal(op, ctx, _event("LEFTMOUSE", "RELEASE")) == {"RUNNING_MODAL"}
     assert modal(op, ctx, _event("LEFTMOUSE")) == {"RUNNING_MODAL"}  # (it keeps placing)

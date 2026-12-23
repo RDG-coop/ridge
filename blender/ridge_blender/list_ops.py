@@ -1218,33 +1218,53 @@ class RIDGE_OT_set_option_value(bpy.types.Operator):
         return {"FINISHED"}
 
 
-def _choice_items(self, ctx):
-    """The choices of one option field of the picked item of a list, as they are now."""
-    from .enum_items import keep
+PICK_ASK = "__ask__"  # the pulldown's own button: no value yet, its choices are shown
 
-    items = [(lists.NO_CHOICE, "—", "")]
+
+def choice_rows(key, field) -> list:
+    """[(value as the operator takes it, its label, whether it is the one chosen)] for one option field of the
+    picked item of a list, as they are now (none when the field has no choices)."""
     try:
-        view = lists.options(self.key, lists.current(self.key)) if SESSION.project is not None else None
-        f = next((f for f, _v in view.fields if f.key == self.field), None) if view is not None else None
-        if f is not None and f.choices:
-            items = [(str(k) if str(k) else lists.NO_CHOICE, str(label), "") for k, label in f.choices]
+        view = lists.options(key, lists.current(key)) if SESSION.project is not None else None
+        f = next((f for f, _v in view.fields if f.key == field), None) if view is not None else None
+        now = next((v for f2, v in view.fields if f2.key == field), "") if view is not None else ""
+        if f is None or not f.choices:
+            return []
+        return [
+            (str(k) if str(k) else lists.NO_CHOICE, str(label), str(k) == str(now or "")) for k, label in f.choices
+        ]
     except Exception as e:  # never silently, never in the way of the panel
         from .ridge_core import log as ridge_log
 
-        ridge_log.caught(e, f"the choices of {self.key}'s {self.field}")
-    return keep(f"pick_choice:{self.key}:{self.field}", items)
+        ridge_log.caught(e, f"the choices of {key}'s {field}")
+        return []
+
+
+def draw_choices(layout, key, field) -> int:
+    """The choices as a menu's rows, each a button that sets it. Returns how many."""
+    rows = choice_rows(key, field)
+    for value, label, chosen in rows:
+        op = layout.operator("ridge.pick_choice", text=label, icon="CHECKMARK" if chosen else "BLANK1")
+        op.key, op.field, op.value = key, field, value
+    if not rows:
+        layout.label(text="Nothing to choose from", icon="INFO")
+    return len(rows)
 
 
 class RIDGE_OT_pick_choice(bpy.types.Operator):
     """Choose one"""
 
+    # 0.105.39 (Fen 261223: "even when I make an assembly and refresh, and then go back to a hardscape, that
+    # assembly isnt offered in the assemblies pulldown": only a dash). 0.105.31 drew this as Blender's own pulldown
+    # of an operator's choices, which asks for the choices before the button's list and field are set on it: asked
+    # of no field, it had none. Now its button opens a menu drawn from the list and field the button carries, each
+    # row a button of this same operator with its value: nothing is asked before it is known what of.
     bl_idname = "ridge.pick_choice"
     bl_label = "Choose"
     bl_options = {"INTERNAL"}
-    bl_property = "value"
     key: StringProperty(default="operations")
     field: StringProperty()
-    value: bpy.props.EnumProperty(items=_choice_items)
+    value: StringProperty(default=PICK_ASK)
 
     @classmethod
     def description(cls, ctx, props):
@@ -1254,9 +1274,18 @@ class RIDGE_OT_pick_choice(bpy.types.Operator):
         except Exception:  # noqa: BLE001 (a hover text: the plain one)
             return "Choose one"
 
+    def invoke(self, ctx, event):
+        if self.value != PICK_ASK:
+            return self.execute(ctx)
+        key, field = self.key, self.field
+        ctx.window_manager.popup_menu(lambda menu, _c: draw_choices(menu.layout, key, field), title="")
+        return {"FINISHED"}
+
     def execute(self, ctx):
         from .ops import _fail
 
+        if self.value == PICK_ASK:
+            return {"CANCELLED"}  # (asked without a window: nothing to choose in)
         try:
             value = "" if self.value == lists.NO_CHOICE else self.value
             lists.set_option(self.key, lists.current(self.key), self.field, value)
@@ -2905,8 +2934,8 @@ class RIDGE_OT_plant_click(bpy.types.Operator):
             return self._end(ctx)
         if t == "LEFTMOUSE":
             r = self._region
-            if not (r.x <= event.mouse_x <= r.x + r.width and r.y <= event.mouse_y <= r.y + r.height):
-                return {"PASS_THROUGH"}
+            if not lists.click_in_view(ctx, r, event):  # (0.105.39: a click on a panel ends placing)
+                return set(self._end(ctx)) | {"PASS_THROUGH"}
             try:
                 at = lists._spot_ground(ctx, r, self._rv3d, (event.mouse_x - r.x, event.mouse_y - r.y))
                 place_plant_at(self.species, at)
@@ -3343,16 +3372,26 @@ def _select_building(ctx, guid) -> str:
     want += [o for o in bpy.data.objects if o.get(scan_view.BUILDING) == guid and o.get("ridge_part") != "opening"]
     for o in ctx.selected_objects or []:
         o.select_set(False)
-    n = 0
+    # 0.105.39 (Fen 261223: an architect's building under a section's cut, "not all of the objects select ... it
+    # leaves behind a bunch of the building elements"): what the cut slices is seen as a trimmed copy, its original
+    # switched off, and only the originals still seen were selected. Each part is selected as it is seen: itself,
+    # or its cut copies (which carry their original with them when moved: section_solid.carry_moves)
+    from . import section_solid
+
+    n, first = 0, None
     for o in want:
-        try:
-            if o.visible_get():
-                o.select_set(True)
-                n += 1
-        except RuntimeError:
-            continue
-    if n:
-        ctx.view_layer.objects.active = want[0]
+        for seen in section_solid.stand_ins(o):
+            try:
+                if seen is not o:
+                    seen.hide_select = False
+                if seen.visible_get():
+                    seen.select_set(True)
+                    first = first or seen
+                    n += 1
+            except RuntimeError:
+                continue
+    if first is not None:
+        ctx.view_layer.objects.active = first
     return f"{n} objects selected" if n else "None of it is drawn in this view"
 
 
