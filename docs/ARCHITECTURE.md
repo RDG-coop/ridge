@@ -1730,7 +1730,7 @@ end as a hardscape Area of its own. Display and a note only: nothing is graded f
 bound at register and drawn in the add-on's preferences, where Blender keeps a changed one; in QGIS each is an
 action registered with QGIS (`plugin.py`, `ridge_menu.keys`), changed in its Keyboard Shortcuts. The pop-up menu
 is `RIDGE_MT_tabs`, a menu of the tabs' menus. Blender has no call that opens a panel's caret, so a section picked
-(from the menu, from the search: `ui.show_alone`) is drawn alone by `RIDGE_PT_focus`, under the tabs: the
+(from the menu, from the search: `ui.show_alone`) is drawn alone by `ui.draw_alone`, as the last rows of the Ridge caret, under the tabs: the
 section's own draw, with its panel's values (`ui._As`), and the sections inside it as carets; every other section
 is left out by its poll (`ui.focused_away`) until All sections, or a tab, is clicked. **Built in**
 (`fromscan.built_in`, `standing`): a building's phase, `Ridge_Building.BuiltIn`; `standing` is what every reader

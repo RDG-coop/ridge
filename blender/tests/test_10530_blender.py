@@ -129,20 +129,28 @@ def test_a_section_picked_is_shown_alone_in_the_panel(opened):  # noqa: F811
     assert bpy.ops.ridge.open_section(panel=pid) == {"FINISHED"}
     assert wm.ridge_tab == panel.tab_of("planting") and ui.focus_of(bpy.context) == pid
     ctx = _ctx()
-    assert ui.RIDGE_PT_focus.poll(ctx) and ui.RIDGE_PT_bar.poll(ctx)
+    assert ui.RIDGE_PT_bar.poll(ctx)
     others = [c for c in ui.CLASSES if isinstance(c, type) and issubclass(c, bpy.types.Panel)
-              and c not in (ui.RIDGE_PT_focus, ui.RIDGE_PT_bar)]  # fmt: skip
+              and c is not ui.RIDGE_PT_bar]  # fmt: skip
     assert others and not any(c.poll(ctx) for c in others)  # (every other section left out, its own panel too)
+    # drawn as the last rows of the Ridge caret (a panel of its own with no title line Blender puts above it)
     log = []
-    ui.RIDGE_PT_focus.draw(SimpleNamespace(layout=_Layout(log)), ctx)
+    ui.RIDGE_PT_bar.draw(SimpleNamespace(layout=_Layout(log)), ctx)
     assert ("label", panel.section("planting").title) in log
     assert ("operator", "ridge.focus_clear") in [x[:2] for x in log]
     only = []
     ui.RIDGE_PT_planting.draw(SimpleNamespace(layout=_Layout(only)), ctx)
-    assert [x for x in only if x[0] == "operator"][0] in [x for x in log if x[0] == "operator"]  # (its own rows)
+    first = [x for x in only if x[0] == "operator"][0]
+    assert first in [x for x in log if x[0] == "operator"]  # (its own rows)
+    assert [x for x in log if x[0] == "operator"].index(
+        ("operator", "ridge.focus_clear", "X")
+    ) > 3  # (after the bar's)
     # a tab clicked, or All sections: every section of the tab again
     wm.ridge_tab = "geo"
-    assert ui.focus_of(bpy.context) == "" and not ui.RIDGE_PT_focus.poll(ctx)
+    assert ui.focus_of(bpy.context) == ""
+    log.clear()
+    ui.RIDGE_PT_bar.draw(SimpleNamespace(layout=_Layout(log)), ctx)
+    assert ("operator", "ridge.focus_clear") not in [x[:2] for x in log]
     assert bpy.ops.ridge.open_section(panel=pid) == {"FINISHED"} and ui.focus_of(bpy.context) == pid
     assert bpy.ops.ridge.focus_clear() == {"FINISHED"} and ui.focus_of(bpy.context) == ""
     assert any(c.poll(ctx) for c in others)

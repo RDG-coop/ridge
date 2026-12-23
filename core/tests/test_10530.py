@@ -51,6 +51,9 @@ def test_a_solar_clearing_that_cant_be_worked_out_says_why(flat):  # noqa: F811
     el = p.model.by_guid(guid)
     p.site.RefLatitude = p.site.RefLongitude = None
     assert solarclearing.lines(p, el) == ["Not worked out yet: Refresh works out the trees to cut"]
+    s.clearings.set_all_on(False)  # (the Clearing section switched off: Refresh leaves it, and its line says so)
+    assert s.clearings.work_out_stale() == 0 and "switched off in this design state" in solarclearing.lines(p, el)[0]
+    s.clearings.set_all_on(True)
     assert s.clearings.work_out_stale() == 0
     [line] = solarclearing.lines(p, el)
     assert line.startswith("Couldn't be worked out at the last Refresh: The site's latitude isn't known yet")

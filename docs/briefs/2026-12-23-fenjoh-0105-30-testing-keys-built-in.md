@@ -48,7 +48,7 @@ See `docs/CHANGELOG.md`, 0.105.30. Files:
   `fromscan.py` (`built_in`, `set_built_in`, `standing`, `_parts_outline`, `_said_parts`), `structureservice.py`,
   `hud.py` (`whole`), `hudservice.py`, `plansymbols.py`, `plantlibrary.py`, `libraryservice.py`, `plantservice.py`,
   `helpdocs.py`, `profile.py`, `panel/__init__.py`, `panel/layout.py`, `panel/texts.py`.
-- Blender: `__init__.py` (the keys, the preferences), `ops.py` (Open), `ui.py` (`RIDGE_PT_focus`, `show_alone`,
+- Blender: `__init__.py` (the keys, the preferences), `ops.py` (Open), `ui.py` (`draw_alone`, `show_alone`,
   the search), `ridge_menu.py` (`RIDGE_MT_tabs`), `props.py`, `lists.py` (the icon, the menus, the symbols' file),
   `list_ops.py`, `hud_view.py`.
 - QGIS: `plugin.py`, `ridge_menu.py` (`keys`), `dock.py`, `session.py` (the latitude at once), `layers.py`.
@@ -67,8 +67,10 @@ See `docs/CHANGELOG.md`, 0.105.30. Files:
   it out unless he wanted it kept; taking it out touches the menu's contents and three suites' tests, so it is left
   as an entry, and its picks now open the section in the panel like the others. Fen's to overrule.
 - **A section shown alone**: Blender has no call that opens a panel's caret (and none that brings the sidebar's
-  Ridge tab forward when another tab is in front). So the section picked is drawn by a panel of its own under the
-  tabs, with the section's own draw, and every other section is left out until All sections or a tab is clicked.
+  Ridge tab forward in older Blenders; 5.3 has one, used). So the section picked is drawn as the last rows of the
+  Ridge caret, under the tabs, with the section's own draw, and every other section is left out until All sections
+  or a tab is clicked. (A panel of its own with no title line was tried first: seen in a real window, Blender puts
+  it above the Ridge caret.)
   Turned down: leaving the pop-up panel and only widening it (what Fen first asked, then withdrew).
 - **Click for options** shows everything: in Blender the panel's own rows; in QGIS every field and line (its box
   draws fields, not the lists inside a row).

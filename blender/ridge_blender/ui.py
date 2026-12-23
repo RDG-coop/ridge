@@ -26,8 +26,8 @@ def focus_of(ctx) -> str:
 
 
 def focused_away(cls, ctx) -> bool:
-    """Whether a section is left out because another is shown alone (the Ridge caret and the one shown stay)."""
-    return bool(focus_of(ctx)) and cls.__name__ not in ("RIDGE_PT_bar", "RIDGE_PT_focus")
+    """Whether a section is left out because one is shown alone (in the Ridge caret, which stays: draw_alone)."""
+    return bool(focus_of(ctx)) and cls.__name__ != "RIDGE_PT_bar"
 
 
 class _Ridge:
@@ -304,6 +304,7 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
             lists.info_line(warn, SESSION.undo_said)
         if SESSION.project is None:
             _draw_tabs(self.layout, ctx)
+            draw_alone(self.layout, ctx)
             return
         if DISK_CHANGED[0]:  # 0.61.0 (Fen 261214): saved elsewhere since it was opened, as QGIS's bar says
             box = col.box()
@@ -332,6 +333,7 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
         ticks.prop(ctx.scene, "ridge_plans_on", text=panel.LABELS["top_plan"])
         _draw_search(col, ctx)
         _draw_tabs(self.layout, ctx)
+        draw_alone(self.layout, ctx)
 
 
 ATTENTION = [""]  # the tab that needs attention (0.91.0), worked out with the top bar's status
@@ -385,8 +387,8 @@ class RIDGE_OT_go_to_found(bpy.types.Operator):
 
 def show_alone(ctx, tab: str, pid: str, sub: str = "") -> None:
     """The Ridge panel on `tab`, with the section `pid` (a panel's id) shown alone and open ("" : every section of
-    the tab); `sub`: a section inside it to open too. The sidebar is opened if it was hidden. (A script cannot bring
-    the sidebar's Ridge tab forward when another of its tabs, Item or Tool, is in front: Blender has no call.)"""
+    the tab); `sub`: a section inside it to open too. The sidebar is opened if it was hidden, and its Ridge tab
+    brought in front where Blender lets a script do so (5.3 does)."""
     wm = ctx.window_manager
     wm.ridge_tab = tab  # (its update lets go of the section shown alone before)
     wm.ridge_focus = pid if pid and hasattr(bpy.types, pid) else ""
@@ -396,6 +398,13 @@ def show_alone(ctx, tab: str, pid: str, sub: str = "") -> None:
             for sp in area.spaces:
                 if sp.type == "VIEW_3D" and not sp.show_region_ui:
                     sp.show_region_ui = True
+            for region in area.regions:  # (the sidebar's Ridge tab in front: Blender 5.3 lets a script say so;
+                # seen in a real window, where another tab, Item, was in front)
+                if region.type == "UI":
+                    try:
+                        region.active_panel_category = "Ridge"
+                    except (AttributeError, TypeError, RuntimeError):  # (an older Blender: the tab is clicked)
+                        pass
             area.tag_redraw()
 
 
@@ -415,60 +424,58 @@ class _As:
         return getattr(self._cls, name)
 
 
-class RIDGE_PT_focus(_Ridge, bpy.types.Panel):
+def draw_alone(lay, ctx) -> None:
     """One section shown alone, open, under the tabs (0.105.30, Fen 261223: "once you click the second tier,
     ideally this would just show that second tier menu as the only carrot open in the NPanel, no need for a pop
     up"; the same from the search). Blender has no call that opens a panel's caret, so the section picked is drawn
-    here, whole (the sections inside it as carets), and the tab's other sections are left out until All sections,
-    or a tab, is clicked."""
+    here, whole (the sections inside it as carets), as the last rows of the Ridge caret, and the tab's other
+    sections are left out until All sections, or a tab, is clicked. (Drawn in the Ridge caret, not a panel of its
+    own: seen in a real window, Blender puts a panel with no title line above every other, the Ridge caret too.)"""
+    if not focus_of(ctx) or SESSION.busy:
+        return
+    cls = getattr(bpy.types, focus_of(ctx))
+    lay.separator(factor=0.6)
+    head = lay.row(align=True)
+    left = head.row(align=True)
+    left.alignment = "LEFT"
+    try:
+        cls.draw_header(_As(cls, left), ctx)
+    except Exception as e:  # never silently, never in the way of the section
+        from .ridge_core import log as ridge_log
 
-    bl_label = "Ridge section"
-    bl_order = 0
-    bl_options = {"HIDE_HEADER"}
-
-    @classmethod
-    def poll(cls, ctx):
-        return bool(focus_of(ctx)) and not SESSION.busy
-
-    def draw(self, ctx):
-        if not focus_of(ctx):  # (no section shown alone: nothing, as its poll says)
-            return
-        cls = getattr(bpy.types, focus_of(ctx))
-        lay = self.layout
-        head = lay.row(align=True)
-        left = head.row(align=True)
-        left.alignment = "LEFT"
-        try:
-            cls.draw_header(_As(cls, left), ctx)
-        except Exception as e:  # never silently, never in the way of the section
-            from .ridge_core import log as ridge_log
-
-            ridge_log.caught(e, f"the switch of the section shown alone ({cls.__name__})")
-        left.label(text=cls.bl_label)
-        right = head.row(align=True)
-        right.alignment = "RIGHT"
-        right.operator("ridge.focus_clear", text="All sections", icon="X")
-        if SESSION.project is None and cls.__name__ != "RIDGE_PT_general":
-            lay.label(text="Open a project to see this section", icon="INFO")
-            return
+        ridge_log.caught(e, f"the switch of the section shown alone ({cls.__name__})")
+    left.label(text=cls.bl_label)
+    right = head.row(align=True)
+    right.alignment = "RIGHT"
+    right.operator("ridge.focus_clear", text="All sections", icon="X")
+    if SESSION.project is None and cls.__name__ != "RIDGE_PT_general":
+        lay.label(text="Open a project to see this section", icon="INFO")
+        return
+    try:
         cls.draw(_As(cls, lay.column()), ctx)
-        for child in _children_of(cls):
-            want = getattr(ctx.window_manager, "ridge_focus_sub", "") == child.bl_idname
-            header, body = lay.panel(f"ridge_focus_{child.__name__}", default_closed=not want)
-            header.label(text=child.bl_label)
-            if body is not None:
-                try:
-                    child.draw(_As(child, body), ctx)
-                    for grand in _children_of(child):
-                        h2, b2 = body.panel(f"ridge_focus_{grand.__name__}", default_closed=True)
-                        h2.label(text=grand.bl_label)
-                        if b2 is not None:
-                            grand.draw(_As(grand, b2), ctx)
-                except Exception as e:  # never silently
-                    from .ridge_core import log as ridge_log
+    except Exception as e:  # never silently: the Ridge caret's own rows above stay drawn
+        from .ridge_core import log as ridge_log
 
-                    ridge_log.caught(e, f"drawing {child.__name__} in the section shown alone")
-                    body.label(text=f"Problem: {e}", icon="ERROR")
+        ridge_log.caught(e, f"drawing {cls.__name__} as the section shown alone")
+        lay.label(text=f"Problem: {e}", icon="ERROR")
+        return
+    for child in _children_of(cls):
+        want = getattr(ctx.window_manager, "ridge_focus_sub", "") == child.bl_idname
+        header, body = lay.panel(f"ridge_focus_{child.__name__}", default_closed=not want)
+        header.label(text=child.bl_label)
+        if body is not None:
+            try:
+                child.draw(_As(child, body), ctx)
+                for grand in _children_of(child):
+                    h2, b2 = body.panel(f"ridge_focus_{grand.__name__}", default_closed=True)
+                    h2.label(text=grand.bl_label)
+                    if b2 is not None:
+                        grand.draw(_As(grand, b2), ctx)
+            except Exception as e:  # never silently
+                from .ridge_core import log as ridge_log
+
+                ridge_log.caught(e, f"drawing {child.__name__} in the section shown alone")
+                body.label(text=f"Problem: {e}", icon="ERROR")
 
 
 def _children_of(cls) -> list:
@@ -2210,7 +2217,6 @@ class RIDGE_OT_open_section(bpy.types.Operator):
 CLASSES = [
     RIDGE_MT_update_start,
     RIDGE_PT_bar,
-    RIDGE_PT_focus,  # (0.105.30: the one section shown alone: under the tabs, above the sections)
     RIDGE_PT_general,
     RIDGE_PT_team,  # (registered in the order the sections come: Working Together after General)
     RIDGE_PT_firm,  # (0.104.2)

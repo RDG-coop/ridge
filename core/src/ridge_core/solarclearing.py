@@ -1660,8 +1660,15 @@ def lines(project, el) -> list:
     if not said:
         # 0.105.30 (Fen 261223: "I just added a clearing and hit refresh a few times, and it keeps saying 'not worked
         # out yet'": Refresh had tried each time, and why it could not was only in the log)
-        return [f"Couldn't be worked out at the last Refresh: {why}"] if why else [
-            "Not worked out yet: Refresh works out the trees to cut"]  # fmt: skip
+        if why:
+            return [f"Couldn't be worked out at the last Refresh: {why}"]
+        from . import clearing
+
+        if not clearing.clears(project, el):  # (seen on a copy of Fen's file: Clearing off there, and this line
+            # told him to Refresh, which leaves one switched off alone)
+            return ["Not worked out yet, and switched off in this design state (its own On, or the Clearing "
+                    "section's): Refresh works out the trees to cut once it is on"]  # fmt: skip
+        return ["Not worked out yet: Refresh works out the trees to cut"]
     out = []
     if why:
         out.append(f"Couldn't be worked out again at the last Refresh: {why} (what follows is from before)")
