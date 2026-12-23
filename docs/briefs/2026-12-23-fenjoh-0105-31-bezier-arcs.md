@@ -94,11 +94,13 @@ through a Refresh and a redraw, and all of it is back when on. The carets: `test
 `test_stations.py` (QGIS).
 
 The full runs, with the merge tool switched on (the tests that combine two apps' saves had been skipped in the
-full runs of the builds before: no `RIDGE_IFCMERGE` was set): core all passed (574 s). After that run only
-Blender's code and tests, and one QGIS test, changed (a hardscape's Assembly; a test that depended on another's
-leftovers). QGIS and Blender in full on the last commit: their results are in the pull request. QGIS on the commit
-before: all but `test_text_added_to_a_closed_section_is_not_drawn_over_its_title` (known since 0.105.19) and the
-test since corrected.
+full runs of the builds before: no `RIDGE_IFCMERGE` was set). The build was added to five times while it ran, so
+the suites were run several times; the last of each:
+
+- QGIS, on the commit before the last change (which is to `bundles.py`, a part of the core QGIS does not use, and
+  its test): all but `test_text_added_to_a_closed_section_is_not_drawn_over_its_title` (known since 0.105.19).
+- Core and Blender, on the last code commit: their results are in the pull request. Before that last change both
+  passed in full (core 574 s, Blender 397 s).
 
 **The seven tries at the Alignment going straight**, each keeping the curve:
 
