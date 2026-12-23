@@ -470,8 +470,16 @@ STATE_SCOPE = {
     "habitat": (EVERY_STATE, "The pattern's settings are the project's; what it reports is the state shown"),
     # Anthro
     "hardscape": (BY_STATE, "Each hardscape: its line, settings, layers and stations"),
-    "structures": (BY_STATE, "Each building: whether it is there, where it is, its parts' shapes"),
-    "objects": (BY_STATE, "Each object: where it is, its shape, whether it is there"),
+    "structures": (
+        BY_STATE,
+        "Each building: whether it is there, where it is, its parts' shapes (a linked "
+        "architect's building is a linked file: placed once, for every state)",
+    ),
+    "objects": (
+        BY_STATE,
+        "Each object: where it is, its shape, whether it is there, whether it follows the ground "
+        "(its Kind is the object's own: the same in every state)",
+    ),
     # Lib
     "xsections": (LIBRARY, "Cross-sections"),
     "assemblies": (LIBRARY, "Assemblies"),

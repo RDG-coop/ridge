@@ -2886,19 +2886,20 @@ FIELDS["Object"] = (
 )
 
 
-def object_options(project, guid) -> OptionsView:
-    """The options of a hardscape or entourage object, the same in both apps."""
+def object_options(project, guid, sid=None) -> OptionsView:
+    """The options of a hardscape or entourage object, the same in both apps (0.105.27: its Follow ground as the
+    design state sid has it; its Kind is the object's own, the same in every state: it is its IFC class)."""
     from .. import objects
 
     el = project.model.by_guid(guid)
     kind, follow = FIELDS["Object"]
     v = OptionsView()
-    v.fields = [(kind, objects.kind_of(el)), (follow, objects.follows_ground(el))]
+    v.fields = [(kind, objects.kind_of(el)), (follow, objects.follows_ground(el, project, sid))]
     v.lines = [f"Type: {objects.label_of(el)} ({el.is_a()})"]
     return v
 
 
-def set_object_option(project, guid, key, value):
+def set_object_option(project, guid, key, value, sid=None):
     """Change one option of an object. Returns the element (a new handle if its kind, and so
     its IFC class, changed)."""
     from .. import objects
@@ -2907,7 +2908,7 @@ def set_object_option(project, guid, key, value):
     if key == "kind":
         return objects.set_kind(project, el, str(value))
     if key == "follow":
-        objects.set_follows_ground(project, el, bool(value))
+        objects.set_follows_ground(project, el, bool(value), sid)
     return el
 
 
