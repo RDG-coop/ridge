@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-23
 - **Author**: fenjoh, with Claude Code
-- **Pull request**: (added once opened)
+- **Pull request**: #38
 - **Ridge version it starts from**: 0.105.36
 
 ## Asked for
