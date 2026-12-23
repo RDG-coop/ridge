@@ -85,3 +85,54 @@ def test_turnarounds_are_the_fire_codes_shapes_at_the_end_of_the_line():
     with pytest.raises(KeyError):
         vehicles.turnaround("loop", end, heading)
     assert vehicles.turnaround("hammerhead", end, heading, ft=0.3048).bounds[3] == pytest.approx(50.0 + 60 * 0.3048)
+
+
+def test_an_alignments_vehicle_is_drawn_with_its_rail_preview_and_a_turnaround_added(flat):  # noqa: F811
+    """Fen 261222: "a Vehicle setting on each Alignment shown with the rail preview, with turnarounds". An open
+    Alignment's options offer Vehicle (Lib's vehicles) and, once it has one, Add a turnaround; with the rail preview
+    on, the ground the vehicle covers is one more line of the preview, where it leaves the travelled way another,
+    and what was found is said in the options; a dead end over 150 ft asks for a turnaround, and one is added at
+    the line's end as a hardscape Area. Setting a vehicle regrades nothing."""
+    from test_grading import _session
+
+    from ridge_core import grading, hardscape, listkinds, profiles
+
+    p = flat
+    s = _session(p)
+    prof = profiles.Profile("Drive", 12.0, 12.0, 3.0, 3.0)
+    line = [(40.0, 60.0, 0.0), (200.0, 60.0, 0.0), (200.0, 220.0, 0.0)]
+    el = grading.add_linear(p, line, profile=prof, Fillet=30.0)
+    area = grading.add_area(p, np.array([(300, 100, 0), (340, 100, 0), (340, 140, 0), (300, 140, 0)], float), 300.0)
+    keys = lambda guid: [f.key for f, _v in s.operation_options(guid).fields]  # noqa: E731
+    assert "Vehicle" in keys(el.GlobalId) and "Turnaround" not in keys(el.GlobalId)
+    assert "Vehicle" not in keys(area.GlobalId)  # (an Area is not driven along)
+    field = next(f for f, _v in s.operation_options(el.GlobalId).fields if f.key == "Vehicle")
+    assert [c[0] for c in field.choices] == ["", "car", "fire"]
+    sig = repr(grading.params(el))
+    assert s.set_operation_option(el.GlobalId, "Vehicle", "fire") == el.GlobalId
+    assert vehicles.of(el) == "fire" and repr(grading.params(el)) == sig  # (its grading is as it was)
+    assert "Turnaround" in keys(el.GlobalId)
+    item = s.rails.rail_preview(guids=[el.GlobalId])[el.GlobalId]
+    assert item["note"] == "" and "VehiclePath" in item["lines"] and "BaseEdge" in item["lines"]
+    path = item["lines"]["VehiclePath"][0]
+    assert path.shape[1] == 3 and np.isfinite(path).all()
+    # a 30 ft radius corner is tighter than a fire apparatus steers, and its body leaves a 24 ft way there
+    said = item["vehicle"]
+    assert said.startswith("Fire apparatus") and "too tight" in said and "needs a turnaround" in said
+    assert "VehicleOver" in item["lines"] and "leaves the travelled way" in said
+    assert said in s.operation_options(el.GlobalId).lines
+    s.set_operation_option(el.GlobalId, "Vehicle", "car")  # (the car makes it, on the same way)
+    item = s.rails.rail_preview(guids=[el.GlobalId])[el.GlobalId]
+    assert "fits the travelled way and its turns" in item["vehicle"] and "VehicleOver" not in item["lines"]
+    before = len(hardscape.elements(p, s.sid))
+    s.set_operation_option(el.GlobalId, "Turnaround", "hammerhead")
+    (new,) = hardscape.elements(p, s.sid)[before:]
+    shape = hardscape.footprint(p, new, s.sid)
+    assert "hammerhead turnaround" in new.Name and shape.bounds == pytest.approx(
+        (140.0, 220.0, 260.0, 240.0), abs=0.5
+    )
+    s.set_operation_option(el.GlobalId, "Vehicle", "")
+    assert "VehiclePath" not in s.rails.rail_preview(guids=[el.GlobalId])[el.GlobalId]["lines"]
+    # the list in Lib: removed, the Alignments that had it have none
+    s.set_operation_option(el.GlobalId, "Vehicle", "fire")
+    assert "1 Alignment had it" in listkinds.get("vehicles").remove(s, "fire") and vehicles.of(el) == ""

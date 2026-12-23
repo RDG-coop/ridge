@@ -133,7 +133,9 @@ class RailService:
             if el.GlobalId not in pick or not operations.enabled(p, el, self.sid):
                 continue  # (0.33.4, Fen 261207: "if an item is off, the rail preview also be off")
             e = (edited or {}).get(el.GlobalId)
-            key = (mode, repr(kinds.operation(el).signature(p, el, self.sid)),
+            from . import vehicles
+
+            key = (mode, repr(kinds.operation(el).signature(p, el, self.sid)), vehicles.signature(p, el),
                    None if e is None else np.round(np.asarray(e, float), 3).tobytes(),
                    self.session.soils._soil_serial() if self.session.soils.soil_crossings else None)  # fmt: skip
             hit = cache.get(el.GlobalId)
@@ -160,6 +162,12 @@ class RailService:
                                    rough=mode == "rough", cap=cap, corners=prm.get("Corners", "round"))  # fmt: skip
                 item["lines"] = r.lines()
                 self.session._rail_soil(item, ground, r)
+                if vehicles.of(el):  # (0.105.29: the ground its vehicle sweeps, against its travelled way)
+                    try:
+                        item.update(vehicle_lines(p, el, r))
+                    except Exception as ex:  # never in the way of the rails: said
+                        item["vehicle"] = f"The vehicle's path could not be worked out ({ex})"
+                        log.caught(ex, f"the vehicle's path along {el.GlobalId}")
             except Exception as ex:  # said beside it, never silently missing
                 item["note"] = str(ex)
                 log.caught(ex, f"rail preview {el.GlobalId}")
@@ -270,6 +278,47 @@ class RailService:
         except Exception as ex:  # said, never silently missing
             log.caught(ex, "the overall limit of grading")
             return []
+
+
+def vehicle_lines(project, el, r) -> dict:
+    """An Alignment's vehicle driven along its graded line (0.105.29): {"lines": the rails' own and "VehiclePath"
+    (the edge of the ground its body covers) and "VehicleOver" (where that is off the travelled way: the base's
+    edge), at the line's own heights; "vehicle": what it found, in a line}."""
+    import shapely
+
+    from . import stations, vehicles
+
+    v = vehicles.get(project, vehicles.of(el))
+    if v is None:
+        return {"vehicle": "Its vehicle is no longer in Lib › Vehicles"}
+    arm = np.asarray(r.armature, float)
+    if r.closed or len(arm) < 2:
+        return {"vehicle": f"{v['name']}: a vehicle is driven along an open line (this one is closed)"}
+    edge = np.asarray(r.base_edge, float)
+    base = shapely.make_valid(shapely.Polygon(edge[:, :2])) if len(edge) >= 3 else None
+    ft = 0.3048 / project.length_unit.metres
+    got = vehicles.sweep(arm[:, :2], v, vehicles.STEP_FT * ft, base)
+    tree = shapely.STRtree(shapely.points(arm[:, :2]))
+
+    def rings(geom):
+        out = []
+        for g in shapely.get_parts(geom) if geom is not None else ():
+            if g.geom_type != "Polygon":
+                continue
+            xy = np.asarray(g.exterior.coords, float)
+            z = arm[tree.nearest(shapely.points(xy)), 2]
+            out.append(np.column_stack([xy, z]))
+        return out
+
+    lines = dict(r.lines())
+    path = rings(got["swept"])
+    if path:
+        lines["VehiclePath"] = path
+    over = rings(got["over"])
+    if over:
+        lines["VehicleOver"] = over
+    length = float(np.hypot(*np.diff(arm[:, :2], axis=0).T).sum())
+    return {"lines": lines, "vehicle": vehicles.said(project, v, got, stations.start_station(el), dead_end=length)}
 
 
 def _shapely_parts(geom) -> list:

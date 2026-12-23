@@ -256,6 +256,16 @@ SECTIONS = (
         hint="Photo-real textures (Poly Haven, CC0), downloaded once into the office library. Used by the terrain "
         "(Terrain), planting areas (Planting Areas), hardscape (Hardscape) and the snow; drawn in Blender.",
     ),
+    # 0.105.29 (Fen 261222: "where do you propose to put this vehicle": Lib): the standard list (listkinds.Vehicles)
+    Section(
+        "vehicles",
+        "Vehicles",
+        ("vehicles",),
+        hint="The vehicles an Alignment can be checked for: a passenger car (AASHTO's design vehicle P) and a fire "
+        "apparatus (International Fire Code Appendix D, NFPA 1) come with Ridge; their lengths are changed here, "
+        "and more are added. Set one on an Alignment (its options, Vehicle): with the rail preview on, the ground "
+        "it covers is drawn and where it does not fit is said.",
+    ),
     # 0.32 (Fen 261206: "a carrot menu under the point clouds menu"): what Ridge Points (Ridge-PCC until 0.7)
     # found in a scan, brought in: its trees as existing plants, its buildings as IFC buildings. 0.33 (Fen
     # 261206): renamed; which trees, and how they are shown; the buildings' list moved to Structures
@@ -405,7 +415,7 @@ TAB_SECTIONS = {
     "anthro": ("hardscape", "structures", "objects"),
     # the library (Fen 261209: "lets call it Lib"): what is chosen from a pulldown elsewhere is kept and edited
     # here; the pencil beside the pulldown comes here with it selected, Back returns (LIB_OF, go_lib in each app)
-    "lib": ("xsections", "assemblies", "materials", "plant_species", "textures"),
+    "lib": ("xsections", "assemblies", "materials", "plant_species", "textures", "vehicles"),
 }  # fmt: skip
 LIB_OF = {
     "profile_edit": "xsections",
@@ -486,6 +496,7 @@ STATE_SCOPE = {
     "materials": (LIBRARY, "Materials"),
     "plant_species": (LIBRARY, "Species: what each is, its sizes, its model, a Forest's mix"),
     "textures": (LIBRARY, "Textures"),
+    "vehicles": (LIBRARY, "Vehicles"),
 }
 
 

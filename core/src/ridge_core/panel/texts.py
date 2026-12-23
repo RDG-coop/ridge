@@ -339,6 +339,8 @@ LABELS = {
     "water": "Water",
     "seasons": "Seasons",
     "textures": "Textures",
+    "vehicles": "Vehicles",
+    "vehicle_new": "New vehicle",
     "terrain_texture": "Texture",
     "terrain_material": "Material",
     "anti_tiling": "Break up the repeats",
@@ -518,6 +520,7 @@ TIPS = {
     "horizons there",
     "clearing_draw": "Draw the clearing's outline, corner by corner (any shape): double-click, right-click or "
     "Enter to finish. Reshape it after: QGIS, its layer's own editing (Refresh applies it); Blender, Tab on it",
+    "vehicle_new": "A new vehicle, a copy of the passenger car: change its name and lengths",
     "clearing_hardscape": "Experimental. A clearing for each hardscape of this design state that has none yet: its "
     "outline is the hardscape's and 5 ft more (its Buffer, in its options), and follows it at every Refresh. Each is "
     "a row of its own: its checkbox switches it, and made Solar it has its own sun",

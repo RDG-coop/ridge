@@ -303,6 +303,8 @@ def style_rail_preview(layer):
         ("BaseEdge", look("BaseEdge")),
         ("DaylightLine", look("DaylightLine")),
         ("OverallLimit", look("OverallLimit")),  # 0.45: every operation's limit of grading merged
+        ("VehiclePath", {"color": "13,128,140", "width": "0.4", "line_style": "dash"}),  # 0.105.29: its vehicle's
+        ("VehicleOver", {"color": "217,26,153", "width": "0.7"}),  # where that leaves the travelled way
         ("SideEnd", {"color": "200,40,40", "width": "0.3", "line_style": "dot"}),
         ("SectionPoint", {"color": "40,110,200", "width": "0.4", "line_style": "dash"}),  # a crown's edges …
         ("SoilCrossing", {"color": "46,140,56", "width": "0.6", "line_style": "dot"}),  # 0.27: a horizon passed

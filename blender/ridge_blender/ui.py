@@ -980,6 +980,18 @@ def _draw_terrain_looks(col, ctx):
         lists.split_row(col, "").prop(ctx.scene, "ridge_anti_tiling", text=panel.LABELS["anti_tiling"])
 
 
+class RIDGE_PT_vehicles(_RidgeSection, bpy.types.Panel):
+    """Lib › Vehicles (0.105.29, Fen 261222): the vehicles an Alignment can be checked for."""
+
+    bl_label = panel.section("vehicles").title
+    bl_order = panel.SECTION_KEYS.index("vehicles")
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, ctx):
+        col = self.layout.column()
+        lists.draw(col, ctx, "vehicles", move=False, rows=3)
+
+
 class RIDGE_PT_textures(_RidgeSection, bpy.types.Panel):
     """Lib › Textures (0.95.0, Fen 261218): Ridge's catalogue of photo-real textures, each downloaded once."""
 
@@ -2105,6 +2117,7 @@ CLASSES = [
     RIDGE_PT_wind,
     RIDGE_PT_seasons,
     RIDGE_PT_textures,
+    RIDGE_PT_vehicles,
     RIDGE_MT_add_plans,
     RIDGE_MT_add_ponds,
     RIDGE_MT_add_wind_studies,
