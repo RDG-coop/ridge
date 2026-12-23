@@ -43,13 +43,17 @@ over it, drawn again with Contours moved above Structures); QGIS `test_cad_qgis.
 Contours moved over the plants), `test_hardscape.py` (the plants drawn by the office's symbols sized from their
 crowns, Ridge's own outline left out for them, all as before without a database; the canopy outline: one shape,
 two parts for trees apart, the fern outside it, emptied when off), `test_session.py` (a new project's DEM beside
-it). The full runs: in the pull request.
+it). The full runs: core all passed; Blender all passed (20 processes); QGIS all but
+`test_text_added_to_a_closed_section_is_not_drawn_over_its_title` (known since 0.105.19).
 
 **Not tested, or not seen:**
 
 - QGIS in a real window: it does not start here. The office's symbols were read from a made-up database in the
   tests, and the office's real one only by its names and parts (read-only, outside the repository), never drawn.
 - The draw order panel itself in a real Blender window (the sidebar's tab cannot be opened by script).
+  The build was installed in a real Blender (5.3, Linux) and a copy of Site E opened: the order is read and moved
+  there, but from above a roof hides the contours either way, so the pictures show no difference; the contours left
+  out inside a building are counted by the test only.
 - A Mac.
 
 ## Open
