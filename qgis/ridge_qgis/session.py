@@ -465,6 +465,24 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
                                "them, for Blender's sun")  # fmt: skip
         return p.site_latlon() is not None
 
+    def _latlon_kept(self, project) -> None:
+        """After a Save: the latitude and longitude are in the file, written again if they are not. 0.105.34 (Fen
+        261223: "Why your first Save from QGIS didn't write the latitude"): a Save that meets another app's changes
+        on disk combines the two, and where both changed the same thing keeps the other's; that morning Blender had
+        the project in Bonsai mode, which writes the site its own way. Not reproduced: this is the way it could
+        have gone, closed. Never in the way of a Save."""
+        from .ridge_core import log as ridge_log
+
+        try:
+            if self._latlon is None or project.site_latlon() is not None:
+                return
+            project.set_site_latlon(*self._latlon)
+            merge.save(project)
+            ridge_log.note("The site's latitude and longitude were not in the file after the Save (the other "
+                           "app's version was kept there): written again")  # fmt: skip
+        except Exception as e:  # noqa: BLE001 (said: the Save itself is done)
+            ridge_log.caught(e, "writing the site's latitude and longitude again after a Save")
+
     def _write_site_latlon(self, project) -> None:
         """At a Save (any thread: nothing of QGIS's is used here)."""
         if self._latlon is not None:
@@ -553,6 +571,7 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
             result = "kept"
         else:
             result = merge.save(project)  # raises merge.MergeConflict
+        self._latlon_kept(project)
         self.ifc_dirty = False
         self.last_saved = time.time()
         self.saved_over_recovery()  # (Fen 261213: the unsaved-work note stayed after saving)

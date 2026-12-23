@@ -4,6 +4,39 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.34: each Area and Alignment an object of its own in Blender
+Fen 261223: "In a next build can you tackle these... A line that goes back to where it was in a new design state;
+The Bezier Alignment that goes straight at Refresh; Settings resetting and pavings coming loose in a new state; Why
+your first Save from QGIS didn't write the latitude; Each Area as its own object in Blender (gizmo on each one)."
+
+- **Each Area and each Alignment is an object of its own in Blender**, with its id on it and its origin on its
+  own middle: the gizmo sits on each one, each is named by its id and name in the Outliner ("A1 Terrace"), and
+  picking one in the list selects its object. Until now all Areas were one object and all Alignments another, a
+  curve each, and since a curve in Blender carries no id, Ridge worked out after every edit which curve was which
+  Area by comparing them with what it had drawn. That comparing was the one place an Area could stop being
+  itself. Now nothing is compared: an object is the Area whose id it carries, however far it is moved or
+  reshaped, in any design state.
+  - **+** makes a new object; so does drawing with dimensions. Refresh makes it an Area.
+  - **Duplicate** (Shift+D) an Area's object: the copy is a new Area; the one Ridge drew is still itself.
+  - **Delete** an Area's object: that Area is deleted.
+  - A second curve added inside an Area's object in Edit Mode is a new Area, and gets its own object at Refresh.
+  - A .blend saved before this version has the old shared objects: they are replaced when the project is drawn.
+- **"Settings resetting and pavings coming loose in a new state"**: both came from that comparing (a curve moved
+  far was read as a new Area: default settings, a new id, and whatever followed the old one lost it; 0.105.31
+  stopped the commonest case). Held now by a test of the whole thing: in a new iteration an Area and an
+  Alignment, each with Heights and an Offset of its own and a paving that follows it, are moved further than
+  their own size, twice; each keeps its id and settings, each paving still follows, the Base is as it was.
+- **"A line that goes back to where it was in a new design state"** and **"the Bezier Alignment that goes straight
+  at Refresh"**: **still not reproduced**, on the old structure or the new (moved, curved, Refresh in Edit Mode,
+  projected to the terrain, the Base and back, saved and reopened, QGIS saving the same project). If either was an
+  edit taken for another line's by the comparing, it is gone with it; that is a guess. The tests of all of those
+  are kept. If it happens again on this version, the diagnostics copied right after will show it.
+- **"Why your first Save from QGIS didn't write the latitude"**: not reproduced. The way it could have gone: a
+  Save that meets the other app's changes on disk combines the two, and where both changed the same thing keeps
+  the other's; that morning Blender had the project in Bonsai mode, which writes the site its own way. Closed
+  whichever way it went: after every Save, QGIS looks whether the latitude is in the file and writes it again if
+  it is not, and says so in the diagnostics.
+
 ## 0.105.33: a project whose DEM is not found opens in QGIS
 Found 261223, opening a copy of Site E on a computer that does not have its DEM, to look for something else.
 

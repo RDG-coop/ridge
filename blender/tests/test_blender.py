@@ -890,45 +890,90 @@ def test_blender_z_is_true_elevation(opened):
     assert 900 < (co.reshape(-1, 3)[:, 2] / s.scale).mean() < 1000  # real elevations (~950 ft)
 
 
-def test_areas_and_linears_are_one_object_each_0_8_6(opened):
-    """RDG requests (0.8.6): all the Areas are one curve object, all the Alignments another (a spline
-    each, like a shapefile); + adds a TIN, an Area or an Alignment; each has an id in the list (between
-    Time and Name, with a kind icon) and in the view; choosing one selects it."""
+def test_each_area_and_alignment_is_an_object_of_its_own(opened):
+    """0.105.34 (Fen 261223: "Each Area as its own object in Blender (gizmo on each one)"): an Area or Alignment is
+    a curve object of its own, its id on it, its origin its own middle; + adds one; each has an id in the list
+    (between Time and Name, with a kind icon) and in the view; choosing one selects it. (From 0.8.6 until then all
+    the Areas were one object and all the Alignments another, a spline each, and which was which was worked out by
+    comparing them: `test_areas_and_linears_are_one_object_each_0_8_6`.)"""
     s = opened
     from ridge_blender import labels, lists
     from ridge_blender.ridge_core import grading, panel
 
+    def objs(role):
+        return [o for o in C("group:terrain").objects if o.get("ridge_kind") == role]
+
     areas = pad_obj()
-    assert areas.name == "Areas" and areas.data.splines[0].use_cyclic_u
-    # + Linear: a line on the ground at the 3D cursor, in the Linears object
+    [pad] = grading.elements(s.project, grading.AREA, s.sid)
+    assert areas["ridge_guid"] == pad.GlobalId and areas.name.startswith(grading.tag_of(pad))
+    assert len(areas.data.splines) == 1 and areas.data.splines[0].use_cyclic_u
+    # + Linear: a line on the ground at the 3D cursor, an object of its own, not yet an Alignment
     cx, cy = (np.mean([(v.x, v.y) for v in pad_world_points(areas)], axis=0) + 40 * s.scale).tolist()
     bpy.context.scene.cursor.location = (cx, cy, 0.0)
     assert bpy.ops.ridge.add_linear() == {"FINISHED"}
-    linears = next(o for o in C("group:terrain").objects if o.get("ridge_kind") == "linears")
+    [linears] = objs("linears")
     assert len(linears.data.splines) == 1 and not linears.data.splines[0].use_cyclic_u
-    assert s.pending_edits()["linears"] == 1
-    # + Area: a second spline in the Areas object
+    assert not linears.get("ridge_guid") and linears.get("ridge_new")
+    assert bpy.context.view_layer.objects.active == linears and s.pending_edits()["linears"] == 1
+    # + Area: a second Areas object
     assert bpy.ops.ridge.add_area() == {"FINISHED"}
-    assert len(areas.data.splines) == 2 and s.pending_edits()["areas"] == 1
+    assert len(objs("areas")) == 2 and s.pending_edits()["areas"] == 1
     bpy.ops.ridge.refresh()
-    assert len(grading.elements(s.project, grading.AREA, s.sid)) == 2
+    els = grading.elements(s.project, grading.AREA, s.sid)
+    assert len(els) == 2
     [lin] = grading.elements(s.project, grading.LINEAR, s.sid)
     assert grading.tag_of(lin) == "L1" and not s.pending_edits()
-    areas, linears = pad_obj(), next(o for o in C("group:terrain").objects if o.get("ridge_kind") == "linears")
-    tags = list(areas["ridge_tags"])
+    # each is its own object now, with its id, its origin on it, and nothing of the started ones left
+    assert {o["ridge_guid"] for o in objs("areas")} == {e.GlobalId for e in els}
+    [linears] = objs("linears")
+    assert linears["ridge_guid"] == lin.GlobalId and not linears.get("ridge_new")
+    for o in (*objs("areas"), linears):
+        pts = np.array([tuple(o.matrix_world @ q.co.to_3d()) for q in o.data.splines[0].points])
+        assert np.allclose(np.array(o.matrix_world.translation), (pts.min(axis=0) + pts.max(axis=0)) / 2, atol=1e-4)
+    tags = sorted(t for o in objs("areas") for t in o["ridge_tags"])
     assert len(set(tags)) == 2 and all(t.startswith("A") for t in tags) and list(linears["ridge_tags"]) == ["L1"]
     assert {t for t, _xyz in labels.label_points()} >= {*tags, "L1"}
-    # deleting the first Area's spline deletes that Area only
-    first = areas.data.splines[0]
-    areas.data.splines.remove(first)
+    # an Area moved far (ten times its size) is the Area it was: its id, its settings, nothing new
+    far = next(o for o in objs("areas") if o["ridge_guid"] == pad.GlobalId)
+    was = grading.params(pad)
+    far.location.x += 400.0 * s.scale
+    bpy.context.view_layer.update()
     assert s.pending_edits()["areas"] == 1
     bpy.ops.ridge.refresh()
-    assert [grading.tag_of(e) for e in grading.elements(s.project, grading.AREA, s.sid)] == tags[1:]
+    again = grading.elements(s.project, grading.AREA, s.sid)
+    assert sorted(grading.tag_of(e) for e in again) == tags
+    moved = next(e for e in again if grading.tag_of(e) == grading.tag_of(pad))
+    now = grading.params(moved)
+    assert moved.GlobalId == pad.GlobalId
+    assert np.allclose(now["points"][:, 0], was["points"][:, 0] + 400.0, atol=1e-3)
+    assert {k: now[k] for k in ("ZMode", "Profile", "Sides")} == {k: was[k] for k in ("ZMode", "Profile", "Sides")}
+    # a copy of an Area's object (Duplicate carries its id) is a new Area; the one Ridge drew is still itself
+    src = next(o for o in objs("areas") if o["ridge_guid"] == pad.GlobalId)
+    dup = src.copy()
+    dup.data = src.data.copy()
+    C("group:terrain").objects.link(dup)
+    dup.location.y += 80.0 * s.scale
+    bpy.context.view_layer.update()
+    assert s.pending_edits()["areas"] == 1
+    bpy.ops.ridge.refresh()
+    three = grading.elements(s.project, grading.AREA, s.sid)
+    assert len(three) == 3 and pad.GlobalId in {e.GlobalId for e in three} and len(objs("areas")) == 3
+    assert len({o["ridge_guid"] for o in objs("areas")}) == 3
+    tags = sorted(grading.tag_of(e) for e in three)
+    # deleting an Area's object deletes that Area only
+    gone = next(o for o in objs("areas") if o["ridge_guid"] != pad.GlobalId)
+    gone_tag = list(gone["ridge_tags"])[0]
+    bpy.data.objects.remove(gone, do_unlink=True)
+    assert s.pending_edits()["areas"] == 1
+    bpy.ops.ridge.refresh()
+    assert sorted(grading.tag_of(e) for e in grading.elements(s.project, grading.AREA, s.sid)) == sorted(
+        t for t in tags if t != gone_tag)  # fmt: skip
+    tags = [t for t in tags if t != gone_tag]
     # the list: ids and icons; choosing the Linear selects its object and only its points
     lists.sync()
     wm = bpy.context.window_manager
     rows = {r.tag: r for r in wm.ridge_list_operations}
-    assert set(rows) >= {tags[1], "L1"} and rows["L1"].kind == "Linear" and rows["L1"].prefix == ""
+    assert set(rows) >= {*tags, "L1"} and rows["L1"].kind == "Linear" and rows["L1"].prefix == ""
     assert panel.KIND_ICONS["Linear"][1] in bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items
     wm.ridge_list_operations_index = next(n for n, r in enumerate(wm.ridge_list_operations) if r.tag == "L1")
     linears = next(o for o in C("group:terrain").objects if o.get("ridge_kind") == "linears")
@@ -1768,7 +1813,9 @@ def test_panel_round_0_8_7(opened):
     assert areas.show_in_front
     [area] = grading.elements(s.project, grading.AREA, s.sid)
     lists.set_shown("operations", area.GlobalId, False)
-    assert len(pad_obj().data.splines) == 0 and not lists.shown("operations", area.GlobalId)
+    # (0.105.34: an Area is an object of its own: hidden, its object is not there)
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == "areas"]
+    assert not lists.shown("operations", area.GlobalId)
     assert not s.pending_edits()  # hidden, not deleted
     bpy.ops.ridge.refresh()
     assert grading.elements(s.project, grading.AREA, s.sid)  # still there
