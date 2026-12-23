@@ -255,3 +255,25 @@ def test_the_same_ground_made_again_as_another_file_can_be_located(proj, tmp_pat
     assert sources.dem_status(proj) == ("DEM: ground_again.tif (undated)", False)
     with pytest.raises(FileNotFoundError):
         s.locate_dem(tmp_path / "nothing.tif", anyway=True)
+
+
+def test_the_dem_is_kept_with_the_project_at_a_save(proj, tmp_path):
+    """0.105.24 (Fen 261222: "since the DEM is so central, should a copy be stored in the Ridge Files folder?";
+    "Agree to make that default"): at a Save the DEM is copied once into Ridge Files > Sources and the project
+    pointed at the copy; the original is left; deleted afterwards (a Ridge Points folder made again), the project
+    still has its DEM. A second Save copies nothing more."""
+    from ridge_core import merge, team
+
+    original = survey.locate_dem(proj)
+    merge.save(proj)
+    kept = tmp_path / "Project" / team.FOLDER / team.SOURCES / "dem.tif"
+    assert kept.is_file() and original.is_file() and "kept with the project" in proj.kept_dem_said
+    proj.forget()
+    assert survey.locate_dem(proj) == kept
+    assert survey.reference(proj)["RelativePath"].replace("\\", "/") == f"{team.FOLDER}/{team.SOURCES}/dem.tif"
+    original.unlink()  # (the folder it came from deleted)
+    proj.forget()
+    assert survey.locate_dem(proj) == kept and sources.dem_status(proj)[1] is False
+    proj.kept_dem_said = ""
+    merge.save(proj)
+    assert proj.kept_dem_said == "" and sources.keep_dem(proj) == ""
