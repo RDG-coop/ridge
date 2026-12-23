@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.35 | 23 Dec 2026 (261223) | covers Ridge 0.105.35
+Regenerative Design Group | v0.105.36 | 23 Dec 2026 (261223) | covers Ridge 0.105.36
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.35, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.36, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1419,7 +1419,7 @@ panel; the state's in the HUD (a last row). How it works, and every assumption:
   Skip). One with no map position, or one placed more than 5 km away by it (another coordinate system), is put at
   the property's centre, its origin on the ground. The report (kept with the linked model) lists each category of
   element, how many, and where it went.
-- **Spot elevations** (`spots.py`; Labels › Spot elevations): an IfcAnnotation each, free or tied to an
+- **Spot elevations** (`spots.py`; Views › Spot elevations, "Labels" until 0.105.36): an IfcAnnotation each, free or tied to an
   operation's vertex or station. **Its elevation is never stored**: what is on top there in the state shown (a
   hardscape's top where one covers it, else the finished grade), worked out each time (`place`, `top_at`). One
   that cannot be placed has no number and says why. A circle with a cross and the number (`symbol_lines`): a
@@ -1795,6 +1795,30 @@ whose object is gone is `scan_view.removed`, counted with the buildings' pending
 `take_edits`. **A building's origin** (`scan_view.AT`): a scanned building's one object and every part of a linked
 model are written about one point under the building at its foot and placed there; `moved` reads the move as the
 object's matrix times the inverse of that placing.
+
+**0.105.36** (Fen 261223). **Dimensions and Leaders** (`annotate.py`, `annotateservice.py`; Views, after Spot
+elevations, which was "Labels"). An IfcAnnotation each (`Ridge_Dimension`, `Ridge_Leader`: `Params`, JSON). A point
+is `{x, y, tied, op, at}`: free; `vertex` or `station` of an Area or Alignment (resolved by `spots.tied_point`, as
+a spot elevation's); `plant` (its position in the state shown); `building` (the point kept as it lies from the
+middle of the building's outline, so it moves with the building and is not turned with it). `annotate.snap` turns
+a click into a point: the nearest vertex, plant or building corner within the tolerance the app gives (QGIS: ten
+pixels of the map; Blender: a sixtieth of the view's distance, never less than `SNAP_FT`). `place(project, sid,
+kind)` returns each one's polylines, filled shapes (arrowheads, dots), text, where the text goes, its turn (kept
+readable: `readable`), its side and its height on the ground; a dimension is aligned, horizontal or vertical, its
+line off its points by `offset` (`offset_from`: the third click), its text `length_text` in the units and
+precision chosen or the typed text with `<>` for the distance; a leader keeps where its text stands as it lies
+from its point (`dx`, `dy`). Two standard lists (`listkinds.Dimensions`, `Leaders`; `panel.FIELDS["Dimension"]`,
+`["Leader"]`; `note_items`, `note_options`). **Blender**: nothing is an object; `display.build_notes` (with
+`build_spots`) keeps the lines, fills and texts per kind, `labels._draw_lines` draws the lines and fills,
+`labels.note_text_places` sizes each text from its height on the ground as the view sees it and turns it with its
+line; `lists.RIDGE_OT_note_click` takes the clicks (a dimension's two points and its line's place, Enter for the
+usual offset; a leader's point and text place), keeps placing until Esc, and places one again (`again`).
+**QGIS**: a line layer for each kind (`layers.load_notes`, display only: `DERIVED_ROLES`), a feature a line, the
+filled ends features of `part` "fill" drawn by a geometry generator, the first feature of each carrying the text
+with its place, turn, side and height, which `styles.style_notes` gives the label as data-defined position,
+rotation, alignment and size in map units; `rect_tool.DimensionTool`, `LeaderTool` take the clicks. **DXF**
+(`cadexport.notes_drawn`): the office table's Dimensions row, which was waiting, and a new Leaders row; text at
+its own height, centred or ending at its point (`Item.halign`).
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

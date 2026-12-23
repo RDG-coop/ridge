@@ -4,6 +4,40 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.36: Dimensions and Leaders
+Fen 261223: "Can we do a quick build with a few new features: Under Views, can change the name of "Labels" to spot
+elevations, and add two more carrot menus under: Dimensions - can you make CAD style dimensions, so that you can
+click a first point and second point (at any angle) and it gives you a dimensions line? Ideally if you click a
+point on a ridge object, it would stay snapped to that. Leaders - CAD style text labels with leader lines. On both,
+please allow the text size to be changed, and the units to be changed (dimensions). Refer to standard CAD features
+and build it out, trust your judgement".
+
+- **Views › Labels is now Spot elevations**, and Views has two more sections after it, each with its own checkbox.
+- **Dimensions.** + then click the first point, the second (at any angle), then where the dimension line goes
+  (Enter in place of the third click: the usual offset). Drawn as CAD draws one: the dimension line, two extension
+  lines with a gap at the points, arrows, ticks or dots at its ends, the distance centred above the line and
+  turned with it, always readable. Each dimension's own settings:
+  - **Measures**: Aligned (along the line between the points), Horizontal or Vertical.
+  - **Offset**: how far the line stands off the points, and on which side.
+  - **Units**: Project units, Feet and inches (12'-6 1/2"), Decimal feet, Inches, Metres, Centimetres,
+    Millimetres; **Precision**: decimal places, or for Feet and inches the inch, half, quarter, eighth, sixteenth.
+  - **Text size**: the text's height on the ground, as CAD's model-space text: the same size on the ground at any
+    zoom, in both apps.
+  - **Ends**: Arrows, Ticks, Dots. **Text**: empty for the distance; typed text replaces it, and <> in it stands
+    for the distance ("<> clear").
+- **Snapping.** A point clicked on a vertex of an Area or Alignment, on a plant, or on a corner of a building's
+  outline stays on it: the dimension follows the design, and its row says what it is snapped to. If that thing is
+  deleted the dimension says so and is not drawn; **Make free** leaves its points where they are. **Place again**
+  clicks its points again and keeps its settings.
+- **Leaders.** + then click what it points at (it snaps the same way), then where the text goes: an arrow (or a
+  dot, or nothing) at the point, a line to a short landing, the text beside it, on whichever side it was put. Its
+  text and text size are its own; the whole label goes with its point when the design moves.
+- **In QGIS** each is a layer (Dimensions, Leaders) drawn from the design; **in Blender** they are drawn over the
+  view, as spot elevations are (nothing added to the .blend); **in the DXF** they go to the office's Dimensions
+  layer, which was waiting, and a new Leaders row (L-ANNO-NOTE).
+- Measured in plan. Not in this build: a dimension along the slope, a row of dimensions in a chain or from one
+  baseline, angles and radii, text on several lines, dragging one in the view (Place again does that for now).
+
 ## 0.105.35: trees stay where they stand under a section's cut; one part of a building taken out
 Fen 261223: "is the ability to delete specific structures elements in one of these upcoming builds?"; "for
 structures, when you select them all, their origin is still at the 0,0,0 or maybe just for IFC imports"; "add both

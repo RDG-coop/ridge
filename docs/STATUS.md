@@ -5,7 +5,10 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.35** (branch `build/0.105.35`): a tree the section's cut trims is never read as moved (a
+- **Built: 0.105.36** (branch `build/0.105.36`): Views' Labels named Spot elevations; Dimensions and Leaders
+  (CAD style, snapped to the design, text size and units their own) in both apps and the DXF. **Next:** what Fen
+  finds using them (chains, slope distances, dragging); the same open items as below.
+- 0.105.35 (branch `build/0.105.35`): a tree the section's cut trims is never read as moved (a
   colleague's project had 648 trees written onto one spot), and bringing trees in again puts stacked ones back; one
   part of a building taken out, a linked model's staying out when its file is read again; scanned and linked
   buildings' origin under the building; the saved time said in QGIS on Windows. **Next:** the same as below, and
