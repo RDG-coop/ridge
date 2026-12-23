@@ -240,7 +240,7 @@ def _set_data(obj, me) -> None:
 
 
 def lines(session, name, kind, col, polylines=None, segs=None, old=None, rgba=None, weight=None, ground=None,
-          dash=None, tag=None, clip=True):  # fmt: skip
+          dash=None, tag=None, clip=True, every=None, wide=False):  # fmt: skip
     """One line object of a kind (ridge_core.linework): polylines [(n, 2|3)] or segs (starts, ends), local project
     coordinates. On the ground (the kind's, unless ground= says): draped on the ground shown (ground(xy) -> z)
     when given one, else lifted from the heights they have. Dashed (dash: mm; default the kind's), cut to the
@@ -255,7 +255,11 @@ def lines(session, name, kind, col, polylines=None, segs=None, old=None, rgba=No
     if polylines is not None:
         pl = [np.asarray(p, float) for p in polylines if len(p) >= 2]
         if on_ground and callable(ground):
-            pl = linework.drape(project, pl, ground)
+            # (0.105.23: every: a point this often, the kind's own by default; wide: set on the highest ground
+            # across the width it is drawn with, so a wide line on a slope is not half under the ground)
+            per_mm = float(getattr(bpy.context.scene, "ridge_line_scale", 0.5))
+            half = max(float(k.blender if weight is None else weight), 0.01) * per_mm / 2.0 if wide else 0.0
+            pl = linework.drape(project, pl, ground, every=every, half=half)
         else:
             pl = [np.column_stack([p[:, :2], (p[:, 2] if p.shape[1] > 2 else np.zeros(len(p)))
                                    + (linework.lift(project) if on_ground else 0.0)]) for p in pl]  # fmt: skip

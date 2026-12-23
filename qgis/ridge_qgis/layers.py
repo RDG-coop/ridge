@@ -573,6 +573,11 @@ class LayersMixin:
         def role_of(lyr):
             return str(lyr.customProperty(ROLE) or "")
 
+        # 0.105.23 (Fen 261222: "a toggle to 'always show above' ... it would always draw at the top of the order"):
+        # those go over everything but the work area's mask (whatever Beneath the design says)
+        above = [lyr for lyr in rest if role_of(lyr).startswith(("context:", "cad:"))
+                 and beneath.above(self.project, role_of(lyr))]  # fmt: skip
+        rest = [lyr for lyr in rest if lyr not in above]
         under = [lyr for lyr in rest if role_of(lyr).startswith(("context:", "cad:"))
                  and beneath.below(self.project, role_of(lyr))]  # fmt: skip
         rest = [lyr for lyr in rest if lyr not in under]
@@ -583,8 +588,8 @@ class LayersMixin:
         paving = [lyr for lyr in rest if role_of(lyr) in self.PAVING]
         rest = [lyr for lyr in rest if lyr not in paving]
         at = next((k for k, lyr in enumerate(rest) if role_of(lyr).startswith("terrain:")), len(rest))
-        order = mask + lines + rest[:at] + paving + under + rest[at:]
-        if not lines and not under and not paving:
+        order = mask + above + lines + rest[:at] + paving + under + rest[at:]
+        if not lines and not under and not paving and not above:
             return
         if not root.hasCustomLayerOrder() or [x.id() for x in root.customLayerOrder()] != [x.id() for x in order]:
             root.setCustomLayerOrder(order)

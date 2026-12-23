@@ -721,6 +721,14 @@ class ContextMixin:
 
             self.ifc_dirty = beneath.set_below(self.project, f"context:{name}", bool(value)) or self.ifc_dirty
             return
+        if key in ("AlwaysAbove", "DrapeEvery"):  # (0.105.23: display only)
+            from . import beneath
+
+            role = f"context:{name}"
+            changed = (beneath.set_above(self.project, role, bool(value)) if key == "AlwaysAbove"
+                       else beneath.set_resample(self.project, role, float(value)))  # fmt: skip
+            self.ifc_dirty = changed or self.ifc_dirty
+            return
         self.set_line_look(f"context:{name}", key, value)
 
     def set_line_look(self, role, key, value, colour="#000000", width=0.25) -> None:

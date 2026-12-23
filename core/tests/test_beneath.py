@@ -23,6 +23,35 @@ def test_kept_beneath_unless_unticked(flat):  # noqa: F811
     assert keys[0] == "KeepBelow"
 
 
+def test_a_context_layer_always_shown_above_and_its_resample_length(flat):  # noqa: F811
+    """0.105.23 (Fen 261222: "could there also be a toggle to 'always show above' ... it would show through all the
+    trees"; "under dashed it should probably have a 'resample length' which is a length unit in feet"): each context
+    layer's own, kept with the project, display only; above is off at first; the length is the 2 ft every line on
+    the ground has had, until its layer says otherwise, and is under Dashes."""
+    from test_grading import _session
+
+    p = flat
+    s = _session(p)
+    ft = 0.3048 / p.length_unit.metres
+    assert not beneath.above(p, "context:Parcels") and beneath.resample(p, "context:Parcels") == 2.0 * ft
+    view = {f.key: v for f, v in s.context_options("Parcels").fields}
+    assert view["AlwaysAbove"] is False and view["DrapeEvery"] == round(2.0 * ft, 2)
+    keys = [f.key for f, _v in s.context_options("Parcels").fields]
+    assert keys[:2] == ["KeepBelow", "AlwaysAbove"] and keys.index("DrapeEvery") == keys.index("LineDash") + 1
+    s.ifc_dirty = False
+    s.set_context_option("Parcels", "AlwaysAbove", True)
+    s.set_context_option("Parcels", "DrapeEvery", 5.0 * ft)
+    assert s.ifc_dirty and beneath.above(p, "context:Parcels") and not beneath.above(p, "context:Roads")
+    assert beneath.resample(p, "context:Parcels") == pytest.approx(5.0 * ft)
+    assert beneath.resample(p, "context:Roads") == 2.0 * ft
+    s.set_context_option("Parcels", "DrapeEvery", 0.0)  # (out of range: the nearest allowed, never refused)
+    assert beneath.resample(p, "context:Parcels") == pytest.approx(0.5 * ft)
+    assert not beneath.set_above(p, "context:Parcels", True)  # (no change)
+    # every field of a context layer has a group, so Blender makes a control for each (Beneath the design had none)
+    listed = {f.key for group in panel.FIELDS.values() for f in group}
+    assert set(keys) <= listed
+
+
 def test_lines_go_under_the_hardscape_and_stay_over_the_ground(flat):  # noqa: F811
     p = flat
     hardscape.add(p, hardscape.AREA, "Patio", coords=[(0, 0), (20, 0), (20, 10), (0, 10)])

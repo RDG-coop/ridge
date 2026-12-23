@@ -238,7 +238,11 @@ PSETS = (
         "Ridge_ContextBelow",
         ("IfcProject",),
         "Context layers and linked drawings drawn beneath the design (0.45, ridge_core.beneath): display only.",
-        (_p("NotBelow", "str", AUTHORED, "JSON: the layers ('context:<name>', 'cad:<guid>') NOT kept beneath"),),
+        (
+            _p("NotBelow", "str", AUTHORED, "JSON: the layers ('context:<name>', 'cad:<guid>') NOT kept beneath"),
+            _p("Above", "str", AUTHORED, "0.105.23: JSON, the layers always shown above everything"),
+            _p("Resample", "str", AUTHORED, "0.105.23: JSON {layer: how often its lines get a point on the ground}"),
+        ),
     ),
     Pset(
         "Ridge_WorkAreas",

@@ -3162,13 +3162,29 @@ KEEP_BELOW = Field("KeepBelow", "Beneath the design", "bool", "Drawn under Ridge
                    "hardscape, so the design is never covered by it (0.45; display only)")  # fmt: skip
 
 
+# 0.105.23 (Fen 261222): shown through everything; how often its lines get a point on the ground
+ALWAYS_ABOVE = Field("AlwaysAbove", "Always show above", "bool", "Drawn over everything, the trees and the ground "
+                     "too, so it is never hidden (a property boundary under trees). Off: what stands in front of "
+                     "it hides it. Display only")  # fmt: skip
+RESAMPLE = Field("DrapeEvery", "Resample length", "float", "How often its lines get a point where Blender lays "
+                 "them on the ground: shorter follows the ground more closely, longer is lighter to draw. 2 ft at "
+                 "first", 0.1, 500.0, 1.0, 2, unit="L")  # fmt: skip
+# (KEEP_BELOW with them: it was in no group, so Blender, which makes a control for each field listed here, never
+# drew "Beneath the design" on a context layer or a linked drawing)
+FIELDS["ContextShow"] = (KEEP_BELOW, ALWAYS_ABOVE, RESAMPLE)
+
+
 def context_options(project, name, host="") -> OptionsView:
-    """A context layer's options (0.19): how Blender draws its lines; 0.45: kept beneath the design."""
+    """A context layer's options (0.19): how Blender draws its lines; 0.45: kept beneath the design; 0.105.23:
+    always shown above, and its resample length under Dashes."""
     from .. import beneath
 
+    role = f"context:{name}"
     v = OptionsView(length=unit_text(project))
-    v.fields = [(KEEP_BELOW, beneath.below(project, f"context:{name}"))] + list(
-        _line_fields(project, f"context:{name}")
+    v.fields = (
+        [(KEEP_BELOW, beneath.below(project, role)), (ALWAYS_ABOVE, beneath.above(project, role))]
+        + list(_line_fields(project, role))
+        + [(RESAMPLE, round(beneath.resample(project, role), 2))]
     )
     return v
 

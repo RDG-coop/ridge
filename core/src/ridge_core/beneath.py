@@ -55,6 +55,60 @@ def set_below(project, role: str, on: bool) -> bool:
     return True
 
 
+def _kept(project, name) -> object:
+    p = cached_pset(project.ifc_project, PSET) or {}
+    try:
+        return json.loads(p.get(name) or "null")
+    except (TypeError, ValueError):
+        return None
+
+
+def above(project, role: str) -> bool:
+    """Whether this layer is always shown above everything (0.105.23, Fen 261222: "a toggle to 'always show above'
+    ... if a property boundary with trees over it, with the toggle on it would show through all the trees, off, it
+    would be blocked by the trees"): off unless ticked. Display only."""
+    return key_of(role) in set(_kept(project, "Above") or [])
+
+
+def set_above(project, role: str, on: bool) -> bool:
+    """Tick or untick it. Returns whether that changed anything."""
+    now = set(_kept(project, "Above") or [])
+    k = key_of(role)
+    if bool(on) == (k in now):
+        return False
+    (now.add if on else now.discard)(k)
+    project.set_pset(project.ifc_project, PSET, {"Above": json.dumps(sorted(now))})
+    return True
+
+
+RESAMPLE_FT = 2.0  # a context line gets a point this often where it is laid on the ground, unless its layer says
+RESAMPLE_RANGE_FT = (0.5, 100.0)
+
+
+def resample(project, role: str) -> float:
+    """How often a layer's lines get a point where they are laid on the ground, in project units (0.105.23, Fen
+    261222: "under dashed it should probably have a 'resample length'"): its own, else RESAMPLE_FT."""
+    ft = 0.3048 / project.length_unit.metres
+    own = (_kept(project, "Resample") or {}).get(key_of(role))
+    try:
+        return float(own) if own else RESAMPLE_FT * ft
+    except (TypeError, ValueError):
+        return RESAMPLE_FT * ft
+
+
+def set_resample(project, role: str, length: float) -> bool:
+    """Its own resample length (project units), brought into range. Returns whether that changed anything."""
+    ft = 0.3048 / project.length_unit.metres
+    v = round(min(max(float(length), RESAMPLE_RANGE_FT[0] * ft), RESAMPLE_RANGE_FT[1] * ft), 3)
+    now = dict(_kept(project, "Resample") or {})
+    k = key_of(role)
+    if now.get(k) == v:
+        return False
+    now[k] = v
+    project.set_pset(project.ifc_project, PSET, {"Resample": json.dumps(now, sort_keys=True)})
+    return True
+
+
 def cover(project, sid):
     """Where the design covers the ground in state sid: the hardscape's outlines, as one shape (or None). Worked out
     each time (hardscape changes often; this is drawn rarely)."""

@@ -45,6 +45,29 @@ def test_a_line_on_the_ground_follows_it_between_its_corners_and_sits_just_above
     assert 0 < up < 0.5
 
 
+def test_a_wide_line_on_a_slope_is_set_on_the_highest_ground_across_its_width(project):
+    """0.105.23 (Fen 261222, a property boundary drawn 5 mm wide in red, in bits: "when I try to make the property
+    boundary a specific style in Blender it comes out really odd"). A line is drawn as a flat ribbon of its width;
+    along a slope the ground beside its middle is higher than under it, and that half was under the ground. With
+    half its width given, every point is on the highest of the ground under its middle and its two edges; a thin
+    line is where it was; and its points are as far apart as asked (Resample length)."""
+
+    def ground(xy):  # a hillside rising to the north, 1 in 2: the line runs along it
+        return xy[:, 1] * 0.5
+
+    line = [np.array([[0.0, 10.0], [100.0, 10.0]])]
+    up = linework.lift(project)
+    (thin,) = linework.drape(project, line, ground)
+    (wide,) = linework.drape(project, line, ground, half=1.25)
+    assert np.allclose(thin[:, 2], 5.0 + up) and np.allclose(wide[:, 2], 5.0 + 1.25 * 0.5 + up)
+    for side in (1.25, -1.25, 0.0):  # (its edges and its middle: none under the ground)
+        assert (wide[:, 2] >= ground(wide[:, :2] + (0.0, side)) - 1e-9).all()
+    (bent,) = linework.drape(project, [np.array([[0.0, 0.0], [50.0, 0.0], [50.0, 50.0]])], ground, half=2.0)
+    assert (bent[:, 2] >= ground(bent[:, :2]) + up - 1e-9).all()  # (round a corner too)
+    (few,) = linework.drape(project, line, ground, every=25.0)
+    assert len(few) == 5 and len(thin) > 40
+
+
 def test_a_point_off_the_ground_keeps_its_own_height_or_its_neighbours(project):
     def ground(xy):
         return np.where(xy[:, 0] < 50, 5.0, np.nan)
