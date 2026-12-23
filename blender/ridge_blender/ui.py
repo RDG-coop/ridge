@@ -1985,7 +1985,8 @@ SECTIONS_KEY = ("R", {"ctrl": True, "alt": True})  # Ctrl+Alt+R: free in Blender
 
 def section_panels() -> list:
     """[(title, panel id)]: the Ridge sections Blender draws, in the panel's order (General first)."""
-    by_label = {c.bl_label: c.__name__ for c in CLASSES
+    # (0.105.23: a panel's registered name, which is not its class's for the three placed afresh)
+    by_label = {c.bl_label: getattr(c, "bl_idname", "") or c.__name__ for c in CLASSES
                 if isinstance(c, type) and issubclass(c, bpy.types.Panel)
                 and c is not RIDGE_PT_bar}  # fmt: skip
     secs = [s for s in panel.SECTIONS if "blender" in s.apps and s.title in by_label]
