@@ -2514,6 +2514,7 @@ CHOICE_MENUS = (
     _choice_menu("operations", "WallFrontSection", "Bench in front"),
     _choice_menu("stations", "wall_behind_section", "Bench behind"),
     _choice_menu("stations", "wall_front_section", "Bench in front"),
+    _choice_menu("operations", "Vehicle", "Vehicle"),  # (0.105.30: Lib's vehicles)
 )
 
 

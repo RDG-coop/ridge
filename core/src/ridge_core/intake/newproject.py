@@ -115,6 +115,10 @@ class ProjectBuilder:
                 self.log(said)
         except Exception as e:  # noqa: BLE001 (never in the way of making the project: said)
             self.log(f"The DEM could not be copied into the project's folder ({e}); Collect files does it later")
+        # 0.105.30 (Fen 261223: "the project was made fresh in QGIS, why wasnt it assigned then?"): its latitude and
+        # longitude from its first file on (they were written only by a later Save in QGIS)
+        if not proj.keep_latlon():
+            self.log("The site's latitude and longitude could not be worked out here; QGIS writes them at its Save")
         proj.save(p.path)
         return p.path
 

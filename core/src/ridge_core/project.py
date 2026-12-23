@@ -651,6 +651,29 @@ class RidgeProject:
         self.site.RefLatitude, self.site.RefLongitude = self._dms(lat), self._dms(lon)
         return True
 
+    def work_out_latlon(self):
+        """(latitude, longitude) of the project's origin from its coordinate system, or None where that can't be
+        converted here (pyproj is in QGIS's Python and where a project is made, not in Blender's). 0.105.30 (Fen
+        261223: a project made fresh in QGIS had none in Blender, and a solar clearing could not be worked out)."""
+        try:
+            from pyproj import Transformer
+
+            lon, lat = Transformer.from_crs(f"EPSG:{self.epsg}", "EPSG:4326", always_xy=True).transform(
+                float(self.origin[0]), float(self.origin[1]))  # fmt: skip
+        except Exception:  # noqa: BLE001 (no pyproj here, or a system it does not know: none, said by the caller)
+            return None
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+            return None
+        return float(lat), float(lon)
+
+    def keep_latlon(self) -> bool:
+        """The file given its latitude and longitude when it has none and they can be worked out here. Returns
+        whether they were written (the caller marks the project changed)."""
+        if self.site_latlon() is not None:
+            return False
+        at = self.work_out_latlon()
+        return bool(at) and self.set_site_latlon(*at)
+
     def latlon_text(self) -> str:
         """One line to paste into a map: "42.360100, -72.519900" ("" when not known yet)."""
         at = self.site_latlon()

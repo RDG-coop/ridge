@@ -323,6 +323,7 @@ class ClearingService:
         from . import clearing, log
 
         n = 0
+        self.could_not = []
         try:  # (0.105.28: those that follow a hardscape take its outline as it is now, before any is worked out)
             self.follow_hardscape()
         except Exception as e:  # never silently, never in the way of the Refresh
@@ -343,13 +344,21 @@ class ClearingService:
                         self.session.ifc_dirty = True
                         n += 1
                 continue  # (0.105.17: in the list's order, each after those above it)
+            from . import solarclearing
+
             try:
                 self._crowns_once()
                 self.work_out_solar(el.GlobalId)
+                solarclearing.cannot(self.project, el, None)
                 n += 1
             except Exception as e:  # never silently
                 log.caught(e, f"working out the trees of the solar clearing “{el.Name}”")
+                # (0.105.30: said in its own lines and in Refresh's result, not only in the log)
+                solarclearing.cannot(self.project, el, str(e))
+                self.could_not.append(f"{el.Name}: {e}")
         return n
+
+    could_not: list = []  # the clearings the last Refresh could not work out, each with why (0.105.30)
 
     _crowns_looked = False
 

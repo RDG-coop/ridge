@@ -281,10 +281,12 @@ def trees_listed(el) -> bool:
 
 
 LIMIT_CROWN_FT = 8.0  # the limit of clearing passes this far outside a cut tree's trunk (feet)
+LIMIT_TIGHT = 1.0  # 1: straight from one outermost tree to the next (a hull); less: drawn in between them, where
+# a tree stands back (tried at 0.4 and 0.7: it then ran in to single trees inside, a detail again)
 
 
 def limit(project, el):
-    """(0.105.25: a Polygon, or a MultiPolygon when trees it cuts stand apart from it: a ring each.)
+    """(0.105.30: one Polygon: the outward boundary of the trees it cuts.)
     The limit of clearing of a Solar clearing (0.105.15, Fen 261222: "could they have outlines similar to the rail
     previews ... an outline on the ground at the clearing's edge and an outline where the solar banana 'daylights'
     the last bit of canopy ... maybe each tree removed is a point and the points all connect to make a polygon"):
@@ -318,16 +320,19 @@ def limit(project, el):
         return None
     poly = outline(el)
     r = LIMIT_CROWN_FT * 0.3048 / project.length_unit.metres
-    # 0.105.16 (Fen 261222: "the wider line doesn't seem to correspond to what trees are cut": a hull round the
-    # farthest of them took in every tree between): drawn close round the clearing and each cut tree's crown
-    # 0.105.25 (Fen 261222, a picture: "the preview outline seems to be tunneling tree to tree": one line round all
-    # of it ran a corridor out to every tree standing apart, and back): the clearing and each cut tree's crown,
-    # joined only where they are nearer than a crown's width; a tree or a group standing apart has a ring of its
-    # own. So the limit can be several outlines (a MultiPolygon): what each app draws
-    crowns = shapely.MultiPoint(pts).buffer(r, 8)
-    both = shapely.union_all([poly, crowns])
-    out = shapely.union_all([both.buffer(r, 8).buffer(-r, 8), both])
-    out = shapely.union_all([shapely.Polygon(g.exterior) for g in shapely.get_parts(out) if g.geom_type == "Polygon"])
+    # 0.105.30 (Fen 261223, a picture of a ring round every tree and pairs of rings joined: "very strange"; "I
+    # imagine it as a kind of outward boundary, like every last point where the banana hits a tree and then goes off
+    # into the sky, connected like connect the dots, so it's more of a boundary than a tree by tree or tree cluster
+    # by tree cluster detail"): ONE line, through the outermost of the trees it cuts and round the clearing, drawn in
+    # straight from one to the next (LIMIT_TIGHT), a crown's width outside them. Its history: one hull
+    # (0.105.15), drawn close round each crown (0.105.16), a ring to each tree standing apart (0.105.25); a ring a
+    # tree read as detail, not as a limit
+    dots = shapely.MultiPoint([*pts, *shapely.get_coordinates(poly.exterior).tolist()])
+    hull = shapely.concave_hull(dots, ratio=LIMIT_TIGHT)
+    out = shapely.union_all([hull, poly]).buffer(r, 8)
+    if out.geom_type != "Polygon":  # (never: the hull holds the clearing; the biggest then, said by its shape)
+        out = max(shapely.get_parts(out), key=lambda g: g.area)
+    out = shapely.Polygon(out.exterior)
     return None if out.is_empty or out.area <= poly.area * 1.001 else out
 
 

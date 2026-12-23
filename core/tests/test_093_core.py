@@ -1291,11 +1291,12 @@ def test_a_point_cloud_switched_off_is_not_read_by_a_clearing(flat, monkeypatch)
         del type(s).clouds_off
 
 
-def test_the_trees_limit_has_no_corridors_to_trees_standing_apart(flat):  # noqa: F811
-    """0.105.25 (Fen 261222, a picture of the orange limit running thin corridors out to single trees: "the preview
-    outline seems to be tunneling tree to tree"). The clearing and each cut tree's crown, joined only where they are
-    nearer than a crown's width: a tree close by is in the clearing's own ring; one standing apart has a ring of its
-    own, a crown round it, and nothing joins the two."""
+def test_the_trees_limit_is_one_outward_boundary(flat):  # noqa: F811
+    """0.105.30 (Fen 261223, a picture of rings round single trees: "I imagine it as a kind of outward boundary, like
+    every last point where the banana hits a tree ... connected like connect the dots, so it's more of a boundary
+    than a tree by tree or tree cluster by tree cluster detail"). One line through the outermost trees it cuts and
+    round the clearing, a crown's width outside them: never a ring to a tree (0.105.25's answer to the corridors of
+    0.105.16), and the trees inside it are inside it, not each outlined."""
     import json
 
     p = flat
@@ -1303,14 +1304,14 @@ def test_the_trees_limit_has_no_corridors_to_trees_standing_apart(flat):  # noqa
     el = clearing.add(p, shapely.box(0, 0, 40, 40), "Garden", phases.phases(p)[-1]["id"], types=())
     clearing.set_kind(p, el, clearing.KIND_SOLAR)
     r = clearing.LIMIT_CROWN_FT * 0.3048 / p.length_unit.metres
-    near, far = (40.0 + r * 1.2, 20.0), (300.0, 20.0)
-    found = [{"key": "cloud:a:1", "xy": list(near)}, {"key": "cloud:a:2", "xy": list(far)}]
+    ring = [(20.0 + 150.0 * np.cos(a), -20.0 + 150.0 * np.sin(a)) for a in np.linspace(np.pi, 2 * np.pi, 13)]
+    inner = [(20.0, -60.0), (-30.0, -50.0), (70.0, -90.0)]  # (trees inside the outermost: no line of their own)
+    found = [{"key": f"cloud:a:{i}", "xy": list(xy)} for i, xy in enumerate(ring + inner)]
     p.set_pset(el, clearing.PSET, {"Cut": json.dumps([f["key"] for f in found]), "Found": json.dumps(found)})
     lim = clearing.limit(p, el)
-    parts = sorted(shapely.get_parts(lim), key=lambda g: g.area)
-    assert lim.geom_type == "MultiPolygon" and len(parts) == 2
-    alone, home = parts
-    assert alone.contains(shapely.Point(far)) and alone.area == pytest.approx(np.pi * r * r, rel=0.05)
-    assert home.contains(shapely.Point(near)) and home.contains(shapely.box(0, 0, 40, 40).buffer(-0.01))
-    assert not lim.intersects(shapely.LineString([(150.0, -50.0), (150.0, 90.0)]))  # (nothing between the two)
-    assert [(k, g.geom_type) for k, _l, g in clearing.limits(p, el)] == [("trees", "MultiPolygon")]
+    assert lim.geom_type == "Polygon" and not lim.interiors
+    assert lim.contains(shapely.box(0, 0, 40, 40)) and all(lim.contains(shapely.Point(xy)) for xy in ring + inner)
+    for xy in ring:  # (the line passes a crown's width outside each of the outermost)
+        assert lim.exterior.distance(shapely.Point(xy)) == pytest.approx(r, abs=r * 0.25)
+    assert all(lim.exterior.distance(shapely.Point(xy)) > 2 * r for xy in inner)
+    assert [(k, g.geom_type) for k, _l, g in clearing.limits(p, el)] == [("trees", "Polygon")]

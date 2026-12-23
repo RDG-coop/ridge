@@ -1630,6 +1630,18 @@ def keep(project, el, res: Result) -> None:
     _CACHE.clear()
 
 
+_CANT: dict = {}  # (id(model), clearing GlobalId) -> why Refresh could not work it out, in words (0.105.30)
+
+
+def cannot(project, el, why: str | None) -> None:
+    """Why a solar clearing could not be worked out at the last Refresh (None: it could), for its lines."""
+    key = (id(project.model), el.GlobalId)
+    if why:
+        _CANT[key] = str(why)
+    else:
+        _CANT.pop(key, None)
+
+
 def lines(project, el) -> list:
     """What a solar clearing says (from what was last worked out)."""
     from .clearing import PSET
@@ -1644,9 +1656,15 @@ def lines(project, el) -> list:
 
     # (0.105.23, Fen 261222: "get rid of those two info items at the bottom ... just repeating what options are
     # clearly shown above": no "Wanted: ..." line; what is said is what the settings above do not say)
+    why = _CANT.get((id(project.model), el.GlobalId))
     if not said:
-        return ["Not worked out yet: Refresh works out the trees to cut"]
+        # 0.105.30 (Fen 261223: "I just added a clearing and hit refresh a few times, and it keeps saying 'not worked
+        # out yet'": Refresh had tried each time, and why it could not was only in the log)
+        return [f"Couldn't be worked out at the last Refresh: {why}"] if why else [
+            "Not worked out yet: Refresh works out the trees to cut"]  # fmt: skip
     out = []
+    if why:
+        out.append(f"Couldn't be worked out again at the last Refresh: {why} (what follows is from before)")
     if stale(el):  # (0.105.15: worked out at Refresh, never while it is being changed)
         out.append("Changed since its trees were worked out: Refresh works them out again (what follows is from "
                    "before)")  # fmt: skip
@@ -1664,4 +1682,18 @@ def lines(project, el) -> list:
         out.append(f"{'A building hides' if n == 1 else 'Buildings hide'} the sun {said['buildings'] * 100:.0f}% of "
                    "the time: no cutting helps there")  # fmt: skip
     out += list(said.get("notes") or [])
+    # 0.105.30 (Fen 261223: the limit previews "arent showing for points": his project had no point cloud): why
+    # the limit in the point clouds, ticked, is not drawn
+    from .clearing import limits_shown
+
+    if limits_shown(el)["cloud"] and not p.get("CloudLimit"):
+        try:
+            from . import clearing, pointclouds
+
+            if not pointclouds.in_use(project, clearing.state_of(project)):
+                out.append("No limit in the point clouds: no point cloud is switched on in this project")
+            elif p.get("CloudFor"):
+                out.append("No limit in the point clouds: none of their points stands in the sun's way")
+        except Exception as e:  # noqa: BLE001 (a line of the panel: never in its way)
+            log.caught(e, "saying why a clearing has no limit in the point clouds")
     return out

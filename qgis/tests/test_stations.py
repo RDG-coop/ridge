@@ -653,9 +653,15 @@ def test_the_projects_centre_is_shown_under_its_name_and_written_at_a_save(sessi
     lat, lon = s._latlon
     assert 40.0 < lat < 46.0 and -75.0 < lon < -69.0  # (New England: the made-up site at an invented place)
     assert d.latlon_label.text() == f"{lat:.6f}, {lon:.6f}" and d.sections["general"].isAncestorOf(d.latlon_label)
-    assert s.project.site_latlon() is None and s.ifc_dirty == edits  # (not written, not a change, until a Save)
+    # 0.105.30 (Fen 261223: "is there any way to force QGIS to write it immediately?"): a file with none is given
+    # it at once, and is a change to save; one that has it is not changed by being opened
+    assert s.project.site_latlon() == pytest.approx((lat, lon), abs=1e-6) and s.ifc_dirty
     s.persist()
-    assert s.project.site_latlon() == pytest.approx((lat, lon), abs=1e-6)
+    assert s.project.site_latlon() == pytest.approx((lat, lon), abs=1e-6) and not s.ifc_dirty
+    s._latlon = None
+    d.refresh_ui()
+    assert not s.ifc_dirty  # (it has it: opening or drawing the panel changes nothing)
+    del edits
 
 
 def test_the_long_lists_have_a_search_box(session):  # noqa: F811

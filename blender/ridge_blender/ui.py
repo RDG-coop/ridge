@@ -15,6 +15,9 @@ from .ridge_core import log as ridge_log
 from .ridge_core import panel, plantlife
 from .session import SESSION, bonsai_tool
 
+# (0.105.30: Blender 5.3 has no MOD_BOUNDARY; the first of these it has)
+BOUNDARY_ICON = lists._icon("MOD_BOUNDARY", "PIVOT_BOUNDBOX", "SELECT_SET")
+
 
 class _Ridge:
     bl_space_type = "VIEW_3D"
@@ -1070,7 +1073,7 @@ class RIDGE_MT_add_plans(bpy.types.Menu):
 
     def draw(self, ctx):
         lay = self.layout
-        for how, icon in (("plan_draw", "GREASEPENCIL"), ("plan_work_area", "MOD_BOUNDARY"),
+        for how, icon in (("plan_draw", "GREASEPENCIL"), ("plan_work_area", BOUNDARY_ICON),
                           ("plan_selected", "SELECT_SET")):  # fmt: skip
             op = lay.operator("ridge.kept_add", text=panel.LABELS[how], icon=icon)
             op.key, op.how = "plans", how
@@ -1085,7 +1088,7 @@ class RIDGE_MT_add_work_area(bpy.types.Menu):
         lay = self.layout
         lay.operator("ridge.work_area_set", text=panel.LABELS["work_area_set_new"], icon="SELECT_SET")
         lay.operator("ridge.work_area_draw", text=panel.LABELS["work_area_draw"], icon="GREASEPENCIL")
-        lay.operator("ridge.work_area_property", text=panel.LABELS["work_area_property"], icon="MOD_BOUNDARY")
+        lay.operator("ridge.work_area_property", text=panel.LABELS["work_area_property"], icon=BOUNDARY_ICON)
 
 
 class RIDGE_PT_survey_points(_RidgeSection, bpy.types.Panel):

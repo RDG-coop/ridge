@@ -1708,11 +1708,14 @@ class RIDGE_OT_detail_here(bpy.types.Operator):
 
 
 class RIDGE_OT_open_project(bpy.types.Operator):
-    """Open a Ridge project: with Bonsai if it is installed (Bonsai loads buildings and
-    annotations, Ridge draws terrain, plants and surveys), otherwise without it."""
+    """Open a Ridge project, on Ridge's own, into the Blender file that is open (0.105.30, Fen 261223: with Bonsai
+    installed this opened it in Bonsai, against "Ridge always standalone" (0.55): buildings brought in afterwards
+    were never drawn, and a second project started a new Blender file over the template). Bonsai mode is only what
+    "Open in Bonsai" and "Use Bonsai project" ask for by hand."""
 
     bl_idname = "ridge.open_project"
     bl_label = "Open Ridge project…"
+    bl_description = "Open a Ridge project (an IFC file) into this Blender file"
     filepath: StringProperty(subtype="FILE_PATH")
     filter_glob: StringProperty(default="*.ifc", options={"HIDDEN"})
 
@@ -1721,8 +1724,7 @@ class RIDGE_OT_open_project(bpy.types.Operator):
         return {"RUNNING_MODAL"}
 
     def execute(self, ctx):
-        op = bpy.ops.ridge.open_bonsai if bonsai_tool() is not None else bpy.ops.ridge.open
-        return op(filepath=self.filepath)
+        return bpy.ops.ridge.open(filepath=self.filepath)
 
 
 class RIDGE_OT_origin_to_base(bpy.types.Operator):

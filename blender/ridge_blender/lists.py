@@ -2322,7 +2322,7 @@ class RIDGE_UL_items(bpy.types.UIList):
             name.active = item.level < 2  # a single plant's row is dimmer than its species'
             name.label(text=(item.prefix + item.title), icon=panel.LEVEL_ICONS[min(item.level, 2)])
             if item.own:  # 0.83.0 (Fen 261217: an edited plant "a color like green, so its easy to see")
-                r2.label(text="", icon="SEQUENCE_COLOR_04")
+                r2.label(text="", icon=OWN_ICON)
         elif item.renamable:
             if item.prefix or item.error or kind_icon != "NONE":
                 r2.label(text=item.prefix.strip(), icon="ERROR" if item.error else kind_icon)
@@ -2830,6 +2830,8 @@ LIST_CHOICES = {
     ("stations", "wall_behind_section"): "RIDGE_MT_choice_stations_wall_behind_section",
     ("stations", "wall_front_section"): "RIDGE_MT_choice_stations_wall_front_section",
     ("hardscape", "ToStation"): "RIDGE_MT_choice_hardscape_ToStation",
+    # (0.105.30, Fen 261223: "no vehicles show up as options for the alignment": Lib's vehicles, which change)
+    ("operations", "Vehicle"): "RIDGE_MT_choice_operations_Vehicle",
 }
 DYNAMIC_CHOICES = {
     "boundary": "RIDGE_MT_tin_boundary",
@@ -2848,6 +2850,15 @@ DYNAMIC_CHOICES = {
     "MeshMaterial": "RIDGE_MT_cloud_material",  # a point cloud mesh's material (0.18.6): the file's
 }  # drawn as menus (their choices change)
 
+
+def _icon(*names) -> str:
+    """The first of names this Blender has (0.105.30: 5.3 renamed SEQUENCE_COLOR_04 to STRIP_COLOR_04, and a row
+    with a setting of its own stopped the whole section drawing); "NONE" when it has none of them."""
+    have = bpy.types.UILayout.bl_rna.functions["label"].parameters["icon"].enum_items.keys()
+    return next((n for n in names if n in have), "NONE")
+
+
+OWN_ICON = _icon("STRIP_COLOR_04", "SEQUENCE_COLOR_04")  # a setting set for this one: a green mark (0.83.0)
 
 NO_CHOICE = "RIDGE_NONE"  # a choice's "" in its Blender property (see _field_props)
 
@@ -3361,7 +3372,7 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None, keys=Non
             if f.inherited:  # the level above's value: grey, and still editable (0.29, Fen 261205)
                 row.active = False
             if f.own:  # 0.83.0 (Fen 261217): set for this one: a green mark (Blender's text has no colour)
-                row.label(text="", icon="SEQUENCE_COLOR_04")
+                row.label(text="", icon=OWN_ICON)
             for action, _label in f.buttons:
                 if action in panel.LIB_OF:  # (0.40) the pencil: to the Lib tab, this one selected
                     op = row.operator("ridge.go_lib", text="", icon=panel.FIELD_ICONS[action]["blender"])
