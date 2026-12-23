@@ -1186,6 +1186,53 @@ class RIDGE_OT_set_option_value(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def _choice_items(self, ctx):
+    """The choices of one option field of the picked item of a list, as they are now."""
+    from .enum_items import keep
+
+    items = [(lists.NO_CHOICE, "—", "")]
+    try:
+        view = lists.options(self.key, lists.current(self.key)) if SESSION.project is not None else None
+        f = next((f for f, _v in view.fields if f.key == self.field), None) if view is not None else None
+        if f is not None and f.choices:
+            items = [(str(k) if str(k) else lists.NO_CHOICE, str(label), "") for k, label in f.choices]
+    except Exception as e:  # never silently, never in the way of the panel
+        from .ridge_core import log as ridge_log
+
+        ridge_log.caught(e, f"the choices of {self.key}'s {self.field}")
+    return keep(f"pick_choice:{self.key}:{self.field}", items)
+
+
+class RIDGE_OT_pick_choice(bpy.types.Operator):
+    """Choose one"""
+
+    bl_idname = "ridge.pick_choice"
+    bl_label = "Choose"
+    bl_options = {"INTERNAL"}
+    bl_property = "value"
+    key: StringProperty(default="operations")
+    field: StringProperty()
+    value: bpy.props.EnumProperty(items=_choice_items)
+
+    @classmethod
+    def description(cls, ctx, props):
+        try:
+            view = lists.options(props.key, lists.current(props.key))
+            return next(f.tip for f, _v in view.fields if f.key == props.field) or "Choose one"
+        except Exception:  # noqa: BLE001 (a hover text: the plain one)
+            return "Choose one"
+
+    def execute(self, ctx):
+        from .ops import _fail
+
+        try:
+            value = "" if self.value == lists.NO_CHOICE else self.value
+            lists.set_option(self.key, lists.current(self.key), self.field, value)
+        except Exception as e:
+            return _fail(self, e)
+        return {"FINISHED"}
+
+
 class RIDGE_OT_rail_preview(bpy.types.Operator):
     """Rail Preview of the selected operation(s) (Fen 0.9.0); clicked again: off"""
 

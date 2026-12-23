@@ -22,5 +22,10 @@ def test_unchanged_reshaped_deleted_added_and_duplicated():
     assert bundles.match(OLD, [OLD[0][1], sq(201, 1, 12)]) == ["a", "c"]
     # a duplicate of a: the first is a, the copy is new
     assert bundles.match(OLD, [OLD[0][1], OLD[1][1], OLD[2][1], OLD[0][1]]) == ["a", "b", "c", None]
-    # a spline moved far away is a new one (and the old one was deleted)
-    assert bundles.match(OLD[:1], [sq(900, 900)]) == [None]
+    # 0.105.31 (Fen 261223: an Area moved far in an iteration became a new operation, and the paving that followed
+    # it lost it): with as many lines as before, a spline moved far away is still the line it was
+    assert bundles.match(OLD[:1], [sq(900, 900)]) == ["a"]
+    assert bundles.match(OLD, [OLD[0][1], sq(900, 900), OLD[2][1]]) == ["a", "b", "c"]
+    assert bundles.match(OLD, [sq(700, 0), sq(900, 900), OLD[2][1]]) == ["a", "b", "c"]  # (two moved far)
+    # one moved far and one more drawn: the far one is told from the new one by their order only when it is near
+    assert bundles.match(OLD[:1], [sq(900, 900), sq(1, 1)]) == [None, "a"]

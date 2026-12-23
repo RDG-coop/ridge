@@ -809,7 +809,10 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
                 caret = QgsCollapsibleGroupBox(panel.GENERAL_CARETS[key])
                 caret.setObjectName(f"ridge_general_{key}")
-                caret.setSettingGroup("ridge")
+                # 0.105.31 (Fen 261223): closed at first (they were open); QGIS remembers how each is left, by its
+                # settings group, so a new group: one left open under the old would stay open
+                caret.setCollapsed(True)
+                caret.setSettingGroup("ridge/0.105.31")
                 cl = QVBoxLayout(caret)
                 cl.setContentsMargins(2, 2, 2, 2)
                 cl.addWidget(w)

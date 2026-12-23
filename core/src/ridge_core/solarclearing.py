@@ -160,8 +160,9 @@ def _terraces(project, poly, ft, plane=None) -> list:
 
 
 # the way the trees to cut are chosen: raised when it changes, so an older work-out is done again (0.105.19; 3 in
-# 0.105.20: the reach 750 ft when not set)
-RULE = 3
+# 0.105.20: the reach 750 ft when not set; 4 in 0.105.31: an Area clearing after it in the list no longer takes its
+# trees first, so every solar clearing worked out before is worked out again, once)
+RULE = 4
 REACH_DEFAULT_FT = 750.0  # (0.105.20, Fen 261222: "Let make the solar banana reach 750 feet by default")
 PATH_STEP_H = 0.25  # the sun's path every so many hours (at most)
 PATH_BETWEEN = 3  # steps from one month's day to the next's

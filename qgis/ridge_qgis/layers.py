@@ -67,12 +67,14 @@ def QgsWkbTypes_name(layer) -> str:
 
 def _curve_geometry(project, prm, closed: bool):
     """An Area's outline (a CurvePolygon) or an Alignment's line (a CompoundCurve Z) as QGIS draws it (0.84.0, #48):
-    straight between its points, and an arc where its handles follow a circle (`arcs.to_parts`)."""
+    straight between its points, an arc where its handles follow a circle, and a few arcs along any other curve
+    (`arcs.to_parts`)."""
     from qgis.core import QgsGeometry
 
     from .ridge_core import arcs
 
-    parts = arcs.to_parts(prm["points"], grading.handles_of(prm), closed=closed)
+    # (0.105.31: a Bezier from Blender as a few arcs within an inch of it; it was drawn straight between its points)
+    parts = arcs.to_parts(prm["points"], grading.handles_of(prm), closed=closed, fit=arcs.fit_for(project))
     parts = [(k, project.map_points(np.asarray(g, float))) for k, g in parts]
     return QgsGeometry.fromWkt(arcs.to_wkt(parts, closed=closed, z=not closed))
 

@@ -3372,6 +3372,14 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None, keys=Non
                 else:
                     row = col.row(align=True)
                     row.prop(opts, prop_name(f), text=panel.field_label(f, length))
+            elif f.type == "choice" and f.choices:
+                # 0.105.31 (Fen 261223: "Under hardscape, where do I select an assembly for the hardscape?"): a
+                # choice made for this item alone (a hardscape's Assembly: the project's assemblies) has no
+                # property made when Ridge loads and no menu written for it, and was left out without a word. Any
+                # such choice is a pulldown of its choices as they are now
+                row = split_row(col, panel.field_label(f, length))
+                op = row.operator_menu_enum("ridge.pick_choice", "value", text=dict(f.choices).get(v, str(v or "—")))
+                op.key, op.field = key, f.key
             else:
                 continue
             row.enabled = f.key not in getattr(view, "disabled", ())  # worked out: greyed (Fen 261122)
@@ -3618,6 +3626,7 @@ from .list_ops import (  # noqa: E402, F401
     RIDGE_OT_material_picture,
     RIDGE_OT_models_clean,
     RIDGE_OT_new_building,
+    RIDGE_OT_pick_choice,
     RIDGE_OT_pick_library_model,
     RIDGE_OT_pick_plant_model,
     RIDGE_OT_plant_click,
@@ -3733,6 +3742,7 @@ CLASSES = [
     RIDGE_OT_add_target,
     RIDGE_MT_target_line,
     RIDGE_OT_set_option_value,
+    RIDGE_OT_pick_choice,
     RIDGE_OT_rail_preview,
     RIDGE_OT_rail_pick,
     RIDGE_OT_list_pick,

@@ -4,6 +4,58 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.31: a Blender Bezier drawn as arcs in QGIS; a lower clearing no longer takes a solar clearing's trees
+Fen 261223.
+
+- **"When I have a hardscape clearing, and then turn it off, it appears that the trees cleared by the hardscape
+  then become invisible to the sun clearing, and therefore arent cleared"** (two pictures: trees standing in the
+  sun's path of a roof's clearing, inside the outline of an Over hardscape clearing switched off): a solar
+  clearing is worked out against the clearings **above** it in the list only (0.105.17), but an Area clearing
+  **below** it still took its trees away first, so they were never the solar clearing's to cut. A clearing lower in
+  the list is now left out while a solar one is worked out: a tree in both is the solar clearing's own cut,
+  whatever the lower one does. Every solar clearing worked out before is worked out again, once, at the next
+  Refresh.
+
+- **"In one iteration, when I moved a structure vertically, the proposed roof clearing area didnt follow, and I
+  also cant move it up"**: a clearing changed in an iteration becomes a copy of itself there, and the copy left
+  out where it lies (its faces, their plane, its building: missing since 0.105.22). In the iteration it lay on the
+  ground again, had no building to follow, and stood in that building's own shade (its "0%"). The copy carries
+  everything the clearing is, so it follows the building there too. A copy made by an older version is put right
+  by Use selected faces, once.
+- **"Somehow while doing design states with terrain operations and hardscapes, the hardscape for the area paving
+  got disconnected from the terrain operation"** (Blender; "It follows A1, which isn't in this state"): his log
+  shows the Area run after the Alignment where it had run before it: a new operation. A Blender spline carries no
+  id, so Ridge tells which curve is which Area by comparing them with what it drew, and one moved or reshaped
+  further than one and a half times its size was taken for a new Area and the old one for deleted: a new id, and
+  the paving that followed A1 lost it. With as many curves as before (none added, none deleted) each is now the
+  Area or Alignment it was, however far it was moved. A paving already cut loose is joined again by choosing the
+  Area under its Follows.
+- **"Under hardscape, where do I select an assembly for the hardscape?"** (Blender): the Assembly pulldown, the
+  first row of a hardscape's settings with its pencil to Lib › Assemblies, was drawn in QGIS and left out in
+  Blender without a word: its choices are the project's own assemblies, so it had neither a property made when
+  Ridge loads nor a menu written for it. Any choice like that is now a pulldown of its choices as they are (the
+  same gap hid an Alignment's Vehicle in 0.105.29).
+- **"When terrain operations are toggled off, the alignment is still visible. Shouldnt be"** (Blender): its curve
+  was hidden; the thick line Ridge draws over the view for an Alignment, its dotted graded line and its id were not
+  (they looked at the eye, not at the section's switch). All three go with the switch.
+- **"Can the phases and design states carrot menus also both be closed by default when you open the general
+  panel?"**: closed at first in both apps (they were open). Each app still remembers how you leave them.
+- **"Re the bezier in Blender, how would this be handled in QGIS, as I know QGIS doesnt have bezier? Can it be made
+  into arcs which QGIS does handle?"**: a Bezier Area or Alignment from Blender was drawn in QGIS straight between
+  its points, so the map showed a line that was not where the ground is graded. It is drawn as **a few arcs within
+  an inch of the curve** (each stretch between two of its points as one to sixteen arcs, most often two to four;
+  never hundreds of points). **Left alone in QGIS it stays Blender's own Bezier**, to the digit: through a Save,
+  and through an edit of another part of the same line. **A stretch reshaped in QGIS becomes the arcs drawn**, and
+  in Blender a Bezier that follows them: that stretch then has more points in Blender (the arcs' ends), since arcs
+  are all QGIS can hand back.
+- **"Bezier curves are not working for alignments in Blender. I can edit a curve alignment with Bezier, but when
+  it refreshes, it fully resets the curve to straight again"**: **not found.** Tried seven ways, each of which
+  kept the curve and its handles: a line made a Bezier and a handle pulled; Refresh pressed in Edit Mode; five
+  vertices with corners; heights projected to the terrain; the Bezier saved while QGIS has the same project open
+  and saves it too, in both orders; a line first drawn in QGIS, then made a Bezier, with QGIS refreshing, saving
+  and reloading. All seven are kept as tests. The file Fen sent holds the Alignment with four points and no
+  handles, so the curve never reached the file; how is not known.
+
 ## 0.105.30: what Fen found testing 0.105.29; new keys; the pop-up menu; Built in; a clearing follows its building
 Fen 261223, testing 0.105.29 on his Mac.
 

@@ -3973,6 +3973,13 @@ def test_general_shows_phase_and_state_with_their_pulldowns_and_the_dxf_rows(ses
     box.setCollapsed(False)
     QApplication.processEvents()
     print("QGIS", Qgis.version())
+    # 0.105.31 (Fen 261223): Phases and Design states are closed at first (test_stations.py); opened, their lists show
+    from qgis.gui import QgsCollapsibleGroupBox
+
+    for key in ("phases", "states"):
+        caret = d.findChild(QgsCollapsibleGroupBox, f"ridge_general_{key}")
+        caret.setCollapsed(False)  # (QGIS remembers how a caret was left: another test may have opened it)
+    QApplication.processEvents()
     for w in (d.lists["phases"], d.lists["states"]):
         assert w.isVisibleTo(box), w.objectName()
         assert w.width() > 20, (w.objectName(), w.width())

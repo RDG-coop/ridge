@@ -6,7 +6,8 @@ comparing the splines with the lines it put there. Blender keeps the splines' or
 are added at the end, deleted ones leave a gap), so the lines are lined up in order (as ``diff``
 lines up text) and a spline is the same Area or Alignment as the one it lines up with when it is
 the same shape or close to it. A spline left over is new; a line left over was deleted. An exact
-copy of a line (Duplicate) is the line once and new after that.
+copy of a line (Duplicate) is the line once and new after that. When as many lines are changed as there were
+(nothing added, nothing deleted), each is the line it was, however far it was moved (0.105.31).
 """
 
 from __future__ import annotations
@@ -51,6 +52,15 @@ def match(old: list, new: list) -> list:
     rest_new = [j for j in range(len(new)) if out[j] is None]
     n, m = len(rest_old), len(rest_new)
     if not n or not m:
+        return out
+    if n == m:
+        # 0.105.31 (Fen 261223: "the hardscape for the area paving got disconnected from the terrain operation"; his
+        # log shows the Area run after the Alignment where it had run before it: a new operation). As many lines
+        # changed as there were: none was added and none deleted, so each is the line it was, however far it was
+        # moved or reshaped (Blender keeps the splines' order). Until now one moved further than CLOSE was taken
+        # for a new line and its old one for deleted: a new id, and whatever followed the old one lost it
+        for (gid, _p), j in zip(rest_old, rest_new):
+            out[j] = gid
         return out
     # line up the rest in order (edit distance; a match costs how far apart the two are)
     cost = np.zeros((n + 1, m + 1))
