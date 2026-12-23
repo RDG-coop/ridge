@@ -1532,13 +1532,20 @@ def _wall_length(el) -> float | None:
     return None
 
 
-def footprint(project, b):
+def footprint(project, b, sid=None):
     """A building's outline in plan (local), from its walls' outside faces (their lines joined into a ring;
-    the hull of their corners when they don't close)."""
-    from . import linked
+    the hull of their corners when they don't close). sid (0.105.24, the design-state audit): in an iteration where
+    its parts were moved or reshaped, the hull of its parts as they are there (its walls' lines are Base's)."""
+    from . import linked, states
 
     if linked.is_linked(b):  # (0.46)
         return linked.footprint(project, b)
+    if sid is not None and not states.is_base(project, sid) and any(
+        not states.is_standard(project, el) or states.has_overrides(el)
+        for el in ifcopenshell.util.element.get_decomposition(b) if el.is_a("IfcElement")
+    ):  # fmt: skip
+        pts = [np.asarray(s["verts"], float)[:, :2] for s in shapes(project, b, sid) if s["kind"] != "opening"]
+        return shapely.MultiPoint(np.vstack(pts)).convex_hull if pts else None
     if is_light(b):  # (0.100.0: from the walls it was made from)
         data = json.loads((cached_pset(b, BUILDING_PSET) or {})["Light"])
         lines = [shapely.LineString([w["a"], w["b"]]) for w in data["walls"] if not w.get("step")]

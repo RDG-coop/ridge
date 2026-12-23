@@ -1134,6 +1134,13 @@ PSETS = (
         (
             _p("Events", "str", AUTHORED, "JSON {phase id: 'Existing'|'Remove'}: its status from that phase on"),
             _p("MadeHere", "bool", AUTHORED, "0.33: made with Structures' New building"),
+            _p(
+                "OnlyIn",
+                "str",
+                AUTHORED,
+                "0.105.24: JSON, the iteration it was made in (of it and what grows from it)",
+            ),
+            _p("RemovedIn", "str", AUTHORED, "0.105.24: JSON, the iterations it was removed in"),
             _p("Hidden", "bool", AUTHORED, "0.33: not drawn (Structures' eye), in both apps"),
             _p(
                 "Light",

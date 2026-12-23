@@ -346,8 +346,8 @@ def grid(project, sid, day: int, progress=None) -> Snow:
     try:  # buildings stop it too
         from . import fromscan, structures
 
-        for b in structures.buildings(project):
-            foot = fromscan.footprint(project, b)
+        for b in structures.buildings(project, sid):
+            foot = fromscan.footprint(project, b, sid)
             parts = fromscan.shapes(project, b, sid)  # (0.105.24: as this design state has them)
             if foot is None or not parts:
                 continue

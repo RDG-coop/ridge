@@ -1179,13 +1179,13 @@ def _buildings(project, pid, area, grid, notes, skip: str = "", sid=None) -> int
 
     n = 0
     step = grid.v * 0.5
-    for b in structures.buildings(project):
+    for b in structures.buildings(project, sid):
         try:
             if b.GlobalId == skip:  # (0.105.22: the building a roof's clearing lies on is never its own shade)
                 continue
             if structures.hidden(b) or not fromscan.standing(project, b, pid):
                 continue
-            fp = fromscan.footprint(project, b)  # (None for a building made here: its shapes say where it is)
+            fp = fromscan.footprint(project, b, sid)  # (None for a building made here: its shapes say where it is)
             if fp is not None and not fp.is_empty and not fp.intersects(area):
                 continue
             hit = False

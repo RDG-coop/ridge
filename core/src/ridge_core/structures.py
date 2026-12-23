@@ -22,9 +22,45 @@ PSET = "Ridge_Building"
 PARTS = ("IfcBuildingElement", "IfcBuiltElement", "IfcFurnishingElement", "IfcOpeningElement", "IfcCovering")
 
 
-def buildings(project) -> list:
-    """Every IfcBuilding in the project, by name."""
-    return sorted(project.model.by_type("IfcBuilding"), key=lambda b: ((b.Name or "").lower(), b.GlobalId))
+def buildings(project, sid=None) -> list:
+    """Every IfcBuilding in the project, by name. sid (0.105.24): only those of that design state (`in_state`)."""
+    out = sorted(project.model.by_type("IfcBuilding"), key=lambda b: ((b.Name or "").lower(), b.GlobalId))
+    return out if sid is None else [b for b in out if in_state(project, b, sid)]
+
+
+def _states_of(b, key) -> list:
+    import json
+
+    try:
+        return list(json.loads((cached_pset(b, PSET) or {}).get(key) or "[]"))
+    except (TypeError, ValueError):
+        return []
+
+
+def in_state(project, b, sid) -> bool:
+    """Whether a building is of a design state (0.105.24, the design-state audit: one made in an iteration was in
+    every state, and one removed in an iteration was removed from all): the nearest of the state and the states it
+    grew from that says so decides: removed there, not; made there, yes; none says: yes unless it was made in an
+    iteration (then only there and in what grows from it)."""
+    only, gone = _states_of(b, "OnlyIn"), _states_of(b, "RemovedIn")
+    for s in states.chain(project, sid):
+        if s in gone:
+            return False
+        if s in only:
+            return True
+    return not only
+
+
+def remove_in_state(project, b, sid) -> bool:
+    """A building taken out of a design state. Returns whether it is to be deleted from the file altogether: in a
+    Base, or one that was made in this very iteration; otherwise it is noted as removed there and stays for the
+    others."""
+    import json
+
+    if states.is_base(project, sid) or _states_of(b, "OnlyIn") == [sid]:
+        return True
+    project.set_pset(b, PSET, {"RemovedIn": json.dumps(sorted({*_states_of(b, "RemovedIn"), sid}))})
+    return False
 
 
 def origin(b) -> str:
@@ -48,7 +84,7 @@ def storey(project, b):
     return st
 
 
-def new_building(project, name: str = "") -> object:
+def new_building(project, name: str = "", sid=None) -> object:
     """An empty building under the site, with a ground storey: walls and roofs are drawn into it (Bonsai's
     tools) or added to it (Add selected to building)."""
     m = project.model
@@ -58,6 +94,10 @@ def new_building(project, name: str = "") -> object:
     ifcopenshell.api.run("geometry.edit_object_placement", m, product=b)
     storey(project, b)
     project.set_pset(b, PSET, {"MadeHere": True})
+    if sid is not None and not states.is_base(project, sid):  # (0.105.24: made in an iteration, of it only)
+        import json
+
+        project.set_pset(b, PSET, {"OnlyIn": json.dumps([sid])})
     return b
 
 
