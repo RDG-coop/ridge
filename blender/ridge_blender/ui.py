@@ -672,7 +672,11 @@ def _terrain_advanced(layout, ctx):
     text, dem_missing = memo(("dem_status", id(SESSION.project)), SESSION.dem_status)  # the same words as in QGIS
     lists.info_line(col, text, icon="ERROR" if dem_missing else "MESH_GRID")
     row = col.row(align=True)
-    if dem_missing and memo(("dem_trouble", id(SESSION.project)), SESSION.dem_trouble) == "changed":
+    offered = SESSION.dem_offer()
+    if offered:  # (0.105.24: the file chosen with Locate DEM…, its content different: a button, here until pressed)
+        col.operator("ridge.use_dem_anyway", text=f"Use {offered} anyway", icon="CHECKMARK")
+        row = col.row(align=True)
+    elif dem_missing and memo(("dem_trouble", id(SESSION.project)), SESSION.dem_trouble) == "changed":
         row.operator("ridge.use_dem_anyway", icon="CHECKMARK")  # (0.105.23: there, but written into)
     row.operator("ridge.locate_dem", icon="FILEBROWSER")  # (0.105.23: always there, not only when it is missing)
     row.operator("ridge.collect_sources", icon="PACKAGE")
@@ -684,8 +688,9 @@ def _terrain_advanced(layout, ctx):
     split.use_property_decorate = False
     split.prop(ctx.scene, "ridge_earth_depth", text=panel.with_unit(panel.LABELS["earth_depth"], "L", unit))  # 0.33
     if prefs is not None:  # RDG request 0.8.5: the terrain's display settings live here
+        # (0.105.24, Fen 261222: "what is the 'contour interval' setting? Arent those set up top at the major and
+        # minor inputs": it was Minor contours' own number, a second time: only there now)
         split.separator()
-        split.prop(prefs, "contour_interval", text=panel.with_unit(panel.LABELS["contour_interval"], "L", unit))
         split.prop(prefs, "block_tiles", text="Display block (tiles)")
     split.prop(
         ctx.window_manager, "ridge_contour_snap", text=panel.with_unit(panel.LABELS["contour_snap"], "L", unit)

@@ -1731,7 +1731,22 @@ class HostSession(
         """(the panel's line about the DEM, whether it is missing on this computer)."""
         from . import sources, survey
 
-        return sources.dem_status(self.project, (survey.reference(self.project) or {}).get("Date", ""))
+        text, missing = sources.dem_status(self.project, (survey.reference(self.project) or {}).get("Date", ""))
+        offered = self.dem_offer()
+        if offered:  # (0.105.24: a file was chosen whose content differs: what to do with it, where it is done)
+            text += f" Chosen: {offered}, whose content is different. If it is the same ground, Use {offered} anyway."
+        return text, missing
+
+    dem_offered = ""  # the file Locate DEM… was pointed at and refused for its content (this session only)
+
+    def dem_offer(self) -> str:
+        """The name of the file chosen with Locate DEM… whose content differs, waiting to be used anyway ("" none).
+        0.105.24 (Fen 261222, 0.105.23 on a Mac: "When I try to add the new dem, I get these errors and it still
+        wont refresh": the choice was a popup that went when the mouse moved, under an error): a button in the
+        panel, there until it is pressed or another file is chosen."""
+        from pathlib import Path
+
+        return Path(self.dem_offered).name if self.dem_offered else ""
 
     def locate_dem(self, path, anyway: bool = False) -> str:
         """The person pointed at the DEM (Locate DEM…). Returns what to tell them; raises
@@ -1744,7 +1759,12 @@ class HostSession(
         source = sources.dem_source(self.project)
         if source is None:
             raise ValueError("This project has no DEM reference")
-        sources.relocate(self.project, source, path, anyway=anyway)
+        try:
+            sources.relocate(self.project, source, path, anyway=anyway)
+        except sources.ContentDiffers:
+            self.dem_offered = str(path)  # (kept: the panel offers it)
+            raise
+        self.dem_offered = ""
         self.ifc_dirty = True
         self.project.forget("stale")
         return f"DEM found: {Path(path).name}. Refresh to rebuild anything that was waiting for it."
@@ -1760,6 +1780,8 @@ class HostSession(
         """Use this DEM anyway (0.105.23): the file where the project expects its DEM, though its content differs."""
         from . import sources
 
+        if self.dem_offered:  # (0.105.24: the file chosen with Locate DEM…)
+            return self.locate_dem(self.dem_offered, anyway=True)
         source = sources.dem_source(self.project)
         why, path = sources.trouble(self.project, source) if source is not None else ("", None)
         if why != "changed":

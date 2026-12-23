@@ -32,6 +32,9 @@ reshape, setting, delete; every reader), its result in this brief's Open and in 
   ponds are records on the project, not elements. A name is one name in every state, as an operation's.
 - **The DEM is copied at a Save, not when it is first referred to**: a project not yet saved has no folder to copy
   it into. Point clouds are not copied by default (they are large; Collect files copies them).
+- **A DEM whose content differs is offered in the panel, not in a popup.** 0.105.23's popup could not be seen in a
+  real window here, and on Fen's Mac it went with the mouse. The session keeps the file chosen (`dem_offered`, this
+  session only) and the panel draws the button.
 - **The update check installs nothing itself.** Blender's extensions updater and QGIS's plugin manager already
   install from RDG's repository; Ridge says a version is there and starts them. The suites never reach the network.
 
