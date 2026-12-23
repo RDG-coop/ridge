@@ -727,6 +727,36 @@ class DisplayMixin:
                 lines.append(np.array([(x * sc, y * sc, z) for x, y in ln], float))
             texts.append((m.text, ((m.xy[0] + r * 1.4) * sc, m.xy[1] * sc, z)))
         self.spot_lines, self.spot_texts = lines, texts
+        self.build_notes()  # (0.105.36: Dimensions and Leaders, with the spots, whenever they are drawn again)
+
+    note_lines: dict = {}  # {"dimension" | "leader": [world (n, 3) polylines]} (0.105.36: labels._draw_lines)
+    note_fills: dict = {}  # {kind: [world (n, 3) closed shapes, filled]}: arrowheads and dots
+    note_texts: dict = {}  # {kind: [(text, world xyz, angle, align, height in Blender units)]} (labels._draw)
+
+    def build_notes(self) -> None:
+        """Dimensions and Leaders (0.105.36, Fen 261223): their lines and text drawn over the view, at the height
+        of the ground under them (nothing in the .blend). Worked out from the design shown."""
+        from .ridge_core import annotate
+
+        sc, oh = self.scale, self.project.origin[2]
+        lines, fills, texts = {}, {}, {}
+        for kind in (annotate.DIMENSION, annotate.LEADER):
+            lines[kind], fills[kind], texts[kind] = [], [], []
+            try:
+                marks = self.annotations.marks(kind)
+            except Exception as ridge_error:  # never silently: logged, nothing drawn
+                ridge_log.caught(ridge_error, "build_notes")
+                marks = []
+            for m in marks:
+                if m.problem or m.text_at is None:
+                    continue
+                z = ((m.z if m.z is not None else 0.0) + oh) * sc
+                for ln in m.lines:
+                    lines[kind].append(np.array([(x * sc, y * sc, z) for x, y in ln], float))
+                for ln in m.filled:
+                    fills[kind].append(np.array([(x * sc, y * sc, z) for x, y in ln], float))
+                texts[kind].append((m.text, (m.text_at[0] * sc, m.text_at[1] * sc, z), m.angle, m.align, m.size * sc))
+        self.note_lines, self.note_fills, self.note_texts = lines, fills, texts
 
     def build_stations(self, tcol=None) -> list:
         """Each Alignment's stations (0.10.0; Fen 261122), as QGIS draws them: ticks every 25 ft

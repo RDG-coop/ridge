@@ -1050,6 +1050,30 @@ PSETS = (
         ),
     ),
     Pset(
+        "Ridge_Dimension",
+        ("IfcAnnotation",),
+        "A dimension (0.105.36): two points, each free or snapped to the design, and how it is drawn; its distance "
+        "is worked out each time it is drawn, never stored.",
+        (
+            _p("RidgeKind", "id", DERIVED, "'dimension'"),
+            _p("Params", "str", AUTHORED, "JSON: its points and settings (annotate.DEFAULTS)"),
+        ),
+    ),
+    Pset(
+        "Ridge_Leader",
+        ("IfcAnnotation",),
+        "A leader (0.105.36): a text with a line to the point it is about, free or snapped to the design.",
+        (
+            _p("RidgeKind", "id", DERIVED, "'leader'"),
+            _p(
+                "Params",
+                "str",
+                AUTHORED,
+                "JSON: its point, where its text stands from it, its text and settings (annotate.DEFAULTS)",
+            ),
+        ),
+    ),
+    Pset(
         "Ridge_Spot",
         ("IfcAnnotation",),
         "A spot elevation (0.45): a point, free or tied to a terrain operation's vertex or station; its elevation is "

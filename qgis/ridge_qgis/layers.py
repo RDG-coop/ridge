@@ -530,6 +530,8 @@ class LayersMixin:
         return out
 
     LINES_ON_TOP = (
+        "leaders",  # (0.105.36)
+        "dimensions",
         "spot_elevations",
         "rail_preview",
         "profiles",
@@ -682,6 +684,7 @@ class LayersMixin:
         except Exception as e:  # never silently: the rest still loaded
             ridge_log.caught(e, "drawing the plan's cut")
         roles |= self.load_spot_elevations(sub["group:terrain"])  # (0.45)
+        roles |= self.load_notes(sub["group:terrain"])  # (0.105.36: Dimensions and Leaders)
         try:  # soils (0.27): derived display only; said, the rest still drawn
             roles |= self.load_soils(sub["group:terrain"])
         except Exception as e:
@@ -1688,6 +1691,51 @@ class LayersMixin:
         lyr.setReadOnly(False)
         return {"section_lines"}
 
+    def load_notes(self, group=None, kinds=None) -> set:
+        """Dimensions and Leaders (0.105.36, Fen 261223): each kind a line layer of its own, display only: every
+        dimension's or leader's lines as features, its arrowheads and dots closed lines that are filled, and one
+        feature of each carrying its text with where the text goes, its turn and its height on the ground (the
+        style places the label there itself). Worked out from the design shown each time. One that can't be placed
+        is left out (its row says why). Returns the roles loaded."""
+        import math
+
+        from .ridge_core import annotate
+
+        if group is None:
+            group = "group:terrain"
+        roles = set()
+        for kind, role in ((annotate.DIMENSION, "dimensions"), (annotate.LEADER, "leaders")):
+            if kinds is not None and kind not in kinds:
+                continue
+            marks = [m for m in self.annotations.marks(kind) if not m.problem and m.text_at is not None]
+            if not marks and self.layer(role) is None:
+                continue
+
+            def features(lyr, marks=marks):
+                out = []
+                for m in marks:
+                    at = self.project.geom_to_map(shapely.Point(m.text_at))
+                    parts = [("line", ln) for ln in m.lines] + [("fill", ln) for ln in m.filled]
+                    for k, (part, ln) in enumerate(parts):
+                        g = self.project.geom_to_map(shapely.LineString(ln))
+                        f = QgsFeature(lyr.fields())
+                        f.setGeometry(geom_from_wkb(shapely.to_wkb(g)))
+                        first = k == 0  # (the first line carries the text)
+                        f.setAttributes([m.name, m.guid, part, m.text if first else None,
+                                         float(at.x) if first else None, float(at.y) if first else None,
+                                         math.degrees(m.angle) if first else None, m.align if first else None,
+                                         float(m.size) if first else None, m.what])  # fmt: skip
+                        out.append(f)
+                return out
+
+            fields = [make_field("name", "str"), make_field("note_id", "str"), make_field("part", "str"),
+                      make_field("text", "str"), make_field("text_x", "float"), make_field("text_y", "float"),
+                      make_field("turn", "float"), make_field("side", "str"), make_field("height", "float"),
+                      make_field("snapped_to", "str")]  # fmt: skip
+            self._sync_vector(role, "LineString", Names.layer(role), fields, features, styles.style_notes, group)
+            roles.add(role)
+        return roles
+
     def load_spot_elevations(self, group=None) -> set:
         """Spot elevations (0.45, Fen 261210): a circle with a cross and the elevation beside it, as in RDG's plans;
         worked out from the design shown each time. A spot that can't be placed is left out of the layer (its row in
@@ -2495,6 +2543,8 @@ class LayersMixin:
         "solar_crowns",
         "clearing_limits",
         "plant_canopy",  # (0.105.26: the trees' crowns as one shape, never an edit)
+        "dimensions",  # (0.105.36: several lines of one dimension, never an edit)
+        "leaders",
     )
 
     def _remember(self, role, lyr):

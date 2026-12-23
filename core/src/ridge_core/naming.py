@@ -77,6 +77,8 @@ class Names:
         "habitat": "Habitat pattern",  # display only (0.47): woodland edges, interior, vernal pool rings
         "hardscape_seams": "Hardscape seams",  # display only (0.46): where hardscapes meet, Merge on
         "spot_elevations": "Spot elevations",  # display only (0.45): circle and cross, the elevation beside it
+        "dimensions": "Dimensions",  # display only (0.105.36): each dimension's lines, its distance on its line
+        "leaders": "Leaders",  # display only (0.105.36): each leader's line and its text
         "ground_rings": "Ground round plants",  # display only (0.26): the mulch rings, an assembly each
         "analysis": "Terrain analysis",
     }

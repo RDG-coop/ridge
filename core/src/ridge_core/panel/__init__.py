@@ -312,6 +312,11 @@ EDIT_LISTS = ("operations", "sections", "spots", "work_areas")
 LIST_TOOLS = {
     "habitat": {"add": None, "open": None},  # 0.47: its rows are worked out
     "spots": {"add": "Add a spot elevation: a point you click, or on the vertex or station selected", "open": None},
+    "dimensions": {
+        "add": "Add a dimension: click its first point, its second, then where its line goes",
+        "open": None,
+    },  # fmt: skip
+    "leaders": {"add": "Add a leader: click what it points at, then where its text goes", "open": None},
     "phases": {"add": "Add a phase (it starts from the ending terrain of the phase before it)", "open": None},
     "states": {"add": "Add an iteration: a copy of the design state ticked, to try changes in", "open": None},
     "operations": {"add": "Add a terrain operation: a TIN, an Area or an Alignment", "open": None},
@@ -578,6 +583,8 @@ LIST_HEADERS = {
     "habitat": "Area",  # 0.47
     "linked_layers": "Elements",  # 0.46: a linked model's layers
     "spots": "Elevation",  # 0.45
+    "dimensions": "Distance",  # 0.105.36
+    "leaders": "",
     "phases": "Date",  # 0.45
     "states": "",  # 0.45
     "buildings": "Built – Demolished",  # 0.32: the phase that demolishes it, if any; 0.105.30: and builds it
@@ -688,6 +695,8 @@ KIND_NAMES = {
     "habitat_settings": "Settings",  # 0.47
     "patch": "Woodland patch",
     "pool": "Vernal pool",
+    "dimension": "Dimension",  # 0.105.36
+    "leader": "Leader",
     "spot_free": "Free point",  # 0.45: spot elevations
     "spot_vertex": "On a vertex",
     "spot_station": "On a station",
@@ -2635,6 +2644,88 @@ def spot_options(project, sid, guid) -> OptionsView:
         v.lines.append(f"Elevation {p.text} {unit_text(project)}" + (f" at {p.what}" if p.what else ""))
     if p.problem:
         v.lines.append(p.problem)
+    return v
+
+
+# ---------- dimensions and leaders (0.105.36, Fen 261223; ridge_core.annotate) ----------
+
+_NOTE_SIZE = Field("NoteSize", "Text size", "float", "The height of its text on the ground, as CAD's model-space "
+                   "text: it is drawn that size at any zoom. About 1.5 ft reads well at 1\" = 20'", min=0.01,
+                   max=1000.0, step=0.25, decimals=2, unit="L")  # fmt: skip
+FIELDS["Dimension"] = (
+    Field("DimStyle", "Measures", "choice", "Aligned: along the line between its two points, at any angle. "
+          "Horizontal or Vertical: only that part of the distance (east-west, north-south)",
+          choices=(("aligned", "Aligned"), ("horizontal", "Horizontal"), ("vertical", "Vertical"))),
+    Field("DimOffset", "Offset", "float", "How far its line stands off its points: positive to the left of the "
+          "first point looking at the second (above, for Horizontal; right, for Vertical), negative the other side",
+          min=-1e5, max=1e5, step=0.5, decimals=2, unit="L"),
+    Field("DimUnits", "Units", "choice", "What its distance is written in, whatever the project's units are",
+          choices=(("project", "Project units"), ("ft_in", "Feet and inches"), ("ft", "Decimal feet"),
+                   ("in", "Inches"), ("m", "Metres"), ("cm", "Centimetres"), ("mm", "Millimetres"))),
+    Field("DimDecimals", "Precision", "int", "Decimal places. For Feet and inches: 0 rounds to the inch, 1 to the "
+          "half inch, 2 the quarter, 3 the eighth, 4 the sixteenth", min=0, max=4, step=1, decimals=0),
+    _NOTE_SIZE,
+    Field("DimEnds", "Ends", "choice", "What is drawn where its line meets each extension line",
+          choices=(("arrow", "Arrows"), ("tick", "Ticks"), ("dot", "Dots"))),
+    Field("DimText", "Text", "str", "Leave empty for the distance. Typed text is written in its place; <> in it "
+          "stands for the distance (\"<> clear\", \"<> typ.\")"),
+)  # fmt: skip
+FIELDS["Leader"] = (
+    Field("LeaderText", "Text", "str", "What it says"),
+    _NOTE_SIZE,
+    Field("LeaderEnds", "End", "choice", "What is drawn at the point",
+          choices=(("arrow", "Arrow"), ("dot", "Dot"), ("none", "None"))),
+)  # fmt: skip
+NOTE_LISTS = {"dimensions": "dimension", "leaders": "leader"}  # each list's kind (annotate.DIMENSION, LEADER)
+
+
+def note_items(project, sid, kind, placed=None) -> list[Item]:
+    from .. import annotate
+
+    placed = annotate.place(project, sid, kind) if placed is None else placed
+    return [
+        Item(
+            p.guid,
+            p.name,
+            None,
+            (p.text or "–") if kind == annotate.DIMENSION else "",
+            kind,
+            error=p.problem,
+            renamable=True,
+            note="",
+            prefix="",
+        )  # fmt: skip
+        for p in placed
+    ]
+
+
+def note_options(project, sid, guid) -> OptionsView:
+    from .. import annotate
+
+    v = OptionsView(length=unit_text(project))
+    n = annotate.Note.get(project, guid)
+    prm = n.params
+    if n.kind == annotate.DIMENSION:
+        style, off, units, dec, size, ends, text = FIELDS["Dimension"]
+        v.fields += [(style, prm["style"]), (off, float(prm["offset"])), (units, prm["units"]),
+                     (dec, int(prm["decimals"])), (size, float(prm["size"])), (ends, prm["ends"]),
+                     (text, str(prm["text"] or ""))]  # fmt: skip
+    else:
+        text, size, ends = FIELDS["Leader"]
+        v.fields += [(text, str(prm["text"] or "")), (size, float(prm["size"])), (ends, prm["ends"])]
+    p = annotate.place(project, sid, n.kind, [n])[0]
+    if p.problem:
+        v.lines.append(p.problem)
+    elif n.kind == annotate.DIMENSION:
+        v.lines.append(f"{p.text} ({p.value:.3f} {unit_text(project)} in plan)")
+    tied = [k for k in ("a", "b") if k in prm and prm[k]["tied"] != annotate.FREE]
+    if p.what:
+        v.lines.append(f"Snapped: {p.what}. It follows the design")
+    elif not p.problem:
+        v.lines.append("Free: it stays where it was put")
+    v.buttons = [(f"{n.kind}_again", LABELS[f"{n.kind}_again"])]
+    if tied:
+        v.buttons.append(("note_free", LABELS["note_free"]))
     return v
 
 

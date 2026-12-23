@@ -107,6 +107,11 @@ LABELS = {
     "popup": "Click for options",  # (0.91.0: until then "Pop-up menu", Fen 261217's name for the tabs' menu)
     "popup_on": "Click an object for its options",
     "phase": "Phase",
+    "dimension_click": "Click its two points",  # 0.105.36: dimensions and leaders
+    "dimension_again": "Place again",
+    "leader_click": "Click its point, then its text",
+    "leader_again": "Place again",
+    "note_free": "Make free",
     "spot_click": "Click a point on the map",  # 0.45: spot elevations
     "spot_click_terrain": "Click on the terrain",  # 0.56 (Blender; QGIS's is spot_click)
     "spot_cursor": "At the 3D cursor",
@@ -993,6 +998,14 @@ TIPS = {
     "hardscape_merge": "Hardscapes that touch, overlap or come within the distance meet at a seam: the gap filled, "
     "the overlap given to the one higher in the list; each keeps its own material up to the seam",
     "hardscape_merge_distance": "How far apart two hardscapes can be and still be merged (feet)",
+    "dimension_click": "A dimension: click its first point, its second (at any angle), then where its line goes. A "
+    "click on a vertex of an Area or Alignment, a plant or a building's corner snaps to it and follows it",
+    "dimension_again": "Click its points again: the first, the second, then where its line goes. Its other "
+    "settings stay",
+    "leader_click": "A leader: click what it points at (it snaps to the design as a dimension does), then where "
+    "its text goes; type the text in its settings",
+    "leader_again": "Click its point and where its text goes again. Its text and other settings stay",
+    "note_free": "Its snapped points left where they are now, following nothing",
     "spot_click": "A spot elevation where you click: it reads the hardscape or terrain there",
     "spot_click_terrain": "Spot elevations where you click on the terrain, one after another until Esc or a right "
     "click: each reads the hardscape or terrain there",

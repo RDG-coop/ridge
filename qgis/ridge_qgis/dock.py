@@ -2805,6 +2805,10 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 elif row == "spots":  # 0.45 (Fen 261210): Labels › Spot elevations
                     self.lists["spots"] = RidgeList(_Spots(self), checks=False, move=False, key="spots")
                     bl.addWidget(self.lists["spots"])
+                elif row in ("dimensions", "leaders"):  # 0.105.36 (Fen 261223): Views › Dimensions, Leaders
+                    prov = _Dimensions(self) if row == "dimensions" else _Leaders(self)
+                    self.lists[row] = RidgeList(prov, checks=False, move=False, key=row)
+                    bl.addWidget(self.lists[row])
                 elif row == "sections":  # 0.26 (Fen 261204): section lines
                     self.lists["sections"] = RidgeList(_Sections(self), checks=False, move=False, key="sections")
                     bl.addWidget(self.lists["sections"])
@@ -7096,6 +7100,7 @@ from .list_providers import (  # noqa: E402, F401 (0.105.11: the lists, their ow
     _Clearings,
     _Conflicts,
     _Context,
+    _Dimensions,
     _feature_name,
     _ForestMix,
     _Habitat,
@@ -7104,6 +7109,7 @@ from .list_providers import (  # noqa: E402, F401 (0.105.11: the lists, their ow
     _InsideList,
     _Kept,
     _kinds,
+    _Leaders,
     _LinkedLayers,
     _Materials,
     _Objects,

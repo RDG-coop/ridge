@@ -82,6 +82,82 @@ def spot_marks():
     return list(getattr(SESSION, "spot_lines", None) or []), list(getattr(SESSION, "spot_texts", None) or [])
 
 
+NOTE_SECTIONS = {"dimension": "dimensions", "leader": "leaders"}  # each kind's section, for its switch
+
+
+def note_marks():
+    """(lines, filled shapes, texts) of the Dimensions and Leaders (0.105.36), each kind only while its own
+    section's checkbox is on."""
+    from . import switches
+    from .session import SESSION
+
+    lines, fills, texts = [], [], []
+    for kind, section in NOTE_SECTIONS.items():
+        if not switches.is_on(section):
+            continue
+        lines += list((getattr(SESSION, "note_lines", None) or {}).get(kind, ()))
+        fills += list((getattr(SESSION, "note_fills", None) or {}).get(kind, ()))
+        texts += list((getattr(SESSION, "note_texts", None) or {}).get(kind, ()))
+    return lines, fills, texts
+
+
+def _fill_notes(fills) -> None:
+    """Arrowheads and dots, filled black (each a fan from its first point)."""
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+
+    pos = []
+    for co in fills:
+        pts = [tuple(float(v) for v in q) for q in co[:-1]]
+        for k in range(1, len(pts) - 1):
+            pos += [pts[0], pts[k], pts[k + 1]]
+    if not pos:
+        return
+    shader = gpu.shader.from_builtin("UNIFORM_COLOR")
+    shader.uniform_float("color", (0.0, 0.0, 0.0, 1.0))
+    batch_for_shader(shader, "TRIS", {"pos": pos}).draw(shader)
+
+
+def note_text_places(region, rv3d, texts) -> list:
+    """[(text, x, y, angle, pixels)] for the notes' texts: each as big on the screen as its height on the ground
+    is there, turned as its line is seen, placed as CAD does (a dimension's centred above its line, a leader's
+    beside its landing). One too small to read, or behind the view, is left out."""
+    import math
+
+    import blf
+    from bpy_extras.view3d_utils import location_3d_to_region_2d
+
+    out = []
+    for text, xyz, angle, align, height in texts:
+        at = location_3d_to_region_2d(region, rv3d, xyz)
+        ca, sa = math.cos(angle), math.sin(angle)
+        along = location_3d_to_region_2d(region, rv3d, (xyz[0] + ca * height, xyz[1] + sa * height, xyz[2]))
+        up = location_3d_to_region_2d(region, rv3d, (xyz[0] - sa * height, xyz[1] + ca * height, xyz[2]))
+        if at is None or along is None or up is None:
+            continue
+        px = math.hypot(up.x - at.x, up.y - at.y)
+        run = math.hypot(along.x - at.x, along.y - at.y)
+        if px < 4.0 or run < 1e-6 or px > 2000.0:
+            continue
+        turn = math.atan2(along.y - at.y, along.x - at.x)
+        if math.cos(turn) < 0:  # (seen from the north: turned to read left to right, its side swapped)
+            turn += math.pi
+            align = {"left": "right", "right": "left"}.get(align, align)
+        size = px / 0.72  # (capital letters are about 0.72 of the font's size)
+        blf.size(0, size)
+        w, _h = blf.dimensions(0, text)
+        ux, uy = math.cos(turn), math.sin(turn)
+        vx, vy = -uy, ux
+        if align == "centre":
+            x, y = at.x - ux * w / 2.0, at.y - uy * w / 2.0
+        elif align == "right":
+            x, y = at.x - ux * w - vx * px / 2.0, at.y - uy * w - vy * px / 2.0
+        else:
+            x, y = at.x - vx * px / 2.0, at.y - vy * px / 2.0
+        out.append((text, x, y, turn, size))
+    return out
+
+
 def _draw_lines():
     """The Alignments drawn over the view in red, thick enough to see (Fen 261123: "the armatures are a
     bit hard to see in Blender, especially the linear"), and the Rail Preview in red too, thinner
@@ -108,6 +184,8 @@ def _draw_lines():
             rgba, w, dash = _look(kind)
             groups.append((_dashed(lines, dash), w, rgba))
         groups.append((spot_marks()[0], 1.4, (0.0, 0.0, 0.0, 1.0)))  # (0.45)
+        note_lines, note_fills, _texts = note_marks()  # (0.105.36: Dimensions and Leaders)
+        groups.append((note_lines + note_fills, 1.4, (0.0, 0.0, 0.0, 1.0)))
         groups.append((list(getattr(SESSION, "seam_lines_world", None) or []), 1.2, (0.23, 0.23, 0.23, 1.0)))  # 0.46
         # 0.70.0: the paving's panel lines, finer and lighter than where two pavings meet (as in QGIS)
         groups.append((list(getattr(SESSION, "panel_lines_world", None) or []), 1.0, (0.43, 0.43, 0.43, 1.0)))
@@ -132,6 +210,7 @@ def _draw_lines():
             for co in lines:
                 seg = np.repeat(co, 2, axis=0)[1:-1]
                 batch_for_shader(shader, "LINES", {"pos": seg.astype(np.float32).tolist()}).draw(shader)
+        _fill_notes(note_fills)
         gpu.state.blend_set("NONE")
     except Exception as ridge_error:  # said once in the log; the curve itself still shows
         if not _WARNED:
@@ -254,6 +333,20 @@ def _draw():
             if at is not None:
                 blf.position(font, at.x + 4, at.y - 4, 0)
                 blf.draw(font, text)
+    try:  # Dimensions' and Leaders' text (0.105.36): on the ground's scale, turned with its line
+        notes = note_text_places(region, rv3d, note_marks()[2])
+    except Exception:
+        notes = []
+    if notes:
+        blf.color(font, 0.0, 0.0, 0.0, 1.0)
+        blf.enable(font, blf.ROTATION)
+        for text, x, y, turn, size in notes:
+            blf.size(font, size)
+            blf.rotation(font, turn)
+            blf.position(font, x, y, 0)
+            blf.draw(font, text)
+        blf.rotation(font, 0.0)
+        blf.disable(font, blf.ROTATION)
     if getattr(ctx.scene, "ridge_structure_labels", False):  # (0.71.0, Fen 261215: "label structures")
         from .session import SESSION
 

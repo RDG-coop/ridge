@@ -1296,6 +1296,16 @@ class HostSession(
         return got
 
     @property
+    def annotations(self):
+        """Dimensions and Leaders (annotateservice.AnnotateService; 0.105.36)."""
+        got = self.__dict__.get("_annotations_service")
+        if got is None:
+            from .annotateservice import AnnotateService
+
+            got = self.__dict__["_annotations_service"] = AnnotateService(self)
+        return got
+
+    @property
     def xsections(self):
         """Cross-sections (xsectionservice.XsectionService)."""
         got = self.__dict__.get("_xsections_service")

@@ -1784,6 +1784,132 @@ class _Spots(_Provider):
         self.dock.lists["spots"].refresh()
 
 
+class _Notes(_Provider):
+    """Views › Dimensions and Leaders (0.105.36, Fen 261223). The standard list (listkinds.Dimensions, Leaders,
+    through the session's kept_*); QGIS's own: its + (clicks on the map), Place again, and its layer drawn again
+    after a change."""
+
+    key = ""
+    kind = ""
+    word = ""
+
+    def items(self):
+        return self.s.kept_items(self.key) if self._ok() else []
+
+    def options(self, i):
+        return self.s.kept_options(self.key, i) if self._ok() else None
+
+    def _tool(self):
+        from .rect_tool import DimensionTool, LeaderTool
+
+        return DimensionTool if self.kind == "dimension" else LeaderTool
+
+    def add(self, button):
+        return self._tool().start(self.dock, self.add_at)
+
+    def _local(self, pts):
+        """Map clicks as local points, and how near a click snaps (about ten pixels of the map)."""
+        import shapely
+        from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY, QgsProject
+
+        canvas = self.dock.iface.mapCanvas() if self.dock.iface else None
+        crs = QgsCoordinateReferenceSystem(f"EPSG:{self.s.project.epsg}")
+        tol = None
+        out = []
+        tr = None
+        if canvas is not None:
+            if canvas.mapSettings().destinationCrs() != crs:
+                tr = QgsCoordinateTransform(canvas.mapSettings().destinationCrs(), crs, QgsProject.instance())
+            else:
+                tol = 10.0 * float(canvas.mapUnitsPerPixel())
+        for xy in pts:
+            if tr is not None:
+                q = tr.transform(QgsPointXY(*xy))
+                xy = (q.x(), q.y())
+            g = self.s.project.geom_to_local(shapely.Point(xy))
+            out.append((float(g.x), float(g.y)))
+        return out, tol
+
+    def add_at(self, pts, text=None):
+        """Clicks on the map (map coordinates) as a new dimension or leader."""
+        pts, tol = self._local(pts)
+        try:
+            guid = self.s.kept_add(self.key, f"{self.kind}_click", {"points": pts, "tol": tol})
+        except ValueError as e:
+            self.dock.result("WARNING", str(e))
+            return None
+        if self.kind == "leader":
+            if text is None:
+                text = self._ask_text()
+            if text:
+                self.s.kept_set_option(self.key, guid, "LeaderText", text)
+        self._redraw()
+        self.dock.refresh_ui()
+        self.dock.lists[self.key].select_id(guid)
+        self.dock.result("INFO", f"{self.word} added (unsaved until you Save)")
+        return guid
+
+    def _ask_text(self) -> str:
+        from qgis.PyQt.QtWidgets import QInputDialog
+
+        text, ok = QInputDialog.getText(self.dock, "Leader", "Its text:")
+        return text.strip() if ok else ""
+
+    def again_at(self, i, pts):
+        pts, tol = self._local(pts)
+        try:
+            self.s.annotations.place_again(i, pts, tol)
+        except ValueError as e:
+            return self.dock.result("WARNING", str(e))
+        self._redraw()
+        self.dock.lists[self.key].refresh()
+        self.dock.result("INFO", f"{self.word} placed again (unsaved until you Save)")
+        return None
+
+    def action(self, i, a):
+        if a in ("dimension_again", "leader_again"):
+            return self._tool().start(self.dock, lambda pts: self.again_at(i, pts))
+        try:
+            said = self.s.kept_action(self.key, i, a)
+        except Exception as e:
+            return self.dock._report(e)
+        self._redraw()
+        self.dock.lists[self.key].refresh()
+        self.dock.result("INFO", said)
+        return None
+
+    def _redraw(self):
+        self.s.load_notes(kinds=(self.kind,))
+
+    def remove(self, i):
+        self.s.kept_remove(self.key, i)
+        self._redraw()
+        self.dock.refresh_ui()
+        self.dock.result("INFO", f"{self.word} removed")
+
+    def rename(self, i, name):
+        if self.s.kept_rename(self.key, i, name):
+            self._redraw()
+            self.dock.result("INFO", f"Renamed to “{name}”")
+
+    def set_option(self, i, key, value):
+        try:
+            self.s.kept_set_option(self.key, i, key, value)
+        except (ValueError, KeyError) as e:
+            return self.dock.result("WARNING", str(e))
+        self._redraw()
+        self.dock.lists[self.key].refresh()
+        return None
+
+
+class _Dimensions(_Notes):
+    key, kind, word = "dimensions", "dimension", "Dimension"
+
+
+class _Leaders(_Notes):
+    key, kind, word = "leaders", "leader", "Leader"
+
+
 class _Habitat(_Provider):
     """Habitat Pattern (0.47; ridge_core.habitat): Settings and summary, the woodland patches, the vernal pools. The
     standard list (0.105.10: listkinds.Habitat); QGIS's own: its layer drawn again after a change."""

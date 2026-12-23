@@ -248,6 +248,28 @@ def test_spot_elevations_go_to_the_dxf(s):
     assert any(e["type"] == "TEXT" and e["text"] == m.text for e in spot)
 
 
+def test_dimensions_and_leaders_go_to_the_dxf(s):
+    """0.105.36 (Fen 261223): CAD style dimensions and leaders, drawn in the DXF on the office's layers: their
+    lines, their ends, their text at its own height."""
+    _site(s)
+    d = s.kept_add("dimensions", "dimension_click", {"points": [(0.0, 10.0), (30.0, 50.0), (-6.0, 20.0)], "tol": 0.0})
+    s.kept_set_option("dimensions", d, "NoteSize", 2.5)
+    lead = s.kept_add("leaders", "leader_click", {"points": [(5.0, 5.0), (15.0, 12.0)], "tol": 0.0})
+    s.kept_set_option("leaders", lead, "LeaderText", "Stone terrace")
+    out = s.dxf.cad_export_default()
+    said = s.dxf.cad_export(out)
+    assert "Dimensions" not in " ".join(getattr(said, "notes", []) or [])  # (no longer "not drawn yet")
+    by = _by_layer(cadexport.read_dxf(out))
+    dims, notes = by["L-ANNO-DIMS"], by["L-ANNO-NOTE"]
+    assert any(e["type"] == "TEXT" and e["text"] == "50.00'" for e in dims)
+    assert sum(e["type"] == "POLYLINE" and not e["closed"] for e in dims) == 3  # its line, two extension lines
+    assert sum(e["type"] == "POLYLINE" and e["closed"] for e in dims) == 2  # two arrowheads
+    assert any(e["type"] == "TEXT" and e["text"] == "Stone terrace" for e in notes)
+    assert sum(e["type"] == "POLYLINE" for e in notes) == 2  # its line with the landing; its arrowhead
+    text = out.read_text(encoding="ascii")
+    assert "\n 40\n2.5" in text and "\n 72\n1\n" in text  # (its height; centred on its point)
+
+
 def test_contours_in_the_dxf_are_joined_into_whole_lines(s):
     """0.60.2 (Fen 261214: "could all the contour lines be "joined" so they arent tons of separate lines", "its a
     little shakey"): each contour is one polyline, not a piece per terrain tile: no two of one level and layer meet
