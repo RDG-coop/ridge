@@ -4,6 +4,21 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.33: a project whose DEM is not found opens in QGIS
+Found 261223, opening a copy of Site E on a computer that does not have its DEM, to look for something else.
+
+- **The project did not open in QGIS at all**: "Unable to allocate 742. GiB for an array with shape (499002,
+  399002)". With no DEM to draw the terrain from, QGIS draws it from the terrain's own points: as a picture when
+  they lie on a grid, as a mesh when they do not. The points of a TIN are kept to a thousandth of a unit, so every
+  one of them lies on a grid a thousandth wide, and that was taken for a grid: two hundred billion cells for half
+  a million points. A grid is now one its points fill (no more than four times as many cells as points); anything
+  else is drawn as a mesh, as it was meant to be. This is what a colleague meets who opens a project from a shared
+  drive before its DEM has been collected into Ridge Files, on any project whose terrain is a TIN (Terrain
+  Precision's Quality TIN, the default).
+- **The scanned buildings Fen did not see in QGIS** (0.105.29): looked for on that copy. They are in the Buildings
+  layer, shown, in every design state, with the building of added objects that 0.105.30 gave an outline. Nothing
+  found wrong: they are small and stand some hundreds of feet from where his picture was looking.
+
 ## 0.105.32: a project opens in Blender on Windows; the Areas' and Alignments' origin on them; Project to terrain by default
 Fen 261223.
 
