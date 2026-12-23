@@ -2014,9 +2014,10 @@ class RIDGE_PT_context(_RidgeSection, bpy.types.Panel):
         # 0.105.28 (Fen 261222: "another carrot menu after QGIS called QGIS Rasters"): the QGIS project's raster
         # layers ticked there, draped on the ground here: each with its eye and its bin
         rows = SESSION.raster_rows() if SESSION.project is not None else []
-        box = col.column(align=True)
-        box.label(text=panel.LABELS["rasters"], icon="IMAGE_DATA")
-        for r in rows:
+        # (0.105.39, Fen 261223: "QGIS Rasters should be its own carrot, could this also just be rasters")
+        header, box = col.panel("ridge_context_rasters_caret", default_closed=False)
+        header.label(text=panel.LABELS["rasters"])
+        for r in rows if box is not None else ():
             row = box.row(align=True)
             row.label(text=r["name"] if r["found"] else f"{r['name']} (its picture is missing)",
                       icon="BLANK1" if r["found"] else "ERROR")  # fmt: skip
@@ -2025,8 +2026,8 @@ class RIDGE_PT_context(_RidgeSection, bpy.types.Panel):
             op.ident, op.what = r["id"], "eye"
             op = row.operator("ridge.raster", text="", emboss=False, icon="TRASH")
             op.ident, op.what = r["id"], "remove"
-        if not rows:
-            lists.info_line(box, "None yet: tick a raster layer in QGIS (Context › QGIS Rasters)", icon="BLANK1")
+        if not rows and box is not None:
+            lists.info_line(box, "None yet: tick a raster layer in QGIS (Context › Rasters)", icon="BLANK1")
         # linked CAD drawings, under their own caret (0.19, Fen 261201)
         lists.draw(col, ctx, "cad", caret=panel.LABELS["cad"], move=True)
         for msg in [m for m in getattr(getattr(SESSION, "cad", None), "cad_messages", ()) if m][:3]:

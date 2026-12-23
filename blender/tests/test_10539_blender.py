@@ -304,3 +304,27 @@ def test_a_plus_beside_each_pulldown_at_the_top_and_a_new_iteration_is_based_on_
         assert op.parent == base and s.sid == it  # (the Base, though an iteration is shown)
     finally:
         SESSION.close()
+
+
+def test_no_picture_of_ridges_is_left_for_blender_to_ask_about(tmp_path):
+    """Fen 261223: Blender's own "Images are not automatically saved with the file. Save 1 modified image(s)" at
+    saving, after an assembly had been picked in Lib: its cross-section's picture, written in memory and left
+    "modified"."""
+    from ridge_blender import list_ops, lists
+    from ridge_blender.ridge_core import assemblies
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    try:
+        t = assemblies.create(
+            SESSION.project, assemblies.HARDSCAPE, "Generic 8 in", [("Concrete", 4.0), ("Gravel base", 4.0)]
+        )
+        lists.sync_list("assemblies")
+        lists.select("assemblies", t.GlobalId)
+        img = list_ops.assembly_section_image()
+        assert img is not None and not img.is_dirty
+        assert [i.name for i in bpy.data.images if i.is_dirty] == []
+    finally:
+        SESSION.close()

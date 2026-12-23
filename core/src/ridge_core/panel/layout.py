@@ -702,7 +702,9 @@ HEADER_CHECKS = {"terrain": "terrain_on"}
 SEARCH_LISTS = ("cad_layers", "context", "plants", "xsections", "assemblies", "assemblies_hardscape",
                 "assemblies_planting", "cad", "plant_species")  # fmt: skip
 # (0.42, Fen 261209, a screenshot: "the CAD settings should all go under the CAD carrot": the drawing's)
-CARET_HOLDS_OPTIONS = ("operations", "cad")
+# (0.105.39, Fen 261223: "when I close the QGIS carrot in Blender, not all its settings are under the carrot, they
+# should be": Context's QGIS layers too)
+CARET_HOLDS_OPTIONS = ("operations", "cad", "context")
 # Terrain Analysis's own, as each app has them
 ANALYSIS_SWITCHES = ("cutfill", "analyses", "new_contours", "slope", "wetness")
 

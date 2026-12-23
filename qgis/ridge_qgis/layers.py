@@ -126,14 +126,65 @@ class LayersMixin:
 
     def _root_group(self) -> QgsLayerTreeGroup:
         """The project's Ridge group, found by a hidden marker (not its name, which
-        shows the active state and changes)."""
+        shows the active state and changes).
+
+        0.105.39 (Fen 261223, a QGIS project made on a colleague's computer: "somehow two Ridge projects got
+        opened at the same time in QGIS?": two "Ridge: ..." groups for one project): the marker is the project's
+        whole path, which is another path on every computer, so its group was not known here and a second was made
+        for whatever was drawn anew. A group marked with this project's file name at another path is this
+        project's: it is marked with the path here, and any others of the same file are put into it."""
+        from .ridge_core import util
+
         root = QgsProject.instance().layerTreeRoot()
-        for g in root.findGroups(True):
-            if g.customProperty(self.GROUP_MARK) == str(self.project.path):
-                return g
-        g = root.insertGroup(0, f"Ridge: {self.project.ifc_project.Name}")
-        g.setCustomProperty(self.GROUP_MARK, str(self.project.path))
-        return g
+        here, name = str(self.project.path), util.file_name(str(self.project.path))
+        mine = [g for g in root.findGroups(True) if g.customProperty(self.GROUP_MARK)
+                and util.file_name(str(g.customProperty(self.GROUP_MARK))) == name]  # fmt: skip
+        if not mine:
+            g = root.insertGroup(0, f"Ridge: {self.project.ifc_project.Name}")
+            g.setCustomProperty(self.GROUP_MARK, here)
+            return g
+        # the one with the most in it is kept (an older one made elsewhere holds the project's layers; a second
+        # made here holds only what was drawn since)
+        keep = max(mine, key=lambda g: len(g.findLayers()))
+        keep.setCustomProperty(self.GROUP_MARK, here)
+        for other in mine:
+            if other is not keep:
+                try:
+                    self._merge_group(keep, other)
+                except Exception as e:  # never silently; two groups are better than none
+                    from .ridge_core import log as ridge_log
+
+                    ridge_log.caught(e, "putting a second Ridge group into the first")
+        return keep
+
+    def _merge_group(self, keep, other) -> None:
+        """Everything in the group `other` moved into `keep`: a sub-group into the one of the same mark there (made
+        when there is none), a layer beside the others; then `other` is taken away. The layers themselves are not
+        touched: only where they sit in the Layers panel."""
+        marks = (self.SUBGROUP_MARK, self.PART_GROUP_MARK)
+
+        def mark_of(g):
+            return next(((m, g.customProperty(m)) for m in marks if g.customProperty(m)), None)
+
+        def into(dst, src):
+            for child in list(src.children()):
+                if isinstance(child, QgsLayerTreeGroup):
+                    want = mark_of(child)
+                    same = next((c for c in dst.children() if isinstance(c, QgsLayerTreeGroup)
+                                 and ((want is not None and mark_of(c) == want)
+                                      or (want is None and c.name() == child.name()))), None)  # fmt: skip
+                    if same is None:
+                        dst.addChildNode(child.clone())
+                    else:
+                        into(same, child)
+                else:
+                    dst.addChildNode(child.clone())
+                src.removeChildNode(child)
+
+        into(keep, other)
+        parent = other.parent()
+        if parent is not None:
+            parent.removeChildNode(other)
 
     def capture_styles(self):
         """Store each Ridge layer's style and visibility in the QGIS project, so
@@ -420,9 +471,14 @@ class LayersMixin:
             node.parent().removeChildNode(node)
 
     def _find_group(self):
+        from .ridge_core import util
+
         root = QgsProject.instance().layerTreeRoot()
-        return next(
-            (g for g in root.findGroups(True) if g.customProperty(self.GROUP_MARK) == str(self.project.path)), None
+        here, name = str(self.project.path), util.file_name(str(self.project.path))
+        found = [g for g in root.findGroups(True) if g.customProperty(self.GROUP_MARK)]
+        # (0.105.39: at this path, or the same file at another computer's path: `_root_group`)
+        return next((g for g in found if g.customProperty(self.GROUP_MARK) == here), None) or next(
+            (g for g in found if util.file_name(str(g.customProperty(self.GROUP_MARK))) == name), None
         )
 
     def role_rank(self, role: str) -> int:

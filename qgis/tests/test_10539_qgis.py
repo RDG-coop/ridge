@@ -119,3 +119,52 @@ def test_a_plus_beside_each_pulldown_at_the_top_and_a_new_iteration_is_based_on_
     monkeypatch.setattr(dialogs, "NameDialog", Dialog)
     d.top_new_state.click()
     assert seen["based_on"] == base and s.sid == it  # (the Base, though an iteration is shown)
+
+
+def test_a_project_made_on_another_computer_keeps_one_group_in_the_layers_panel(session):  # noqa: F811
+    """Fen 261223 (a QGIS project a colleague made on Windows, opened on a Mac): "somehow two Ridge projects got
+    opened at the same time in QGIS?": two "Ridge: ..." groups in the Layers panel for the one project. Its group
+    was found by the project's whole path, another path on every computer."""
+    from qgis.core import QgsLayerTreeGroup, QgsProject, QgsVectorLayer
+
+    from ridge_qgis.ridge_core import util
+
+    s = session
+    s.load_layers()
+    root = QgsProject.instance().layerTreeRoot()
+
+    def groups():
+        return [g for g in root.findGroups(True) if g.customProperty(s.GROUP_MARK)]
+
+    (mine,) = groups()
+    n_layers = len(mine.findLayers())
+    name = util.file_name(str(s.project.path))
+    # as her computer left it
+    mine.setCustomProperty(s.GROUP_MARK, "H:\\Shared drives\\Team\\Site A\\3D\\" + name)
+    assert s._find_group() is mine and s._root_group() is mine
+    assert mine.customProperty(s.GROUP_MARK) == str(s.project.path) and len(groups()) == 1
+    s.load_layers()
+    assert len(groups()) == 1 and len(mine.findLayers()) == n_layers  # (nothing drawn into a second group)
+    # a QGIS project that already has the two groups (made by Ridge 0.105.38 and before): put back into one
+    second = root.insertGroup(0, "Ridge: again")
+    second.setCustomProperty(s.GROUP_MARK, str(s.project.path))
+    mine.setCustomProperty(s.GROUP_MARK, "H:\\Shared drives\\Team\\Site A\\3D\\" + name)
+    sub = second.addGroup("Terrain + Grading")
+    sub.setCustomProperty(s.SUBGROUP_MARK, "group:terrain")
+    extra = QgsVectorLayer("LineString?crs=EPSG:4326", "Plan cut", "memory")
+    QgsProject.instance().addMapLayer(extra, False)
+    sub.addLayer(extra)
+    loose = QgsVectorLayer("Point?crs=EPSG:4326", "Cube", "memory")
+    QgsProject.instance().addMapLayer(loose, False)
+    second.addLayer(loose)
+    kept = s._root_group()
+    assert kept is mine and len(groups()) == 1
+    ids = {n.layerId() for n in mine.findLayers()}
+    assert {extra.id(), loose.id()} <= ids and len(ids) == n_layers + 2
+    terrain = next(c for c in mine.children() if isinstance(c, QgsLayerTreeGroup)
+                   and c.customProperty(s.SUBGROUP_MARK) == "group:terrain")  # fmt: skip
+    assert extra.id() in {n.layerId() for n in terrain.findLayers()}  # (in the sub-group of the same kind)
+    assert sum(1 for c in mine.children() if isinstance(c, QgsLayerTreeGroup)
+               and c.customProperty(s.SUBGROUP_MARK) == "group:terrain") == 1  # fmt: skip
+    QgsProject.instance().removeMapLayer(extra.id())
+    QgsProject.instance().removeMapLayer(loose.id())

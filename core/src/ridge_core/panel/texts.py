@@ -182,7 +182,9 @@ LABELS = {
     "sides_list": "TIN Outside Area",  # (0.80.0) an Area's; an Alignment's is "TIN On Sides" (LABELS["sides_linear"])
     "sides_linear": "TIN On Sides",
     "area_mix": "Plants",
-    "rasters": "QGIS Rasters",  # 0.105.28 (Fen 261222): raster layers of the QGIS project, draped on the ground
+    # 0.105.28 (Fen 261222): raster layers of the QGIS project, draped on the ground; 0.105.39 (Fen 261223: "QGIS
+    # Rasters should be its own carrot, could this also just be rasters"): named Rasters, a caret of its own
+    "rasters": "Rasters",
     "rasters_update": "Update pictures",
     "cad": "CAD",  # linked drawings, under Context (0.19, Fen 261201)
     "conflicts": "Conflicts",  # Working Together (0.21, Fen 261202: "flag in the moment and also have a list")

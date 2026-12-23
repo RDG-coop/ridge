@@ -1629,6 +1629,13 @@ def assembly_section_image():
     img.pixels.foreach_set((px[::-1].astype(np.float32) / 255.0).ravel())  # (Blender's rows run bottom up)
     img["ridge_key"] = key
     img.update()
+    # 0.105.39 (Fen 261223: Blender's "Images are not automatically saved with the file. Save 1 modified image(s)"
+    # at every save after an assembly was picked): a picture whose pixels were written is "modified" to Blender
+    # until it is saved or kept in the .blend. It is kept in the .blend (a few kilobytes), so nothing is asked
+    try:
+        img.pack()
+    except RuntimeError as e:  # never silently; the picture is still shown
+        ridge_log.caught(e, "keeping the assembly's cross-section picture")
     try:
         img.preview_ensure()
         img.preview.reload()
