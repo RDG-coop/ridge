@@ -123,6 +123,14 @@ class BIM_OT_save_project(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class IfcStore:
+    """Bonsai's own store of the file it has loaded (the part Ridge uses: purge, 0.105.39)."""
+
+    @staticmethod
+    def purge():
+        STATE["file"], STATE["path"], STATE["objects"] = None, None, {}
+
+
 def install():
     tool = types.ModuleType("bonsai.tool")
     tool.Ifc, tool.Project, tool.Blender = _Ifc, _Project, _Blender
@@ -132,8 +140,12 @@ def install():
     imp = types.ModuleType("bonsai.bim.import_ifc")
     imp.IfcImportSettings = IfcImportSettings
     bim.import_ifc, pkg.bim = imp, bim
+    ifc = types.ModuleType("bonsai.bim.ifc")
+    ifc.IfcStore = IfcStore
+    bim.ifc = ifc
     sys.modules["bonsai"], sys.modules["bonsai.tool"] = pkg, tool
     sys.modules["bonsai.bim"], sys.modules["bonsai.bim.import_ifc"] = bim, imp
+    sys.modules["bonsai.bim.ifc"] = ifc
     for cls in (BIM_OT_load_project, BIM_OT_load_project_elements, BIM_OT_save_project):
         try:
             bpy.utils.register_class(cls)
@@ -142,7 +154,7 @@ def install():
 
 
 def uninstall():
-    for m in ("bonsai", "bonsai.tool", "bonsai.bim", "bonsai.bim.import_ifc"):
+    for m in ("bonsai", "bonsai.tool", "bonsai.bim", "bonsai.bim.import_ifc", "bonsai.bim.ifc"):
         sys.modules.pop(m, None)
     for cls in (BIM_OT_load_project, BIM_OT_load_project_elements, BIM_OT_save_project):
         try:

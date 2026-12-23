@@ -484,6 +484,11 @@ def settings(project) -> dict:
         "min_confidence": _num(v.get("TreesMinConfidence"), 0.0),
         "show": show if show in SHOW else "both",
         "trees_as": str(v.get("TreesAs") or ""),  # (0.105.23: the species' id; "": the scan's own Forest)
+        # 0.105.39 (Fen 261223: "There appears to be trunk data importing with the Ridge Points import ... I cant
+        # seem to turn them off. We dont need this trunk data, so it shouldnt come in"): Ridge Points' traced
+        # trunks are not brought in, and those a tree has from before are not drawn, unless this is set (in the
+        # IFC alone: no panel has it)
+        "trunks": str(v.get("TreesTrunks") or "").lower() in ("1", "true", "yes"),
     }
 
 
@@ -513,7 +518,7 @@ def tree_species(project, make=True):
 
 
 def set_settings(project, within=None, min_height=None, min_confidence=None, show=None, buildings_as=None,
-                 trees_as=None) -> None:  # fmt: skip
+                 trees_as=None, trunks=None) -> None:  # fmt: skip
     """Change any of them (None: as it is)."""
     if trees_as:
         try:
@@ -536,6 +541,7 @@ def set_settings(project, within=None, min_height=None, min_confidence=None, sho
         "TreesShow": now["show"] if show is None else show,
         "BuildingsAs": now["buildings_as"] if buildings_as is None else buildings_as,
         "TreesAs": now["trees_as"] if trees_as is None else str(trees_as),
+        "TreesTrunks": "true" if (now["trunks"] if trunks is None else bool(trunks)) else None,
     }
     project.set_pset(project.model.by_type("IfcProject")[0], SETTINGS, want)
 
@@ -659,6 +665,11 @@ def labelled_clouds(run) -> list[Path]:
     return out
 
 
+def trunks_shown(project) -> bool:
+    """Whether the traced trunks are brought in and drawn (0.105.39: not unless the project says so)."""
+    return bool(settings(project)["trunks"])
+
+
 def trunks(el) -> list:
     """A scanned tree's traced stems: [[[x, y, z], ...], ...] (local), [] when it has none."""
     try:
@@ -731,7 +742,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
     }
     stems = {}
     oz = project.origin[2]
-    for r in run.rows("trunks"):
+    for r in run.rows("trunks") if settings(project)["trunks"] else ():  # (0.105.39: not unless asked for)
         g = r.get("geom")
         if g is None or g.is_empty or not g.has_z:
             continue
@@ -1700,8 +1711,7 @@ def footprint(project, b, sid=None):
         not states.is_standard(project, el) or states.has_overrides(el)
         for el in ifcopenshell.util.element.get_decomposition(b) if el.is_a("IfcElement")
     ):  # fmt: skip
-        pts = [np.asarray(s["verts"], float)[:, :2] for s in shapes(project, b, sid) if s["kind"] != "opening"]
-        return shapely.MultiPoint(np.vstack(pts)).convex_hull if pts else None
+        return _parts_outline(project, b, sid)  # (0.105.39: as its parts are, apart where they are apart)
     if is_light(b):  # (0.100.0: from the walls it was made from)
         data = json.loads((cached_pset(b, BUILDING_PSET) or {})["Light"])
         lines = [shapely.LineString([w["a"], w["b"]]) for w in data["walls"] if not w.get("step")]
@@ -1730,20 +1740,58 @@ def footprint(project, b, sid=None):
     return shapely.MultiPoint(pts).convex_hull
 
 
+PLAN_FACES_MOST = 4000  # a part with more faces than this is outlined by its hull (a part is rarely so many)
+
+
+def plan_shape(verts, faces):
+    """What a part covers seen from above: its faces laid flat and joined, so an L-shaped deck is an L and a ring
+    has its hole (0.105.39; it was the hull of its corners). Upright faces cover nothing. A part of very many faces
+    (`PLAN_FACES_MOST`), or one whose faces can't be joined, is its hull. None when it covers nothing."""
+    v = np.asarray(verts, float)[:, :2]
+    if len(v) < 3:
+        return None
+    hull = shapely.MultiPoint(v).convex_hull
+    if hull.geom_type != "Polygon" or hull.area <= 0:
+        return None
+    faces = list(faces)
+    if len(faces) > PLAN_FACES_MOST:
+        return hull
+    flat = []
+    for f in faces:
+        idx = [int(i) for i in f]
+        if len(idx) < 3:
+            continue
+        ring = v[idx]
+        x, y = ring[:, 0], ring[:, 1]
+        if abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))) < 1e-9:
+            continue  # (seen edge on)
+        flat.append(shapely.Polygon(ring))
+    if not flat:
+        return None
+    try:
+        got = shapely.union_all(shapely.make_valid(np.array(flat, dtype=object)))
+    except Exception:  # noqa: BLE001 (faces that can't be joined: its hull, as before)
+        return hull
+    got = shapely.union_all([q for q in shapely.get_parts(got) if q.geom_type == "Polygon" and q.area > 0])
+    return got if not got.is_empty else hull
+
+
 def _parts_outline(project, b, sid=None):
-    """The ground a building's parts cover, from their own shapes (each part's hull, joined): the outline of a
-    building with no walls. None when it has no part with a shape."""
-    hulls = []
+    """The ground a building's parts cover, from their own shapes: each part as it is seen from above
+    (`plan_shape`), joined. 0.105.39 (Fen 261223: "there are two separate objects, not touching, in one structure
+    called Decks ... the outline created does a kind of Convex hull of both, making one big structure that doesnt
+    exist. Outlines should be true outlines and shouldnt merge separate objects within a structure"): parts that
+    do not touch stay apart, a MultiPolygon. None when it has no part with a shape."""
+    got = []
     for s in shapes(project, b, sid):
         if s["kind"] == "opening" or not len(s["verts"]):
             continue
-        h = shapely.MultiPoint(np.asarray(s["verts"], float)[:, :2]).convex_hull
-        if h.geom_type == "Polygon" and h.area > 0:
-            hulls.append(h)
-    if not hulls:
+        h = plan_shape(s["verts"], s["faces"])
+        if h is not None:
+            got.append(h)
+    if not got:
         return None
-    got = shapely.union_all(hulls)
-    return got if got.geom_type == "Polygon" else got.convex_hull
+    return shapely.union_all(got)
 
 
 def demolished_in(project, b) -> str:

@@ -241,6 +241,33 @@ def _graded(project) -> list:
     return found
 
 
+def area_pieces_unused(project, prm) -> str:
+    """What an Area does not build of its cross-section, said ("" when it builds all of it). 0.105.39 (Fen 261223:
+    "I have an Area that has a cross section called Retaining wall patio assigned to it. That cross section has a
+    two foot retaining wall. But that retaining wall doesnt show up in the actual grading after refresh?"): an
+    Area takes its cross-section's cut and fill slopes for its sides and nothing else; the pieces of a
+    cross-section (a retaining wall, a curb, a shoulder) are built along an Alignment only. It was never said."""
+    from . import profiles, xsections
+
+    name = prm.get("Profile") or ""
+    prof = profiles.get(project, name) or profiles.preset(name, project) if name else None
+    if prof is None:
+        return ""
+    try:
+        pieces = list(xsections.recipe(project, prof).pieces)
+    except Exception:  # noqa: BLE001 (a cross-section with no recipe: a base and slopes, nothing to leave out)
+        pieces = []
+    if not pieces and not prof.walls:
+        return ""
+    kinds = sorted(
+        {xsections.KIND_NAMES.get(str(q.get("kind") or ""), str(q.get("kind") or "piece")) for q in pieces}
+    )
+    what = ", ".join(kinds) if kinds else "retaining wall"
+    return (f"“{name}” has pieces ({what.lower()}) that an Area does not build: an Area uses its cross-section's "
+            "cut and fill slopes only. For a wall round it, add a Retaining Wall operation along its edge, or give "
+            "its paving Where graded over: Held by a retaining wall")  # fmt: skip
+
+
 def current_in(project, el, sid):
     """The element that holds el's changes in state sid: el itself, or (el hidden there) the iteration's own copy of
     it, the one with its id (L1, A2 …) that sid shows. Fen 261210: several edits in one go (every station deleted)
@@ -758,17 +785,32 @@ class Design:
             cuts = np.linspace(0.0, ring.length, n + 1)
             pieces = [substring(ring, a, b) for a, b in zip(cuts[:-1], cuts[1:])]
             reach = float(self.reach_distance(self._ground))
-            cache = self._leg_cache = (pieces, shapely.STRtree(pieces), reach, step)
-        pieces, tree, reach, step = cache
+            cache = self._leg_cache = (np.array(pieces, dtype=object), shapely.STRtree(pieces), reach, step,
+                                       cuts[:-1])  # fmt: skip
+        pieces, tree, reach, step, starts = cache
         pts = shapely.points(xy)
         ip, ic = tree.query(pts, predicate="dwithin", distance=reach)
         if not len(ip):
             return z1
-        lines = np.array(pieces, dtype=object)[ic]
+        # how far along the edge each point's own nearest place is: looked for once a point, on the piece it lies on
+        # (0.105.39, Site E's Road, 25 s of every Refresh: it was looked for along the whole edge, thousands of
+        # points long, for every point and every piece near it)
+        own, back = np.unique(ip, return_inverse=True)
+        on_edge = shapely.points(edge1[own])
+        k1 = tree.nearest(on_edge)
+        s1 = (starts[k1] + shapely.line_locate_point(pieces[k1], on_edge))[back]
+        # a piece all of which lies within the reach of the point's own stretch of the edge cannot hold another
+        # leg's place (the test below, taken at the piece's farthest end): left out before anything is measured
+        mid = np.abs(starts[ic] + step / 2.0 - s1)
+        mid = np.minimum(mid, ring.length - mid)
+        maybe = mid + step > np.maximum(4.0 * d1[ip], 2.0 * step)
+        if not maybe.any():
+            return z1
+        ip, ic, s1 = ip[maybe], ic[maybe], s1[maybe]
+        lines = pieces[ic]
         e2 = shapely.get_coordinates(shapely.shortest_line(lines, pts[ip]))[0::2]
         d2 = np.hypot(*(e2 - xy[ip]).T)
-        s1 = shapely.line_locate_point(ring, shapely.points(edge1))[ip]
-        s2 = shapely.line_locate_point(ring, shapely.points(e2))
+        s2 = starts[ic] + shapely.line_locate_point(lines, shapely.points(e2))
         gap = np.abs(s2 - s1)
         gap = np.minimum(gap, ring.length - gap)
         far = gap > np.maximum(4.0 * d1[ip], 2.0 * step)
@@ -1184,6 +1226,9 @@ class _GradingOperation(kinds.OperationKind):
                 n_s = sum(1 for e in ins if tin_role(e) == "spot")
                 n_b = len(ins) - n_s
                 v.lines.append(f"Inside: {n_s} spot{'s' * (n_s != 1)}, {n_b} break line{'s' * (n_b != 1)}")
+            said = area_pieces_unused(project, prm)
+            if said:
+                v.lines.append(f"⚠ {said}")
             v.sublist = "inside_list"  # (0.68.0: a list of its own, its + adding a spot or a break line)
             v.more_sublists = ("sides_list",)  # (0.80.0: TIN Outside Area)
         problem = anchor_problem(prm) if self.kind == AREA and prm.get("ZMode") == "plane" else ""

@@ -4,6 +4,73 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.39: a round of feedback from two computers
+Fen 261223, over a day of work on two projects with a colleague, each note with its screenshot or diagnostics.
+
+**A .blend and its project**
+- **The wrong project opened** ("I had a 'template' blender file ... its opening the old project somehow ... coming
+  back like a ghost"). Bonsai keeps its own link to an IFC inside a .blend; a .blend saved from a template kept the
+  template's, and Ridge followed Bonsai. Now the project the .blend remembers is Ridge's whatever Bonsai loads;
+  General says "Bonsai also loads ..." with a button, Let Bonsai's file go.
+- **Pink trees on the other computer** ("the textures for the trees didnt come in properly"). Pictures and linked
+  files were kept by their whole path on the first computer. They are now looked for under the project's folder
+  when a project opens, and written by their path from the .blend at saving. (0.105.37's search gave up on a file
+  several folders down: fixed.)
+- **"Save 1 modified image(s)"** at closing: the assembly's section picture, made by Ridge, is now kept with the
+  file so Blender has nothing to ask about.
+- **Two Ridge groups in QGIS's Layers panel** on the other computer: the group was found by the project's whole
+  path. Now by its file name, and two are merged into one.
+
+**Buildings**
+- **Outlines** ("includes the entire exterior, like a convex hull ... shouldnt merge separate objects within a
+  structure"): the true union of a building's parts seen from above, apart where they are apart. The contours are
+  hidden under each part, not between them.
+- **A scanned building deleted in Blender stayed in the IFC** (and QGIS's plan cut it beside the architect's:
+  "two full copies of the building"). What stands for a list's item, deleted by hand in the view, is now a pending
+  edit and removes the item at Refresh: a section's line, a plan, a pond, a work area, a clearing, a building
+  from a scan. In QGIS a deleted feature has always removed its element.
+- **Under a section's cut**, Select its objects selects the whole building, and a move is kept.
+- **A part copied by hand** (duplicate, or copy and paste) is a part of its own at Refresh; it "crossed wires"
+  with its original.
+- **What a plan cuts is filled** in QGIS.
+
+**The panel**
+- **+** beside the Phase and the Iteration pulldowns at the top, in both apps. A new iteration is based on the
+  Base unless another is chosen.
+- **Bring in all** in Import › Ridge Points.
+- **The Assembly pulldown** of a hardscape showed only "—" in a real window: it lists the assemblies again.
+- **A click tool** (a spot elevation, a dimension, a plant) stops on a click in a panel instead of placing one.
+- **Context**: QGIS's settings are inside its caret; Rasters has a caret of its own. Views' Spot elevations no
+  longer repeats its name.
+- **An Area with a cross-section that has pieces** (a wall, a curb) says they are not built: an Area takes its
+  slopes from the cross-section, not its pieces. Building them is 0.105.41.
+- **Ridge Points' traced trunks** (the brown lines) are no longer brought in or drawn ("We dont need this trunk
+  data").
+- **A QGIS line's width** set in points or pixels was drawn near three times as heavy in Blender: now converted.
+
+**Speed**
+- **Site E's Road, 25 s of every Refresh**: measured on a copy. Nearly half was one step, finding where each point
+  of ground lies along the road's edge, done against the whole edge thousands of times. Done on short pieces now:
+  25.4 s to 17.8 s, and the ground comes out the same at every one of its 249,007 points.
+- **Save in Blender** shows the same progress as Refresh ("Saving in blender just took forever and I force quit":
+  it was refreshing, and said nothing).
+
+**Diagnostics** ("our diagnostics dont seem to capture python errors ... Should they self delete too after say 3
+days")
+- Every Python error either app did not handle is written whole (Blender's went to its console alone).
+- A line for each thing done ("Did: ..."), so what led up to a fault is there to read.
+- When a Refresh or a Save runs past two minutes, where it is in the code is written by itself, every two
+  minutes: a hang leaves its place in the file even when the app is force quit.
+- What was waiting to be applied is written before each Refresh.
+- Kept three days (it was one).
+
+**Checks**: GitHub's check also runs the core suite on Windows and on a Mac (reported; not yet required).
+
+**Looked into, not changed**: Blender's pop-up menu key on the colleague's Windows computer (bound the same way
+on every system; nothing in her diagnostics); context lines in Blender are curves, not grease pencil, drawn with
+the layer's first symbol only (the backlog has the rest); a hardscape's options slow to draw on Site E (not
+reproduced on the copy).
+
 ## 0.105.38: QGIS: a Python error after a Forest species was shown
 Fen 261223 (QGIS on a Mac, a click on a status badge): "Python error ... RuntimeError: wrapped C/C++ object of type
 RidgeList has been deleted" (`panel_qt.keep_place`, from `dock._refresh_ui`).

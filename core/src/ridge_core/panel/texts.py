@@ -92,6 +92,9 @@ LABELS = {
     "structure_none": "Select a building in the list first",
     "scan_choose": "Choose…",
     "scan_none": "No file chosen",
+    "top_new_phase": "Add a phase",  # 0.105.39 (Fen 261223): the + beside each pulldown at the top
+    "top_new_state": "Add an iteration",
+    "scan_all": "Bring in all",  # 0.105.39 (Fen 261223)
     "scan_trees": "Bring in trees",
     "scan_buildings_bring": "Bring in buildings",
     "scan_buildings": "Buildings",
@@ -179,7 +182,9 @@ LABELS = {
     "sides_list": "TIN Outside Area",  # (0.80.0) an Area's; an Alignment's is "TIN On Sides" (LABELS["sides_linear"])
     "sides_linear": "TIN On Sides",
     "area_mix": "Plants",
-    "rasters": "QGIS Rasters",  # 0.105.28 (Fen 261222): raster layers of the QGIS project, draped on the ground
+    # 0.105.28 (Fen 261222): raster layers of the QGIS project, draped on the ground; 0.105.39 (Fen 261223: "QGIS
+    # Rasters should be its own carrot, could this also just be rasters"): named Rasters, a caret of its own
+    "rasters": "Rasters",
     "rasters_update": "Update pictures",
     "cad": "CAD",  # linked drawings, under Context (0.19, Fen 261201)
     "conflicts": "Conflicts",  # Working Together (0.21, Fen 261202: "flag in the moment and also have a list")
@@ -600,6 +605,11 @@ TIPS = {
     "the page in mm, in Blender times Line widths",
     "scan_file": "Ridge Points' GeoPackage for this site (<site>_points.gpkg; <site>_pcc.gpkg from before its 0.7): "
     "what it found in the scan",
+    "top_new_phase": "Add a phase (it starts from the ending terrain of the phase before it)",
+    "top_new_state": "Add an iteration: a copy of a design state to try changes in. It is based on the Base "
+    "unless you choose another",
+    "scan_all": "Everything Ridge Points found, in one go: its buildings, then its trees, each as the settings above "
+    "say. Brought in again, what you changed here is left as it is",
     "scan_trees": "Each tree it found (within the outline, as tall and as sure as set above) as an existing plant "
     "(type Tree, species Unknown tree) at its trunk, with its height and canopy; brought in again, a tree you have "
     "not changed is updated and one you have is left as it is",

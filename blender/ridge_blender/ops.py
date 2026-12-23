@@ -229,6 +229,21 @@ class RIDGE_OT_reconnect(bpy.types.Operator):
             return _fail(self, e)
 
 
+class RIDGE_OT_bonsai_let_go(bpy.types.Operator):
+    """Have Bonsai let go of the other IFC it loads with this Blender file (an older project left in it). Nothing on disk is touched; Ridge's project stays open"""  # noqa: E501
+
+    bl_idname = "ridge.bonsai_let_go"
+    bl_label = "Let Bonsai's file go"
+
+    def execute(self, ctx):
+        from .session import bonsai_let_go
+
+        try:
+            return _ok(self, bonsai_let_go())
+        except Exception as e:
+            return _fail(self, e)
+
+
 @_need_project
 class RIDGE_OT_set_state(bpy.types.Operator):
     """Show state"""
@@ -263,7 +278,14 @@ class RIDGE_OT_new_state(bpy.types.Operator):
 
     def invoke(self, ctx, event):
         self.name = f"Iteration {len(SESSION.state_list())}"
-        self.parent = SESSION.sid
+        # (0.105.39, Fen 261223: "By default when you make a new iteration, base should always be default that its
+        # based on, not the selected iteration"; another can still be chosen)
+        from .ridge_core import phases
+
+        try:
+            self.parent = phases.base_of(SESSION.project, SESSION.phase_id())
+        except Exception:  # noqa: BLE001 (a Base that is not among the choices: the state shown, as before)
+            self.parent = SESSION.sid
         return ctx.window_manager.invoke_props_dialog(self)
 
     def execute(self, ctx):
@@ -592,7 +614,12 @@ class RIDGE_OT_save(bpy.types.Operator):
 
     def execute(self, ctx):
         try:
-            r = SESSION.save()
+            # 0.105.39 (Fen 261223: "Saving in blender just took forever and I force quit"): Save refreshes
+            # first, and said nothing while it did. The same bar as Refresh's, with what it is doing
+            from .progress_ui import StatusProgress
+
+            with StatusProgress(ctx, "Saving") as progress:
+                r = SESSION.save(progress=progress)
             return _ok(
                 self, ("Saved (merged with changes on disk)" if r == "merged" else "Saved") + SESSION.eject_note
             )
@@ -1868,6 +1895,7 @@ CLASSES = [
     RIDGE_OT_attach,
     RIDGE_OT_open_bonsai,
     RIDGE_OT_reconnect,
+    RIDGE_OT_bonsai_let_go,  # (0.105.39)
     RIDGE_OT_open,
     RIDGE_OT_set_state,
     RIDGE_OT_new_state,

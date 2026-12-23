@@ -150,6 +150,7 @@ def test_ridge_points_trees_in_blender(opened, tmp_path):  # noqa: F811
     assert fromscan.settings(s.project)["min_height"] == 10.0 and sc.ridge_scan_min_height == 10.0
     assert sc.ridge_scan_within == fromscan.WITHIN_GROUND  # (0.102.0: all the ground Ridge uses by default)
     sc.ridge_scan_within = fromscan.WITHIN_ALL
+    fromscan.set_settings(s.project, trunks=True)  # (0.105.39: the traced trunks only when the project asks)
     assert bpy.ops.ridge.scan_bring(what="trees") == {"FINISHED"}
     assert len(fromscan.scanned(s.project, "tree")) == 2
     s.point_budget = 100_000
@@ -165,6 +166,11 @@ def test_ridge_points_trees_in_blender(opened, tmp_path):  # noqa: F811
     assert len(rest.data.attributes["position"].data) == 500  # (the ground: no tree)
     trunk = next(o for o in bpy.data.objects if o.get("ridge_kind") == scan_view.TRUNKS)
     assert trunk.type in ("MESH", "GREASEPENCIL")
+    fromscan.set_settings(s.project, trunks=False)  # (0.105.39, Fen 261223: "We dont need this trunk data")
+    assert scan_view.show_trunks(s) is None  # (those the trees have from before: not drawn)
+    assert not any(o.get("ridge_kind") == scan_view.TRUNKS for o in bpy.data.objects)
+    fromscan.set_settings(s.project, trunks=True)
+    assert scan_view.show_trunks(s) is not None
     sc.ridge_scan_show = "plants"  # (the points of trees 1 and 2 hidden: they are plants now)
     assert trees() == [7] and not any(o.get("ridge_kind") == scan_view.TRUNKS for o in bpy.data.objects)
     plants = [o for o in bpy.data.objects if o.get("ridge_kind") == "plant"]

@@ -335,7 +335,9 @@ def test_the_icons_have_a_bar_of_their_own_above_general(opened):  # noqa: F811
     ui.RIDGE_PT_bar.draw(SimpleNamespace(layout=_Layout(log)), ctx)
     assert not [x for x in log if x[0] == "box"]
     ops = [x[1] for x in log if x[0] == "operator"]
-    assert ops[0] == "ridge.hud_toggle" and ops[-1] == "ridge.refresh" and "ridge.close_project" in ops
+    assert ops[0] == "ridge.hud_toggle" and "ridge.close_project" in ops
+    # (0.105.39: a + beside the Phase and the Iteration pulldowns, on the row under the icons)
+    assert ops[-3:] == ["ridge.refresh", "ridge.new_phase", "ridge.new_state"]
     words = [x for x in log if x[0] == "label"]
     assert words  # the saved status
     # General's title line has only its info icon now

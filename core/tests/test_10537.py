@@ -46,6 +46,13 @@ def test_a_file_remembered_by_another_computers_path_is_found_from_this_ones_fol
     assert util.find_moved(theirs, root / "Blender", rel="..\\3D\\Site.ifc") == str(ifc)
     assert util.find_moved("H:\\Elsewhere\\Other.ifc", root / "Blender") == ""  # (not here: said, never guessed)
     assert util.find_moved("", root / "Blender") == "" and util.find_moved(theirs, "") == ""
+    # 0.105.39: a file some folders down from the folder looked from (a picture in Ridge Files, from the project's)
+    (root / "3D" / "Ridge Files" / "Plant pictures").mkdir(parents=True)
+    pic = root / "3D" / "Ridge Files" / "Plant pictures" / "oak.png"
+    pic.write_bytes(b"x")
+    assert util.find_moved(
+        "H:\\Shared drives\\Team\\Site A\\3D\\Ridge Files\\Plant pictures\\oak.png", root / "3D"
+    ) == str(pic)
 
 
 def test_a_linked_model_and_a_cloud_kept_with_backslashes_are_found(flat, tmp_path):  # noqa: F811

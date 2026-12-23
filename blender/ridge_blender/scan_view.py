@@ -67,7 +67,8 @@ def show_trunks(session):
     old = next((o for o in bpy.data.objects if o.get(KIND) == TRUNKS), None)
     p = session.project
     lines = []
-    if p is not None and fromscan.settings(p)["show"] != "plants":
+    # (0.105.39, Fen 261223: "We dont need this trunk data": not drawn, those kept from before neither)
+    if p is not None and fromscan.trunks_shown(p) and fromscan.settings(p)["show"] != "plants":
         for el in fromscan.scanned(p, "tree"):
             lines += [np.asarray(t, float) for t in fromscan.trunks(el)]
     parent = view.collection("group:planting")
@@ -89,7 +90,8 @@ def show(session) -> int:
         from .ridge_core import log as ridge_log
 
         ridge_log.caught(e, "drawing the scanned trees' trunks")
-    have = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == PART}
+    # (0.105.39: a copy made by hand carries its original's id: never taken for the part, never removed here)
+    have = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == PART and not is_copy(o)}
     session.building_parts = {}  # (0.105.35) the parts drawn, each its building: one whose object is gone was deleted
     if getattr(session, "mode", "") == "bonsai":
         for obj in have.values():
@@ -151,6 +153,7 @@ def show(session) -> int:
             if p["kind"] != "opening":
                 session.building_parts[p["guid"]] = b.GlobalId
             objs[p["guid"]] = obj
+            obj[DRAWN_AS] = obj.name
             if p.get("styles"):  # (0.73.0: an architect's own materials, glass see-through)
                 _apply_styles(obj, p["styles"], p.get("style_ids"))
             obj[BUILDING] = b.GlobalId
@@ -178,6 +181,64 @@ def show(session) -> int:
 
 JOINED = "building"  # (0.102.0) a Ridge Points building's parts as one object: its ridge_part
 AT = "ridge_at"  # on a building's object: where Ridge put its origin, in the world (0.105.35)
+DRAWN_AS = "ridge_drawn_as"  # on a building's object: its own name as Ridge drew it (0.105.39: a copy has another)
+
+
+def is_copy(obj) -> bool:
+    """Whether a building's object is a copy made by hand of one Ridge drew (0.105.39, Fen 261223: "if I want to
+    duplicate that object and do so by copying that object and pasting, then adding to the structure, it gets
+    confused ... the two might conflict in Ridge because of some ID and then one gets deleted haphazardly"). A copy
+    (Ctrl+C then Ctrl+V, Shift+D) carries everything Ridge wrote on the original, its id with it, so there were two
+    objects of one part: either could be taken for it, and the other was removed at the next drawing. A copy is the
+    one whose name is not the name it was drawn as while the object of that name, with that id, is still there."""
+    if obj.get(KIND) != PART or not obj.get(GUID):
+        return False
+    was = obj.get(DRAWN_AS)
+    if not was or was == obj.name:
+        return False
+    first = bpy.data.objects.get(str(was))
+    return first is not None and first is not obj and first.get(GUID) == obj.get(GUID)
+
+
+def copies() -> list:
+    """The building objects that are copies made by hand ([object]): each becomes a part of its own."""
+    return [o for o in bpy.data.objects if is_copy(o)]
+
+
+def take_copies(session) -> int:
+    """Each copy made a part of its own in the building its original is in (a copy of a building from a scan
+    drawn as one: a building of its own, one part), as Duplicate makes a new Area of an Area; the copy's object
+    goes, and Ridge draws the new part. Returns how many."""
+    from .ridge_core import log as ridge_log
+    from .ridge_core import structures
+
+    sc, oh = session.scale, session.project.origin[2]
+    n = 0
+    for o in copies():
+        try:
+            m = np.array(o.matrix_world)
+            co = np.array([tuple(v.co) for v in o.data.vertices], float)
+            world = (np.column_stack([co, np.ones(len(co))]) @ m.T)[:, :3]
+            shape = (o.name, world / sc - (0.0, 0.0, oh), [list(p.vertices) for p in o.data.polygons])
+            guid, what = str(o.get(BUILDING) or ""), "GENERIC"
+            if o.get("ridge_parts"):  # (a scanned building drawn as one object: a building of its own)
+                was = session.project.model.by_guid(guid)
+                guid = session.structures.new_building(f"{was.Name or 'Building'} copy")
+            else:
+                try:
+                    el = session.project.model.by_guid(str(o[GUID]))
+                    what = next((k for k, _l, cls, _p in structures.MAKE_AS if el.is_a(cls)), "GENERIC")
+                except RuntimeError:
+                    pass
+            session.structures.make_building_parts(guid, what, [shape])
+            bpy.data.objects.remove(o, do_unlink=True)
+            n += 1
+        except Exception as e:  # never silently; the copy stays as it is
+            ridge_log.caught(e, "making a copied building part a part of its own")
+    if n:
+        ridge_log.note(f"{n} copied building part{'' if n == 1 else 's'} made part{'' if n == 1 else 's'} of "
+                       "their own")  # fmt: skip
+    return n
 
 
 def _cutter(obj) -> None:
@@ -242,6 +303,7 @@ def _draw_joined(session, b, parts, bcol, have, oz, scale) -> int:
             obj.matrix_world = Matrix.Translation(tuple(float(x) for x in at))
             obj[AT] = [float(x) for x in obj.matrix_world.translation]  # (as Blender holds it)
         obj[BUILDING] = b.GlobalId
+        obj[DRAWN_AS] = obj.name
         obj["ridge_part"] = JOINED if which == "body" else "opening"
         obj["ridge_parts"] = ",".join(p["guid"] for p in group)  # (its parts in the IFC: Add selected to building)
         obj.hide_select = False
@@ -312,8 +374,11 @@ def _shape_key(obj) -> str:
 def reshaped(session) -> list:
     """The parts of buildings made here that were moved, turned, scaled or reshaped in the view since Ridge drew
     them (0.105.24): [object]. Read from the mesh as it is; one being edited (Edit Mode) is read once it is left."""
+    carry_unseen()  # (0.105.39: a part moved by its cut copy; one not seen at all, with its building)
     out = []
     for o in bpy.data.objects:
+        if is_copy(o):  # (0.105.39: a copy is a new part, not its original reshaped)
+            continue
         if o.get(KIND) != PART or not o.get(SHAPE) or o.type != "MESH" or o.mode == "EDIT":
             continue
         if _shape_key(o) != o[SHAPE]:
@@ -347,10 +412,49 @@ def take_reshaped(session) -> int:
     return n
 
 
+def carry_unseen() -> int:
+    """A building moved by hand under a cut takes its unseen parts with it (0.105.39, Fen 261223: "it leaves
+    behind a bunch of the building elements"). A part wholly outside the cut is switched off and nothing of it is
+    shown: it cannot be selected, so it stayed where it was while the rest of its building moved. Where every part
+    of a building that is seen was moved the same way from where Ridge drew it (`AT`), the parts that are not seen
+    are moved that way too. Returns how many."""
+    from mathutils import Matrix
+
+    from . import section_solid
+
+    section_solid.carry_moves()  # (first: the parts moved by their cut copies)
+    by = {}
+    for o in bpy.data.objects:
+        if o.get(KIND) == PART and o.get(BUILDING) and o.get(AT) is not None:
+            by.setdefault(o[BUILDING], []).append(o)
+    n = 0
+    for parts in by.values():
+        unseen = [o for o in parts if o.get(section_solid.OFF) and not section_solid.stand_ins(o)]
+        seen = [o for o in parts if o not in unseen]
+        if not unseen or not seen:
+            continue
+
+        def delta(o):
+            return o.matrix_world @ Matrix.Translation([-float(v) for v in o[AT]])
+
+        d0 = delta(seen[0])
+        same = all(np.allclose(np.array(delta(o)), np.array(d0), atol=1e-5) for o in seen[1:])
+        if not same or np.allclose(np.array(d0), np.eye(4), atol=1e-6):
+            continue  # (not moved, or its parts moved each their own way: nothing to follow)
+        for o in unseen:
+            if np.allclose(np.array(delta(o)), np.eye(4), atol=1e-6):
+                o.matrix_world = d0 @ o.matrix_world
+                n += 1
+    return n
+
+
 def moved(session) -> dict:
     """{building GlobalId: the 4x4 world matrix one of its linked parts was moved by} (none when none moved)."""
+    carry_unseen()  # (0.105.39: a part moved by its cut copy; one not seen at all, with its building)
     out = {}
     for o in bpy.data.objects:
+        if is_copy(o):  # (0.105.39: a copy is a new part, not its original moved)
+            continue
         if o.get(KIND) != PART or not o.get(BUILDING) or o.get(BUILDING) in out or o.get(SHAPE):
             continue  # (0.105.24: a part made here is read by its own shape, `reshaped`)
         m = np.array(o.matrix_world)
@@ -381,7 +485,7 @@ def removed(session) -> dict:
     drawn = dict(getattr(session, "building_parts", None) or {})
     if not drawn or session.project is None:
         return {}
-    here = {o.get(GUID) for o in bpy.data.objects if o.get(KIND) == PART}
+    here = {o.get(GUID) for o in bpy.data.objects if o.get(KIND) == PART and not is_copy(o)}
     return {g: b for g, b in drawn.items() if g not in here}
 
 
@@ -406,7 +510,7 @@ def take_removed(session) -> int:
 
 
 def pending(session) -> int:
-    return len(moved(session)) + len(reshaped(session)) + len(removed(session))
+    return len(moved(session)) + len(reshaped(session)) + len(removed(session)) + len(copies())
 
 
 def take_edits(session) -> int:
@@ -416,7 +520,8 @@ def take_edits(session) -> int:
 
     from .ridge_core import linked
 
-    done = take_removed(session)  # (0.105.35: a part whose object was deleted)
+    done = take_copies(session)  # (0.105.39: a part copied by hand: a part of its own)
+    done += take_removed(session)  # (0.105.35: a part whose object was deleted)
     done += take_reshaped(session)  # (0.105.24: parts made here, each as it was left)
     sc = session.scale
     from .ridge_core import structures

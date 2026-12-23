@@ -70,8 +70,8 @@ def test_a_hardscapes_assembly_is_chosen_in_its_settings(opened):  # noqa: F811
         def __init__(self):
             self.use_property_split = self.use_property_decorate = self.enabled = self.active = self.alignment = None
 
-        def operator_menu_enum(self, idname, prop, text=""):
-            op = SimpleNamespace(idname=idname, prop=prop, text=text)
+        def operator(self, idname, text="", icon="NONE", **_more):
+            op = SimpleNamespace(idname=idname, text=text)
             drawn.append(op)
             return op
 
@@ -82,10 +82,16 @@ def test_a_hardscapes_assembly_is_chosen_in_its_settings(opened):  # noqa: F811
 
     lists._draw_options(Lay(), bpy.context, "hardscape")
     [op] = [d for d in drawn if getattr(d, "field", "") == "Assembly"]
-    assert (op.idname, op.prop, op.key) == ("ridge.pick_choice", "value", "hardscape")
-    probe = SimpleNamespace(key="hardscape", field="Assembly")
-    items = list_ops._choice_items(probe, bpy.context)
-    assert (walk.GlobalId, "Test walk", "") in items and items[0][0] == lists.NO_CHOICE
+    assert (op.idname, op.key, op.value) == ("ridge.pick_choice", "hardscape", list_ops.PICK_ASK)
+    # 0.105.39 (Fen 261223: the pulldown showed a dash and no assembly): its menu is drawn from the list and field
+    # the button carries, each row a button with its value
+    rows = list_ops.choice_rows("hardscape", "Assembly")
+    assert (walk.GlobalId, "Test walk", False) in rows and rows[0] == (lists.NO_CHOICE, rows[0][1], True)
+    drawn.clear()
+    assert list_ops.draw_choices(Lay(), "hardscape", "Assembly") == len(rows)
+    assert [(d.key, d.field, d.value, d.text) for d in drawn if d.text == "Test walk"] == [
+        ("hardscape", "Assembly", walk.GlobalId, "Test walk")]  # fmt: skip
+    assert bpy.ops.ridge.pick_choice(key="hardscape", field="Assembly") == {"CANCELLED"}  # (no window: not chosen)
     # chosen, and its own layers again
     assert bpy.ops.ridge.pick_choice(key="hardscape", field="Assembly", value=walk.GlobalId) == {"FINISHED"}
     hid = lists.current("hardscape")

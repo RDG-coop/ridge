@@ -242,8 +242,10 @@ class RIDGE_OT_draw_dims(bpy.types.Operator):
             self.dim.undo()
         elif t == "LEFTMOUSE":
             r = self._region
-            if not (r.x <= event.mouse_x <= r.x + r.width and r.y <= event.mouse_y <= r.y + r.height):
-                return {"PASS_THROUGH"}  # (a click in the sidebar or header: Blender's)
+            from . import lists
+
+            if not lists.click_in_view(ctx, r, event):  # (0.105.39: nor a panel lying over the view)
+                return {"PASS_THROUGH"}  # (a click in the sidebar or header: Blender's; the drawing goes on)
             if self.dim.click():
                 return self._finish(ctx)
         elif t in {"RET", "NUMPAD_ENTER", "SPACE", "RIGHTMOUSE"}:

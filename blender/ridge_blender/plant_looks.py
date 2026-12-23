@@ -584,8 +584,21 @@ def billboard_outline(session, t, variant="leaves"):
     return new
 
 
+def readable(img) -> bool:
+    """Whether a picture in this .blend can be drawn here: packed in it, made in it, or a file on this computer
+    (0.105.39, Fen 261223: a colleague's .blend, its trees pink: its pictures were named in it and their files
+    were at her computer's paths). One that is only a name is as good as none: it is rendered again."""
+    import os
+
+    if img is None:
+        return False
+    if img.packed_file is not None or img.source != "FILE" or not img.filepath:
+        return True
+    return os.path.isfile(bpy.path.abspath(img.filepath))
+
+
 def has_image(type_name) -> bool:
-    return bpy.data.images.get(image_name(type_name, "leaves")) is not None
+    return readable(bpy.data.images.get(image_name(type_name, "leaves")))
 
 
 # ---------- textured meshes ----------
@@ -850,7 +863,9 @@ def billboard_views(session, t, variant="leaves"):
 
     if plant_models.model_mesh(t) is None:
         return None
-    if bpy.data.images.get(views_name(t.Name, variant)) is None and bpy.data.images.get(views_name(t.Name)) is None:
+    if not readable(bpy.data.images.get(views_name(t.Name, variant))) and not readable(
+        bpy.data.images.get(views_name(t.Name))
+    ):  # (0.105.39: one whose file is not on this computer is rendered again)
         if render_views(session, t, "leaves") is None:
             return None
     mat = _views_material(t.Name, variant)

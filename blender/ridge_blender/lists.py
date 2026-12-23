@@ -1597,6 +1597,23 @@ class RIDGE_OT_spot_on_selected(bpy.types.Operator):
         return {"FINISHED"}
 
 
+def click_in_view(ctx, region, event) -> bool:
+    """Whether a click is on the 3D view itself: inside its window region and not on a panel lying over it.
+    0.105.39 (Fen 261223: "if you place a spot elevation, and then go back to the NPanel and click the panel, it
+    keeps placing Spot Elevations on the terrain behind the NPanel"): the sidebar, the toolbar and the header are
+    drawn over the view (Blender's Region Overlap), so a click on them is inside the view's own rectangle too."""
+    x, y = event.mouse_x, event.mouse_y
+    if not (region.x <= x <= region.x + region.width and region.y <= y <= region.y + region.height):
+        return False
+    area = getattr(ctx, "area", None)
+    for other in getattr(area, "regions", None) or ():
+        if getattr(other, "type", "WINDOW") == "WINDOW" or other.width <= 1 or other.height <= 1:
+            continue
+        if other.x <= x <= other.x + other.width and other.y <= y <= other.y + other.height:
+            return False
+    return True
+
+
 def _spot_ground(ctx, region, rv3d, mouse):
     """The point on the ground under the mouse (Blender units), as the drawing tool finds it."""
     from . import draw_tool
@@ -1668,8 +1685,9 @@ class RIDGE_OT_spot_click(bpy.types.Operator):
             return self._end(ctx)
         if t == "LEFTMOUSE":
             r = self._region
-            if not (r.x <= event.mouse_x <= r.x + r.width and r.y <= event.mouse_y <= r.y + r.height):
-                return {"PASS_THROUGH"}  # (a click in the sidebar or header: Blender's)
+            if not click_in_view(ctx, r, event):
+                # (0.105.39, Fen 261223: "if you click off of the terrain, say in the Npanel, it should stop")
+                return set(self._end(ctx)) | {"PASS_THROUGH"}  # (the click itself is Blender's)
             try:
                 at = _spot_ground(ctx, r, self._rv3d, (event.mouse_x - r.x, event.mouse_y - r.y))
                 sc = SESSION.scale
@@ -1804,8 +1822,9 @@ class RIDGE_OT_note_click(bpy.types.Operator):
             return self._end(ctx)
         if t == "LEFTMOUSE":
             r = self._region
-            if not (r.x <= event.mouse_x <= r.x + r.width and r.y <= event.mouse_y <= r.y + r.height):
-                return {"PASS_THROUGH"}  # (a click in the sidebar or header: Blender's)
+            if not click_in_view(ctx, r, event):
+                # (0.105.39, Fen 261223: "if you click off of the terrain, say in the Npanel, it should stop")
+                return set(self._end(ctx)) | {"PASS_THROUGH"}  # (the click itself is Blender's)
             try:
                 at = _spot_ground(ctx, r, self._rv3d, (event.mouse_x - r.x, event.mouse_y - r.y))
                 sc = SESSION.scale
@@ -3564,8 +3583,10 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None, keys=Non
                 # property made when Ridge loads and no menu written for it, and was left out without a word. Any
                 # such choice is a pulldown of its choices as they are now
                 row = split_row(col, panel.field_label(f, length))
-                op = row.operator_menu_enum("ridge.pick_choice", "value", text=dict(f.choices).get(v, str(v or "—")))
-                op.key, op.field = key, f.key
+                # (0.105.39: a button that opens its choices; Blender's own pulldown asked for them too early)
+                op = row.operator("ridge.pick_choice", text=dict(f.choices).get(v, str(v or "—")),
+                                  icon=_icon("DOWNARROW_HLT", "TRIA_DOWN"))  # fmt: skip
+                op.key, op.field, op.value = key, f.key, "__ask__"
             else:
                 continue
             row.enabled = f.key not in getattr(view, "disabled", ())  # worked out: greyed (Fen 261122)

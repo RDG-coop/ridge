@@ -177,7 +177,13 @@ def _timed_draw(fn, doing):
 
     def wrapped(self, context):
         with ridge_log.timed(doing, slow=SLOW_DRAW):
-            return fn(self, context)
+            try:
+                return fn(self, context)
+            except Exception as e:
+                # (0.105.39: an error while a panel is drawn went to Blender's console alone; the same error at
+                # every redraw is counted in the file, not repeated)
+                ridge_log.uncaught(type(e), e, e.__traceback__, "ridge")
+                raise
 
     return functools.wraps(fn)(wrapped)
 
@@ -314,9 +320,13 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
             btns.operator("ridge.reload", text=panel.LABELS["disk_reload"], icon="FILE_REFRESH")
             btns.operator("ridge.disk_keep", text=panel.LABELS["disk_keep"])
         col.separator(factor=0.5)
-        pair = col.row(align=True)  # Phase at the left, State at the right (their + and bin: General)
+        pair = col.row(align=True)  # Phase at the left, State at the right (their bin: General)
+        # 0.105.39 (Fen 261223: "on the right of design states / iterations, can you add little plus mark to add a
+        # new iteration right from there? Same for phases")
         pair.prop(ctx.scene, "ridge_phase", text="")
+        pair.operator("ridge.new_phase", text="", icon="ADD")
         pair.prop(ctx.scene, "ridge_state", text="")
+        pair.operator("ridge.new_state", text="", icon="ADD")
         last = col.row(align=True)
         split = last.split(factor=0.5, align=True)
         split.prop(ctx.scene, "ridge_tl_years", text=panel.LABELS["top_year"])
@@ -689,6 +699,15 @@ class RIDGE_PT_general(_Ridge, bpy.types.Panel):
                 row.label(text=at or "Latitude and longitude: save once in QGIS", icon="WORLD")
                 if at:
                     row.operator("ridge.copy_latlon", text="", icon="COPYDOWN")
+                from .session import bonsai_other_file
+
+                other = bonsai_other_file()
+                if other:  # (0.105.39: an older project left in this .blend by Bonsai: said, and let go by a button)
+                    box = col.box()
+                    for line in _wrap(f"Bonsai also loads {other} with this Blender file (an older project left "
+                                      "in it). It is not Ridge's project", ctx):  # fmt: skip
+                        box.label(text=line, icon="INFO" if line.startswith("Bonsai") else "BLANK1")
+                    box.operator("ridge.bonsai_let_go", icon="UNLINKED")
             elif key == "status":
                 _status_line(col, ctx)
             elif key in ("phases", "states"):  # 0.45 (Fen 261210): lists; the pulldowns stay above the tabs
@@ -1817,6 +1836,10 @@ class RIDGE_PT_from_scan(_RidgeSection, bpy.types.Panel):
                 lists.split_row(col, label).prop(ctx.scene, f"ridge_{key}", text="")
         row = col.row(align=True)
         row.enabled = run is not None
+        # (0.105.39, Fen 261223: "before the bring in trees and buildings, can you add a bring in all button")
+        row.operator("ridge.scan_bring", text=panel.LABELS["scan_all"]).what = "all"
+        row = col.row(align=True)
+        row.enabled = run is not None
         row.operator("ridge.scan_bring", text=panel.LABELS["scan_trees"]).what = "trees"
         row.operator("ridge.scan_bring", text=panel.LABELS["scan_buildings_bring"]).what = "buildings"
         row = col.row(align=True)  # 0.102.0 (Fen 261220): again, remove what came in, let go of the file
@@ -1997,9 +2020,10 @@ class RIDGE_PT_context(_RidgeSection, bpy.types.Panel):
         # 0.105.28 (Fen 261222: "another carrot menu after QGIS called QGIS Rasters"): the QGIS project's raster
         # layers ticked there, draped on the ground here: each with its eye and its bin
         rows = SESSION.raster_rows() if SESSION.project is not None else []
-        box = col.column(align=True)
-        box.label(text=panel.LABELS["rasters"], icon="IMAGE_DATA")
-        for r in rows:
+        # (0.105.39, Fen 261223: "QGIS Rasters should be its own carrot, could this also just be rasters")
+        header, box = col.panel("ridge_context_rasters_caret", default_closed=False)
+        header.label(text=panel.LABELS["rasters"])
+        for r in rows if box is not None else ():
             row = box.row(align=True)
             row.label(text=r["name"] if r["found"] else f"{r['name']} (its picture is missing)",
                       icon="BLANK1" if r["found"] else "ERROR")  # fmt: skip
@@ -2008,8 +2032,8 @@ class RIDGE_PT_context(_RidgeSection, bpy.types.Panel):
             op.ident, op.what = r["id"], "eye"
             op = row.operator("ridge.raster", text="", emboss=False, icon="TRASH")
             op.ident, op.what = r["id"], "remove"
-        if not rows:
-            lists.info_line(box, "None yet: tick a raster layer in QGIS (Context › QGIS Rasters)", icon="BLANK1")
+        if not rows and box is not None:
+            lists.info_line(box, "None yet: tick a raster layer in QGIS (Context › Rasters)", icon="BLANK1")
         # linked CAD drawings, under their own caret (0.19, Fen 261201)
         lists.draw(col, ctx, "cad", caret=panel.LABELS["cad"], move=True)
         for msg in [m for m in getattr(getattr(SESSION, "cad", None), "cad_messages", ()) if m][:3]:

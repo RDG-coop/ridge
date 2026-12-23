@@ -1157,6 +1157,12 @@ PSETS = (
             ),
             _p("BuildingsAs", "id", AUTHORED, "0.100.0: 'light' (walls and roof, each one mesh) or 'ifc' (full IFC)"),
             _p("TreesAs", "str", AUTHORED, "0.105.23: the GlobalId of the species scanned trees come in as"),
+            _p(
+                "TreesTrunks",
+                "str",
+                AUTHORED,
+                "0.105.39: 'true' to bring in and draw Ridge Points' traced trunks (not, unless set)",
+            ),
             _p("TreesMinHeight", "float", AUTHORED, "The least height of a tree brought in (project units)"),
             _p("TreesMinConfidence", "float", AUTHORED, "The least confidence of a tree brought in, 0 to 1"),
             _p(

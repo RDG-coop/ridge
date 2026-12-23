@@ -179,6 +179,9 @@ def update(session, force: bool = False) -> list:
         said = "Couldn't draw " + "; ".join(problems) + ". The rest is drawn; what went wrong is in Copy diagnostics"
         session.last_result = ("WARNING", said, time.time())
     _check(session)
+    from . import deleted_view
+
+    deleted_view.note(session)  # (0.105.39: the stage's own drawings, as they are now)
     return problems
 
 

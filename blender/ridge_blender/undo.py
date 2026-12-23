@@ -117,6 +117,12 @@ def before() -> None:
 def done(label: str = "", push: bool = True) -> str | None:
     """An action is done: a step, if the IFC changed; its key on the scene; a Blender step asked for (push) unless
     Blender records one itself. Returns the step's key, or None."""
+    try:  # (0.105.39: what Ridge drew for its lists, noted after everything it does: deleted_view)
+        from . import deleted_view
+
+        deleted_view.note(_session())
+    except Exception as e:  # never silently, never in the way of the action
+        ridge_log.caught(e, "noting what Ridge drew after an action")
     if _STATE["playing"] or not on():
         return None
     s = _session()
@@ -190,9 +196,17 @@ def _wrapped(fn, cls):
         _STATE["depth"] += 1
         try:
             result = fn(self, *a)
+        except Exception as e:
+            # 0.105.39 (Fen 261223: "our diagnostics dont seem to capture python errors"): an error an operator
+            # did not handle went to Blender's console, which nobody sees, and never to Ridge's file. Written
+            # whole, then left to Blender as before
+            ridge_log.uncaught(type(e), e, e.__traceback__, "ridge")
+            raise
         finally:
             _STATE["depth"] = max(0, _STATE["depth"] - 1)
         finished = isinstance(result, set) and bool(result & {"FINISHED", "CANCELLED"})
+        if isinstance(result, set) and "FINISHED" in result and _STATE["depth"] == 0 and fn.__name__ != "modal":
+            ridge_log.did(label)  # (the trail of what was done: one line an action the person started)
         if finished or _session().history is not None and _session().history.changed():
             done(label, push=False)  # (Blender records the step itself when the operator has finished)
         return result
@@ -333,7 +347,9 @@ def settle():
         return None
     _STATE["settle"] = False
     s = _session()
-    from . import lists, stage
+    from . import deleted_view, lists, stage
+
+    deleted_view.note(s)  # (0.105.39: Blender put the scene back: nothing in it was deleted by hand)
 
     try:
         if s.project is None or stage.busy():

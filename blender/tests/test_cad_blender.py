@@ -283,6 +283,9 @@ class _Layout:
     def column(self, *a, **k):
         return self
 
+    def panel(self, *a, **k):  # (a caret: its header and its body; 0.105.39: Context's Rasters has one)
+        return self, self
+
     def __getattr__(self, name):
         return lambda *a, **k: self
 

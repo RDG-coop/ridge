@@ -216,7 +216,7 @@ def test_ridge_points_contract_5(site, tmp_path):
     assert run.version == 5 and run.label.endswith("(Ridge Points 0.4.0)")
     assert len(run.rows("trunks")) == 1 and len(run.rows("building_wall_faces")) == 4
     # trees at least 10 ft tall (not tree 3), said
-    fromscan.set_settings(p, min_height=10.0)
+    fromscan.set_settings(p, min_height=10.0, trunks=True)  # (0.105.39: its traced trunks only when asked for)
     got = fromscan.bring_in_trees(p, run)
     assert got.added == 2 and got.left_out == 1
     said = " ".join(got.said())

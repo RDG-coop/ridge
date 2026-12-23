@@ -1218,33 +1218,53 @@ class RIDGE_OT_set_option_value(bpy.types.Operator):
         return {"FINISHED"}
 
 
-def _choice_items(self, ctx):
-    """The choices of one option field of the picked item of a list, as they are now."""
-    from .enum_items import keep
+PICK_ASK = "__ask__"  # the pulldown's own button: no value yet, its choices are shown
 
-    items = [(lists.NO_CHOICE, "—", "")]
+
+def choice_rows(key, field) -> list:
+    """[(value as the operator takes it, its label, whether it is the one chosen)] for one option field of the
+    picked item of a list, as they are now (none when the field has no choices)."""
     try:
-        view = lists.options(self.key, lists.current(self.key)) if SESSION.project is not None else None
-        f = next((f for f, _v in view.fields if f.key == self.field), None) if view is not None else None
-        if f is not None and f.choices:
-            items = [(str(k) if str(k) else lists.NO_CHOICE, str(label), "") for k, label in f.choices]
+        view = lists.options(key, lists.current(key)) if SESSION.project is not None else None
+        f = next((f for f, _v in view.fields if f.key == field), None) if view is not None else None
+        now = next((v for f2, v in view.fields if f2.key == field), "") if view is not None else ""
+        if f is None or not f.choices:
+            return []
+        return [
+            (str(k) if str(k) else lists.NO_CHOICE, str(label), str(k) == str(now or "")) for k, label in f.choices
+        ]
     except Exception as e:  # never silently, never in the way of the panel
         from .ridge_core import log as ridge_log
 
-        ridge_log.caught(e, f"the choices of {self.key}'s {self.field}")
-    return keep(f"pick_choice:{self.key}:{self.field}", items)
+        ridge_log.caught(e, f"the choices of {key}'s {field}")
+        return []
+
+
+def draw_choices(layout, key, field) -> int:
+    """The choices as a menu's rows, each a button that sets it. Returns how many."""
+    rows = choice_rows(key, field)
+    for value, label, chosen in rows:
+        op = layout.operator("ridge.pick_choice", text=label, icon="CHECKMARK" if chosen else "BLANK1")
+        op.key, op.field, op.value = key, field, value
+    if not rows:
+        layout.label(text="Nothing to choose from", icon="INFO")
+    return len(rows)
 
 
 class RIDGE_OT_pick_choice(bpy.types.Operator):
     """Choose one"""
 
+    # 0.105.39 (Fen 261223: "even when I make an assembly and refresh, and then go back to a hardscape, that
+    # assembly isnt offered in the assemblies pulldown": only a dash). 0.105.31 drew this as Blender's own pulldown
+    # of an operator's choices, which asks for the choices before the button's list and field are set on it: asked
+    # of no field, it had none. Now its button opens a menu drawn from the list and field the button carries, each
+    # row a button of this same operator with its value: nothing is asked before it is known what of.
     bl_idname = "ridge.pick_choice"
     bl_label = "Choose"
     bl_options = {"INTERNAL"}
-    bl_property = "value"
     key: StringProperty(default="operations")
     field: StringProperty()
-    value: bpy.props.EnumProperty(items=_choice_items)
+    value: StringProperty(default=PICK_ASK)
 
     @classmethod
     def description(cls, ctx, props):
@@ -1254,9 +1274,18 @@ class RIDGE_OT_pick_choice(bpy.types.Operator):
         except Exception:  # noqa: BLE001 (a hover text: the plain one)
             return "Choose one"
 
+    def invoke(self, ctx, event):
+        if self.value != PICK_ASK:
+            return self.execute(ctx)
+        key, field = self.key, self.field
+        ctx.window_manager.popup_menu(lambda menu, _c: draw_choices(menu.layout, key, field), title="")
+        return {"FINISHED"}
+
     def execute(self, ctx):
         from .ops import _fail
 
+        if self.value == PICK_ASK:
+            return {"CANCELLED"}  # (asked without a window: nothing to choose in)
         try:
             value = "" if self.value == lists.NO_CHOICE else self.value
             lists.set_option(self.key, lists.current(self.key), self.field, value)
@@ -1600,6 +1629,13 @@ def assembly_section_image():
     img.pixels.foreach_set((px[::-1].astype(np.float32) / 255.0).ravel())  # (Blender's rows run bottom up)
     img["ridge_key"] = key
     img.update()
+    # 0.105.39 (Fen 261223: Blender's "Images are not automatically saved with the file. Save 1 modified image(s)"
+    # at every save after an assembly was picked): a picture whose pixels were written is "modified" to Blender
+    # until it is saved or kept in the .blend. It is kept in the .blend (a few kilobytes), so nothing is asked
+    try:
+        img.pack()
+    except RuntimeError as e:  # never silently; the picture is still shown
+        ridge_log.caught(e, "keeping the assembly's cross-section picture")
     try:
         img.preview_ensure()
         img.preview.reload()
@@ -2905,8 +2941,8 @@ class RIDGE_OT_plant_click(bpy.types.Operator):
             return self._end(ctx)
         if t == "LEFTMOUSE":
             r = self._region
-            if not (r.x <= event.mouse_x <= r.x + r.width and r.y <= event.mouse_y <= r.y + r.height):
-                return {"PASS_THROUGH"}
+            if not lists.click_in_view(ctx, r, event):  # (0.105.39: a click on a panel ends placing)
+                return set(self._end(ctx)) | {"PASS_THROUGH"}
             try:
                 at = lists._spot_ground(ctx, r, self._rv3d, (event.mouse_x - r.x, event.mouse_y - r.y))
                 place_plant_at(self.species, at)
@@ -3281,13 +3317,13 @@ class RIDGE_OT_scan_bring(bpy.types.Operator):
     bl_idname = "ridge.scan_bring"
     bl_label = "Bring in from Ridge Points"
 
-    what: EnumProperty(items=[("trees", "Trees", ""), ("buildings", "Buildings", "")])  # noqa: F821
+    what: EnumProperty(items=[("trees", "Trees", ""), ("buildings", "Buildings", ""), ("all", "All", "")])  # noqa: F821
 
     @classmethod
     def description(cls, ctx, props):
         from .ridge_core import panel
 
-        return panel.TIPS["scan_trees" if props.what == "trees" else "scan_buildings_bring"]
+        return panel.TIPS[{"trees": "scan_trees", "all": "scan_all"}.get(props.what, "scan_buildings_bring")]
 
     def execute(self, ctx):
         from .ops import _fail, _ok
@@ -3295,26 +3331,28 @@ class RIDGE_OT_scan_bring(bpy.types.Operator):
 
         # (0.99.0: thousands of trees take a while: the cursor counts; 0.100.0, Fen 261220: "I dont see a counting
         # cursor" for buildings: the status bar says it too, as Refresh's does)
-        word = "trees" if self.what == "trees" else "buildings"
+        whats = ("buildings", "trees") if self.what == "all" else (self.what,)  # (0.105.39: Bring in all)
+        gots = []
         try:
-            with StatusProgress(ctx, f"Bringing in Ridge Points' {word}") as progress:
+            for n, word in enumerate(whats):
+                with StatusProgress(ctx, f"Bringing in Ridge Points' {word}") as progress:
 
-                def fn(f):
-                    progress(100.0 * float(f), f"Bringing in Ridge Points' {word}")
+                    def fn(f, word=word, n=n, progress=progress):
+                        progress(100.0 * (n + float(f)) / len(whats), f"Bringing in Ridge Points' {word}")
 
-                if self.what == "trees":
-                    got = SESSION.scan.bring_in_scan_trees(progress=fn)
-                else:
-                    got = SESSION.scan.bring_in_scan_buildings(progress=fn)
+                    if word == "trees":
+                        gots.append(SESSION.scan.bring_in_scan_trees(progress=fn))
+                    else:
+                        gots.append(SESSION.scan.bring_in_scan_buildings(progress=fn))
         except Exception as e:
             return _fail(self, e)
-        if self.what == "trees":
+        if "trees" in whats:
             _clearing_redraw()  # (the plants, drawn again; their points, as Show scanned trees as says)
-        else:
+        if "buildings" in whats:
             _buildings_redraw()
             lists.sync_list("buildings")
-        said = "; ".join(got.said())
-        if got.kept or got.missing or got.skipped:
+        said = "; ".join(x for got in gots for x in got.said())
+        if any(got.kept or got.missing or got.skipped for got in gots):
             self.report({"WARNING"}, said)
         return _ok(self, said)
 
@@ -3343,16 +3381,26 @@ def _select_building(ctx, guid) -> str:
     want += [o for o in bpy.data.objects if o.get(scan_view.BUILDING) == guid and o.get("ridge_part") != "opening"]
     for o in ctx.selected_objects or []:
         o.select_set(False)
-    n = 0
+    # 0.105.39 (Fen 261223: an architect's building under a section's cut, "not all of the objects select ... it
+    # leaves behind a bunch of the building elements"): what the cut slices is seen as a trimmed copy, its original
+    # switched off, and only the originals still seen were selected. Each part is selected as it is seen: itself,
+    # or its cut copies (which carry their original with them when moved: section_solid.carry_moves)
+    from . import section_solid
+
+    n, first = 0, None
     for o in want:
-        try:
-            if o.visible_get():
-                o.select_set(True)
-                n += 1
-        except RuntimeError:
-            continue
-    if n:
-        ctx.view_layer.objects.active = want[0]
+        for seen in section_solid.stand_ins(o):
+            try:
+                if seen is not o:
+                    seen.hide_select = False
+                if seen.visible_get():
+                    seen.select_set(True)
+                    first = first or seen
+                    n += 1
+            except RuntimeError:
+                continue
+    if first is not None:
+        ctx.view_layer.objects.active = first
     return f"{n} objects selected" if n else "None of it is drawn in this view"
 
 
@@ -3368,7 +3416,12 @@ def _drawn_shapes(ctx) -> list:
 
     tool = display.bonsai_tool()
     out = []
+    from . import scan_view
+
     for o in ctx.selected_objects or []:
+        if o.type == "MESH" and scan_view.is_copy(o) and len(o.data.polygons):
+            out.append(o)  # (0.105.39: a copy of a building's part made by hand: a new shape, not its original)
+            continue
         if o.type != "MESH" or o.get(display.GUID) or o.get("ridge_kind") or not len(o.data.polygons):
             continue
         if tool is not None and tool.Ifc.get_entity(o) is not None:
@@ -3383,7 +3436,11 @@ def _selected_guids(ctx) -> list:
 
     out = []
     tool = display.bonsai_tool()
+    from . import scan_view
+
     for obj in ctx.selected_objects or []:
+        if scan_view.is_copy(obj):  # (0.105.39: its original's id is not its own: `_drawn_shapes` has it)
+            continue
         g = obj.get(display.GUID)
         if obj.get("ridge_parts"):  # (0.102.0: a Ridge Points building drawn as one object: every part of it)
             out.extend(x for x in str(obj["ridge_parts"]).split(",") if x)

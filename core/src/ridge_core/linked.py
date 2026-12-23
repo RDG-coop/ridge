@@ -440,8 +440,9 @@ def footprint(project, b):
                 hulls.append(h)
     if not hulls:
         return None
-    u = shapely.union_all(hulls)
-    return max(shapely.get_parts(u), key=lambda q: q.area) if u.geom_type != "Polygon" else u
+    # (0.105.39: every piece of it, apart where its parts are apart; it was the largest piece alone, so a garage or
+    # a deck apart from the house had no outline)
+    return shapely.union_all(hulls)
 
 
 def standing(project, b, ground, below):
