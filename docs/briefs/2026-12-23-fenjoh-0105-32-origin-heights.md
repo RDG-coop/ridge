@@ -16,6 +16,8 @@ Fen, while 0.105.31 was being built:
 - "When I work on alignments and areas in a new iterations, all their settings (like for example their 'heights'
   settings) seem to reset to default."
 - "In new design states, the hardscapes decouple from their alignments/areas."
+- A colleague, opening a project in Blender 5.2 on Windows: "RuntimeError: Incompatible format: expected a
+  CDT::VertInd array!" (with diagnostics); Fen: "Coud you run this build right away? Its a bit urgent."
 - "Proceed to the next build without holding. Never hold on a build in progress unless I specifically ask you to."
 
 ## Done
@@ -23,6 +25,9 @@ Fen, while 0.105.31 was being built:
 See `docs/CHANGELOG.md`, 0.105.32. Files: Blender `display.py` (`_bundle_object`, `bundle_local`), `list_ops.py`,
 `draw_tool.py`, `edits.py`; QGIS `reconcile.py`; core `grading.py` (`NEW_HEIGHTS`); `AGENTS.md`,
 `docs/ARCHITECTURE.md`.
+
+The Windows opening: core `util.py` (`cdt_edges`), used in `background.py`, `hardscape.py`, `ground_solid.py`,
+`tin.py`.
 
 **Not fixed, because not found:** a line going back to where it was in a new design state. The file and
 diagnostics Fen said he would send had not come when this was built.
@@ -39,6 +44,10 @@ diagnostics Fen said he would send had not come when this was built.
   with when it says nothing, and changing it would change every such line.
 - The three "in an iteration" reports: the core was checked for each before anything was changed, and keeps
   them. Nothing was changed for them here; what explains two of them is 0.105.31's fix.
+- The Windows error is read as a type's name, not its size: numpy's uint32 is `unsigned long` on Windows and
+  `unsigned int` elsewhere, and PythonCDT checks the name. `np.uintc` is `unsigned int` on all three. This was not
+  run on Windows (there is none here to run it on): if the project still does not open there, the diagnosis was
+  wrong and the diagnostics will say what it is instead.
 - Proposed for `docs/DECISIONS.md`: recorded there by this build.
 
 ## Tested
@@ -50,9 +59,14 @@ there, through a second Refresh, the Base and back, a save and reopening); QGIS 
 and the plane with an elevation typed); core `test_10532.py` (an iteration's copy keeps every setting). Two older
 Blender tests read a point's height straight from the curve and now read it through the object's matrix.
 
+Core `test_10532.py` also holds the edges' type and that every call to the library goes through it.
+
 The full runs are in the pull request.
 
 **Not tested, or not seen:**
+
+- **Windows.** The fix for the project that would not open there is held only by a test of the type's name and of
+  every call going through it, run on Linux.
 
 - The gizmo itself in a real window; drawing with dimensions into the Areas object after the origin moved (the
   code path is changed; no test draws that way).

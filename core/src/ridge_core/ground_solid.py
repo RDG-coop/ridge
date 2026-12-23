@@ -41,6 +41,7 @@ import numpy as np
 import shapely
 
 from . import soils
+from .util import cdt_edges
 
 EARTH_FT = 3.0  # how deep the plain earth goes with Soils off (Terrain, Advanced)
 WALL_EVERY_FT = 1.0  # a wall's points along the edge: as often as this, so its top follows the ground
@@ -365,7 +366,7 @@ def _triangulate(xy, edges):
 
     t = cdt.Triangulation(cdt.VertexInsertionOrder.AS_PROVIDED, cdt.IntersectingConstraintEdges.TRY_RESOLVE, 0.0)
     t.insert_vertices(np.ascontiguousarray(xy, float))
-    t.insert_edges(np.ascontiguousarray(edges))
+    t.insert_edges(cdt_edges(edges))  # (0.105.32: the type Windows takes too)
     t.erase_outer_triangles_and_holes()
     v = t.vertices_array()
     tris = t.triangles_array()["vertices"].astype(np.int64)

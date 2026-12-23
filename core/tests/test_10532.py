@@ -49,3 +49,32 @@ def test_an_iterations_copy_of_an_area_or_alignment_keeps_every_setting(flat):  
         view = s.operation_options(copy.GlobalId)
         shown = {f.key: v for f, v in view.fields}
         assert shown.get("ZMode") == "project" and float(shown.get("Offset")) in (1.5, 0.75)
+
+
+def test_edges_go_to_the_triangulation_library_as_c_unsigned_int():
+    """A colleague's Windows PC, opening a project (Blender 5.2): "RuntimeError: Incompatible format: expected a
+    CDT::VertInd array!" (background.py). The edges were given as numpy's uint32, which on Windows is `unsigned
+    long` by name (the same size); the library checks the name. They go as `np.uintc`, `unsigned int` everywhere,
+    through one function, and no call hands the library edges any other way. (Not run on Windows: the type's name
+    is what is held here.)"""
+    import re
+    from pathlib import Path
+
+    import ridge_core
+    from ridge_core import background, util
+
+    e = util.cdt_edges([(0, 1), (1, 2), (2, 0)])
+    assert e.dtype == np.uintc and e.dtype.char == "I" and e.shape == (3, 2) and e.flags["C_CONTIGUOUS"]
+    assert util.cdt_edges(np.zeros((0, 2), np.int64)).shape == (0, 2)
+    assert util.cdt_edges(np.array([[3, 4]], np.uint32)).dtype.char == "I"
+    for f in sorted(Path(ridge_core.__file__).parent.rglob("*.py")):
+        for call in re.findall(r"insert_edges\(([^\n]*)", f.read_text(encoding="utf-8")):
+            assert call.startswith("cdt_edges("), (f.name, call)
+    # and it still triangulates: a square with a square hole
+    import shapely
+
+    ring = shapely.box(0, 0, 10, 10).difference(shapely.box(4, 4, 6, 6))
+    xy, tris = background._triangulate(ring)
+    u, v = xy[tris[:, 1]] - xy[tris[:, 0]], xy[tris[:, 2]] - xy[tris[:, 0]]
+    area = float(np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum() / 2)
+    assert len(tris) >= 8 and area == 96.0

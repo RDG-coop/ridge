@@ -4,9 +4,15 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
-## 0.105.32: the Areas' and Alignments' origin on them; Project to terrain by default
+## 0.105.32: a project opens in Blender on Windows; the Areas' and Alignments' origin on them; Project to terrain by default
 Fen 261223.
 
+- **A project would not open in Blender on Windows** (a colleague's PC, Blender 5.2: "RuntimeError: Incompatible
+  format: expected a CDT::VertInd array!"): the edges Ridge hands the triangulation library were numpy's 32-bit
+  unsigned integers, which Windows names differently from Mac and Linux (the same size); the library checks the
+  name. They are handed over as the type that has one name everywhere, at all four places Ridge does it (the
+  surroundings, hardscape, the ground as a solid, TINs). **Not run on Windows**: the diagnosis is from the error
+  and the code.
 - **"The center point / origin, ie. where the gadget centers, is way off of where the actual 'area' operation
   is"** (Blender): all Areas are one curve object and all Alignments another, and each object's origin was the
   world's zero, the project's origin. It is the middle of the object's lines, set again whenever they are drawn:

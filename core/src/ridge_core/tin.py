@@ -30,6 +30,7 @@ import shapely
 from . import kinds, opresults, states
 from .project import Chunk
 from .pset_cache import cached_pset
+from .util import cdt_edges
 
 KIND = "TIN"
 DEFAULTS = {
@@ -667,7 +668,7 @@ def _cdt(xy, edges):
     t = cdt.Triangulation(cdt.VertexInsertionOrder.AUTO, cdt.IntersectingConstraintEdges.TRY_RESOLVE, 0.0)
     t.insert_vertices(np.ascontiguousarray(xy, dtype=np.float64))
     if len(edges):
-        t.insert_edges(np.ascontiguousarray(edges, dtype=np.uint32))
+        t.insert_edges(cdt_edges(edges))  # (0.105.32: the type Windows takes too)
     t.erase_super_triangle()
     v = t.vertices_array()
     tri = t.triangles_array()["vertices"].astype(np.int64)

@@ -5,7 +5,8 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.32** (branch `build/0.105.32`): the Areas' and Alignments' origin at the middle of their lines
+- **Built: 0.105.32** (branch `build/0.105.32`): a project that would not open in Blender on Windows (the
+  triangulation library's edges, by a type Windows names differently: not run on Windows); the Areas' and Alignments' origin at the middle of their lines
   (Blender); Project to terrain the Heights of one newly drawn. **Next:** a line that goes back to where it was in
   a new design state, and the Bezier Alignment that goes straight at Refresh (neither reproduced: Fen's file and
   diagnostics asked for); why a first Save from QGIS did not write the latitude; the scanned buildings not seen in
