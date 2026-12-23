@@ -16,6 +16,7 @@ import uuid
 from pathlib import Path
 
 from .pset_cache import cached_pset
+from .util import from_rel
 
 KEY = "ContextRasters"  # in Ridge_Project: JSON [{id, name, file, bounds [x0, y0, x1, y1] local, hidden}]
 FOLDER = "Rasters"  # in Ridge Files
@@ -66,7 +67,7 @@ def path_of(project, r) -> Path | None:
     """The picture's file, None when it is not there (or the project has no file yet)."""
     if project.path is None:
         return None
-    p = Path(project.path).parent / r["file"]
+    p = from_rel(Path(project.path).parent, r["file"])
     return p if p.exists() else None
 
 

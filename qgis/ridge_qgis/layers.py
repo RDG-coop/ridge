@@ -7,6 +7,7 @@ raster's source), so visibility, styling and order stay as the user left them.
 from __future__ import annotations
 
 import json
+import os
 import weakref
 from pathlib import Path
 
@@ -755,6 +756,15 @@ class LayersMixin:
         except Exception as e:  # the order is a convenience: said, never stops showing the state
             ridge_log.caught(e, "putting the layers in order")
         QgsProject.instance().writeEntry("ridge", "project_path", str(p.path))
+        qgz = QgsProject.instance().fileName()
+        if qgz:  # (0.105.37: its path from the QGIS project too, for another computer)
+            from .ridge_core import util
+
+            try:
+                QgsProject.instance().writeEntry("ridge", "project_rel",
+                                                 util.portable_rel(str(p.path), os.path.dirname(qgz)))  # fmt: skip
+            except ValueError:  # (another drive)
+                QgsProject.instance().writeEntry("ridge", "project_rel", "")
         self.apply_contour_extent()
         if self.on_layers_changed:
             self.on_layers_changed()
@@ -2345,7 +2355,8 @@ class LayersMixin:
 
         if group is None:
             group = "group:planting"
-        found = clearing.all_clearings(self.project)
+        # (0.105.37: one of a later phase than the one shown is not drawn; it is in the list still)
+        found = [el for el in clearing.all_clearings(self.project) if self.clearings.in_phase(el)]
         if not found and self.layer("clearings") is None:
             return set()
 

@@ -46,7 +46,25 @@ class ClearingService:
     def shown(self, el) -> bool:
         """Whether a clearing's own drawings are shown (its row's eye; 0.105.17, Fen 261222: "their eye on and off
         independently"): its outline, limits, banana, crowns and hours-of-sun map. What it clears is its switch's."""
-        return not self.session.item_hidden("clearing", el.GlobalId)
+        return not self.session.item_hidden("clearing", el.GlobalId) and self.in_phase(el)
+
+    def in_phase(self, el) -> bool:
+        """Whether a clearing is of the phase shown or of one that phase builds on (0.105.37, Fen 261223: "I have
+        a clearing thats in the proposed phase, but when Im viewing existing, I still see it"): one of a later
+        phase is not drawn (its outline, limits, banana, crowns, hours-of-sun map), as it clears nothing yet. It
+        stays in the list, where its phase is set. One with no phase is every phase's."""
+        from . import clearing, phases
+
+        pid = clearing.phase_of(el)
+        if not pid or self.project is None:
+            return True
+        try:
+            return pid in phases.start_chain(self.project, self.session.phase_id())
+        except Exception as e:  # noqa: BLE001 (a phase that can't be read: drawn, and said)
+            from . import log
+
+            log.caught(e, "whether a clearing is of the phase shown")
+            return True
 
     def move_clearing(self, guid, step: int) -> bool:
         """Up (-1) or down (+1) in this state's list: the order they clear in (a solar one is worked out against
@@ -81,6 +99,15 @@ class ClearingService:
             return None
         v = panel.clearing_options(self.project, guid)
         from . import clearing
+
+        try:  # (0.105.37: why nothing of it is drawn, when its phase comes after the one shown)
+            if not self.in_phase(self.project.model.by_guid(guid)):
+                v.lines.insert(0, f"Not drawn in {self.session.phase_name()}: it is of a later phase. Show its "
+                                  "phase to see it")  # fmt: skip
+        except Exception as e:  # noqa: BLE001 (the line alone is lost: said)
+            from . import log
+
+            log.caught(e, "saying a clearing is of a later phase")
 
         el = self.project.model.by_guid(guid)
         if clearing.kind_of(el) == clearing.KIND_SOLAR:  # (0.105.23: the map's legend and numbers, in its caret)

@@ -17,6 +17,7 @@ those edits to the IFC in the active state, regrades, re-drapes, and redraws.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import bpy
@@ -920,6 +921,24 @@ def _mtime(path):
         return None
 
 
+def remember_from_blend() -> None:
+    """The project's path from this .blend's folder, kept beside its whole path (0.105.37): what another computer
+    finds it by. Kept when the project is opened and again each time the .blend is saved (a .blend not yet saved
+    has no folder)."""
+    sc = bpy.context.scene
+    path, blend = sc.get("ridge_path"), bpy.data.filepath
+    if not path or not blend:
+        return
+    from .ridge_core import util
+
+    try:
+        rel = util.portable_rel(str(path), os.path.dirname(blend))
+    except ValueError:  # (another drive: no way from one to the other)
+        rel = ""
+    if sc.get("ridge_path_rel") != rel:
+        sc["ridge_path_rel"] = rel
+
+
 def _remember(path, mode):
     """Store the project link in the .blend so the panel can offer to reconnect."""
     sc = bpy.context.scene
@@ -936,6 +955,7 @@ def _remember(path, mode):
                 ridge_log.caught(e, f"switching {key} off in a new file")
     sc["ridge_switches_set"] = 1
     sc["ridge_path"], sc["ridge_mode"] = str(path), mode
+    remember_from_blend()
     place_sun()
     quiet_bonsai_warning(sc)
 

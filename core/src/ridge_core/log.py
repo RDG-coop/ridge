@@ -44,6 +44,15 @@ def note(message: str, level: str = "INFO") -> None:
     _write(f"{level}: {message}")
 
 
+def started(what: str) -> None:
+    """What is about to be done, written to the rolling diagnostics file before it starts (0.105.37, Fen 261223:
+    "she had a problem where Blender was hanging, I think when she hit refresh, but I cant remember the context":
+    a program that hangs writes nothing after, and its file said nothing of what it was in). Only the file: not
+    among the handled problems, which are what went wrong. A step that finishes is followed by the next line; the
+    last "Started" with nothing after it is where it stopped."""
+    _write(f"Started: {what}")
+
+
 # ---------- the rolling diagnostics file (0.35)
 # Fen 261207: "would it make sense to append the diagnostics on a rolling basis ... purging say diagnostics that
 # are older than a day? That way when I send you the file, it has all the diagnostic logs" and "can it set next

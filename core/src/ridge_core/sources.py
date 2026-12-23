@@ -33,6 +33,7 @@ from pathlib import Path
 
 from . import log
 from .pset_cache import cached_pset
+from .util import from_rel, portable_rel
 
 COLLECT_FOLDER = "Sources"
 SEARCH_DEPTH = 4  # folders below the IFC's own that are searched by name
@@ -167,7 +168,7 @@ def find(project, source: Source) -> Path | None:
     ref, folder = source.ref, _folder(project)
     candidates: list[tuple[Path, bool]] = []  # (path, is it the relative path?)
     if folder is not None and ref.get("RelativePath"):
-        candidates.append((Path(os.path.normpath(folder / ref["RelativePath"])), True))
+        candidates.append((from_rel(folder, ref["RelativePath"]), True))  # (0.105.37: either kind of slash)
     if folder is not None and source.name:
         candidates.append((folder / source.name, False))
     remembered = _memory(project).get(source.key)
@@ -218,7 +219,7 @@ def _relative(project, path: Path) -> str:
     if folder is None:
         return ""
     try:
-        return os.path.relpath(Path(path).resolve(), folder)
+        return portable_rel(Path(path).resolve(), folder)
     except ValueError:  # another drive on Windows: no relative path exists
         return ""
 
@@ -264,7 +265,7 @@ def trouble(project, source: Source) -> tuple:
     ref, folder = source.ref, _folder(project)
     places = []
     if folder is not None and ref.get("RelativePath"):
-        places.append(Path(os.path.normpath(folder / ref["RelativePath"])))
+        places.append(from_rel(folder, ref["RelativePath"]))
     if folder is not None and source.name:
         places.append(folder / source.name)
     if _memory(project).get(source.key):

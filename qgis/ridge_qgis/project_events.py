@@ -182,13 +182,35 @@ class ProjectEventsMixin:
         self.refresh_ui()
         if QSettings().value(self.AUTO_OPEN, True, type=bool) is False:
             return
-        path, ok = QgsProject.instance().readEntry("ridge", "project_path", "")
+        path, ok = self._project_path()
         if not (ok and path) or (self.session and self.session.project):
             return
         if os.path.exists(path):
             QTimer.singleShot(0, self._reconnect_if_still_needed)
         else:
             self._offer_locate(path)
+
+    def _project_path(self):
+        """(the Ridge project this QGIS project uses, whether it names one). 0.105.37 (Fen 261223: a project made
+        on a colleague's computer, "relative paths should find them"): the QGIS project keeps the IFC's whole
+        path, which is another path on every computer; when it is not there it is looked for from the QGIS
+        project's own folder (the path from it kept with it, its name beside it, its last folders under the
+        folders above), and what is found is kept."""
+        from .ridge_core import log as ridge_log
+        from .ridge_core import util
+
+        prj = QgsProject.instance()
+        path, ok = prj.readEntry("ridge", "project_path", "")
+        if not (ok and path) or os.path.exists(path):
+            return path, ok
+        here = os.path.dirname(prj.fileName() or "")
+        rel, _ok = prj.readEntry("ridge", "project_rel", "")
+        found = util.find_moved(path, here, rel) if here else ""
+        if found:
+            ridge_log.note(f"The Ridge project was found from the QGIS project's folder: {util.file_name(found)}")
+            prj.writeEntry("ridge", "project_path", found)
+            return found, True
+        return path, ok
 
     def _offer_locate(self, path):
         bar = self.iface.messageBar() if self.iface else None
@@ -514,7 +536,7 @@ class ProjectEventsMixin:
 
     def reconnect(self):
         """Reopen the IFC this QGIS project uses, re-linking its saved layers."""
-        path, ok = QgsProject.instance().readEntry("ridge", "project_path", "")
+        path, ok = self._project_path()
         if not (ok and path and os.path.exists(path)):
             QMessageBox.warning(self, "Ridge", f"Ridge project not found: {path}")
             return

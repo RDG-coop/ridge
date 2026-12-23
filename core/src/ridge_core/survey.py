@@ -31,6 +31,7 @@ import shapely
 from . import log as ridge_log
 from .pset_cache import cached_pset
 from .terrain import Tin, _ccw, write_tile
+from .util import portable_rel
 
 DEFAULT_TOLERANCE_FT = 0.25
 ROUNDING_MARGIN = 0.0005  # coordinates are stored to 0.001; keep the tolerance promise after rounding
@@ -939,7 +940,7 @@ def write_reference(project, dem_path, window, geotransform, tolerance, tile_siz
     rel = None
     if project.path is not None:
         try:
-            rel = os.path.relpath(dem_path, Path(project.path).resolve().parent)
+            rel = portable_rel(dem_path, Path(project.path).resolve().parent)
         except ValueError:  # different drive on Windows
             rel = None
     info = {

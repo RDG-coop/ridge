@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 from pathlib import Path
 
 import ifcopenshell
@@ -34,6 +33,7 @@ import shapely
 
 from . import log
 from .pset_cache import cached_pset
+from .util import from_rel, portable_rel
 
 PSET = "Ridge_LinkedModel"
 DEFAULTS = {"ShiftX": 0.0, "ShiftY": 0.0, "ShiftZ": 0.0, "Scale": 1.0, "Rotation": 0.0}  # (0.71.0: Scale)
@@ -71,7 +71,7 @@ def _relative(project, path: Path) -> str:
     if project.path is None:
         return str(path)
     try:
-        return os.path.relpath(path, Path(project.path).parent)
+        return portable_rel(path, Path(project.path).parent)
     except ValueError:  # (another drive)
         return str(path)
 
@@ -104,7 +104,7 @@ def locate(project, b) -> Path | None:
         return None
     path = Path(rel)
     if not path.is_absolute() and project.path is not None:
-        path = Path(project.path).parent / path
+        path = from_rel(Path(project.path).parent, rel)  # (0.105.37: either kind of slash)
     return path if path.is_file() else None
 
 
