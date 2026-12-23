@@ -64,7 +64,10 @@ def test_the_panels_of_textures(flat):  # noqa: F811
 
     p = flat
     s = _session(p)
-    assert panel.TAB_SECTIONS["lib"][-1] == "textures" and "terrain_texture" in panel.section("terrain").rows
+    assert (
+        panel.TAB_SECTIONS["lib"][-2:] == ("textures", "vehicles")
+        and "terrain_texture" in panel.section("terrain").rows
+    )
     assert panel.ROW_APPS["terrain_texture"] == ("blender",)
     rows = s.kept_items("textures")
     assert [r.id for r in rows] == [e.key for e in textures.CATALOGUE]

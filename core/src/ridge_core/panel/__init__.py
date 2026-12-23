@@ -2187,8 +2187,10 @@ FIELDS["AlignmentVehicle"] = (
           choices=(("", "Choose one to add…"),)),
 )  # fmt: skip
 FIELDS["Vehicle"] = (
-    Field("length", "Length", "float", "Bumper to bumper", min=0.1, max=1000.0, step=1.0, decimals=1, unit="L"),
-    Field("width", "Width", "float", "Its body's width", min=0.1, max=100.0, step=0.5, decimals=1, unit="L"),
+    Field("length", "Length", "float", "The vehicle's whole length, bumper to bumper", min=0.1, max=1000.0,
+          step=1.0, decimals=1, unit="L"),
+    Field("width", "Width", "float", "The width of its body, mirrors left out", min=0.1, max=100.0, step=0.5,
+          decimals=1, unit="L"),
     Field("wheelbase", "Wheelbase", "float", "Front axle to rear axle", min=0.1, max=1000.0, step=1.0, decimals=1,
           unit="L"),
     Field("front", "Front overhang", "float", "How far its body reaches ahead of its front axle", min=0.01,
