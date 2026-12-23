@@ -1010,7 +1010,14 @@ class LayersMixin:
             # Plant outlines and Plant lines, not text read again at every draw: ten times quicker to draw); how
             # wide the outline is, for the middle mark's size
             make_field("canopy", "float"),
+            # (0.105.26, Fen 261222: the office's own plan symbols: the one this plant is drawn with, "" Ridge's)
+            make_field("office_symbol", "str"),
         ]
+        from .ridge_core import plansymbols
+
+        office = self.library.library_folder() if getattr(self, "library", None) is not None else ""
+        office_db = plansymbols.database(office)
+        office_of, office_used = {}, set()
         symbol_fields = [make_field(GUID, "str"), make_field("status", "str")]
         shapes = {}  # {GlobalId: (status, outline, lines)} on the map, as the plants' features are worked out
         pid = self.phase_id()
@@ -1092,12 +1099,18 @@ class LayersMixin:
                 lines = shapely.affinity.scale(lines, kk, kk, origin=(0, 0)) if lines is not None else None
                 outline = to_map(poly, x, y) if poly is not None and not poly.is_empty else None
                 drawn = to_map(lines, x, y) if lines is not None and not lines.is_empty else None
-                shapes[el.GlobalId] = (status, outline, drawn)
                 canopy = float(outline.bounds[2] - outline.bounds[0]) if outline is not None else 0.0
+                if key not in office_of:
+                    office_of[key] = plansymbols.symbol_for(p, t, office) if office_db is not None else ""
+                if office_of[key]:  # (the office's symbol is its outline: Ridge's own is not drawn under it)
+                    outline = drawn = None
+                    office_used.add(office_of[key])
+                shapes[el.GlobalId] = (status, outline, drawn)
                 f = QgsFeature(lyr.fields())
                 f.setGeometry(geom_from_wkb(shapely.to_wkb(shapely.Point(*p.to_map_xy(x, y)))))
                 f.setAttributes([el.GlobalId, t.Name if t else "", round(z + oh, 2), float(spread),
-                                 plants.plant_type(t) if t else "", status, round(canopy, 3)])  # fmt: skip
+                                 plants.plant_type(t) if t else "", status, round(canopy, 3),
+                                 office_of[key]])  # fmt: skip
                 out.append(f)
             return out
 
@@ -1140,6 +1153,13 @@ class LayersMixin:
                           outline_feats, styles.style_plant_outlines, group)  # fmt: skip
         self._sync_vector("plant_lines", "MultiLineString", Names.layer("plant_lines"), symbol_fields, line_feats,
                           styles.style_plant_lines, group)  # fmt: skip
+        if lyr is not None:
+            try:  # (0.105.26) the office's plan symbols, sized to each crown; none: Ridge's own again
+                if not office_used:
+                    worked_out()  # (the layer kept as it was: which symbols its plants use, worked out here)
+                styles.office_plant_symbols(lyr, str(office_db) if office_db is not None else None, office_used)
+            except Exception as e:  # never silently: Ridge's own symbols stay
+                ridge_log.caught(e, "drawing the plants with the office's plan symbols")
         if lyr is not None:  # Plant Labels (Fen 261125)
             lyr.setLabelsEnabled(bool(self.plants.plant_labels_on))
 

@@ -1252,6 +1252,13 @@ PSETS = (
         "A species (beside the standard Pset_VegetationCommon).",
         (
             _p("RidgeKind", "id", DERIVED, "'PlantType'"),
+            _p(
+                "OfficeSymbol",
+                "str",
+                AUTHORED,
+                "0.105.26: the office's plan symbol its plants are drawn with in "
+                "QGIS (a name in the office's style database; 'none': Ridge's own; unset: its kind's default)",
+            ),
             _p("MatureHeight", "float", AUTHORED, "Height at maturity, project units"),
             _p("MatureSpread", "float", AUTHORED, "Spread at maturity"),
             _p("MatureAge", "float", AUTHORED, "Age at maturity, years"),
