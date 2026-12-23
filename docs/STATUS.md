@@ -9,7 +9,7 @@ version is in `docs/CHANGELOG.md`.
   (Site E's copy: the clearings' part of a Refresh 15 s to 1.4 s with Point Clouds off);
   Blender's panels in Ridge's order whatever the .blend remembers; a pick in the view picks its row, a plant's row
   selects it; the trees' limit without corridors; the Planting panel quick with a Forest picked; a paving whose
-  Alignment is not in the state says so. **Next (0.105.26):** the three QGIS tests failing since 0.105.19; the rest
+  Alignment is not in the state says so. The three QGIS tests failing since 0.105.19 pass. **Next (0.105.26):** the rest
   of the design-state list; the draw order list; QGIS Rasters; the office's plan symbols; a scanned tree's own hull
   for its shade (Fen: "convex hull might be better to get a good wrap of the canopy").
 - 0.105.24 (branch `build/0.105.24`): design states kept to (buildings, their parts' readers, the trees

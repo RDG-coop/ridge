@@ -5801,7 +5801,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             for sig in ("editingStarted", "editingStopped", "featureAdded", "featuresDeleted", "geometryChanged",
                         "attributeValueChanged", "afterRollBack", "afterCommitChanges"):  # fmt: skip
                 getattr(lyr, sig).connect(self._edits_moved)
-            # (0.105.26: a partial, not a lambda with a default argument: Qt called that one without it, "() missing 1
+            # (0.105.25: a partial, not a lambda with a default argument: Qt called that one without it, "() missing 1
             # required positional argument: 'lid'", in the full run since 0.105.19)
             lyr.willBeDeleted.connect(partial(self._watched_layers.discard, lid))
             self._watched_layers.add(lid)
