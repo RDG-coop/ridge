@@ -321,6 +321,12 @@ class PlantService:
             view.fields = [*view.fields, *panel.ground_fields(self.project, self.project.model.by_guid(guid))]
         except Exception as e:
             log.caught(e, "a species' ground treatment")
+        try:  # (0.105.27) its own choice of the office's plan symbols, when the office library has them
+            got = panel.office_symbol_field(self.project.model.by_guid(guid), self.session.library.library_folder())
+            if got is not None:
+                view.fields = [*view.fields, got]
+        except Exception as e:
+            log.caught(e, "a species' office symbol")
         said = self.plant_season_said(guid)
         if said:
             view.lines = [*view.lines, said]
@@ -404,6 +410,9 @@ class PlantService:
         if t is None or not t.is_a("IfcTypeObject"):
             raise ValueError("Pick a species of the project")
         els = [e for e in (self.project.model.by_guid(str(g)) for g in guids) if e is not None]
+        # (0.105.27, the design-state audit: in an iteration, that iteration's plants only: a copy of each there)
+        els = [plants.own(self.project, e, self.session.sid) for e in els
+               if plants.ifcopenshell.util.element.get_type(e) != t]  # fmt: skip
         n = plants.set_species(self.project, els, t)
         if n:
             self.session.ifc_dirty = True
@@ -561,14 +570,19 @@ class PlantService:
                 self.move_to_species(mine, str(value))
             return
         if lvl == "plant" and key == "NeverCut":  # (0.105.17) never cut by a solar clearing
-            self.project.set_pset(self.project.model.by_guid(guid), "Ridge_Plant", {"NeverCut": bool(value)})
+            from . import plants
+
+            mine = plants.own(self.project, self.project.model.by_guid(guid), self.session.sid)  # (0.105.27)
+            self.project.set_pset(mine, "Ridge_Plant", {"NeverCut": bool(value)})
             self.session.ifc_dirty = True
             self.session.clearings.clearings_pending = True
             return
         if lvl == "plant":  # one plant's own planted size and date (0.23)
-            from . import plantbrowser
+            from . import plantbrowser, plants
 
-            plantbrowser.set_plant_value(self.project, self.project.model.by_guid(guid), key, value,
+            # (0.105.27, the design-state audit: changed in an iteration, it is that iteration's plant alone)
+            mine = plants.own(self.project, self.project.model.by_guid(guid), self.session.sid)
+            plantbrowser.set_plant_value(self.project, mine, key, value,
                                          self.session.library.plant_library(quiet=True))  # fmt: skip
             self.session.ifc_dirty = True
             self.session.timeline.forget_life()
@@ -584,6 +598,10 @@ class PlantService:
             if str(value) not in wind.TOLERANCE:
                 raise ValueError(f"Wind tolerance is one of {', '.join(wind.TOLERANCE)}")
             self.project._set_pset(t, "Ridge_PlantType", {"WindTolerance": str(value)})
+        elif key == "OfficeSymbol":  # (0.105.27) the office's plan symbol its plants are drawn with in QGIS
+            from . import plansymbols
+
+            plansymbols.set_own(self.project, t, str(value or ""))
         elif key == "PlanSymbol":  # how its plants are drawn in plan (0.21, Fen 261202)
             from . import plantmodels
 
@@ -673,13 +691,20 @@ class PlantService:
             lvl = self.plant_row_level(guid)
             if key.startswith(plantbrowser.RUN):  # (0.87.0) a species' row: every one of its plants' own value
                 key = key[len(plantbrowser.RUN) :]
+                from . import plants
+
                 for el in plantbrowser.plants_of_row(self.project, guid, self.session.sid):
+                    if key in plantbrowser.own_values(el) or plantbrowser.plant_own(el).get(key) is not None:
+                        el = plants.own(self.project, el, self.session.sid)  # (0.105.27: this state's alone)
                     plantbrowser.set_plant_value(self.project, el, key, "")
                 self.session.ifc_dirty = True
                 self.session.timeline.forget_life()
                 return "Its species' value again, for all its plants"
             if lvl == "plant":
-                plantbrowser.set_plant_value(self.project, self.project.model.by_guid(guid), key, "")
+                from . import plants
+
+                mine = plants.own(self.project, self.project.model.by_guid(guid), self.session.sid)  # (0.105.27)
+                plantbrowser.set_plant_value(self.project, mine, key, "")
                 said = "Its species' value again"
             elif lvl == "species":
                 from . import plantlibrary, plantlife

@@ -65,3 +65,34 @@ def test_the_offices_symbols_are_found_listed_and_chosen_by_kind(flat, tmp_path)
     plansymbols.set_own(p, oak, "Gone from the database")
     assert plansymbols.symbol_for(p, oak, lib) == "Deciduous-07"  # (its kind's default again)
     assert [v for v, _l in plansymbols.choices(lib)][:3] == ["", plansymbols.NONE, "Deciduous-01"]
+
+
+def test_a_species_own_office_symbol_is_chosen_in_lib_plants(flat, tmp_path, monkeypatch):  # noqa: F811
+    """0.105.27: the species' Office symbol pulldown in Lib › Plants: offered only when the office library holds a
+    style database; its choices are the database's plant symbols; choosing one, or none, is kept on the species."""
+    from test_grading import _session
+
+    from ridge_core import plantlibrary
+
+    p = flat
+    lib = tmp_path / "Office library"
+    lib.mkdir()
+    monkeypatch.setenv(plantlibrary.ENV, str(lib))
+    plansymbols.forget()
+    s = _session(p)
+    oak = plants.add_species(p, "Oak")
+    plants.set_plant_type(p, oak, "Tree")
+    assert "OfficeSymbol" not in [f.key for f, _v in s.plants.species_options(oak.GlobalId).fields]
+    _style_db(lib / "Office styles.db")
+    plansymbols.forget()
+    got = {f.key: (f, v) for f, v in s.plants.species_options(oak.GlobalId).fields}
+    field, value = got["OfficeSymbol"]
+    assert value == "" and [c[0] for c in field.choices][:3] == ["", plansymbols.NONE, "Deciduous-01"]
+    s.plants.set_species_option(oak.GlobalId, "OfficeSymbol", "Deciduous-01")
+    assert plansymbols.symbol_for(p, oak, lib) == "Deciduous-01"
+    assert (
+        dict((f.key, v) for f, v in s.plants.species_options(oak.GlobalId).fields)["OfficeSymbol"] == "Deciduous-01"
+    )
+    s.plants.set_species_option(oak.GlobalId, "OfficeSymbol", plansymbols.NONE)
+    assert plansymbols.symbol_for(p, oak, lib) == ""
+    plansymbols.forget()

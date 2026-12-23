@@ -1795,7 +1795,7 @@ def options(key, ident):
         return v
     v = panel.OptionsView()
     if key == "objects":
-        return panel.object_options(p, ident)  # described once for both apps
+        return panel.object_options(p, ident, SESSION.sid)  # described once for both apps
     if key == "point_clouds":  # how it's shown, kept in the IFC (0.18.6, Fen 261130)
         v = SESSION.plants.point_cloud_options(ident)
         v.buttons = [("detail_here", "Full detail around the 3D cursor")]
@@ -2141,7 +2141,7 @@ def set_option(key, ident, field, value):
     elif key == "objects":
         from .ridge_core import panel
 
-        panel.set_object_option(SESSION.project, ident, field, value)
+        panel.set_object_option(SESSION.project, ident, field, value, SESSION.sid)
         obj = _object_for(ident, "object")
         if obj is not None and field == "follow":
             obj["ridge_follow_ground"] = bool(value)

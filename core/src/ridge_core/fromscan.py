@@ -302,6 +302,108 @@ def to_check(project) -> list:
     return out
 
 
+# ---------------------------------------------------------------------- a scanned tree's own crown (0.105.27)
+
+CROWN_MIN_POINTS = 12  # fewer points of a tree in the cloud: no crown kept (its plant's rounded crown stands in)
+CROWN_BUDGET = 3_000_000  # points read from a cloud for the crowns
+
+
+def _crown_directions() -> np.ndarray:
+    """The directions a crown is measured in: straight up and down, and twelve round at each of five tilts."""
+    out = [(0.0, 0.0, 1.0), (0.0, 0.0, -1.0)]
+    for tilt in (-60.0, -30.0, 0.0, 30.0, 60.0):
+        c, s = np.cos(np.radians(tilt)), np.sin(np.radians(tilt))
+        for a in np.arange(12) * (2 * np.pi / 12):
+            out.append((c * np.cos(a), c * np.sin(a), s))
+    return np.array(out, float)
+
+
+def crown_points(pts) -> np.ndarray:
+    """A tree's points ((n, 3)) as the few that span them: the furthest one in each of 62 directions. Their convex
+    hull lies inside the tree's own and reaches as far as it in every one of those directions."""
+    p = np.asarray(pts, float)
+    idx = np.unique(np.argmax(p @ _crown_directions().T, axis=0))
+    return p[idx]
+
+
+def crown_of(el):
+    """A scanned tree's own crown: points ((n, 3)) relative to where it stands (x, y) and the ground there (z), in
+    project units; None when none was kept."""
+    text = (cached_pset(el, PSET) or {}).get("Crown")
+    if not text:
+        return None
+    try:
+        got = np.asarray(json.loads(text), float)
+    except ValueError:
+        return None
+    return got if got.ndim == 2 and got.shape[1] == 3 and len(got) >= 4 else None
+
+
+def keep_crowns(project, again: bool = False, mark: bool = False) -> tuple:
+    """Each scanned tree's own crown, from its points in the project's point clouds (0.105.27, Fen 261222, of the
+    plants' rounded crowns in a solar clearing: "convex hull might be better to get a good wrap of the canopy"):
+    the points of each tree (the cloud's TreeID, the plant's id in Ridge Points) that span it, kept on the plant,
+    relative to where it stands and the ground there. A solar clearing shades by it when the cloud is off; with
+    the cloud on its points do. Reads every cloud of the project, switched off or not. again: those that have one
+    too. Returns (how many were kept, notes)."""
+    from . import pointclouds, states
+    from .sampling import GradeSampler
+
+    want = {}
+    for el in scanned(project, "tree"):
+        p = cached_pset(el, PSET) or {}
+        if p.get("SourceId") in (None, "") or (p.get("Crown") and not again):  # ("[]": looked for, none found)
+            continue
+        try:
+            want[int(p["SourceId"])] = el
+        except ValueError:
+            continue
+    notes, kept = [], 0
+    if not want:
+        return 0, notes
+    grade = None
+    for cloud in pointclouds.point_clouds(project):
+        if not want:
+            break
+        path = pointclouds.locate(project, cloud)
+        if path is None:
+            notes.append(f"{cloud.Name}: its file was not found; its trees' crowns were not read")
+            continue
+        try:
+            xyz, _rgb, _cls, tid = pointclouds.read_for_display(path, project.origin, CROWN_BUDGET,
+                                                                scale=project.map_scale, tree_ids=True)  # fmt: skip
+        except Exception as e:  # noqa: BLE001 (said: that cloud's crowns left out)
+            notes.append(f"{cloud.Name}: its points could not be read ({e}); its trees' crowns were not read")
+            continue
+        keep = np.isin(tid, list(want))
+        if not keep.any():
+            continue
+        xyz, tid = xyz[keep], tid[keep]
+        order = np.argsort(tid, kind="stable")
+        xyz, tid = xyz[order], tid[order]
+        ids, starts = np.unique(tid, return_index=True)
+        ends = list(starts[1:]) + [len(tid)]
+        grade = grade or GradeSampler(project, states.BASE)
+        for t, a, b in zip(ids, starts, ends):
+            el = want.get(int(t))
+            if el is None or b - a < CROWN_MIN_POINTS:
+                continue
+            x, y, _z = states.position(project, el, states.BASE)
+            z = float(np.asarray(grade.sample(np.array([[x, y]])), float)[0])
+            if not np.isfinite(z):
+                continue
+            pts = crown_points(xyz[a:b]) - (x, y, z)
+            if len(pts) < 4 or float(np.ptp(pts, axis=0).min()) <= 0:
+                continue
+            project.set_pset(el, PSET, {"Crown": json.dumps(np.round(pts, 2).tolist())})
+            want.pop(int(t))
+            kept += 1
+    if mark:  # (looked for and not found: not looked for at every Refresh; `again` looks once more)
+        for el in want.values():
+            project.set_pset(el, PSET, {"Crown": "[]"})
+    return kept, notes
+
+
 def _stamp(project, el, kind, run, sid, conf, fingerprint, extra=None) -> None:
     project.set_pset(
         el,

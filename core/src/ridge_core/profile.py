@@ -1074,6 +1074,13 @@ PSETS = (
             ),
             _p("Method", "str", DERIVED, "0.33: how a tree was found: 'traced' (from its trunk up) or 'canopy'"),
             _p(
+                "Crown",
+                "str",
+                DERIVED,
+                "0.105.27: a scanned tree's own crown: the points that span its points in the "
+                "cloud, JSON [[x, y, z], ...] relative to where it stands and the ground there",
+            ),
+            _p(
                 "Trunks",
                 "str",
                 DERIVED,

@@ -837,12 +837,12 @@ class _Objects(_Provider):
     def options(self, i):
         from .ridge_core import panel
 
-        return panel.object_options(self.s.project, i)  # described once for both apps
+        return panel.object_options(self.s.project, i, self.s.sid)  # described once for both apps
 
     def set_option(self, i, key, value):
         from .ridge_core import panel
 
-        panel.set_object_option(self.s.project, i, key, value)
+        panel.set_object_option(self.s.project, i, key, value, self.s.sid)
         self.s.ifc_dirty = True
         if key == "kind":  # its IFC class changed: show the new description
             self.dock.refresh_ui()

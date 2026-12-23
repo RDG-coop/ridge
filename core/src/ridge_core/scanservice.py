@@ -69,6 +69,13 @@ class ScanService:
         run = self._scan()
         t0 = time.perf_counter()
         got = fromscan.bring_in_trees(self.project, run, progress=progress)
+        try:  # (0.105.27) each tree's own crown, from its points in the project's point clouds
+            kept, notes = fromscan.keep_crowns(self.project)
+            if kept:
+                got.notes.append(f"{kept} trees' own crowns kept from the point cloud (for their shade)")
+            got.notes.extend(notes)
+        except Exception as e:  # noqa: BLE001 (never in the way of bringing them in: said)
+            log.caught(e, "keeping the scanned trees' crowns")
         log.note(f"Brought in from Ridge Points: {'; '.join(got.said())} ({time.perf_counter() - t0:.1f} s)")
         self.scan_run, self.scan_last = run, tuple(got.said())
         self.session.ifc_dirty = True

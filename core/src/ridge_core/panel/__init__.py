@@ -2886,19 +2886,20 @@ FIELDS["Object"] = (
 )
 
 
-def object_options(project, guid) -> OptionsView:
-    """The options of a hardscape or entourage object, the same in both apps."""
+def object_options(project, guid, sid=None) -> OptionsView:
+    """The options of a hardscape or entourage object, the same in both apps (0.105.27: its Follow ground as the
+    design state sid has it; its Kind is the object's own, the same in every state: it is its IFC class)."""
     from .. import objects
 
     el = project.model.by_guid(guid)
     kind, follow = FIELDS["Object"]
     v = OptionsView()
-    v.fields = [(kind, objects.kind_of(el)), (follow, objects.follows_ground(el))]
+    v.fields = [(kind, objects.kind_of(el)), (follow, objects.follows_ground(el, project, sid))]
     v.lines = [f"Type: {objects.label_of(el)} ({el.is_a()})"]
     return v
 
 
-def set_object_option(project, guid, key, value):
+def set_object_option(project, guid, key, value, sid=None):
     """Change one option of an object. Returns the element (a new handle if its kind, and so
     its IFC class, changed)."""
     from .. import objects
@@ -2907,7 +2908,7 @@ def set_object_option(project, guid, key, value):
     if key == "kind":
         return objects.set_kind(project, el, str(value))
     if key == "follow":
-        objects.set_follows_ground(project, el, bool(value))
+        objects.set_follows_ground(project, el, bool(value), sid)
     return el
 
 
@@ -3436,6 +3437,29 @@ FIELDS["PlantIn"] = (
           "joins the project's Forest. With several plants picked, all of them",
           choices=(("forest", "Forest (one of its mix)"), ("own", "Its own species"))),
 )  # fmt: skip
+
+
+# 0.105.27 (Fen 261222: "Our firm has a styles database ... Id love for the way trees and plants are made visibile to
+# use these"): a species' own choice among the office's plan symbols (QGIS draws with it); its choices are the
+# symbols in the office's style database, so the field is offered only when there is one
+FIELDS["OfficeSymbol"] = (
+    Field("OfficeSymbol", "Office symbol", "choice", "The office's plan symbol its plants are drawn with in QGIS, "
+          "sized to each crown: its kind's default, one chosen here, or none (Ridge's own plan symbol)",
+          choices=(("", "By its kind (the office's default)"),)),
+)  # fmt: skip
+
+
+def office_symbol_field(t, folder):
+    """(the field with the office's symbols as its choices, the species' own choice), or None with no database."""
+    from .. import plansymbols
+
+    choices = plansymbols.choices(folder)
+    if not choices:
+        return None
+    mine = plansymbols.own(t)
+    if mine and mine not in dict(choices):  # (one no longer in the database: said, not lost)
+        choices = [*choices, (mine, f"{mine} (not in the office's database)")]
+    return replace(FIELDS["OfficeSymbol"][0], choices=tuple(choices)), mine
 
 
 def species_field(project, t, every=False) -> Field:

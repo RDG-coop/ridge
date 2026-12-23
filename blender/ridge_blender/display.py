@@ -354,7 +354,7 @@ class DisplayMixin:
             obj[KIND], obj[GUID], obj[view.HASH] = "object", el.GlobalId, h
             # 0.44 (Fen 261210: entourage "not reliably staying stuck to the ground"): as the IFC says, so moving it
             # puts it on the ground at once, as plants are (only Refresh did, for an object drawn from the IFC)
-            obj["ridge_follow_ground"] = ridge_objects.follows_ground(el)
+            obj["ridge_follow_ground"] = ridge_objects.follows_ground(el, p, sid)  # (0.105.27: as this state has it)
             view.link_only_to(obj, col)
             to_track.append((obj, el.GlobalId, "object", view.role_of(col)))
             keep.add(obj.name)

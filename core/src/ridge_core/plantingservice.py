@@ -82,13 +82,14 @@ class PlantingService:
         if key in ("LandCover", "ExistingLandCover"):  # 0.33: soil carbon (kept on it, nothing redrawn)
             from . import soilcarbon
 
-            el = self.project.model.by_guid(guid)
+            # 0.105.27 (the design-state audit): in an iteration, that iteration's area only (a copy of it there)
+            el = plantareas.edit(self.project, self.project.model.by_guid(guid), self.session.sid)
             if key == "LandCover":
                 soilcarbon.set_area(self.project, el, cover=str(value or "auto"))
             else:
                 soilcarbon.set_area(self.project, el, existing=str(value or ""))
             self.session.ifc_dirty = True
-            return guid
+            return el.GlobalId
         el = self.project.model.by_guid(guid)
         if key == "Assembly":  # 0.26: its ground, a planting assembly (or none)
             from . import assemblies

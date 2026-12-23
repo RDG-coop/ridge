@@ -5,7 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.26** (branch `build/0.105.26`): General › Interface › Draw order (QGIS's layers in it; in Blender
+- **Built: 0.105.27** (branch `build/0.105.27`): the design-state list finished (a plant's own size, dates,
+  species and Never cut; a Planting Area's land cover; an object's Follow ground; an object's Kind and a linked
+  building's place declared the same in every state); a scanned tree's own crown kept from the cloud and used for
+  its shade; a species' Office symbol in Lib › Plants. **Next:** QGIS Rasters under Context (0.105.28); Over
+  hardscape clearings; vehicles (Lib › Vehicles, a Vehicle on each Alignment, turnarounds).
+- 0.105.26 (branch `build/0.105.26`): General › Interface › Draw order (QGIS's layers in it; in Blender
   a contour not drawn inside a building over it); the office's plan symbols for trees and shrubs in QGIS, sized to
   each crown, from the office's style database in the office library's folder; Canopy outline in QGIS (the trees'
   crowns as one shape); a new project's DEM kept beside it from its first save. **Next (0.105.27):** the rest of

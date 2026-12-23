@@ -168,6 +168,9 @@ def add(project, poly, name="", mode=OUTLINE, sid=states.BASE, **settings):
     return el
 
 
+CARRIED = ("Ridge_SoilCarbon",)  # other property sets of an area that its copy in an iteration takes with it
+
+
 def edit(project, el, sid=states.BASE, poly=None, **values):
     """Change it in sid (in an iteration: a copy with the same id). Returns the element now holding
     the change."""
@@ -187,6 +190,10 @@ def edit(project, el, sid=states.BASE, poly=None, **values):
     settings.update(values)
     copy = add(project, poly if poly is not None else outline(el), el.Name, settings.pop("Mode"), sid, **settings)
     project.set_pset(copy, PSET, {"Id": tag_of(el)})
+    for name in CARRIED:  # (0.105.27: what else is said of it goes with it: its land cover was lost in the copy)
+        more = {k: v for k, v in (cached_pset(el, name) or {}).items() if k != "id" and v not in (None, "")}
+        if more:
+            project.set_pset(copy, name, more)
     return copy
 
 

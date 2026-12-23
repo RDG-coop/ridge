@@ -373,6 +373,30 @@ def set_override_value(project, el, sid, key, value) -> None:
     _save_overrides(project, el, ov)
 
 
+def value(project, el, sid, key: str, base):
+    """A setting of an element as design state sid has it (0.105.27, the design-state audit): what the nearest
+    state of sid's chain says of it, else `base` (what the element itself says: every Base's, and an iteration's
+    until it is changed there)."""
+    ov = _overrides(el)
+    if ov:
+        for s in chain(project, sid):
+            said = ov.get(s, {}).get("values")
+            if said and key in said:
+                return said[key]
+    return base
+
+
+def set_value(project, el, sid, key: str, new) -> bool:
+    """A setting changed in design state sid. True when it was recorded for that iteration alone; False in a Base,
+    or for an element that exists only in sid: the caller writes it on the element itself, as before."""
+    if is_base(project, sid) or exists_only_in(project, el, sid):
+        return False
+    ov = _overrides(el)
+    ov.setdefault(sid, {}).setdefault("values", {})[key] = new
+    _save_overrides(project, el, ov)
+    return True
+
+
 def clear_override(project, el, sid, key: str = "vis") -> bool:
     """Forget what state sid says about an element's key (it inherits again). True if it said something."""
     ov = _overrides(el)
