@@ -22,6 +22,8 @@ design states carrot menus also both be closed by default when you open the gene
 And: "In one iteration, when I moved a structure vertically, the proposed roof clearing area didnt follow, and I
 also cant move it up."
 
+And: "Under hardscape, where do I select an assembly for the hardscape?"
+
 ## Done
 
 See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_arcs`, `to_parts(fit=)`, `put_back`,
@@ -33,6 +35,9 @@ The clearing: `clearing.py` (`_counted`, used by `removals` and `removals_all`),
 
 The iteration's copy: `clearing.py` (`COPIED`, `NOT_COPIED`); core `test_10531.py` holds the list to every
 declared setting of a clearing, so one added later can't be left out again.
+
+A hardscape's Assembly: Blender `lists.py` (a choice with no control of its own is a pulldown,
+`ridge.pick_choice`), `list_ops.py`; `test_10531_blender.py`.
 
 The switch: Blender `labels.py` (`linear_lines`, `label_points`, `_draw_lines`). The carets: Blender `ui.py`, QGIS
 `dock.py`.
@@ -52,6 +57,9 @@ The switch: Blender `labels.py` (`linear_lines`, `label_points`, `_draw_lines`).
 - While a solar clearing is worked out, every clearing after it in the list is left out of what takes plants
   away, the Area ones too. Only the solar ones were, which is how a lower Area clearing took its trees first. The
   point clouds' part (which points an Area clearing hides) is left as it was: Fen's case is the plants.
+- In Blender a choice field with neither a property nor a menu was passed over in silence; that is how a
+  hardscape's Assembly, and before it an Alignment's Vehicle, went missing. It is drawn as a pulldown whose items
+  are read when it opens. Other kinds of field with no control are still passed over: not looked into here.
 - General's two carets have new names (Blender) and a new settings group (QGIS), because each app keeps a
   caret's state by name: one left open under the old name would have stayed open.
 - `RULE` raised to 4, so a solar clearing worked out before is worked out again once: its kept trees were chosen

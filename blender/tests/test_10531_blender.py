@@ -43,3 +43,52 @@ def test_terrain_operations_off_hides_its_lines_and_keeps_them_hidden(opened):  
     assert not any(_seen(o) for o in _drawn(kinds))
     setattr(scene, switches.prop("operations"), True)
     assert all(_seen(o) for o in _drawn(("areas", "linears"))) and labels.linear_lines()
+
+
+def test_a_hardscapes_assembly_is_chosen_in_its_settings(opened):  # noqa: F811
+    """Fen 261223: "Under hardscape, where do I select an assembly for the hardscape?" The Assembly pulldown is the
+    first row of a hardscape's settings (QGIS drew it); Blender left it out without a word, because its choices
+    are the project's own and so had neither a property made when Ridge loads nor a menu written for it. Any choice
+    like that is now a pulldown of its choices as they are."""
+    from types import SimpleNamespace
+
+    from ridge_blender import list_ops, lists
+    from ridge_blender.ridge_core import assemblies, hardscape
+
+    s = opened
+    hid = s.hardscape.add_hardscape(hardscape.LINEAR, "Path", coords=[(0.0, 0.0, 0.0), (30.0, 0.0, 0.0)])
+    walk = assemblies.create(s.project, assemblies.HARDSCAPE, "Test walk", [("Concrete", 4.0)])
+    lists.sync_list("hardscape")
+    lists.select("hardscape", hid)
+    view = lists.options("hardscape", hid)
+    f = next(f for f, _v in view.fields if f.key == "Assembly")
+    assert (walk.GlobalId, "Test walk") in f.choices
+    # drawn: a pulldown for it, with its choices as they are now
+    drawn = []
+
+    class Lay:
+        def __init__(self):
+            self.use_property_split = self.use_property_decorate = self.enabled = self.active = self.alignment = None
+
+        def operator_menu_enum(self, idname, prop, text=""):
+            op = SimpleNamespace(idname=idname, prop=prop, text=text)
+            drawn.append(op)
+            return op
+
+        def __getattr__(self, name):
+            if name == "panel":
+                return lambda *a, **k: (Lay(), Lay())
+            return lambda *a, **k: Lay()
+
+    lists._draw_options(Lay(), bpy.context, "hardscape")
+    [op] = [d for d in drawn if getattr(d, "field", "") == "Assembly"]
+    assert (op.idname, op.prop, op.key) == ("ridge.pick_choice", "value", "hardscape")
+    probe = SimpleNamespace(key="hardscape", field="Assembly")
+    items = list_ops._choice_items(probe, bpy.context)
+    assert (walk.GlobalId, "Test walk", "") in items and items[0][0] == lists.NO_CHOICE
+    # chosen, and its own layers again
+    assert bpy.ops.ridge.pick_choice(key="hardscape", field="Assembly", value=walk.GlobalId) == {"FINISHED"}
+    hid = lists.current("hardscape")
+    assert assemblies.of(s.project.model.by_guid(hid)).GlobalId == walk.GlobalId
+    assert bpy.ops.ridge.pick_choice(key="hardscape", field="Assembly", value=lists.NO_CHOICE) == {"FINISHED"}
+    assert assemblies.of(s.project.model.by_guid(lists.current("hardscape"))) is None

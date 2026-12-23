@@ -22,6 +22,11 @@ Fen 261223.
   ground again, had no building to follow, and stood in that building's own shade (its "0%"). The copy carries
   everything the clearing is, so it follows the building there too. A copy made by an older version is put right
   by Use selected faces, once.
+- **"Under hardscape, where do I select an assembly for the hardscape?"** (Blender): the Assembly pulldown, the
+  first row of a hardscape's settings with its pencil to Lib › Assemblies, was drawn in QGIS and left out in
+  Blender without a word: its choices are the project's own assemblies, so it had neither a property made when
+  Ridge loads nor a menu written for it. Any choice like that is now a pulldown of its choices as they are (the
+  same gap hid an Alignment's Vehicle in 0.105.29).
 - **"When terrain operations are toggled off, the alignment is still visible. Shouldnt be"** (Blender): its curve
   was hidden; the thick line Ridge draws over the view for an Alignment, its dotted graded line and its id were not
   (they looked at the eye, not at the section's switch). All three go with the switch.
