@@ -5,7 +5,7 @@ repository. Read it whole before changing anything. `docs/README.md` is the road
 is the rules, the contract and the map of the code.
 
 Ridge: one IFC 4.3 file holds a landscape design; QGIS and Blender are two editors of it; all logic is in Ridge
-Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.37** (file format 3).
+Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.38** (file format 3).
 
 ## Rules for everyone
 
@@ -145,7 +145,7 @@ What each part is **now**, and the rule to keep when touching it. How each came 
 
 | Module | What |
 |---|---|
-| `dock.py`, `list_providers.py`, `panel_qt.py` | The panel, its lists (each list's provider: what it shows and what its buttons do; out of `dock.py` in 0.105.11, still reached as `dock._X`) and its widgets. |
+| `dock.py`, `list_providers.py`, `panel_qt.py` | The panel, its lists (each list's provider: what it shows and what its buttons do; out of `dock.py` in 0.105.11, still reached as `dock._X`) and its widgets. A list made inside a form goes with the form: loop over `dock.live_lists()`, never `dock.lists.values()` (0.105.38). |
 | `session.py`, `layers.py`, `reconcile.py` | The session, the layer tree, and layer edits turned into IFC edits. A layer with edits Refresh has not applied is never emptied and filled again (`layers._sync_vector_now`); of two features with one id, the one that was there is the element (`reconcile._diff`). |
 | `tasks.py`, `project_events.py` | Background work; auto-open, drop-to-add, indicators. |
 | `wind_qgis.py` | A wind study run as a QGIS task (0.103.0). |

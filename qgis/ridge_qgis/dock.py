@@ -2144,6 +2144,23 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         tidy_closed_boxes(self)  # nothing from inside a closed section over its title
         return out
 
+    def live_lists(self) -> list:
+        """The panel's lists that are still widgets. 0.105.38 (Fen 261223, QGIS on a Mac: "RuntimeError: wrapped
+        C/C++ object of type RidgeList has been deleted" at a click on a status badge): a list made inside a form
+        (a Forest's mix, in the plant library's settings) goes when its form is built again, and stayed on the
+        panel's roll; the next time the panel was brought up to date it was asked to fill itself. One that is gone
+        is taken off the roll here, never refreshed."""
+        from qgis.PyQt import sip
+
+        out = []
+        for key, lst in list(self.lists.items()):
+            if sip.isdeleted(lst):
+                if self.lists.get(key) is lst:
+                    del self.lists[key]
+                continue
+            out.append(lst)
+        return out
+
     def _refresh_ui(self):
         self._show_merge()  # (0.46)
         missing = deps.missing()
@@ -2217,7 +2234,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_earthworks()
         if getattr(self, "dem_info", None) is not None:
             self._show_surveys()
-        for lst in list(self.lists.values()):  # (a list shown may add another: a Forest's mix, 0.105.21)
+        for lst in self.live_lists():  # (a list shown may add another: a Forest's mix, 0.105.21)
             lst.refresh()
         try:  # the timeline, the Plant library, the plant defaults, New Contours (0.18.6)
             self.refresh_new_contours()
@@ -2238,7 +2255,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             ridge_log.caught(e, "the timeline and the plant defaults")
         if s and s.project is not None and getattr(self, "_visibility_for", None) is not s.project:
             self._visibility_for = s.project  # (once per opened file: what the IFC keeps hidden, hidden: 0.18)
-            for lst in self.lists.values():
+            for lst in self.live_lists():
                 try:
                     lst.apply_saved()
                 except Exception as e:  # never silently
@@ -3944,6 +3961,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             lay.removeWidget(self.library_form)
             self.library_form.deleteLater()
             self.library_form = None
+            self.lists.pop("forest_mix", None)  # (0.105.38: a Forest's mix was in that form: gone with it)
         view = panel.plant_library_options(s.project, guid)
 
         def set_value(key, value):
@@ -6050,7 +6068,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
                 if sip.isdeleted(self) or self.session is None or self.session.project is None:
                     return
-                for lst in self.lists.values():
+                for lst in self.live_lists():
                     lst._options_shown = None
                     if lst.current_id() is not None:
                         lst._selected(sync=False)

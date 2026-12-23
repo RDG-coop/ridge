@@ -604,6 +604,10 @@ class RidgeList(QWidget):
         """Fill the list from the provider, keeping the selection; options: the selected item's
         options below rebuilt too (not after an eye: Fen 261202, the list should feel snappy)."""
 
+        from qgis.PyQt import sip
+
+        if sip.isdeleted(self):  # (0.105.38: a list whose form was built again: nothing to fill, never an error)
+            return
         with keep_place(self):
             self._refresh(options)
         self._fill_kinds()

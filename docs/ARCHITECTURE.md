@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.37 | 23 Dec 2026 (261223) | covers Ridge 0.105.37
+Regenerative Design Group | v0.105.38 | 23 Dec 2026 (261223) | covers Ridge 0.105.38
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.37, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.38, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1836,6 +1836,13 @@ this computer; else made again from this computer's copy of the texture. **A cle
 shown or one that phase builds on (`phases.start_chain`) is not drawn in either app; its row stays and says so.
 **`log.started`**: "Started: …" written to the rolling file (only the file) before a Refresh, each operation
 (`regrade`) and each pass begins.
+
+**0.105.38** (Fen 261223). **QGIS: a list that went with its form.** `dock.lists` is the panel's roll of
+`RidgeList` widgets by key. One of them, a Forest species' mix, is made inside the plant library's settings form
+(`show_plant_library`), which is thrown away and built again whenever another species is shown; the list went
+with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
+taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
+from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

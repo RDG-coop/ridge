@@ -4,6 +4,19 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.38: QGIS: a Python error after a Forest species was shown
+Fen 261223 (QGIS on a Mac, a click on a status badge): "Python error ... RuntimeError: wrapped C/C++ object of type
+RidgeList has been deleted" (`panel_qt.keep_place`, from `dock._refresh_ui`).
+
+- **Cause.** A Forest species (as Ridge Points brings a woodland in) has a list of its own in the plant
+  library's settings: its mix of species. That list lives inside the settings' form, which is built again each
+  time another species is picked. The list went with the old form, but the panel still had it on its roll of
+  lists, and the next thing that brought the whole panel up to date (here a badge's button) asked a list that no
+  longer existed to fill itself. From then on every such action raised the same error until QGIS was restarted.
+- **Fixed.** The list is taken off the roll when its form goes; the panel only ever goes through lists that still
+  exist; and a list asked to fill itself after it is gone does nothing. Reproduced first by a test (a Forest
+  shown, another species picked, the panel refreshed).
+
 ## 0.105.37: a project shared between computers
 Fen 261223, with a colleague's .blend, project file and both apps' diagnostics: "it appears many of the paths
 stored in the blender are full paths vs relative, including the Ridge file. So when I open the Blend file, Im
