@@ -39,14 +39,20 @@ Added, passing: core `test_ctxrasters.py` (the project's line, the grid), `test_
 each hardscape, its buffer, following it; a hold left behind is not another project's); QGIS `test_cad_qgis.py` (a
 raster layer ticked: its picture written and kept, Update pictures, its layer gone, unticked); Blender
 `test_071_blender.py` (the draped mesh on the ground, its picture, nothing made again, its eye, its bin). The full
-runs: in the pull request.
+runs: Blender all passed (20 processes); QGIS all but
+`test_text_added_to_a_closed_section_is_not_drawn_over_its_title` (known since 0.105.19); core all but one test of
+its own that still named the clearings' three + choices (`test_plantareas.py`), corrected and run alone since. The
+drape's change after the look (below) was run in `test_ctxrasters.py` and `test_071_blender.py`, not in a full run.
 
 **Not tested, or not seen:**
 
 - QGIS in a real window; a real aerial photo or a web map layer (the test drapes the made-up site's DEM as a
   raster layer).
 - Over hardscape in a real window, and a solar one worked out on a real site.
-- How a draped raster looks under the contours and plants in a real Blender window: (filled in once looked at).
+- Seen in a real Blender window (5.3, Linux), on a copy of Site E with a made-up checker picture: draped at each
+  corner's own height it was mostly hidden by rough ground between the corners; draped over the ground round each
+  corner, on a finer grid (the change made), it shows on the open ground; plants stand over it, as they should.
+  A real aerial photo was not tried.
 - A Mac.
 
 ## Open

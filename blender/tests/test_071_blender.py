@@ -424,7 +424,8 @@ def test_a_qgis_raster_is_draped_on_the_ground(opened, tmp_path):  # noqa: F811
     co = np.array([v.co[:] for v in obj.data.vertices]) / sc
     assert abs(co[:, 0].min() + 40.0) < 1e-3 and abs(co[:, 0].max() - 40.0) < 1e-3
     z = np.asarray(s.grade().sample(co[:, :2]), float) + oz
-    assert np.allclose(co[:, 2] - z, 0.1, atol=0.02)  # (a tenth of a foot over the ground)
+    # (a tenth of a foot over the ground, and over the ground round each corner: never under it)
+    assert (co[:, 2] - z > 0.1 - 0.02).all() and (co[:, 2] - z < 6.0).all()
     uv = np.array([d.uv[:] for d in obj.data.uv_layers[0].data])
     assert uv.min() >= -1e-6 and uv.max() <= 1 + 1e-6 and len(obj.data.materials) == 1
     tex = obj.data.materials[0].node_tree.nodes["ridge_picture"]

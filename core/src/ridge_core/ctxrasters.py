@@ -118,9 +118,12 @@ def picture_size(bounds, most: int = MAX_PIXELS) -> tuple:
     return max(int(round(most * w / h)), 1), most
 
 
-def drape(bounds, sample, cells: int = 160):
+def drape(bounds, sample, cells: int = 320, over: bool = True):
     """A grid over the rectangle on the ground: (verts (n, 3), faces (m, 4), uv (n, 2)). sample(xy (k, 2)) -> z;
-    where there is no ground a cell is left out. cells: along its longer side."""
+    where there is no ground a cell is left out. cells: along its longer side. over: each corner takes the highest
+    ground of itself and the corners round it, so rough ground between two corners does not poke through the
+    picture (seen on Site E's copy in a real window: a picture draped at each corner's own height was mostly
+    hidden); False: each corner's own height."""
     import numpy as np
 
     x0, y0, x1, y1 = (float(v) for v in bounds)
@@ -131,6 +134,11 @@ def drape(bounds, sample, cells: int = 160):
     xy = np.column_stack([gx.ravel(), gy.ravel()])
     z = np.asarray(sample(xy), float)
     ok = np.isfinite(z)
+    if over:
+        grid = np.where(ok, z, -np.inf).reshape(ny + 1, nx + 1)
+        pad = np.pad(grid, 1, constant_values=-np.inf)
+        high = np.max([pad[a : a + ny + 1, b : b + nx + 1] for a in range(3) for b in range(3)], axis=0)
+        z = np.where(ok, high.ravel(), np.nan)
     idx = np.arange(len(xy)).reshape(ny + 1, nx + 1)
     quads = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], axis=-1).reshape(-1, 4)
     quads = quads[ok[quads].all(axis=1)]
