@@ -1779,6 +1779,47 @@ class HostSession(
         self.project.forget("stale")
         return f"DEM found: {Path(path).name}. Refresh to rebuild anything that was waiting for it."
 
+    dem_to_replace = ""  # the file chosen with Replace DEM…, compared and waiting for a yes (this session only)
+    dem_replace_said = ""  # what the comparison found
+
+    def choose_replacement_dem(self, path) -> str:
+        """Replace DEM…, its first step: the file compared with the ground now, and kept until it is used or let go.
+        Returns the comparison in words."""
+        self.dem_replace_said = self.replace_dem_question(path)
+        self.dem_to_replace = str(path)
+        return self.dem_replace_said
+
+    def forget_replacement_dem(self) -> None:
+        self.dem_to_replace = self.dem_replace_said = ""
+
+    def replace_dem_question(self, path) -> str:
+        """What to ask before the project's DEM is replaced by the file at path (0.105.25): what it covers and how
+        far its heights are from the ground now, and what replacing does."""
+        from . import zones
+
+        return zones.compare_said(self.project, zones.compare_dem(self.project, path))
+
+    def replace_dem(self, path, progress=None) -> str:
+        """Replace DEM… (0.105.25, Fen 261222: "can we refresh with a new DEM, like what Im trying to do now?"): the
+        starting terrain rebuilt from another survey of the same ground, every phase regraded, plants and objects
+        put on it. Returns what to say."""
+        from . import refresh, zones
+        from .progress import Progress
+
+        progress = Progress.of(progress)
+        got = zones.replace_dem(self.project, path, progress=progress.part(0.0, 0.6))
+        progress(0.6, "Regrading every phase")
+        refresh.refresh(self.project, upstream="all", progress=progress.part(0.6, 1.0))
+        self.dem_offered = ""
+        self.forget_replacement_dem()
+        self.ifc_dirty = True
+        self.project.forget()
+        u = "m" if self.project.length_unit.is_metric else "ft"
+        return (
+            f"The project's DEM is now {got['name']}: the starting terrain rebuilt and every phase regraded "
+            f"({got['mean']:.2f} {u} from the ground before on average, {got['max']:.2f} {u} at the most)"
+        )
+
     def dem_trouble(self) -> str:
         """ "" (the DEM is found), "changed" or "missing" (`sources.trouble`)."""
         from . import sources

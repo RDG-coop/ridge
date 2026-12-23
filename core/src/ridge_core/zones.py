@@ -21,6 +21,7 @@ project area, densified points along the property boundary).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 import shapely
@@ -446,6 +447,107 @@ def rezone(project, progress=None, incremental: bool = False) -> dict:
     update_terrain_groups(project)
     stats["summary"] = summary(project)
     return stats
+
+
+def _survey_bounds(ref) -> tuple:
+    """The part of the DEM the project was built from, in map coordinates (xmin, ymin, xmax, ymax)."""
+    col, row, ncols, nrows = json.loads(ref["Window"])
+    x0, dx, _, y0, _, dy = json.loads(ref["GeoTransform"])
+    return (x0 + col * dx, y0 + (row + nrows) * dy, x0 + (col + ncols) * dx, y0 + row * dy)
+
+
+def compare_dem(project, path, samples: int = 4000) -> dict:
+    """Another DEM against the project's ground as it is, before it takes its place (0.105.25, Fen 261222, whose DEM
+    was made again by Ridge Points on another grid: "can we refresh with a new DEM, like what Im trying to do now?
+    Seems like this is something we need to resolve"). {"covers": the share of the project's ground it covers,
+    "cell_was", "cell_is": the cell sizes, "n": points compared, "max", "mean", "rms": how far its heights are from
+    the ground the project has now (project units), "name"}. The ground now is the stored existing terrain, read at
+    `samples` points spread over it; the old DEM is not needed."""
+    from . import phases, survey
+    from .sampling import GradeSampler
+
+    ref = survey.reference(project)
+    if not ref:
+        raise ValueError("This project has no DEM to replace")
+    reader = survey.DemReader(path)
+    old = _survey_bounds(ref)
+    x0, dx, _, y0, _, dy = reader.geotransform
+    new = (x0, y0 + reader.height * dy, x0 + reader.width * dx, y0)
+    both = (max(old[0], new[0]), max(old[1], new[1]), min(old[2], new[2]), min(old[3], new[3]))
+    area = max(old[2] - old[0], 0.0) * max(old[3] - old[1], 0.0)
+    share = max(both[2] - both[0], 0.0) * max(both[3] - both[1], 0.0) / area if area else 0.0
+    out = {"covers": share, "cell_was": abs(json.loads(ref["GeoTransform"])[1]), "cell_is": abs(dx),
+           "name": Path(path).name, "n": 0, "max": 0.0, "mean": 0.0, "rms": 0.0}  # fmt: skip
+    if share <= 0:
+        return out
+    rng = np.random.default_rng(1)
+    side = int(max(np.sqrt(samples), 2))
+    gx, gy = np.meshgrid(np.linspace(both[0], both[2], side + 2)[1:-1], np.linspace(both[1], both[3], side + 2)[1:-1])
+    gx = gx.ravel() + rng.uniform(-0.25, 0.25, gx.size) * abs(dx)
+    gy = gy.ravel()
+    lx, ly = project.to_local_xy(gx, gy)
+    xy = np.column_stack([lx, ly])
+    first = phases.phases(project)[0]["id"]
+    sid = phases.states_of(project, first)[0]["id"]
+    now = np.asarray(GradeSampler(project, sid).sample(xy), float)
+    window = reader.window_for(both)
+    z = reader.read(*window)
+    then = bilinear(z, project.local_gt(reader.geotransform), window, project.local_origin, xy)
+    ok = np.isfinite(now) & np.isfinite(then)
+    if ok.any():
+        d = np.abs(then[ok] - now[ok])
+        out.update(n=int(ok.sum()), max=float(d.max()), mean=float(d.mean()), rms=float(np.sqrt((d**2).mean())))
+    return out
+
+
+def compare_said(project, c: dict) -> str:
+    """`compare_dem`'s answer in words, for the question asked before a DEM is replaced."""
+    u = "m" if project.length_unit.is_metric else "ft"
+    lines = [f"{c['name']} covers {c['covers'] * 100:.0f}% of the ground the project was built from."]
+    if abs(c["cell_is"] - c["cell_was"]) > 1e-6:
+        lines.append(f"Its cells are {c['cell_is']:g} across; the project's DEM had {c['cell_was']:g}.")
+    if c["n"]:
+        lines.append(f"Against the project's ground now, at {c['n']:,} points: {c['mean']:.2f} {u} apart on average, "
+                     f"{c['max']:.2f} {u} at the most.")  # fmt: skip
+    else:
+        lines.append("Its heights could not be compared with the project's ground.")
+    lines.append("Replacing rebuilds the starting terrain from it and regrades every phase; plants and objects are "
+                 "put on the new ground. The design itself is not changed.")  # fmt: skip
+    return "\n".join(lines)
+
+
+COVERS_LEAST = 0.98  # a DEM that covers less than this of the project's ground does not replace its DEM
+
+
+def replace_dem(project, path, progress=None) -> dict:
+    """The project's DEM replaced by another survey of the same ground (0.105.25): its reference pointed at the
+    new file and the starting terrain rebuilt from it (`rezone`: the old terrain set aside and put back if anything
+    fails). Every phase is then out of date: the caller regrades them (`HostSession.replace_dem`). Refused in words
+    when it does not cover the project's ground. Returns `compare_dem`'s answer with the rebuild's statistics."""
+    from . import survey
+    from .progress import Progress
+
+    progress = Progress.of(progress)
+    c = compare_dem(project, path)
+    if c["covers"] < COVERS_LEAST:
+        raise ValueError(
+            f"{c['name']} covers {c['covers'] * 100:.0f}% of the ground this project was built from: it is not a "
+            "survey of the same site, or it is cut smaller. Nothing was changed"
+        )
+    was = dict(survey.reference(project))
+    reader = survey.DemReader(path)
+    window = reader.window_for(_survey_bounds(was))
+    try:
+        survey.write_reference(project, path, window, reader.geotransform, float(was["Tolerance"]),
+                               float(was["TileSize"]), date=str(was.get("Date") or ""))  # fmt: skip
+        project.forget()
+        progress(0.02, "Rebuilding the starting terrain from the new DEM")
+        stats = rezone(project, progress=progress.part(0.02, 1.0))
+    except BaseException:
+        project._set_pset(project.ifc_project, "Ridge_Survey", {k: v for k, v in was.items() if k != "id"})
+        project.forget()
+        raise
+    return {**c, "stats": stats}
 
 
 def survey_accuracy(project, on: bool = True, progress=None) -> dict:

@@ -680,6 +680,17 @@ def _terrain_advanced(layout, ctx):
         row.operator("ridge.use_dem_anyway", icon="CHECKMARK")  # (0.105.23: there, but written into)
     row.operator("ridge.locate_dem", icon="FILEBROWSER")  # (0.105.23: always there, not only when it is missing)
     row.operator("ridge.collect_sources", icon="PACKAGE")
+    # 0.105.25 (Fen 261222: "can we refresh with a new DEM"): another survey of the same ground: chosen, compared
+    # (said here), then replaced or let go
+    if SESSION.dem_to_replace:
+        box = col.box().column(align=True)
+        for line in SESSION.dem_replace_said.splitlines():
+            lists.info_line(box, line)
+        go = box.row(align=True)
+        go.operator("ridge.replace_dem", text="Replace the DEM", icon="CHECKMARK").step = "go"
+        go.operator("ridge.replace_dem", text="Cancel", icon="X").step = "no"
+    else:
+        col.operator("ridge.replace_dem", icon="FILE_REFRESH")
     lists.info_line(col, memo(("zones", id(SESSION.project)), lambda: zones.summary(SESSION.project)))
     prefs = _prefs()
     unit = panel.unit_text(SESSION.project)

@@ -8,6 +8,7 @@ from ..naming import Names
 from .layout import HUD_KEY, REDO_KEY, REFRESH_KEY, TABS_KEY, UNDO_KEY
 
 LABELS = {
+    "replace_dem": "Replace DEM…",  # 0.105.25 (Fen 261222: "can we refresh with a new DEM")
     "update_plugin": "Update…",  # 0.105.24 (Fen 261222: updates "right in Ridge")
     "check_updates": "Check for updates",
     "soils_show_all": "Show soils",  # 0.40: Soils' switch inside its own section (QGIS)
@@ -439,6 +440,10 @@ PLANT_STATUS_TIP = (
 )
 
 TIPS = {
+    "replace_dem": "Another survey of the same ground in place of the project's DEM (a newer one, or the same one "
+    "made again on another grid): Ridge says what it covers and how far its heights are from the ground now, then "
+    "rebuilds the starting terrain from it and regrades every phase. The design is not changed. Locate DEM… is for "
+    "the same file moved",
     "update_plugin": "Install the newer Ridge from RDG's plugin repository with this app's own updater (Blender: its "
     "extensions; QGIS: its plugin manager, on the Upgradeable tab). Save first: the app is restarted afterwards",
     "check_updates": "Once a day, in the background, read RDG's plugin repository's public listing to see whether a "

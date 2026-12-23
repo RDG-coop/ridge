@@ -589,3 +589,51 @@ def test_heights_nearby_past_the_meshs_edge():
     assert z[2] == pytest.approx(15.0)  # 2 past its south edge, half way along it
     assert np.isnan(z[3])  # beyond reach: none
     assert np.isnan(h([(13.0, 5.0)])[0])  # (the plain lookup still has none past the edge)
+
+
+def test_the_dem_is_replaced_by_another_survey_of_the_same_ground(tmp_path):
+    """0.105.25 (Fen 261222: Ridge Points run again made the ground as a new file on another grid, which Locate DEM
+    rightly refused: "can we refresh with a new DEM, like what Im trying to do now? Seems like this is something we
+    need to resolve"). Another DEM of the same ground, cut to another corner and half a foot higher, is compared with
+    the project's ground (it covers it; half a foot apart), then takes the DEM's place: the starting terrain is
+    rebuilt from it and the ground is half a foot higher everywhere. One that covers only part of the site is
+    refused and nothing changes."""
+    import rasterio
+    from rasterio.windows import Window
+
+    from ridge_core.hostsession import HostSession
+
+    p, dem = _new(tmp_path)
+    survey.build_existing(p, dem, EXTENT, 100.0, 0.25, log=lambda *a: None)
+    p.save(p.path)
+    sid = "base"
+    at = np.array([[20.0, 10.0], [-150.0, 120.0], [200.0, -90.0]])
+    before = np.asarray(GradeSampler(p, sid).sample(at), float)
+    with rasterio.open(dem) as src:
+        win = Window(7, 5, src.width - 12, src.height - 9)  # (another corner: 7 cells in, 5 down)
+        z = src.read(1, window=win) + 0.5
+        meta = {**src.meta, "width": int(win.width), "height": int(win.height),
+                "transform": src.window_transform(win)}  # fmt: skip
+        small = Window(0, 0, src.width // 3, src.height // 3)
+        zs = src.read(1, window=small)
+        meta_small = {**src.meta, "width": int(small.width), "height": int(small.height)}
+    again = tmp_path / "ground_again.tif"
+    with rasterio.open(again, "w", **meta) as dst:
+        dst.write(z, 1)
+    part = tmp_path / "ground_part.tif"
+    with rasterio.open(part, "w", **meta_small) as dst:
+        dst.write(zs, 1)
+    c = zones.compare_dem(p, again)
+    assert c["covers"] > 0.99 and c["n"] > 1000 and c["mean"] == pytest.approx(0.5, abs=0.15)
+    assert "covers 100% of the ground" in zones.compare_said(p, c) and "0.5" in zones.compare_said(p, c)
+    s = HostSession()
+    s.project, s.sid = p, sid
+    with pytest.raises(ValueError, match="covers .*% of the ground"):
+        s.replace_dem(part)
+    assert survey.reference(p)["FileName"] == "dem.tif"
+    assert np.allclose(np.asarray(GradeSampler(p, sid).sample(at), float), before)
+    said = s.replace_dem(again)
+    assert "ground_again.tif" in said and survey.reference(p)["FileName"] == "ground_again.tif"
+    after = np.asarray(GradeSampler(p, sid).sample(at), float)
+    assert np.allclose(after - before, 0.5, atol=0.3) and survey.locate_dem(p) == again
+    assert zones.compare_dem(p, again)["mean"] < 0.2  # (the ground is the new survey's now)
