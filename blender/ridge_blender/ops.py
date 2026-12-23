@@ -1414,18 +1414,16 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
 
         try:
             return _ok(self, SESSION.locate_dem(self.filepath, anyway=self.anyway))
-        except sources.ContentDiffers as e:
-            # (0.105.23, Fen 261222: the same ground made again by Ridge Points, refused: offered, with the reason)
-            path = self.filepath
+        except sources.ContentDiffers:
+            # 0.105.24 (Fen 261222, a Mac: the popup of 0.105.23 went when the mouse moved, under a red error):
+            # no error and no popup: the panel offers it, under the DEM's line, until it is pressed
+            name = SESSION.dem_offer()
+            self.report({"WARNING"}, f"{name} is not the file the project was built from. If it is the same ground, "
+                                     f"press “Use {name} anyway” in Geo › Terrain › Advanced (Terrain)")  # fmt: skip
+            from . import ui
 
-            def ask(pop, _ctx):
-                pop.layout.label(text="If it is the same ground (the survey made again), it can be used.")
-                op = pop.layout.operator("ridge.locate_dem", text="Use this DEM anyway", icon="CHECKMARK")
-                op.filepath, op.anyway = path, True
-
-            if not bpy.app.background and ctx.window is not None:
-                ctx.window_manager.popup_menu(ask, title="Not the file the project was built from", icon="QUESTION")
-            return _fail(self, e)
+            ui.changed()
+            return {"FINISHED"}
         except (ValueError, OSError) as e:
             return _fail(self, e)
 

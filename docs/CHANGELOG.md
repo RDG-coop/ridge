@@ -29,6 +29,12 @@ Fen 261222.
   default"**: at a Save the DEM is copied once into Ridge Files › Sources beside the IFC and the project pointed
   at the copy (the original stays; one over 2 GB is left and said; point clouds are not copied). The DEM's line
   says the folder it is expected in; the file picker names the file.
+- **"When I try to add the new dem, I get these errors and it still wont refresh"** (0.105.23 on a Mac: the
+  choice to use a file whose content differs was a popup that went when the mouse moved, under a red error): no
+  error and no popup. The file chosen is kept, the DEM's line says so, and Advanced (Terrain) has a button, **Use
+  *its name* anyway**, until it is pressed or another file is chosen.
+- **"Under terrain advanced, what is the 'contour interval' setting? Arent those set up top at the major and minor
+  inputs"**: it was Minor contours' own number a second time. Not drawn under Advanced any more.
 - **"Is there a way that the plugin itself in both apps can check if there's an update"**, **"roll that release
   updates right in Ridge into the next build"**: once a day, in the background, Ridge reads RDG's plugin
   repository's public listing; a newer version is said under the top bar with **Update…** (Blender: its extensions

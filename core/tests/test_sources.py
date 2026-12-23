@@ -248,6 +248,23 @@ def test_the_same_ground_made_again_as_another_file_can_be_located(proj, tmp_pat
     with pytest.raises(sources.ContentDiffers, match="can be used anyway"):
         s.locate_dem(again)
     assert survey.locate_dem(proj) is None
+    # 0.105.24 (Fen 261222, 0.105.23 on a Mac: "When I try to add the new dem, I get these errors and it still wont
+    # refresh": the choice was a popup that went with the mouse): the file chosen is kept and offered in the panel,
+    # by name, in the DEM's own line, until it is used or another is chosen
+    assert s.dem_offer() == "ground_again.tif" and "Use ground_again.tif anyway" in s.dem_status()[0]
+    other = tmp_path / "Project" / "other.tif"
+    other.write_bytes(b"another file")
+    with pytest.raises(sources.ContentDiffers):
+        s.locate_dem(other)
+    assert s.dem_offer() == "other.tif"
+    with pytest.raises(sources.ContentDiffers):
+        s.locate_dem(again)
+    monkeypatch.setattr(survey, "DemReader", lambda path: type("R", (), {"geotransform": (0, 1, 0, 0, 0, -1)})())
+    assert "ground_again.tif" in s.use_dem_anyway() and s.dem_offer() == ""
+    proj.forget()
+    assert survey.locate_dem(proj) == again and "Chosen" not in s.dem_status()[0]
+    again.write_bytes(b"the same ground, made a third time")  # (and once more, by the first way)
+    proj.forget()
     monkeypatch.setattr(survey, "DemReader", lambda path: type("R", (), {"geotransform": (0, 1, 0, 0, 0, -1)})())
     said = s.locate_dem(again, anyway=True)
     proj.forget()

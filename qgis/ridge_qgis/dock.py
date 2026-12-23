@@ -2509,6 +2509,10 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.contour_label = QLabel(panel.with_unit(panel.LABELS["contour_interval"], "L"))
                     self.contour_label.setToolTip(panel.TIPS["contour_interval"])
                     form.addRow(self.contour_label, self.contour_step)
+                    # (0.105.24, Fen 261222: it is Minor contours' own number at the top of Terrain, a second time:
+                    # kept for what reads it, not shown)
+                    self.contour_label.setVisible(False)
+                    self.contour_step.setVisible(False)
                     self.contour_snap_spin = QDoubleSpinBox()  # 0.77.0 (Fen 261216), kept in the project
                     self.contour_snap_spin.setRange(0.0, 1.0)
                     self.contour_snap_spin.setDecimals(3)
@@ -5039,7 +5043,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self.show_update()  # (0.105.24)
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
-        self.use_dem_button.setVisible(dem_missing and s.dem_trouble() == "changed")  # (0.105.23)
+        offered = s.dem_offer()  # (0.105.24: the file chosen with Locate DEM…, its content different)
+        self.use_dem_button.setVisible(bool(offered) or (dem_missing and s.dem_trouble() == "changed"))
+        self.use_dem_button.setText(f"Use {offered} anyway" if offered else "Use this DEM anyway")
 
     def _accordion(self, key, collapsed):
         """Opening one section closes the others of its tab. 0.58.0 (Fen 261213, a screenshot: "sometimes when a
