@@ -3093,6 +3093,11 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     chk.setChecked(updates.enabled())
                     chk.toggled.connect(lambda on: (updates.set_enabled(bool(on)), self.show_update()))
                     bl.addWidget(chk)
+                elif row == "slot:draw_order":  # 0.105.26 (Fen 261222): the major elements' draw order
+                    self.draw_order_box = QWidget()
+                    self.draw_order_box.setObjectName("ridge_draw_order")
+                    QVBoxLayout(self.draw_order_box).setContentsMargins(0, 0, 0, 0)
+                    bl.addWidget(self.draw_order_box)
                 elif row == "slot:settings":
                     bl.addWidget(self.settings_box)
                 elif row in ("slot:line_style", "slot:section_cut_plants", "slot:section_fill_plants"):
@@ -5045,6 +5050,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             self.area_combo.setCurrentIndex(max(0, self.area_combo.findData(current)))
         self._show_precision()
         self.show_update()  # (0.105.24)
+        self.show_draw_order()  # (0.105.26)
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
         offered = s.dem_offer()  # (0.105.24: the file chosen with Locate DEM…, its content different)
@@ -5794,6 +5800,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         n = 0
         from qgis.core import QgsProject
 
+        self._watched_layers &= set(QgsProject.instance().mapLayers())  # (those since gone)
         for lid in list(getattr(s, "layers", {}).values()) if s else ():
             lyr = QgsProject.instance().mapLayer(lid) if lid else None
             if lyr is None or lid in self._watched_layers or not hasattr(lyr, "featureAdded"):  # (vectors only)
@@ -5801,9 +5808,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             for sig in ("editingStarted", "editingStopped", "featureAdded", "featuresDeleted", "geometryChanged",
                         "attributeValueChanged", "afterRollBack", "afterCommitChanges"):  # fmt: skip
                 getattr(lyr, sig).connect(self._edits_moved)
-            # (0.105.26: a partial, not a lambda with a default argument: Qt called that one without it, "() missing 1
-            # required positional argument: 'lid'", in the full run since 0.105.19)
-            lyr.willBeDeleted.connect(partial(self._watched_layers.discard, lid))
+            # (0.105.25: nothing is hooked to the layer's own end any more: Qt called that hook without its argument,
+            # "() missing 1 required positional argument: 'lid'", in the full run since 0.105.19. An id is never used
+            # twice, and those of layers gone are dropped at the top of this, below)
             self._watched_layers.add(lid)
             n += 1
         return n
@@ -6671,6 +6678,49 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()
+
+    def show_draw_order(self):
+        """Interface › Draw order (0.105.26): a row a kind, the top first, each with its up and down."""
+        from qgis.PyQt.QtWidgets import QToolButton
+
+        from .ridge_core import panel
+
+        box = getattr(self, "draw_order_box", None)
+        s = self.session
+        if box is None:
+            return
+        lay = box.layout()
+        while lay.count():
+            w = lay.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        rows = s.draw_order_rows() if s and s.project else []
+        for k, (key, label) in enumerate(rows):
+            line = QWidget()
+            line.setObjectName(f"ridge_draw_order_{key}")
+            hl = QHBoxLayout(line)
+            hl.setContentsMargins(0, 0, 0, 0)
+            hl.addWidget(QLabel(label), 1)
+            for up, text, tip in ((True, "▲", "draw_order_up"), (False, "▼", "draw_order_down")):
+                b = QToolButton()
+                b.setText(text)
+                b.setToolTip(panel.TIPS[tip])
+                b.setEnabled(k > 0 if up else k < len(rows) - 1)
+                b.clicked.connect(partial(self.move_draw_order, key, up))
+                hl.addWidget(b)
+            lay.addWidget(line)
+
+    def move_draw_order(self, kind, up, *_a):
+        s = self.session
+        if not (s and s.project):
+            return
+        try:
+            if s.move_draw_order(kind, up):
+                s.lines_on_top()  # (the layers in the new order)
+        except Exception as e:
+            return self._report(e)
+        self.show_draw_order()
+        return None
 
     def _dem_name(self) -> str:
         """The DEM's file name as the project has it, for the file picker's title (0.105.24)."""

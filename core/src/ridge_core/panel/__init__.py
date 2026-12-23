@@ -4867,6 +4867,9 @@ ABOUT = {
     "readout": "The volumes and carbon of what is selected and of the whole project, written in the corner of the "
     "view.",
     "lines": "Every kind of line Ridge draws and how heavy it is, for this project.",
+    "draw_order": "What is drawn over what, the top of the list over everything below it. QGIS draws its layers in "
+    "this order. Blender, where what stands in front hides what is behind, leaves out a contour that lies inside "
+    "what is over the contours (a building). A context layer ticked Always show above is in front of all of it.",
 }
 
 

@@ -587,9 +587,23 @@ class LayersMixin:
         # draws over it, wherever it sits in the panel
         paving = [lyr for lyr in rest if role_of(lyr) in self.PAVING]
         rest = [lyr for lyr in rest if lyr not in paving]
+        # 0.105.26 (Fen 261222: "a draw order list for major elements ... Right now contours come through buildings
+        # and its very confusing"): the major elements in the project's draw order (`draworder`), the top first: the
+        # contours no longer over everything; the terrain's own layers (and what is kept beneath the design, just
+        # over them) where Terrain is in the list; whatever is of no kind over all of them, as before
+        from .ridge_core import draworder
+
+        contours = [lyr for lyr in lines if role_of(lyr) in draworder.ROLES["contours"]]
+        lines = [lyr for lyr in lines if lyr not in contours]
         at = next((k for k, lyr in enumerate(rest) if role_of(lyr).startswith("terrain:")), len(rest))
-        order = mask + above + lines + rest[:at] + paving + under + rest[at:]
-        if not lines and not under and not paving and not above:
+        of = {"terrain": under + rest[at:], "hardscape": paving, "contours": contours}
+        upper = rest[:at]
+        for kind in ("planting", "objects", "structures"):
+            of[kind] = [lyr for lyr in upper if draworder.kind_of_role(role_of(lyr)) == kind]
+        other = [lyr for lyr in upper if not any(lyr in of[k] for k in ("planting", "objects", "structures"))]
+        ranked = [lyr for kind in reversed(draworder.order(self.project)) for lyr in of[kind]]
+        order = mask + above + lines + other + ranked
+        if not lines and not under and not paving and not above and not contours:
             return
         if not root.hasCustomLayerOrder() or [x.id() for x in root.customLayerOrder()] != [x.id() for x in order]:
             root.setCustomLayerOrder(order)

@@ -440,6 +440,8 @@ PLANT_STATUS_TIP = (
 )
 
 TIPS = {
+    "draw_order_up": "Draw this over the one above it in the list",
+    "draw_order_down": "Draw this under the one below it in the list",
     "replace_dem": "Another survey of the same ground in place of the project's DEM (a newer one, or the same one "
     "made again on another grid): Ridge says what it covers and how far its heights are from the ground now, then "
     "rebuilds the starting terrain from it and regrades every phase. The design is not changed. Locate DEM… is for "

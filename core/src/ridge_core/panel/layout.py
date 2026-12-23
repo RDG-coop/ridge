@@ -110,6 +110,16 @@ SECTIONS = (
         "Blender times Line widths.",
         parent="interface",
     ),
+    # 0.105.26 (Fen 261222: "under general there could be a draw order list for major elements where the order
+    # matters ... terrain would be at the bottom, then hardscape, then contours lines, then plants and objects over
+    # the contours and buildings would be at the top with nothing over them"): `draworder`; each app's own rows
+    Section(
+        "draw_order",
+        "Draw order",
+        ("about:draw_order", "slot:draw_order"),
+        hint="What is drawn over what: the top of the list is drawn over everything below it.",
+        parent="interface",
+    ),
     # (no status line under Show ending: Fen 261123; the Draft note is the Terrain Mode's hover text in QGIS)
     # Contours Overlay: another terrain's contours, before Advanced (0.18.8, Fen 261201)
     # contour labels at the bottom (0.18.8, Fen 261201: the major 5' and the minor 1')
