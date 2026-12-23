@@ -72,6 +72,11 @@ def test_pictures_a_blend_looks_for_on_another_computer_are_found_from_the_proje
     pics.mkdir(parents=True)
     ifc = site / "site.ifc"
     shutil.copyfile(FIXTURE, ifc)
+    before = set(shared_paths.missing())  # (pictures other tests in this run left without their files)
+
+    def missing():
+        return sorted(set(shared_paths.missing()) - before)
+
     made = bpy.data.images.new("oak leaves", 8, 8)
     made.filepath_raw, made.file_format = str(pics / "oak leaves.png"), "PNG"
     made.save()
@@ -86,14 +91,14 @@ def test_pictures_a_blend_looks_for_on_another_computer_are_found_from_the_proje
     try:
         img.filepath = theirs  # (as her computer left it)
         other.filepath = "H:\\Her own library\\Botaniq\\bark.png"  # (a file this computer has not got)
-        assert not plant_looks.readable(img) and shared_paths.missing() == ["bark.png", "oak leaves.png"]
+        assert not plant_looks.readable(img) and missing() == ["bark.png", "oak leaves.png"]
         SESSION.open_standalone(str(ifc))  # (found as the project is opened)
         assert plant_looks.readable(img) and os.path.samefile(bpy.path.abspath(img.filepath), pics / "oak leaves.png")
         assert img.size[0] == 8  # (read again: a picture, not a name)
-        assert shared_paths.missing() == ["bark.png"]  # (hers alone: said, never guessed)
+        assert missing() == ["bark.png"]  # (hers alone: said, never guessed)
         from ridge_blender.ridge_core import log
 
-        assert any("not found on this computer: bark.png" in m for _t, _lvl, m in log._recent)
+        assert any("not found on this computer" in m and "bark.png" in m for _t, _lvl, m in log._recent)
         # saved: kept by its path from the .blend, the same on every computer that has the folder
         bpy.ops.wm.save_mainfile()
         assert img.filepath.replace("\\\\", "/") == "//Ridge Files/Plant pictures/oak leaves.png"
@@ -500,3 +505,14 @@ def test_an_operators_error_is_in_the_diagnostics_and_save_says_how_far_it_is(tm
     assert "Started: Save" in text and "Started: Refresh" in text
     assert len(said) > 3 and any(t == "Saving the IFC" for _p, t in said), said
     assert [p for p, _t in said] == sorted(p for p, _t in said), said  # (never backwards)
+
+
+def test_the_iteration_pulldown_asked_with_no_project_open_has_the_base():
+    """Seen in a real window with the real Bonsai (0.105.39): with no project open the pulldown's items raised an
+    error in Blender's console at every redraw."""
+    from ridge_blender import session as session_mod
+    from ridge_blender.session import SESSION
+
+    SESSION.close()
+    assert SESSION.project is None
+    assert [i[:2] for i in session_mod.state_items(None, bpy.context)] == [("base", "Base")]

@@ -775,7 +775,10 @@ def state_items(self, ctx):
     global _ITEMS
     from .enum_items import keep
 
-    _ITEMS = [(st["id"], st["name"], "") for st in SESSION.state_list()] or [("base", "Base", "")]
+    # (0.105.39, seen in a real window with the real Bonsai: asked with no project open, it raised in Blender's
+    # console at every redraw)
+    listed = SESSION.state_list() if SESSION.project is not None else []
+    _ITEMS = [(st["id"], st["name"], "") for st in listed] or [("base", "Base", "")]
     return keep("state", _ITEMS)
 
 
