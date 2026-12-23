@@ -326,6 +326,12 @@ class RIDGE_OT_toggle_extension(bpy.types.Operator):
 def _on_save_pre(*_):
     """0.33.1: with Advanced › Plant models › Keep them in Ridge Files on, a model new or changed since the
     last save is moved there before the .blend is written (the rest of the work is in _on_save_post)."""
+    try:  # (0.105.37: the project's path from this .blend, for another computer)
+        from . import session as _session
+
+        _session.remember_from_blend()
+    except Exception as e:
+        ridge_log.caught(e, "keeping the project's path from this Blender file")
     try:  # (0.43: the point clouds' points are not written into the .blend; back in _on_save_post)
         from . import cloud_save
 

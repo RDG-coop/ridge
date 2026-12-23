@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.36 | 23 Dec 2026 (261223) | covers Ridge 0.105.36
+Regenerative Design Group | v0.105.37 | 23 Dec 2026 (261223) | covers Ridge 0.105.37
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.36, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.37, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1819,6 +1819,23 @@ with its place, turn, side and height, which `styles.style_notes` gives the labe
 rotation, alignment and size in map units; `rect_tool.DimensionTool`, `LeaderTool` take the clicks. **DXF**
 (`cadexport.notes_drawn`): the office table's Dimensions row, which was waiting, and a new Leaders row; text at
 its own height, centred or ending at its point (`Item.halign`).
+
+**0.105.37** (Fen 261223). **A project shared between computers.** The IFC keeps no whole path, only paths from
+its own folder (the DEM, point clouds, linked models, linked drawings, result rasters, the last DXF). Those were
+written by `os.path.relpath`, so with backslashes on Windows, and joined to the folder as they were, so a Mac read
+"..\GIS\scan.copc.laz" as one file name: a cloud or a linked model outside the project's folder was not found
+there (the DEM was, by the search under the folder). Now written by `util.portable_rel` (forward slashes on every
+system) and read by `util.from_rel` (either). **The app's own file** (`ridge_path` in a .blend's scene,
+`ridge/project_path` in a QGIS project) is the IFC's whole path on the computer that saved it; beside it both now
+keep the path from the file itself (`ridge_path_rel`, kept at open and at every save of the .blend:
+`session.remember_from_blend`; `ridge/project_rel`), and when the whole path is not there `util.find_moved` looks
+from the file's folder: that relative path, the IFC's name beside it, then the IFC's last folders under each
+folder above (a shared drive has another root on every computer). `util.file_name` reads a Windows path's name on
+a Mac. **A texture's material** (`textures_view.pictures_here`): reused only while every picture it reads is a file on
+this computer; else made again from this computer's copy of the texture. **A clearing's phase** (`clearingservice.in_phase`, part of `shown`): one whose phase is not the phase
+shown or one that phase builds on (`phases.start_chain`) is not drawn in either app; its row stays and says so.
+**`log.started`**: "Started: …" written to the rolling file (only the file) before a Refresh, each operation
+(`regrade`) and each pass begins.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

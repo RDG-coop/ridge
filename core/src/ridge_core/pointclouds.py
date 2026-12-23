@@ -32,6 +32,7 @@ from . import log as ridge_log
 from . import states
 from .project import Chunk
 from .pset_cache import cached_pset
+from .util import portable_rel
 
 KIND = "PointCloud"
 SURVEY_TYPES = ("DEM", "STATE_LIDAR", "SCAN")
@@ -213,7 +214,7 @@ def register(
     rel = None
     if project.path is not None:
         try:
-            rel = os.path.relpath(path, Path(project.path).resolve().parent)
+            rel = portable_rel(path, Path(project.path).resolve().parent)
         except ValueError:
             rel = None
     project._set_pset(

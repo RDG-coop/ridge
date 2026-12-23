@@ -1644,9 +1644,11 @@ class HostSession(
         redraws after. recovery=False: the caller is about to save, which makes a copy pointless."""
         import time
 
+        from . import log as _log
         from .progress import Progress
         from .refresh import refresh
 
+        _log.started("Refresh")
         pending_before = (
             self.precision.precision_pending or self.hardscape.hardscape_pending or self.plants.plants_pending
             or self.clearings.clearings_pending

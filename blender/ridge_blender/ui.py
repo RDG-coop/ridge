@@ -664,7 +664,11 @@ class RIDGE_PT_general(_Ridge, bpy.types.Panel):
         if p is None:
             path = ctx.scene.get("ridge_path")
             if path:
-                col.label(text=f"This file used {os.path.basename(path)}", icon="FILE_REFRESH")
+                from .ridge_core import util
+
+                col.label(text=f"This file used {util.file_name(path)}", icon="FILE_REFRESH")
+                if not os.path.exists(str(path)):  # (0.105.37: made on another computer: looked for from here)
+                    col.operator("ridge.reconnect", text="Find it from this Blender file's folder", icon="VIEWZOOM")
             row = col.row()
             row.scale_y = 1.4
             row.operator("ridge.open_project", icon="FILE_FOLDER")

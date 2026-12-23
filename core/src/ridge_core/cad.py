@@ -39,6 +39,7 @@ import numpy as np
 
 from . import log
 from .pset_cache import cached_pset
+from .util import portable_rel
 
 LINK_TYPE = "Ridge CAD link"
 PIECE_TYPE = "Ridge CAD"
@@ -793,12 +794,11 @@ def link_drawing(project, path, name: str | None = None) -> object:
 
 
 def _relative(project, path) -> str:
-    import os
 
     if project.path is None:
         return ""
     try:
-        return os.path.relpath(Path(path).resolve(), Path(project.path).resolve().parent)
+        return portable_rel(Path(path).resolve(), Path(project.path).resolve().parent)
     except ValueError:
         return ""
 

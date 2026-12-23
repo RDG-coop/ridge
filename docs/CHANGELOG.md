@@ -4,6 +4,44 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.37: a project shared between computers
+Fen 261223, with a colleague's .blend, project file and both apps' diagnostics: "it appears many of the paths
+stored in the blender are full paths vs relative, including the Ridge file. So when I open the Blend file, Im
+seeing this" (This file used H:\Shared drives\...ifc); "do you see any other issues with sharing files between
+different people that are on different computers? Paths? Missing data? Everything should be stored in the IFC,
+Ridge Files, etc and relative paths should find them"; "I have a clearing thats in the proposed phase, but when Im
+viewing existing, I still see it"; "she had a problem where Blender was hanging, I think when she hit refresh".
+
+What an audit of every path Ridge keeps found:
+- **The IFC keeps no whole path** from anyone's computer: only paths from its own folder. Checked in the
+  colleague's file.
+- **But those were written the Windows way** on Windows ("..\GIS\scan.copc.laz"), and a Mac or Linux reads
+  that as one file name. The DEM was still found (Ridge searches under the project's folder), but **a point cloud
+  or a linked architect's model kept outside the project's folder was not found on a Mac**. Fixed both ways:
+  written with forward slashes from now on, and read with either, so files already saved work as they are.
+- **A .blend remembered its Ridge project by its whole path only**, and so did a QGIS project. Opened on another
+  computer: "This file used H:\Shared drives\…" and nothing opened (in QGIS: "Ridge project not found",
+  Locate…). Now each also keeps the path from itself to the IFC, and when the whole path is not there the IFC is
+  looked for from the .blend's or QGIS project's own folder: by that path, by its name beside it, then by its last
+  folders under the folders above (a shared drive is under a different root on every computer). A .blend saved by
+  an older Ridge is found the last two ways. Blender's panel also shows only the file's name, and has a "Find it
+  from this Blender file's folder" button when the project is not where it was.
+- **Ridge's textures in a .blend made on another computer** (Fen: "the ridge textures should still work
+  right?"): the IFC keeps only which texture is used where, and each computer has its own copy of the pictures
+  (the office library's Textures folder, or Ridge's own), downloaded on first use. But a .blend kept the ready
+  material with its pictures' whole paths on the computer that made it, and Ridge reused that material: pink on
+  another computer. Now a texture's material whose pictures are not files here is made again from this
+  computer's copy.
+- **Not changed, and worth knowing:** the Ridge Points file, the office library and the cache are each
+  computer's own settings, not the project's: each person points Ridge at them once. Materials, pictures and
+  models of the person's own that a .blend uses from outside Ridge Files are Blender's own paths (File › External
+  Data › Make Paths Relative).
+- **A clearing of a later phase is not drawn in an earlier one** (its outline, limits, banana, crowns, sun map),
+  in both apps. It stays in the list, with a line saying why.
+- **A hang leaves a trace:** the diagnostics file now gets "Started: …" before a Refresh, each operation and each
+  pass after them begins, so the last such line with nothing after it is where it stopped. The colleague's hang
+  was **not reproduced** (see the brief).
+
 ## 0.105.36: Dimensions and Leaders
 Fen 261223: "Can we do a quick build with a few new features: Under Views, can change the name of "Labels" to spot
 elevations, and add two more carrot menus under: Dimensions - can you make CAD style dimensions, so that you can

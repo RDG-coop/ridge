@@ -29,7 +29,7 @@ import ifcopenshell.util.element
 import numpy as np
 import shapely
 
-from . import earthworks, kinds, operations, phases, states, terrain
+from . import earthworks, kinds, log, operations, phases, states, terrain
 from .progress import Progress
 from .project import RidgeProject
 from .pset_cache import cached_pset
@@ -386,6 +386,7 @@ def _compute(project, sid, existing: StartingTerrain, progress=None):
             operations.record(project, op, error=None, seconds=time.perf_counter() - t0, off=False, reused=True)
             continue
         run._begin()
+        log.started(f"grading {getattr(op, 'Name', None) or 'an operation'} ({type(kind).__name__})")
         try:
             kind.apply(run, op)
             operations.record(project, op, error=None)
@@ -500,6 +501,7 @@ def _run_passes(run, progress) -> None:
             continue
         if p.message:
             progress(1.0, p.message)
+        log.started(f"after the operations: {p.key}")
         kept[p.key] = p.apply(run)
 
 

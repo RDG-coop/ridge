@@ -9,10 +9,10 @@ unit}); the files themselves sit in a folder beside the IFC ("<project> results"
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 from .pset_cache import cached_pset
+from .util import from_rel, portable_rel
 
 PSET = "Ridge_ResultRasters"
 
@@ -38,7 +38,7 @@ class ResultRasters:
         return out
 
     def add(self, name, path, kind="", unit=""):
-        rel = os.path.relpath(path, Path(self.project.path).parent)
+        rel = portable_rel(path, Path(self.project.path).parent)
         self.project._set_pset(
             self.project.ifc_project, PSET, {name: json.dumps({"path": rel, "kind": kind, "unit": unit})}
         )
@@ -47,4 +47,4 @@ class ResultRasters:
         rec = self.all().get(name)
         if not rec:
             return None
-        return (Path(self.project.path).parent / rec["path"]).resolve()
+        return from_rel(Path(self.project.path).parent, rec["path"]).resolve()

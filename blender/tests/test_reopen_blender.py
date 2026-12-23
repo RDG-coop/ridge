@@ -172,6 +172,6 @@ def test_a_blend_file_finds_its_project_beside_it_on_another_computer(tmp_path):
         assert str(bpy.context.scene.get("ridge_path")).startswith(str(first))  # (what the .blend remembers)
         assert bpy.ops.ridge.reconnect() == {"FINISHED"}
         assert SESSION.project is not None and str(SESSION.project.path) == str(second / "site.ifc")
-        assert "beside this Blender file" in SESSION.last_result[1]
+        assert "from this Blender file's folder" in SESSION.last_result[1]
     finally:
         SESSION.close()

@@ -5,7 +5,11 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.36** (branch `build/0.105.36`): Views' Labels named Spot elevations; Dimensions and Leaders
+- **Built: 0.105.37** (branch `build/0.105.37`): a project shared between computers (relative paths written
+  with forward slashes and read with either; a .blend or QGIS project made on another computer finds its IFC); a
+  clearing of a later phase not drawn in an earlier one; "Started" lines in the diagnostics. **Next:** the
+  colleague's hang at Refresh if it happens again (the diagnostics will now say where).
+- 0.105.36 (branch `build/0.105.36`): Views' Labels named Spot elevations; Dimensions and Leaders
   (CAD style, snapped to the design, text size and units their own) in both apps and the DXF. **Next:** what Fen
   finds using them (chains, slope distances, dragging); the same open items as below.
 - 0.105.35 (branch `build/0.105.35`): a tree the section's cut trims is never read as moved (a

@@ -195,16 +195,22 @@ class RIDGE_OT_reconnect(bpy.types.Operator):
     bl_description = "Reconnect to the Ridge project this Blender file was using"
 
     def execute(self, ctx):
+        from .ridge_core import util
+
         path = ctx.scene.get("ridge_path")
         moved = ""
         if path and not os.path.exists(path):
             # 0.56.3 (the review of 0.56): the .blend remembers its IFC by its whole path, which is another path
             # on every colleague's computer (a shared drive under each one's own folders) and after the folder is
-            # moved. The IFC of that name beside the .blend is the one.
-            beside = os.path.join(os.path.dirname(bpy.data.filepath or ""), os.path.basename(str(path)))
-            if bpy.data.filepath and os.path.exists(beside):
-                moved = f" (found beside this Blender file; it was last at {os.path.dirname(str(path))})"
-                path = beside
+            # moved. 0.105.37 (Fen 261223, a .blend a colleague made on Windows opened on a Mac: "many of the paths
+            # stored in the blender are full paths vs relative, including the Ridge file"): looked for from where
+            # this .blend is: by the path from the .blend kept with it, by its name beside it, by its last
+            # folders under the folders above (`util.find_moved`). A Windows path's name is read on a Mac too.
+            here = os.path.dirname(bpy.data.filepath or "")
+            found = util.find_moved(path, here, ctx.scene.get("ridge_path_rel") or "") if here else ""
+            if found:
+                moved = f" (found from this Blender file's folder; it was last at {path})"
+                path = found
         if not path or not os.path.exists(path):
             self.report({"ERROR"}, f"Project file not found: {path}. Open it with Open project")
             return {"CANCELLED"}
