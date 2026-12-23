@@ -116,6 +116,43 @@ class PhaseOpsMixin:
             self.ifc_dirty = True
         return moved
 
+    # ---- QGIS Rasters (0.105.28): a raster layer's picture draped on the ground
+
+    def raster_rows(self) -> list:
+        """[{id, name, hidden, found}] the rasters draped on the ground (found: its picture's file is there)."""
+        from . import ctxrasters
+
+        if self.project is None:
+            return []
+        return [{**r, "found": ctxrasters.path_of(self.project, r) is not None}
+                for r in ctxrasters.rasters(self.project)]  # fmt: skip
+
+    def keep_raster(self, name, file, bounds) -> str:
+        """A raster's picture (made by QGIS) kept in the project. Returns its id."""
+        from . import ctxrasters
+
+        ident = ctxrasters.add(self.project, name, file, bounds)
+        self.step(f"Drape {name}")
+        self.ifc_dirty = True
+        return ident
+
+    def remove_raster(self, ident) -> str:
+        from . import ctxrasters
+
+        said = ctxrasters.remove(self.project, ident)
+        self.step("Remove a draped raster")
+        self.ifc_dirty = True
+        return said
+
+    def set_raster_hidden(self, ident, hidden: bool) -> bool:
+        from . import ctxrasters
+
+        changed = ctxrasters.set_hidden(self.project, ident, hidden)
+        if changed:
+            self.step("Show or hide a draped raster")
+            self.ifc_dirty = True
+        return changed
+
     def clouds_off(self) -> set:
         """The point clouds switched off now: each one's eye; the apps add Point Clouds' own switch (0.105.25).
         What works from the clouds (a solar clearing's shade and limit) leaves them out."""

@@ -2953,6 +2953,23 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.lists["context"] = RidgeList(_Context(self), key="context")
                     b1.addWidget(self.lists["context"])
                     bl.addWidget(box1)
+                elif row == "slot:rasters":  # 0.105.28 (Fen 261222): QGIS's raster layers, draped on the ground
+                    box3 = QgsCollapsibleGroupBox(panel.LABELS["rasters"])
+                    box3.setObjectName("ridge_section_rasters")
+                    box3.setToolTip(panel.TIPS["rasters"])
+                    box3.setCollapsed(True)
+                    b3 = QVBoxLayout(box3)
+                    b3.setContentsMargins(2, 2, 2, 2)
+                    self.rasters_box = QWidget()
+                    self.rasters_box.setObjectName("ridge_rasters")
+                    QVBoxLayout(self.rasters_box).setContentsMargins(0, 0, 0, 0)
+                    b3.addWidget(self.rasters_box)
+                    up = QPushButton(panel.LABELS["rasters_update"])
+                    up.setObjectName("ridge_rasters_update")
+                    up.setToolTip(panel.TIPS["rasters_update"])
+                    up.clicked.connect(lambda *_a: self.update_rasters())
+                    b3.addWidget(up)
+                    bl.addWidget(box3)
                 elif row == "cad":  # linked drawings, under their own caret (0.19, Fen 261201)
                     box2 = QgsCollapsibleGroupBox(panel.LABELS["cad"])
                     box2.setObjectName("ridge_section_cad")
@@ -5067,6 +5084,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_precision()
         self.show_update()  # (0.105.24)
         self.show_draw_order()  # (0.105.26)
+        self.show_rasters()  # (0.105.28)
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
         offered = s.dem_offer()  # (0.105.24: the file chosen with Locate DEM…, its content different)
@@ -6694,6 +6712,131 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()
+
+    # ---- QGIS Rasters (0.105.28, Fen 261222: "raster context ... draped on the terrain")
+
+    def _raster_layers(self) -> list:
+        """The QGIS project's raster layers that are not Ridge's own (its terrain, its analyses)."""
+        from qgis.core import QgsProject, QgsRasterLayer
+
+        every = QgsProject.instance().mapLayers().values()
+        return [
+            x for x in every if isinstance(x, QgsRasterLayer) and x.isValid() and not x.customProperty("ridge/role")
+        ]
+
+    def show_rasters(self):
+        """Context › QGIS Rasters: a checkbox for each raster layer of the QGIS project (ticked: draped on Ridge's
+        ground), and each one draped whose layer is no longer in the QGIS project."""
+        from .ridge_core import panel
+
+        box = getattr(self, "rasters_box", None)
+        s = self.session
+        if box is None:
+            return
+        lay = box.layout()
+        while lay.count():
+            w = lay.takeAt(0).widget()
+            if w is not None:
+                w.setParent(None)  # (out of the panel now: it is found by name no longer)
+                w.deleteLater()
+        if not (s and s.project):
+            return
+        kept = {r["name"]: r for r in s.raster_rows()}
+        names = [lyr.name() for lyr in self._raster_layers()]
+        for name in [*names, *[n for n in kept if n not in names]]:
+            cb = QCheckBox(name if name in names else f"{name} (its layer is not in this QGIS project)")
+            cb.setObjectName(f"ridge_raster_{name}")
+            cb.setToolTip(panel.TIPS["rasters"])
+            cb.setChecked(name in kept)
+            cb.toggled.connect(partial(self.drape_raster, name))
+            lay.addWidget(cb)
+        if not names and not kept:
+            lay.addWidget(QLabel("No raster layers in this QGIS project"))
+
+    def _render_raster(self, layer):
+        """A raster layer as it is styled, over the part of the site it covers, written as a picture in Ridge
+        Files › Rasters. Returns (the picture's file, its rectangle in local coordinates)."""
+        from qgis.core import (
+            QgsCoordinateReferenceSystem,
+            QgsCoordinateTransform,
+            QgsMapRendererSequentialJob,
+            QgsMapSettings,
+            QgsProject,
+        )
+        from qgis.PyQt.QtCore import QSize
+        from qgis.PyQt.QtGui import QColor
+
+        from .ridge_core import ctxrasters
+
+        p = self.session.project
+        crs = QgsCoordinateReferenceSystem(f"EPSG:{p.epsg}")
+        site = self._site_extent()
+        to_site = QgsCoordinateTransform(layer.crs(), crs, QgsProject.instance())
+        box = to_site.transformBoundingBox(layer.extent())
+        if site is not None:
+            box = box.intersect(site)
+        if box.isEmpty() or box.width() <= 0 or box.height() <= 0:
+            raise ValueError(f"{layer.name()} does not cover the site")
+        ms = QgsMapSettings()
+        ms.setLayers([layer])
+        ms.setDestinationCrs(crs)
+        ms.setExtent(box)
+        w, h = ctxrasters.picture_size((0.0, 0.0, box.width(), box.height()))
+        ms.setOutputSize(QSize(w, h))
+        ms.setBackgroundColor(QColor(0, 0, 0, 0))
+        job = QgsMapRendererSequentialJob(ms)
+        job.start()
+        job.waitForFinished()
+        path = ctxrasters.file_for(p, layer.name())
+        if not job.renderedImage().save(str(path), "PNG"):
+            raise ValueError(f"The picture of {layer.name()} could not be written to {path.name}")
+        x0, y0 = p.to_local_xy(box.xMinimum(), box.yMinimum())
+        x1, y1 = p.to_local_xy(box.xMaximum(), box.yMaximum())
+        return path, (float(x0), float(y0), float(x1), float(y1))
+
+    def drape_raster(self, name, on, *_a):
+        """A raster layer ticked: its picture made and kept; unticked: taken off the ground."""
+        s = self.session
+        if not (s and s.project):
+            return None
+        try:
+            if on:
+                layer = next((lyr for lyr in self._raster_layers() if lyr.name() == name), None)
+                if layer is None:
+                    raise ValueError(f"{name} is not a raster layer of this QGIS project")
+                path, bounds = self._render_raster(layer)
+                s.keep_raster(name, path, bounds)
+                self.log(f"{name}: draped on the ground (its picture: Ridge Files › Rasters › {path.name})")
+            else:
+                r = next((r for r in s.raster_rows() if r["name"] == name), None)
+                if r is not None:
+                    self.log(s.remove_raster(r["id"]))
+        except Exception as e:
+            self._report(e)
+        self.show_rasters()
+        return None
+
+    def update_rasters(self) -> int:
+        """Every draped raster's picture made again from its layer as it is styled now. Returns how many."""
+        s = self.session
+        if not (s and s.project):
+            return 0
+        layers = {lyr.name(): lyr for lyr in self._raster_layers()}
+        n = 0
+        for r in s.raster_rows():
+            layer = layers.get(r["name"])
+            if layer is None:
+                self.log(f"{r['name']}: its layer is not in this QGIS project; its picture is as it was")
+                continue
+            try:
+                path, bounds = self._render_raster(layer)
+                s.keep_raster(r["name"], path, bounds)
+                n += 1
+            except Exception as e:
+                self._report(e)
+        self.show_rasters()
+        self.log(f"{n} raster pictures made again")
+        return n
 
     def show_draw_order(self):
         """Interface › Draw order (0.105.26): a row a kind, the top first, each with its up and down."""

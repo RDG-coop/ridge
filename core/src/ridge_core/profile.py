@@ -59,6 +59,13 @@ PSETS = (
             _p("RidgeVersion", "str", DERIVED, "The Ridge version that last wrote the file"),
             _p("ClearingsOff", "str", AUTHORED, "0.105.23: JSON, the design states in which no clearing clears"),
             _p("DrawOrder", "str", AUTHORED, "0.105.26: JSON, the major elements' draw order, bottom to top"),
+            _p(
+                "ContextRasters",
+                "str",
+                AUTHORED,
+                "0.105.28: JSON, the QGIS raster layers draped on the ground: "
+                "each one's name, its picture's file in Ridge Files and the rectangle it covers",
+            ),
             _p("FormatVersion", "int", DERIVED, "The Ridge file format (see project.FORMAT_VERSION)"),
             _p("EPSG", "int", AUTHORED, "EPSG code of the project CRS (also on the IfcProjectedCRS)"),
             _p(

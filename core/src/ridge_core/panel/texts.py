@@ -171,6 +171,8 @@ LABELS = {
     "sides_list": "TIN Outside Area",  # (0.80.0) an Area's; an Alignment's is "TIN On Sides" (LABELS["sides_linear"])
     "sides_linear": "TIN On Sides",
     "area_mix": "Plants",
+    "rasters": "QGIS Rasters",  # 0.105.28 (Fen 261222): raster layers of the QGIS project, draped on the ground
+    "rasters_update": "Update pictures",
     "cad": "CAD",  # linked drawings, under Context (0.19, Fen 261201)
     "conflicts": "Conflicts",  # Working Together (0.21, Fen 261202: "flag in the moment and also have a list")
     "your_name": "Your name",
@@ -729,6 +731,11 @@ TIPS = {
     "side, in purple (off: its number and station, in gray)",
     "vertex_even": "Every vertex between From and To set on one straight grade, by distance (From and To stay)",
     "plant_labels": "Show or hide the plants' labels (their names) on the plan or in the view",
+    "rasters": "A raster layer of the QGIS project (an aerial photo, a survey sheet, a web map) shown on Ridge's "
+    "ground: tick it in QGIS and Ridge keeps a picture of it, as it is styled there, in Ridge Files › Rasters; "
+    "Blender drapes the picture on the terrain. The raster itself stays where it is",
+    "rasters_update": "Make the pictures again from the layers as they are styled now",
+    "raster_eye": "Show or hide this raster on the ground",
     "canopy_outline": "Draw the trees' crowns on the plan as one shape: the edge of the canopy, with the clearings "
     "and gaps open inside it, in place of each tree's own outline (shrubs and smaller plants keep theirs)",
     "plant_opacity": "Every plant (the Plantings' and the Planting Areas') drawn this opaque: 100 % as they are, "

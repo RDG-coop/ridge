@@ -334,7 +334,7 @@ SECTIONS = (
         "state shown some years on. New England figures, each with its source. It reports; it does not score.",
     ),
     Section("objects", "Entourage and Objects", ("objects",)),
-    Section("context", "Context", ("context", "cad")),  # CAD: linked drawings (0.19, Fen 261201)
+    Section("context", "Context", ("context", "slot:rasters", "cad")),  # CAD: linked drawings (0.19, Fen 261201)
     Section(
         "tools",
         "Tools",
