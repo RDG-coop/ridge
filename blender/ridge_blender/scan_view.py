@@ -90,6 +90,7 @@ def show(session) -> int:
 
         ridge_log.caught(e, "drawing the scanned trees' trunks")
     have = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == PART}
+    session.building_parts = {}  # (0.105.35) the parts drawn, each its building: one whose object is gone was deleted
     if getattr(session, "mode", "") == "bonsai":
         for obj in have.values():
             soil_view._remove(obj)
@@ -120,6 +121,12 @@ def show(session) -> int:
             continue
         cutters, objs = {}, {}
         own = not linked.is_linked(b)
+        # 0.105.35 (Fen 261223: "for structures, when you select them all, their origin is still at the 0,0,0 or
+        # maybe just for IFC imports"): a linked model's parts all have one origin, under the model's middle at its
+        # foot (it was the world's zero): with them all selected the gizmo is on the building, and it turns about
+        # its own middle. How far it was moved is read from there (`moved`)
+        every = (np.vstack([np.asarray(q["verts"], float) for q in parts]) + (0.0, 0.0, oz)) * scale
+        whole = np.r_[(every[:, :2].min(axis=0) + every[:, :2].max(axis=0)) / 2, every[:, 2].min()]
         for p in parts:
             world = (np.asarray(p["verts"], float) + (0.0, 0.0, oz)) * scale
             # 0.105.24 (Fen 261222: "When I select it theres no outline or gadgets ... have their origins stay with
@@ -127,7 +134,7 @@ def show(session) -> int:
             # middle, at its foot (it was the world's zero, so its gizmo was far from it); a linked model's parts
             # stay as they were (they are moved as one, by their matrix)
             at = np.r_[(world[:, :2].min(axis=0) + world[:, :2].max(axis=0)) / 2, world[:, 2].min()] if own \
-                else np.zeros(3)  # fmt: skip
+                else whole  # fmt: skip
             key = soil_view._key(world)
             old = have.pop(p["guid"], None)
             fresh = old is None or old.get("ridge_view_key") != key
@@ -137,6 +144,9 @@ def show(session) -> int:
             if fresh:  # (only when drawn anew: one the person moved and Refresh has not taken stays where it is)
                 obj.matrix_world = Matrix.Translation(tuple(float(x) for x in at))
                 obj[SHAPE] = _shape_key(obj) if own else ""
+                obj[AT] = [float(x) for x in at]  # (where Ridge put its origin: `moved` measures from it)
+            if p["kind"] != "opening":
+                session.building_parts[p["guid"]] = b.GlobalId
             objs[p["guid"]] = obj
             if p.get("styles"):  # (0.73.0: an architect's own materials, glass see-through)
                 _apply_styles(obj, p["styles"], p.get("style_ids"))
@@ -164,6 +174,7 @@ def show(session) -> int:
 
 
 JOINED = "building"  # (0.102.0) a Ridge Points building's parts as one object: its ridge_part
+AT = "ridge_at"  # on a building's object: where Ridge put its origin, in the world (0.105.35)
 
 
 def _cutter(obj) -> None:
@@ -193,6 +204,8 @@ def _draw_joined(session, b, parts, bcol, have, oz, scale) -> int:
     holes = [p for p in parts if p["kind"] == "opening"]
     name = b.Name or "Building"
     made = 0
+    every = (np.vstack([np.asarray(p["verts"], float) for p in body or parts]) + (0.0, 0.0, oz)) * scale
+    at = np.r_[(every[:, :2].min(axis=0) + every[:, :2].max(axis=0)) / 2, every[:, 2].min()]
     for which, group in (("body", body), ("openings", holes)):
         ident = f"{b.GlobalId}:{which}"
         old = have.pop(ident, None)
@@ -216,8 +229,13 @@ def _draw_joined(session, b, parts, bcol, have, oz, scale) -> int:
                 here.append(slots.index(st))
             idx.extend(here[int(k)] if int(k) < len(here) else here[0] for k in ids)
         key = soil_view._key(verts, idx) + soil_view._key([len(f) for f in faces])
+        fresh = old is None or old.get("ridge_view_key") != key
         obj = soil_view._mesh_object(session, f"{name}" + (": openings" if which == "openings" else ""), PART,
-                                     verts, [], faces, bcol, key, COLOURS["wall"], ident, old)  # fmt: skip
+                                     (np.asarray(verts, float) - at).tolist(), [], faces, bcol, key,
+                                     COLOURS["wall"], ident, old)  # fmt: skip
+        if fresh:  # (0.105.35: its origin under its middle, at its foot; it was the world's zero)
+            obj.matrix_world = Matrix.Translation(tuple(float(x) for x in at))
+            obj[AT] = [float(x) for x in at]
         obj[BUILDING] = b.GlobalId
         obj["ridge_part"] = JOINED if which == "body" else "opening"
         obj["ridge_parts"] = ",".join(p["guid"] for p in group)  # (its parts in the IFC: Add selected to building)
@@ -331,6 +349,11 @@ def moved(session) -> dict:
         if o.get(KIND) != PART or not o.get(BUILDING) or o.get(BUILDING) in out or o.get(SHAPE):
             continue  # (0.105.24: a part made here is read by its own shape, `reshaped`)
         m = np.array(o.matrix_world)
+        at = o.get(AT)
+        if at is not None:  # (0.105.35: its origin is under the building, not the world's zero: from there)
+            back = np.eye(4)
+            back[:3, 3] = -np.asarray(at, float)
+            m = m @ back
         if np.allclose(m, np.eye(4), atol=1e-6):
             continue
         out[o[BUILDING]] = m
@@ -346,8 +369,39 @@ def moved(session) -> dict:
     return keep
 
 
+def removed(session) -> dict:
+    """{part's GlobalId: its building's} for the parts Ridge drew whose object is not there any more (0.105.35,
+    Fen 261223: "the ability to delete specific structures elements"): deleted in the view, taken out of the
+    building at Refresh."""
+    drawn = dict(getattr(session, "building_parts", None) or {})
+    if not drawn or session.project is None:
+        return {}
+    here = {o.get(GUID) for o in bpy.data.objects if o.get(KIND) == PART}
+    return {g: b for g, b in drawn.items() if g not in here}
+
+
+def take_removed(session) -> int:
+    """Each of them taken out of its building (`structureservice.remove_parts`), said in the log. Returns how many."""
+    from .ridge_core import log as ridge_log
+
+    gone = removed(session)
+    by_building = {}
+    for g, b in gone.items():
+        by_building.setdefault(b, []).append(g)
+    n = 0
+    for b, parts in by_building.items():
+        try:
+            ridge_log.note(session.structures.remove_parts(b, parts))
+            n += len(parts)
+        except Exception as e:  # never silently; drawn again at the redraw
+            ridge_log.caught(e, "taking a deleted part out of its building")
+        for g in parts:
+            session.building_parts.pop(g, None)
+    return n
+
+
 def pending(session) -> int:
-    return len(moved(session)) + len(reshaped(session))
+    return len(moved(session)) + len(reshaped(session)) + len(removed(session))
 
 
 def take_edits(session) -> int:
@@ -357,7 +411,8 @@ def take_edits(session) -> int:
 
     from .ridge_core import linked
 
-    done = take_reshaped(session)  # (0.105.24: parts made here, each as it was left)
+    done = take_removed(session)  # (0.105.35: a part whose object was deleted)
+    done += take_reshaped(session)  # (0.105.24: parts made here, each as it was left)
     sc = session.scale
     from .ridge_core import structures
 

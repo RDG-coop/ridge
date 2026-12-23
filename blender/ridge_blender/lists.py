@@ -576,7 +576,8 @@ class _BuildingsApp(_KeptApp):
     """Structures in Blender (the standard list 0.105.11): the phase that demolishes a building, a linked model
     moved or turned, a rename or a removal: the buildings drawn again; its + is its own menu."""
 
-    own_actions = ("structure_add", "building_select", "building_make_ifc", "linked_centre")
+    own_actions = ("structure_add", "building_select", "building_make_ifc", "linked_centre",
+                   "building_remove_part", "building_restore_parts")  # fmt: skip
 
     def set_option(self, key, ident, field, value) -> None:
         SESSION.kept_set_option(key, ident, field, value)

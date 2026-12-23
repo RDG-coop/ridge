@@ -213,6 +213,7 @@ PSETS = (
             _p("Scale", "float", AUTHORED, "Made bigger or smaller about its own origin (1: as their file has it)"),
             _p("Rotation", "float", AUTHORED, "Turned about the project's center, degrees anticlockwise"),
             _p("Hidden", "str", AUTHORED, "JSON: its layers hidden here"),
+            _p("Removed", "str", AUTHORED, "0.105.35: JSON, the GlobalIds in its file of the parts taken out here"),
             _p("Shown", "str", AUTHORED, "JSON: its layers hidden in their file and shown here"),
             _p("Skip", "str", AUTHORED, "JSON: its elements brought in as Ridge's own (0.94.0 Import), not drawn"),
         ),

@@ -121,6 +121,8 @@ LABELS = {
     "structure_labels": "Label structures",
     "structure_outline": "Show IFC outline",  # 0.91.0 (Fen 261217)  # 0.71.0 (Fen 261215)
     "building_select": "Select its objects",  # 0.71.0 (Fen 261215)
+    "building_remove_part": "Remove selected from building",  # 0.105.35 (Fen 261223)
+    "building_restore_parts": "Put back removed parts",
     "link_model": "Link an architect's IFC…",
     "building_new": "New building (empty, in the IFC)",  # 0.105.11 (Structures, the standard list's +)
     "linked_centre": "Put at the property's centre",  # 0.70.0 (Fen 261215)
@@ -644,6 +646,10 @@ TIPS = {
     "map. Off: only the building itself, so a plan cut through it shows its own lines",
     "search": "Type to find a section or a setting by its name or what it does; choose one to go to it",
     "building_select": "Select every part of this building: its objects in Blender, its outline in QGIS",
+    "building_remove_part": "Take the parts selected in Blender's view out of this building, in the design state "
+    "shown. A linked model's file is never changed: the part is left out here, and stays out when the file is read "
+    "again. Deleting a part's object in Blender does the same at Refresh",
+    "building_restore_parts": "Draw the parts taken out of this linked model again",
     "structure_add": "Put the selected walls, roofs, slabs, windows and doors in the building selected in the list "
     "(in its storey); one already in another building is moved there, and said",
     "scan_check": "What the scan was unsure of: a tree or a building part found with low confidence. Look at each "

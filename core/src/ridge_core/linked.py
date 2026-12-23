@@ -63,6 +63,7 @@ def params(b) -> dict:
     out["RelativePath"] = p.get("RelativePath") or ""
     out["FileName"] = p.get("FileName") or ""
     out["skip"] = set(json.loads(p.get("Skip") or "[]"))  # (0.94.0: elements brought in as Ridge's own, not drawn)
+    out["removed"] = set(json.loads(p.get("Removed") or "[]"))  # (0.105.35: parts taken out here, by their ids there)
     return out
 
 
@@ -393,15 +394,39 @@ def shapes(project, b) -> list[dict]:
         log.note(str(e))
         return []
     out = []
-    skip = params(b)["skip"]
+    skip, removed = params(b)["skip"], params(b)["removed"]
     for part in info["parts"]:
         if part["guid"] in skip or not layer_shown(b, part["layer"], info["layers"].get(part["layer"], True)):
+            continue
+        if part["guid"] in removed:  # (0.105.35: taken out here; it stays out when their file is read again)
             continue
         v = _to_local(project, b, part["verts"], info)
         out.append({"guid": part["guid"], "name": part["name"], "kind": "other", "verts": v,
                     "faces": part["faces"].tolist(), "styles": part.get("styles") or [],
                     "style_ids": part.get("style_ids")})  # fmt: skip
     return out
+
+
+def remove_parts(project, b, guids) -> int:
+    """Parts of a linked model taken out here (0.105.35, Fen 261223: "the ability to delete specific structures
+    elements"; "If an IFC is refreshed, that portion of the IFC should stay deleted"): their file is never changed;
+    their ids in it are kept with the link, and a part whose id is kept is not drawn, however often the file is
+    read again. (A part the architect deletes and draws again has a new id there: it comes back.) Returns how many
+    more are out now."""
+    was = params(b)["removed"]
+    now = was | {str(g) for g in guids if g}
+    if now == was:
+        return 0
+    project.set_pset(b, PSET, {"Removed": json.dumps(sorted(now))})
+    return len(now) - len(was)
+
+
+def restore_parts(project, b) -> int:
+    """Every part taken out here drawn again. Returns how many were out."""
+    n = len(params(b)["removed"])
+    if n:
+        project.set_pset(b, PSET, {"Removed": None})
+    return n
 
 
 def footprint(project, b):
@@ -465,6 +490,10 @@ def said(project, b) -> list[str]:
     info = read(project, path)
     n, k = len(info["parts"]), len(info["layers"])
     out = [f"Linked to {path.name}: {n} elements on {k} layers; never changed here"]
+    gone = len(p["removed"])
+    if gone:  # (0.105.35)
+        out.append(f"{gone} of its parts taken out here (they stay out when its file is read again): Put back "
+                   "removed parts draws them again")  # fmt: skip
     out.append("Placed where its map position puts it" if info["placed"] else info["note"] or "")
     if info["placed"] and info["note"]:
         out.append(info["note"])
