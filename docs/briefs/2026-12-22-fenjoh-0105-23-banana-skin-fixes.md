@@ -40,6 +40,12 @@ See `docs/CHANGELOG.md`, 0.105.23, item by item. Files: `solarclearing.py`, `cle
 - **Use this DEM anyway** takes the person's word that the file is the same survey, checked only by its grid, and only
   where GDAL or rasterio is there to read it (not in Blender, which says so).
 - **Bonsai's drawing is switched off, not removed**, and only where Ridge opened the file Bonsai holds.
+- **A building's part is read back by its shape**, not by its matrix: whatever was done to it (object or Edit Mode)
+  is what is written, as a mesh. A part that was another program's wall becomes the mesh it was left as. In an
+  iteration the part is copied there and the original hidden there, as clearings do. Not done: a scanned building
+  moved as a whole still moves in every state (for the design-state audit, next build).
+- **Exports, Import and Advanced have new panel names in Blender** (`RIDGE_PT_*_2`): the only way found to make
+  Blender place them afresh in a .blend saved with an older order. Not seen in such a file here.
 - **Over hardscape is not in this build.** A clearing is one outline everywhere in the solar code; one made of
   several pieces, each with its own sun, is a change through all of it. Moved to 0.105.24, to be built next.
 
@@ -58,8 +64,9 @@ the look in a real window: in the pull request.
 - **A building picked in Structures.** Here, on Site E's copy, picking either building selects its object. Not
   reproduced; Bonsai's duplicate objects may have been what was looked at. No fix beyond saying why when nothing can
   be selected.
-- **General › Advanced at the bottom.** It is last in the panel's description and in both apps' order as far as the
-  code says. Not reproduced: a screenshot is needed.
+- **General › Advanced at the bottom.** Fen's picture showed Advanced above Import and Exports in a saved .blend;
+  the renamed panels are untested in such a file.
+- **A part's gizmo and selection outline** in a real window: its origin is tested, not what Blender then draws.
 - **The banana's labels on a Mac.** Made larger; no Mac here.
 - **The DEM message's Locate DEM… popup** in a real Blender window (headless has no window to pop up in).
 - QGIS in a real window (it does not start here): its panel by the QGIS suite, offscreen.

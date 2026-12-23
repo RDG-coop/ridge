@@ -101,6 +101,66 @@ def test_a_shape_drawn_in_blender_is_made_a_building_part(opened):  # noqa: F811
     assert len(slabs) == 1 and slabs[0].PredefinedType == "FLOOR"
     assert cube not in bpy.data.objects  # (now in the IFC: drawn by Ridge with the building's parts)
     assert _parts(guid), "the slab isn't drawn"
+    # 0.105.24 (Fen 261222: "When I select it theres no outline or gadgets. So I was able to enter edit mode and
+    # selected all its points and moved it, changed the shape, made a roof ... Then when I hit refresh, it totally
+    # reset the buildings location and scale, undid all the work I did"). Its origin is under its own middle, at its
+    # foot; moved and scaled as an object, and reshaped point by point, it is what Refresh keeps: in the IFC and in
+    # the view; and a Refresh after that changes nothing more.
+    from mathutils import Matrix
+    from ridge_blender import scan_view
+    from ridge_blender.ridge_core import fromscan
+
+    (part,) = _parts(guid)
+    sc, oz = s.scale, s.project.origin[2]
+    assert np.allclose(np.array(part.matrix_world.translation) / sc, (0.0, 0.0, oz), atol=1e-4)
+    assert not scan_view.reshaped(s) and s.pending_edits().get("buildings moved", 0) == 0
+    part.matrix_world = Matrix.Translation((30.0 * sc, 20.0 * sc, 0.0)) @ part.matrix_world @ Matrix.Scale(2.0, 4)
+    top = [v for v in part.data.vertices if v.co.z > 1e-6]
+    for v in top:  # (a roof: its top pinched to a ridge)
+        v.co.y *= 0.1
+    part.data.update()
+    assert scan_view.reshaped(s) == [part] and s.pending_edits()["buildings moved"] == 1
+    want = scan_view._world(part) / sc - (0.0, 0.0, oz)
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    (shape,) = fromscan.shapes(s.project, b)
+    got = np.asarray(shape["verts"], float)
+    assert got.shape == want.shape and np.allclose(np.sort(got, axis=0), np.sort(want, axis=0), atol=1e-3)
+    assert np.ptp(got[:, 0]) == pytest.approx(4.0, abs=1e-3) and got[:, 0].mean() == pytest.approx(30.0, abs=1e-3)
+    (part,) = _parts(guid)
+    assert np.allclose(
+        np.sort(scan_view._world(part) / sc - (0.0, 0.0, oz), axis=0), np.sort(want, axis=0), atol=1e-3
+    )
+    assert np.allclose(np.array(part.matrix_world.translation) / sc, (30.0, 20.0, oz), atol=1e-3)  # (its origin)
+    assert not scan_view.reshaped(s)
+    data = part.data.name
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    (part,) = _parts(guid)
+    assert part.data.name == data and not scan_view.reshaped(s)  # (nothing drawn again, nothing waiting)
+    # 0.105.24 (Fen 261222: "create a new design state, and in that new iteration, move that cube. When I then switch
+    # back to base, the cube stays where it was in the iteration ... Doesnt seem to respond to the design states"):
+    # moved in an iteration it is moved there only; Base has it where it was; back in the iteration, where it was put
+    from ridge_blender.ridge_core import states
+
+    base = s.sid
+    it = states.create_state(s.project, "Option B", parent=base)
+    s.set_state(it)
+    (part,) = _parts(guid)
+    assert np.allclose(np.array(part.matrix_world.translation) / sc, (30.0, 20.0, oz), atol=1e-3)  # (as Base's)
+    part.matrix_world = Matrix.Translation((-50.0 * sc, 0.0, 0.0)) @ part.matrix_world
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    (part,) = _parts(guid)
+    assert np.allclose(np.array(part.matrix_world.translation) / sc, (-20.0, 20.0, oz), atol=1e-3)
+    s.set_state(base)
+    (part,) = _parts(guid)
+    assert np.allclose(np.array(part.matrix_world.translation) / sc, (30.0, 20.0, oz), atol=1e-3)
+    assert len(fromscan.shapes(s.project, b)) == 1 and len(fromscan.shapes(s.project, b, it)) == 1
+    s.set_state(it)
+    (part,) = _parts(guid)
+    assert np.allclose(np.array(part.matrix_world.translation) / sc, (-20.0, 20.0, oz), atol=1e-3)
+    part.matrix_world = Matrix.Translation((0.0, 5.0 * sc, 0.0)) @ part.matrix_world  # (again there: no second copy)
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    assert len(fromscan.shapes(s.project, b, it)) == 1 and len(structures.parts(b)) == 2
+    s.set_state(base)
 
 
 def test_a_plan_cuts_the_model_and_looks_down_on_it(opened):  # noqa: F811

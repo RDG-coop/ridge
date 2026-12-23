@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import bpy
 import numpy as np
+from mathutils import Matrix
 
 from . import soil_view, view
 from .ridge_core.naming import Names
@@ -118,11 +119,24 @@ def show(session) -> int:
             n += _draw_joined(session, b, parts, bcol, have, oz, scale)
             continue
         cutters, objs = {}, {}
+        own = not linked.is_linked(b)
         for p in parts:
-            verts = ((np.asarray(p["verts"], float) + (0.0, 0.0, oz)) * scale).tolist()
-            obj = soil_view._mesh_object(session, f"{b.Name or 'Building'}: {p['name']}", PART, verts, [],
-                                         p["faces"], bcol, soil_view._key(verts), COLOURS[p["kind"]], p["guid"],
-                                         have.pop(p["guid"], None))  # fmt: skip
+            world = (np.asarray(p["verts"], float) + (0.0, 0.0, oz)) * scale
+            # 0.105.24 (Fen 261222: "When I select it theres no outline or gadgets ... have their origins stay with
+            # them, have them be able to use widgets"): a part of a building made here has its origin under its own
+            # middle, at its foot (it was the world's zero, so its gizmo was far from it); a linked model's parts
+            # stay as they were (they are moved as one, by their matrix)
+            at = np.r_[(world[:, :2].min(axis=0) + world[:, :2].max(axis=0)) / 2, world[:, 2].min()] if own \
+                else np.zeros(3)  # fmt: skip
+            key = soil_view._key(world)
+            old = have.pop(p["guid"], None)
+            fresh = old is None or old.get("ridge_view_key") != key
+            obj = soil_view._mesh_object(session, f"{b.Name or 'Building'}: {p['name']}", PART,
+                                         (world - at).tolist(), [], p["faces"], bcol, key, COLOURS[p["kind"]],
+                                         p["guid"], old)  # fmt: skip
+            if fresh:  # (only when drawn anew: one the person moved and Refresh has not taken stays where it is)
+                obj.matrix_world = Matrix.Translation(tuple(float(x) for x in at))
+                obj[SHAPE] = _shape_key(obj) if own else ""
             objs[p["guid"]] = obj
             if p.get("styles"):  # (0.73.0: an architect's own materials, glass see-through)
                 _apply_styles(obj, p["styles"], p.get("style_ids"))
@@ -256,12 +270,66 @@ def _apply_styles(obj, styles, ids) -> None:
 
 # 0.71.0 (Fen 261215: "be able to move it in Blender in XYZ"): a linked building's parts moved (G) or turned (R)
 # in the view are its Shift and Turn, taken at Refresh as any edit is; its parts are then drawn where it now is.
+SHAPE = "ridge_shape_key"  # on a part made here: its shape and place as Ridge drew it (`_shape_key`)
+
+
+def _world(obj) -> np.ndarray:
+    """A mesh object's own vertices where they are in the view ((n, 3)); not what its modifiers make of them."""
+    co = np.empty(len(obj.data.vertices) * 3, np.float32)
+    obj.data.vertices.foreach_get("co", co)
+    m = np.array(obj.matrix_world, float)
+    return co.reshape(-1, 3).astype(float) @ m[:3, :3].T + m[:3, 3]
+
+
+def _shape_key(obj) -> str:
+    faces = [tuple(p.vertices) for p in obj.data.polygons]
+    return soil_view._key(np.round(_world(obj), 4)) + f":{len(faces)}:{hash(tuple(faces)) & 0xFFFFFF:x}"
+
+
+def reshaped(session) -> list:
+    """The parts of buildings made here that were moved, turned, scaled or reshaped in the view since Ridge drew
+    them (0.105.24): [object]. Read from the mesh as it is; one being edited (Edit Mode) is read once it is left."""
+    out = []
+    for o in bpy.data.objects:
+        if o.get(KIND) != PART or not o.get(SHAPE) or o.type != "MESH" or o.mode == "EDIT":
+            continue
+        if _shape_key(o) != o[SHAPE]:
+            out.append(o)
+    return out
+
+
+def take_reshaped(session) -> int:
+    """Each of them written to the IFC as it now is (`structures.set_part_shape`). Returns how many."""
+    from .ridge_core import log as ridge_log
+    from .ridge_core import structures
+
+    sc, oz = session.scale, session.project.origin[2]
+    n = 0
+    for o in reshaped(session):
+        try:
+            el = session.project.model.by_guid(o.get(GUID))
+            faces = [list(p.vertices) for p in o.data.polygons]
+            # (in the design state shown: in an iteration, a copy of its own there; 0.105.24)
+            now = structures.reshape_in_state(
+                session.project, el, session.sid, _world(o) / sc - (0.0, 0.0, oz), faces
+            )
+            o[GUID] = now.GlobalId
+            o["ridge_view_key"] = ""  # (drawn again from the IFC at the redraw, its origin under it)
+            o[SHAPE] = _shape_key(o)
+            n += 1
+        except Exception as e:  # never silently; the part stays as the person left it in the view
+            ridge_log.caught(e, f"taking the changed shape of {o.name}")
+    if n:
+        session.ifc_dirty = True
+    return n
+
+
 def moved(session) -> dict:
     """{building GlobalId: the 4x4 world matrix one of its linked parts was moved by} (none when none moved)."""
     out = {}
     for o in bpy.data.objects:
-        if o.get(KIND) != PART or not o.get(BUILDING) or o.get(BUILDING) in out:
-            continue
+        if o.get(KIND) != PART or not o.get(BUILDING) or o.get(BUILDING) in out or o.get(SHAPE):
+            continue  # (0.105.24: a part made here is read by its own shape, `reshaped`)
         m = np.array(o.matrix_world)
         if np.allclose(m, np.eye(4), atol=1e-6):
             continue
@@ -279,7 +347,7 @@ def moved(session) -> dict:
 
 
 def pending(session) -> int:
-    return len(moved(session))
+    return len(moved(session)) + len(reshaped(session))
 
 
 def take_edits(session) -> int:
@@ -289,7 +357,7 @@ def take_edits(session) -> int:
 
     from .ridge_core import linked
 
-    done = 0
+    done = take_reshaped(session)  # (0.105.24: parts made here, each as it was left)
     sc = session.scale
     from .ridge_core import structures
 
@@ -300,7 +368,7 @@ def take_edits(session) -> int:
             structures.move(session.project, b, float(m[0, 3]) / sc, float(m[1, 3]) / sc, th, (0.0, 0.0))
             for o in bpy.data.objects:
                 if o.get(KIND) == PART and o.get(BUILDING) == g:
-                    o.matrix_world = np.eye(4).tolist()
+                    o.matrix_world = Matrix.Identity(4)
                     o["ridge_view_key"] = ""  # (drawn where it now is at the redraw)
             done += 1
             continue
@@ -315,7 +383,7 @@ def take_edits(session) -> int:
             "ShiftZ": p["ShiftZ"] + float(t[2]), "Rotation": turn})  # fmt: skip
         for o in bpy.data.objects:
             if o.get(KIND) == PART and o.get(BUILDING) == g:
-                o.matrix_world = np.eye(4).tolist()  # (drawn where it now is at the redraw)
+                o.matrix_world = Matrix.Identity(4)  # (drawn where it now is at the redraw)
                 o["ridge_view_key"] = ""
         done += 1
     if done:

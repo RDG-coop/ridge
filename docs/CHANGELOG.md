@@ -61,10 +61,23 @@ Fen 261222, testing 0.105.22 on Site E.
   compared with the project's where it can be read.
 
 **Buildings**
+- **"I made a cube, and then added it to a 'structure' ... When I select it theres no outline or gadgets ... when I
+  hit refresh, it totally reset the buildings location and scale, undid all the work I did"**: a part of a building
+  made here has its origin under its own middle, at its foot (it was the world's zero, far from it), so its gizmo is
+  on it; moved, turned, scaled or reshaped point by point, it is written to the IFC as it was left at the next
+  Refresh. Ridge had only ever read a whole building's move, never a part's shape.
+- **"In that new iteration, move that cube. When I then switch back to base, the cube stays where it was in the
+  iteration"**: a part made or reshaped in an iteration changes there only; Base keeps it as it was.
 - **"There appear to be two sets of the same building in Blender"**: the lower set was Bonsai's own drawing of the
   same file. Where Ridge opens on its own a file Bonsai has loaded, Bonsai's IfcProject collection is switched off in
   the Outliner (nothing removed).
 - A building picked in Structures that can't be selected says why.
+
+**The panel**
+- **"See where Ridge is titled at the absolute top? Could you add the version number after that"**: "Ridge 0.105.23",
+  in both apps.
+- **General: Advanced last.** Blender keeps each panel's place in the .blend as it was when saved; Exports, Import
+  and Advanced are under new names, so they are placed afresh in Ridge's order.
 
 Not in this build: Over hardscape (a clearing that follows the hardscape with a buffer), moved to 0.105.24.
 

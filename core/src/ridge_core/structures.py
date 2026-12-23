@@ -13,6 +13,7 @@ from __future__ import annotations
 import ifcopenshell.api
 import ifcopenshell.util.element
 
+from . import states
 from .pset_cache import cached_pset
 
 PSET = "Ridge_Building"
@@ -117,9 +118,10 @@ MAKE_AS = (
 )
 
 
-def make_part(project, b, what: str, name: str, verts, faces) -> object:
+def make_part(project, b, what: str, name: str, verts, faces, sid=None) -> object:
     """A building part made from a drawn shape (verts (n, 3) local project units, faces: lists of indices, each
-    a polygon) as the IFC class chosen (MAKE_AS), in the building's storey. Returns it."""
+    a polygon) as the IFC class chosen (MAKE_AS), in the building's storey. Returns it. sid (0.105.24): the design
+    state it is made in: in an iteration it exists only there."""
     import numpy as np
 
     rec = next((r for r in MAKE_AS if r[0] == str(what).upper()), None)
@@ -138,7 +140,62 @@ def make_part(project, b, what: str, name: str, verts, faces) -> object:
                                  vertices=pts, faces=[fc], unit_scale=1.0)  # fmt: skip
     ifcopenshell.api.run("geometry.assign_representation", m, product=el, representation=shape)
     ifcopenshell.api.run("spatial.assign_container", m, products=[el], relating_structure=storey(project, b))
+    if sid is not None and not states.is_base(project, sid):
+        states.mark_added_in_state(project, el, sid, phase=False)
     return el
+
+
+def reshape_in_state(project, el, sid, verts, faces):
+    """A building part reshaped in a design state (0.105.24, Fen 261222: "in that new iteration, move that cube. When
+    I then switch back to base, the cube stays where it was in the iteration"). In a Base, or a part that exists only
+    in this state: the part itself. In an iteration, a part that came from the state it grew from: a copy of it,
+    there only, with the new shape, and the one it came from not shown there; every other state keeps it as it was.
+    Returns the element that holds the shape (the part, or its copy)."""
+    if states.is_base(project, sid) or states.exists_only_in(project, el, sid):
+        own = el.Representation is None  # (its shape is held for its state: back, changed, held again)
+        if own:
+            states.make_standard(project, el)
+        set_part_shape(project, el, verts, faces)
+        if own:
+            states.make_nonstandard(project, el)
+        return el
+    m = project.model
+    kw = {"predefined_type": el.PredefinedType} if getattr(el, "PredefinedType", None) else {}
+    new = ifcopenshell.api.run("root.create_entity", m, ifc_class=el.is_a(), name=el.Name, **kw)
+    if getattr(el, "ObjectType", None):
+        new.ObjectType = el.ObjectType
+    ifcopenshell.api.run("geometry.edit_object_placement", m, product=new)
+    box = ifcopenshell.util.element.get_container(el)
+    if box is not None:
+        ifcopenshell.api.run("spatial.assign_container", m, products=[new], relating_structure=box)
+    set_part_shape(project, new, verts, faces)
+    states.mark_added_in_state(project, new, sid, phase=False)
+    states.set_override(project, el, sid, vis=False)
+    return new
+
+
+def set_part_shape(project, el, verts, faces) -> None:
+    """A building part reshaped where it stands (0.105.24, Fen 261222: "when I hit refresh, it totally reset the
+    buildings location and scale, undid all the work I did ... resize, reshape without refresh reverting it all"):
+    its body is the mesh given (verts (n, 3) local project units, faces: lists of indices), its placement the
+    project's own. What it was before (another program's wall with its layers and openings) is not kept as that: it
+    is the shape the person left it in."""
+    import numpy as np
+
+    v = np.asarray(verts, float)
+    fc = [list(map(int, f)) for f in faces if len(f) >= 3]
+    if len(v) < 3 or not fc:
+        raise ValueError(f"{el.Name or 'The part'}: no faces left to make it from")
+    m = project.model
+    for rep in [r for r in (el.Representation.Representations if el.Representation else ()) if
+                r.RepresentationIdentifier == "Body"]:  # fmt: skip
+        ifcopenshell.api.run("geometry.unassign_representation", m, product=el, representation=rep)
+        ifcopenshell.api.run("geometry.remove_representation", m, representation=rep)
+    ifcopenshell.api.run("geometry.edit_object_placement", m, product=el)
+    pts = [[tuple(map(float, q)) for q in v]]
+    shape = ifcopenshell.api.run("geometry.add_mesh_representation", m, context=project.context("Body"),
+                                 vertices=pts, faces=[fc], unit_scale=1.0)  # fmt: skip
+    ifcopenshell.api.run("geometry.assign_representation", m, product=el, representation=shape)
 
 
 def hidden(b) -> bool:

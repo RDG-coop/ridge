@@ -612,7 +612,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                                       [by_key[k] for k in panel.BAR_RIGHT])  # fmt: skip
         # 0.40 (Fen 261209): the Ridge caret at the very top, above the tabs: the bar; Phase and State side by
         # side; the Timeline's Year and Section Views' switch. Never part of the accordion (it stays open).
-        top = self.top_box = QgsCollapsibleGroupBox(panel.TOP_TITLE)
+        top = self.top_box = QgsCollapsibleGroupBox(panel.top_title())
         top.setObjectName("ridge_top")
         self.top_lay = QVBoxLayout(top)
         self.top_lay.setSpacing(3)

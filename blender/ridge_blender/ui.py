@@ -232,7 +232,7 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
     absolute top ... when minimized it just says Ridge"): the icons and the IFC's saved status in a few words (the
     bar of 0.18); Phase and State side by side; the Timeline's Year and Section Views' switch."""
 
-    bl_label = panel.TOP_TITLE
+    bl_label = panel.top_title()  # (0.105.24: "Ridge 0.105.24", the version always in sight)
     bl_order = 0  # (registered before General, which shares the order)
     bl_options = set()
 
@@ -1598,7 +1598,7 @@ class RIDGE_PT_from_scan(_RidgeSection, bpy.types.Panel):
     The buildings are listed in Structures (0.33)."""
 
     bl_label = panel.section("from_scan").title
-    bl_parent_id = "RIDGE_PT_imports"  # (0.105.18: General › Import, a caret of its own beside IFC's)
+    bl_parent_id = "RIDGE_PT_imports_2"  # (0.105.18: General › Import, a caret of its own beside IFC's)
     bl_order = 1
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1813,6 +1813,10 @@ class RIDGE_PT_exports(_RidgeSection, bpy.types.Panel):
     two carets are."""
 
     bl_label = panel.section("exports").title
+    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
+    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
+    # afresh, in this order
+    bl_idname = "RIDGE_PT_exports_2"
     bl_order = panel.SECTION_KEYS.index("exports")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1850,6 +1854,10 @@ class RIDGE_PT_imports(_RidgeSection, bpy.types.Panel):
     import IFCs"): closed at first, its caret too; the last import's report under its button."""
 
     bl_label = panel.section("imports").title
+    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
+    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
+    # afresh, in this order
+    bl_idname = "RIDGE_PT_imports_2"
     bl_order = panel.SECTION_KEYS.index("imports")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1871,6 +1879,10 @@ class RIDGE_PT_advanced(_Ridge, bpy.types.Panel):
     """Advanced settings."""
 
     bl_label = panel.section("advanced").title  # the shared panel's title
+    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
+    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
+    # afresh, in this order
+    bl_idname = "RIDGE_PT_advanced_2"
     bl_order = panel.SECTION_KEYS.index("advanced")
     bl_options = {"DEFAULT_CLOSED"}
 

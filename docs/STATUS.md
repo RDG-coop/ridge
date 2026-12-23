@@ -11,9 +11,10 @@ version is in `docs/CHANGELOG.md`.
   here: no point cloud); + › From selected faces; a tree's Type and Species, a mix row's Share, a species' Name and
   Type above Plant Visualization; Trees come in as; a context layer Always shown above, its Resample length, a wide
   line on a slope; a DEM missing or changed said which, Use this DEM anyway; Bonsai's duplicate drawing switched off.
-  **Open from this build:** General › Advanced is last in the code and was reported not last (a screenshot asked
-  for); a building picked in Structures selects its object here (Site E's copy) and was reported not to (asked to
-  try again without Bonsai's duplicates). **Next, 0.105.24:** Over hardscape (clearing), and vehicles.
+  A building's part made here keeps its origin, and Refresh keeps its moves and reshaping, by design state; the
+  version beside "Ridge"; General's last three panels placed afresh in Blender.
+  **Open from this build:** a building picked in Structures selects its object here (Site E's copy) and was reported not to (asked to
+  try again without Bonsai's duplicates). **Next, 0.105.24:** an audit of what does not follow design states (known: a scanned building moved as a whole; plans, snow, wind, the solar shade and the DXF read Base's building parts); the Refresh needed badge that stays; a draw order list; Over hardscape (clearing); vehicles.
 - 0.105.22 (branch `build/0.105.22`): a solar clearing Draped on the ground, Free floating or From selected
   faces (a roof's, for solar panels); Planting's Opacity. 0.105.21: the banana without fins and drawn at once (its trees at Refresh);
   each limit its own checkbox; a Forest's mix shown when picked; + for a species; Species above Status; messages as

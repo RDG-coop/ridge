@@ -1614,12 +1614,14 @@ def _item_mesh(it):
     return None
 
 
-def shapes(project, b) -> list[dict]:
+def shapes(project, b, sid=None) -> list[dict]:
     """A building's parts to draw, in the project's local coordinates (both apps draw from these):
     [{guid, name, kind (wall, roof, step, window, door, opening, other), verts, faces}]. Openings are what
     the walls are cut by. A part of a shape Ridge doesn't write (an architect's, Bonsai's) is drawn from
-    IfcOpenShell's own geometry (0.33: any building, Structures)."""
-    from . import linked
+    IfcOpenShell's own geometry (0.33: any building, Structures). sid (0.105.24, Fen 261222: "they dont seem to be
+    responding to design states"): the design state shown: a part made or reshaped in an iteration is drawn only
+    there, and the one it took the place of is not; None: the parts every state starts from (Base)."""
+    from . import linked, states
 
     if linked.is_linked(b):  # (0.46: an architect's model, read from their file)
         return linked.shapes(project, b)
@@ -1633,11 +1635,19 @@ def shapes(project, b) -> list[dict]:
         kind = "step" if is_roof_step(el) else next((k for c, k in PART_KINDS.items() if el.is_a(c)), "other")
         if el.is_a("IfcBuildingElementProxy") and el.ObjectType in (LIGHT_WALLS, LIGHT_ROOF):
             kind = "wall" if el.ObjectType == LIGHT_WALLS else "roof"  # (0.100.0: a light building's)
-        if el.Representation is None or el.ObjectPlacement is None:
+        if el.ObjectPlacement is None:
+            continue
+        if sid is None:
+            if el.Representation is None:  # (one that exists only in an iteration)
+                continue
+        elif not states.visible(project, el, sid):
+            continue
+        reps = states.representations(el)
+        if not reps:
             continue
         m = np.asarray(ifcopenshell.util.placement.get_local_placement(el.ObjectPlacement), float)
         mine = []
-        for rep in el.Representation.Representations:
+        for rep in reps:
             if rep.RepresentationIdentifier != "Body":
                 continue
             for it in rep.Items:

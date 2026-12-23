@@ -62,6 +62,7 @@ from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; eve
     state_base_choices,
     tab_of,
     tab_sections,
+    top_title,
     units_line,
 )
 from .texts import LABELS, PLANT_STATUS_TIP, TIPS  # noqa: F401 (the words)

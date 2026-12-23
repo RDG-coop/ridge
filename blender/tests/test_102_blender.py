@@ -71,9 +71,17 @@ def test_a_forests_mix_shows_when_the_forest_is_picked_in_either_list(opened):  
     from ridge_blender.ridge_core import panel
 
     assert lists.current("plant_library") == woods.GlobalId  # (the species picked in Lib › Plants)
+
+    class Props(_Layout):  # (the stand-in layout, noting which properties are drawn)
+        def _call(self, name, *a, **k):
+            out = super()._call(name, *a, **k)
+            if name == "prop":
+                self.log.append(("prop", a[1]))
+            return Props(self.log) if isinstance(out, _Layout) else out
+
     top, rest = [], []
-    lists._draw_options(_Layout(top), bpy.context, "plant_library", keys=panel.SPECIES_TOP)
-    lists._draw_options(_Layout(rest), bpy.context, "plant_library", skip=panel.SPECIES_TOP)
+    lists._draw_options(Props(top), bpy.context, "plant_library", keys=panel.SPECIES_TOP)
+    lists._draw_options(Props(rest), bpy.context, "plant_library", skip=panel.SPECIES_TOP)
     view = lists.options("plant_library", woods.GlobalId)
     name = {f.key: lists.prop_name(f) for f, _v in view.fields}
     props = lambda log: [x[1] for x in log if x[0] == "prop"]  # noqa: E731

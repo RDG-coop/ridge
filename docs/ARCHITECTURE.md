@@ -1725,7 +1725,9 @@ can be read). A species' Name and Type are drawn apart from Plant Visualization 
 `without_keys`); a botanical name Ridge itself put there is none (`plantlibrary.PLACEHOLDER_NAMES`); the species the
 scan's trees come in as is a setting kept by its id (`fromscan.tree_species`). A context layer is always shown above
 (`beneath.above`) or resampled at its own length (`beneath.resample`), and a line drawn wide is set on the highest
-ground across its width (`linework.drape(half=)`). Where Ridge opens on its own a file Bonsai has loaded, Bonsai's
+ground across its width (`linework.drape(half=)`). A part of a building made here is drawn with its origin under it and read back by its shape
+(`scan_view.reshaped`, `structures.reshape_in_state`: in an iteration a copy there only, the one it came from hidden
+there; `fromscan.shapes(sid=)`). Where Ridge opens on its own a file Bonsai has loaded, Bonsai's
 drawing of it is left out of the view (`ridge_blender.bonsai_copy_aside`).
 
 **0.105.22** (Fen 261222): a solar clearing's place (`clearing.placed`: "ground", "float", "faces"; `plane_of`,

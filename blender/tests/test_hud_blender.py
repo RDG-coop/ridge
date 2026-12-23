@@ -4,6 +4,14 @@ the compact popup draws its basic settings (the panel's own fields, nothing Adva
 from types import SimpleNamespace
 
 import bpy
+
+
+def panel_top():
+    from ridge_blender.ridge_core import panel
+
+    return panel.top_title()
+
+
 import numpy as np
 import pytest
 from mathutils import Matrix
@@ -319,7 +327,7 @@ def test_the_icons_have_a_bar_of_their_own_above_general(opened):  # noqa: F811
     assert ui.CLASSES.index(ui.RIDGE_PT_bar) < ui.CLASSES.index(ui.RIDGE_PT_general)
     assert ui.RIDGE_PT_bar.bl_order <= ui.RIDGE_PT_general.bl_order
     # (0.40, Fen 261209: the bar is the first row under the "Ridge" caret above the tabs; a panel with a title)
-    assert "HIDE_HEADER" not in ui.RIDGE_PT_bar.bl_options and ui.RIDGE_PT_bar.bl_label == "Ridge"
+    assert "HIDE_HEADER" not in ui.RIDGE_PT_bar.bl_options and ui.RIDGE_PT_bar.bl_label == panel_top()
     log = []
     ctx = SimpleNamespace(scene=bpy.context.scene, window_manager=bpy.context.window_manager,
                           region=SimpleNamespace(width=300))  # fmt: skip
