@@ -289,6 +289,40 @@ def place_plant(project: RidgeProject, species_type, x, y, grade, fid=None, attr
     return p
 
 
+def own(project: RidgeProject, el, sid):
+    """The plant to change in design state sid (0.105.27, the design-state audit; Fen 261222: "Everything in the Lib
+    panel is independent of design states, everything else is by design state"): itself in a Base, or when it was
+    added in that iteration; else a copy of it that exists only there (where it stands there, its species, its own
+    values, its phase), the one it was copied from hidden there. The other states keep theirs as it was. Returns
+    the plant to change."""
+    from . import phases, states
+
+    if states.is_base(project, sid) or states.exists_only_in(project, el, sid):
+        return el
+    m = project.model
+    x, y, z = states.position(project, el, sid)
+    p = ifcopenshell.api.run("root.create_entity", m, ifc_class="IfcGeographicElement",
+                             predefined_type="VEGETATION", name=el.Name)  # fmt: skip
+    ifcopenshell.api.run("spatial.assign_container", m, products=[p], relating_structure=project.site)
+    matrix = np.eye(4)
+    matrix[:3, 3] = (x, y, z)
+    ifcopenshell.api.run("geometry.edit_object_placement", m, product=p, matrix=matrix, is_si=False)
+    t = ifcopenshell.util.element.get_type(el)
+    if t is not None:
+        ifcopenshell.api.run("type.assign_type", m, related_objects=[p], relating_type=t)
+    for name in ("Ridge_Plant", "Ridge_Attributes"):
+        vals = {k: v for k, v in (cached_pset(el, name) or {}).items() if k != "id" and v not in (None, "")}
+        if vals:
+            project._set_pset(p, name, vals)
+    project.assign_chunk(p, Chunk.PLANTING)
+    states.mark_added_in_state(project, p, sid)
+    pid = phases.phase_of(project, el)
+    if pid:
+        phases.assign(project, p, pid)
+    states.set_override(project, el, sid, vis=False)
+    return p
+
+
 def place_plants(project: RidgeProject, species_type, points, names=None, sid="base") -> list:
     """Many plants of one species at local (x, y, z) at once (0.99.0, Fen 261220: 6,500 trees from a scan "on a
     pinwheel for a few minutes"): as place_plant, but each list every plant joins (the site's contents, the

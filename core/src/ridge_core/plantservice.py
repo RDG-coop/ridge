@@ -404,6 +404,9 @@ class PlantService:
         if t is None or not t.is_a("IfcTypeObject"):
             raise ValueError("Pick a species of the project")
         els = [e for e in (self.project.model.by_guid(str(g)) for g in guids) if e is not None]
+        # (0.105.27, the design-state audit: in an iteration, that iteration's plants only: a copy of each there)
+        els = [plants.own(self.project, e, self.session.sid) for e in els
+               if plants.ifcopenshell.util.element.get_type(e) != t]  # fmt: skip
         n = plants.set_species(self.project, els, t)
         if n:
             self.session.ifc_dirty = True
@@ -561,14 +564,19 @@ class PlantService:
                 self.move_to_species(mine, str(value))
             return
         if lvl == "plant" and key == "NeverCut":  # (0.105.17) never cut by a solar clearing
-            self.project.set_pset(self.project.model.by_guid(guid), "Ridge_Plant", {"NeverCut": bool(value)})
+            from . import plants
+
+            mine = plants.own(self.project, self.project.model.by_guid(guid), self.session.sid)  # (0.105.27)
+            self.project.set_pset(mine, "Ridge_Plant", {"NeverCut": bool(value)})
             self.session.ifc_dirty = True
             self.session.clearings.clearings_pending = True
             return
         if lvl == "plant":  # one plant's own planted size and date (0.23)
-            from . import plantbrowser
+            from . import plantbrowser, plants
 
-            plantbrowser.set_plant_value(self.project, self.project.model.by_guid(guid), key, value,
+            # (0.105.27, the design-state audit: changed in an iteration, it is that iteration's plant alone)
+            mine = plants.own(self.project, self.project.model.by_guid(guid), self.session.sid)
+            plantbrowser.set_plant_value(self.project, mine, key, value,
                                          self.session.library.plant_library(quiet=True))  # fmt: skip
             self.session.ifc_dirty = True
             self.session.timeline.forget_life()
@@ -673,13 +681,20 @@ class PlantService:
             lvl = self.plant_row_level(guid)
             if key.startswith(plantbrowser.RUN):  # (0.87.0) a species' row: every one of its plants' own value
                 key = key[len(plantbrowser.RUN) :]
+                from . import plants
+
                 for el in plantbrowser.plants_of_row(self.project, guid, self.session.sid):
+                    if key in plantbrowser.own_values(el) or plantbrowser.plant_own(el).get(key) is not None:
+                        el = plants.own(self.project, el, self.session.sid)  # (0.105.27: this state's alone)
                     plantbrowser.set_plant_value(self.project, el, key, "")
                 self.session.ifc_dirty = True
                 self.session.timeline.forget_life()
                 return "Its species' value again, for all its plants"
             if lvl == "plant":
-                plantbrowser.set_plant_value(self.project, self.project.model.by_guid(guid), key, "")
+                from . import plants
+
+                mine = plants.own(self.project, self.project.model.by_guid(guid), self.session.sid)  # (0.105.27)
+                plantbrowser.set_plant_value(self.project, mine, key, "")
                 said = "Its species' value again"
             elif lvl == "species":
                 from . import plantlibrary, plantlife
