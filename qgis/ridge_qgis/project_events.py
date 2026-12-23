@@ -160,8 +160,8 @@ class ProjectEventsMixin:
         if not (s and s.project) or s.ifc_dirty or prj.isDirty() or not prj.fileName():
             return
         try:
-            # (0.105.35: "%-I", the hour without its zero, is Linux's and the Mac's: on Windows it is "Invalid format
-            # string", and the line was never said there)
+            # (0.105.35: the hour without its zero was written in a form only Linux and the Mac have: on Windows it
+            # is "Invalid format string", and the line was never said there)
             self.result("INFO", f"IFC and QGIS project saved {saved_at(time.localtime())}")
         except Exception as e:  # never in the way of a save
             from .ridge_core import log as ridge_log

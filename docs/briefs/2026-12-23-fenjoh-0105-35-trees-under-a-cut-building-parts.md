@@ -42,7 +42,21 @@ this crazy concentric plant. Can you look into?"
 
 ## Tested
 
-RESULTS
+- Added: core `test_10535.py` (a part taken out in an iteration and in a Base; a linked model's part staying out
+  when its file is read again, and put back; a light building refused; stacked trees put back, a moved one kept);
+  Blender `test_10535_blender.py` (trees under the exact and the draft cut never read as moved, and unmoved after
+  Refresh; a linked building's part taken out by the button and by deleting its object; a scanned building's
+  origin and a move measured from it); QGIS `test_10535_qgis.py` (the saved time). Changed: Blender
+  `test_071_blender.py`, `test_091_blender.py` (a move put on top of where the object is); QGIS `test_071_qgis.py`
+  (a linked building's buttons).
+- Full runs: core all passed (576 s); Blender all passed (497 s); QGIS all but the known
+  `test_text_added_to_a_closed_section_is_not_drawn_over_its_title` and two of this build's own tests, corrected
+  after (a button list; a comment's wording) and run again with their files: passed.
+- On a copy of the colleague's file (kept outside the repository), its stacked trees spread again, in Blender
+  without a window: before the change 35 trees read as moved when the cut went on; after, none, under either cut,
+  and none moved by Refresh.
+- **Not tested**: Windows; Blender 5.2; a real QGIS window; the colleague's own Blender session; bringing their
+  trees in again from their Ridge Points file (not here: tested on the made-up scan).
 
 ## Open
 
