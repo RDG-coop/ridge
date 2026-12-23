@@ -4,6 +4,25 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.31: a Blender Bezier drawn as arcs in QGIS
+Fen 261223.
+
+- **"Re the bezier in Blender, how would this be handled in QGIS, as I know QGIS doesnt have bezier? Can it be made
+  into arcs which QGIS does handle?"**: a Bezier Area or Alignment from Blender was drawn in QGIS straight between
+  its points, so the map showed a line that was not where the ground is graded. It is drawn as **a few arcs within
+  an inch of the curve** (each stretch between two of its points as one to sixteen arcs, most often two to four;
+  never hundreds of points). **Left alone in QGIS it stays Blender's own Bezier**, to the digit: through a Save,
+  and through an edit of another part of the same line. **A stretch reshaped in QGIS becomes the arcs drawn**, and
+  in Blender a Bezier that follows them: that stretch then has more points in Blender (the arcs' ends), since arcs
+  are all QGIS can hand back.
+- **"Bezier curves are not working for alignments in Blender. I can edit a curve alignment with Bezier, but when
+  it refreshes, it fully resets the curve to straight again"**: **not found.** Tried seven ways, each of which
+  kept the curve and its handles: a line made a Bezier and a handle pulled; Refresh pressed in Edit Mode; five
+  vertices with corners; heights projected to the terrain; the Bezier saved while QGIS has the same project open
+  and saves it too, in both orders; a line first drawn in QGIS, then made a Bezier, with QGIS refreshing, saving
+  and reloading. All seven are kept as tests. The file Fen sent holds the Alignment with four points and no
+  handles, so the curve never reached the file; how is not known.
+
 ## 0.105.30: what Fen found testing 0.105.29; new keys; the pop-up menu; Built in; a clearing follows its building
 Fen 261223, testing 0.105.29 on his Mac.
 

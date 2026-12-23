@@ -206,6 +206,9 @@ class ReconcileMixin:
             el = by_guid(f[GUID])
             prm = grading.params(el)
             xy, _, hs = plan(f)
+            # (0.105.31: a Bezier stretch QGIS drew as arcs and this edit left alone: its own points and handles)
+            xy, hs, _kept = arcs.put_back(prm["points"], grading.handles_of(prm), xy, hs, closed=True,
+                                          fit=arcs.fit_for(p))  # fmt: skip
             coords = grading.stored_heights(el, xy, closed=True)
             hs = arcs.carry(prm["points"], grading.handles_of(prm), xy, hs, closed=True)
             elev = float(value(f, "elevation", prm["Elevation"] + oh)) - oh
@@ -243,8 +246,11 @@ class ReconcileMixin:
         for f, _ in c:
             el = by_guid(f[GUID])
             xy, z, hs = plan(f)
-            coords = grading.stored_heights(el, xy, closed=False, given=z)
             old = grading.params(el)
+            # (0.105.31: a Bezier stretch QGIS drew as arcs and this edit left alone: its own points and handles)
+            xy, hs, kept = arcs.put_back(old["points"], grading.handles_of(old), xy, hs, fit=arcs.fit_for(p))
+            z = None if z is None else np.asarray(z)[kept]
+            coords = grading.stored_heights(el, xy, closed=False, given=z)
             hs = arcs.carry(old["points"], grading.handles_of(old), xy, hs)
             had = {  # (by key: 0.44 numbers the stations again after the edit; named as they were before it)
                 st.key: st.ident
@@ -297,6 +303,8 @@ class ReconcileMixin:
                     continue
                 coords, hs = got
                 prm = grading.params(el)
+                coords, hs, _kept = arcs.put_back(prm["points"], grading.handles_of(prm), coords, hs,
+                                                  closed=role == "areas", fit=arcs.fit_for(self.project))  # fmt: skip
                 hs = arcs.carry(prm["points"], grading.handles_of(prm), coords, hs, closed=role == "areas")
                 # (0.84.0: traced along its arcs, as it will be graded)
                 xy = armature.bezier(coords[:, :2], hs, role == "areas") if any(h is not None for h in hs) else coords

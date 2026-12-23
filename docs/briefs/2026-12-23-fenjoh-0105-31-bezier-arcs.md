@@ -1,0 +1,69 @@
+# 0.105.31: a Blender Bezier drawn as arcs in QGIS
+
+- **Date**: 2026-12-23
+- **Author**: fenjoh, with Claude Code
+- **Pull request**: (to be filled in)
+- **Ridge version it starts from**: 0.105.30
+
+## Asked for
+
+Fen: "One note, bezier curves are not working for alignments in Blender. I can edit a curve alignment with Bezier,
+but when it refreshes, it fully resets the curve to straight again."; "Re the bezier in Blender, how would this be
+handled in QGIS, as I know QGIS doesnt have bezier? Can it be made into arcs which QGIS does handle?"; "please build
+everything else first, and do the Beziers as a second build, the beziers arent as important."
+
+## Done
+
+See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_arcs`, `to_parts(fit=)`, `put_back`,
+`fit_for`), `qgis/ridge_qgis/layers.py`, `qgis/ridge_qgis/reconcile.py`; `AGENTS.md`, `docs/ARCHITECTURE.md`.
+
+The first of the two asks, the Alignment going straight at Refresh, is **not fixed: it was not found.**
+
+## Decisions
+
+- A Bezier stretch is fitted with arcs by halving, each arc through a piece's ends and its middle, until within an
+  inch in plan (sixteen arcs a stretch at most). Biarcs with matched tangents were turned down as more than the
+  picture needs: within an inch of a smooth curve the tangents differ too little to see, and what is kept is never
+  the arcs but the Bezier.
+- What QGIS hands back is compared with the arcs it was given, stretch by stretch. Unmoved: the Bezier it was, its
+  own points and handles. Moved: the arcs drawn. So a Save in QGIS, or an edit elsewhere on the line, never turns a
+  Blender Bezier into arcs.
+- A stretch reshaped in QGIS has more points afterwards in Blender (the arcs' ends). Said to Fen before building.
+- The Alignment going straight was looked for in seven ways (below) and all seven are kept as tests, so the ways
+  that do work stay working.
+- Proposed for `docs/DECISIONS.md`: recorded there by this build.
+
+## Tested
+
+Added: core `test_10531.py` (the arcs within an inch; a line through QGIS's own text form and back, exact; a
+stretch reshaped is arcs and the rest its Bezier; a closed outline); QGIS `test_10531_qgis.py` (a Bezier drawn as
+CircularStrings of a few points, within an inch of the curve as QGIS itself traces it; exact after a Save and after
+moving another point; arcs after an arc's end is dragged; and the two tries with a second session on the same
+file); Blender `test_bezier_alignment_blender.py` (the four tries there).
+
+The full runs are filled in below.
+
+**The seven tries at the Alignment going straight**, each keeping the curve:
+
+1. Blender: a two-point Alignment set to Bezier in Edit Mode, a handle pulled, Refresh twice.
+2. The same, with Refresh pressed while still in Edit Mode.
+3. Five vertices with corners, automatic handles.
+4. Heights "Project to terrain" (Fen's setting).
+5. A second session on the same file saves the Bezier; QGIS, open with the line as it was, saves; the second saves
+   again (the merge tool used).
+6. A line first drawn in QGIS; made a Bezier and a point moved from a second session; QGIS refreshes, saves,
+   reloads, saves.
+7. The same line read back from the file after each of those.
+
+What is known of Fen's case: Blender 5.3.1 on a Mac, QGIS open on the same project, Heights projected to terrain,
+no stations; the file he sent afterwards holds the Alignment with four points and no handles.
+
+**Not tested, or not seen:**
+
+- The arcs in a real QGIS window: how they look, and dragging an arc's end with the vertex tool by hand.
+- A Bezier on a real project sent Blender to QGIS and back by a person.
+- A Mac.
+
+## Open
+
+- How Fen drew the Alignment and made it a Bezier (asked), to find the straightening.

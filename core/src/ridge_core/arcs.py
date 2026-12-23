@@ -146,11 +146,56 @@ def stretch_arc(a, hr, hl, b):
     return m
 
 
-def to_parts(coords, handles, closed: bool = False) -> list:
+FIT_MOST = 4  # a Bezier stretch is drawn in QGIS as at most 2 ** FIT_MOST arcs
+FIT_INCH = 1.0  # how near to a Bezier stretch its arcs stay, in inches
+
+
+def fit_for(project) -> float:
+    """How near a Bezier stretch's arcs stay to it in QGIS, in the project's units (FIT_INCH)."""
+    return FIT_INCH * 0.0254 / project.length_unit.metres
+
+
+def fit_arcs(a, hr, hl, b, tol: float, depth: int = 0) -> list:
+    """A Bezier stretch that follows no circle as a few arcs that stay within tol of it in plan (0.105.31, Fen
+    261223: "how would this be handled in QGIS, as I know QGIS doesnt have bezier? Can it be made into arcs which
+    QGIS does handle?"): [(start, a point on it, end)], each a piece of the stretch cut in half until an arc through
+    its ends and its middle is near enough (or FIT_MOST times). Heights straight along each arc."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    hr, hl = np.asarray(hr, float), np.asarray(hl, float)
+    q = _cubic(a, hr, hl, b, np.linspace(0, 1, 17))
+    m = q[8].copy()
+    m[2] = (a[2] + b[2]) / 2.0
+    circ = _circle(a, m, b)
+    if circ is None:  # (its ends and middle in a line)
+        chord = b[:2] - a[:2]
+        n = float(np.hypot(*chord)) or 1.0
+        off = np.abs((q[:, 0] - a[0]) * chord[1] - (q[:, 1] - a[1]) * chord[0]) / n
+    else:
+        off = np.abs(np.hypot(q[:, 0] - circ[0][0], q[:, 1] - circ[0][1]) - circ[1])
+    if off.max() <= tol or depth >= FIT_MOST:
+        return [(a, m, b)]
+    # the stretch cut in half (de Casteljau), each half fitted
+    c0, c1, c2, c3 = a, a + hr, b + hl, b
+    d0, d1, d2 = (c0 + c1) / 2, (c1 + c2) / 2, (c2 + c3) / 2
+    e0, e1 = (d0 + d1) / 2, (d1 + d2) / 2
+    mid = (e0 + e1) / 2
+    return (fit_arcs(c0, d0 - c0, e0 - mid, mid, tol, depth + 1)
+            + fit_arcs(mid, e1 - mid, d2 - c3, c3, tol, depth + 1))  # fmt: skip
+
+
+def _fitted(a, hr, hl, b, tol: float):
+    """A Bezier stretch's arcs as one part's points: start, a point on the first, its end, and so on."""
+    arcs_ = fit_arcs(a, hr, hl, b, tol)
+    return np.vstack([arcs_[0][0], *[row for _s, m, e in arcs_ for row in (m, e)]])
+
+
+def to_parts(coords, handles, closed: bool = False, fit: float | None = None) -> list:
     """A line's points and handles as QGIS draws it: straight runs, and arcs where a stretch's handles follow a circle
-    (two arcs in a row joined into one where they share a circle). Any other curved stretch (a Bezier from Blender) is
-    drawn straight between its points, as QGIS always showed it: never traced as hundreds of points that an edit would
-    keep; its handles are carried through an edit in QGIS (`carry`)."""
+    (two arcs in a row joined into one where they share a circle). Any other curved stretch (a Bezier from Blender):
+    with `fit` (a length: how near, 0.105.31) as a few arcs that stay that near to it (`fit_arcs`), so QGIS shows the
+    curve the ground is graded along; without, straight between its points, as QGIS showed it until then. Never
+    traced as hundreds of points. Its handles are kept through an edit in QGIS that leaves it alone (`put_back`,
+    `carry`)."""
     p = np.asarray(coords, float)
     if p.shape[1] == 2:
         p = np.column_stack([p, np.zeros(len(p))])
@@ -181,11 +226,76 @@ def to_parts(coords, handles, closed: bool = False) -> list:
                     continue
             parts.append(("arc", np.vstack([a, m, b])))
             continue
+        if fit:  # (0.105.31) a Bezier shaped otherwise: a few arcs near it
+            parts.append(("arc", _fitted(a, hr, hl, b, float(fit))))
+            continue
         if parts and parts[-1][0] == "line":  # (a Bezier shaped otherwise: straight between its points, as before
             parts[-1] = ("line", np.vstack([parts[-1][1], b[None]]))  # 0.84; its handles kept: `carry`)
         else:
             parts.append(("line", np.vstack([a, b])))
     return parts
+
+
+def put_back(old_coords, old_handles, coords, handles, closed: bool = False, fit: float | None = None) -> tuple:
+    """A line as read from QGIS after an edit there, with every Bezier stretch the edit left alone put back as it
+    was (0.105.31): (coords, handles, kept), kept the indices of `coords` that stay. QGIS drew such a stretch as a
+    few arcs (`to_parts` with `fit`) and hands them back as their ends and the circles' handles; where those are
+    still the arcs it was given, the ends between the stretch's own two points are taken out again and its two
+    handles are the Bezier's own. A stretch whose arcs were moved is what QGIS says it is now: its arcs."""
+    new = np.asarray(coords, float)
+    hs = list(handles or ()) + [None] * (len(new) - len(handles or ()))
+    keep = np.ones(len(new), bool)
+    if not fit or not len(new):
+        return new, tuple(hs), np.arange(len(new))
+    old = np.asarray(old_coords, float)
+    if old.shape[1] == 2:
+        old = np.column_stack([old, np.zeros(len(old))])
+    ho = list(old_handles or ()) + [None] * (len(old) - len(old_handles or ()))
+    n, k = len(old), len(new)
+    near = max(float(fit), 1e-6) * 0.02
+
+    def at(i):
+        return i % k if closed else i
+
+    def same(p, q):
+        return bool(np.hypot(p[0] - q[0], p[1] - q[1]) <= near)
+
+    for i, j in [(i, i + 1) for i in range(n - 1)] + ([(n - 1, 0)] if closed and n > 2 else []):
+        hr = np.asarray(ho[i][1], float)[:3] if ho[i] is not None else np.zeros(3)
+        hl = np.asarray(ho[j][0], float)[:3] if ho[j] is not None else np.zeros(3)
+        if (not hr[:2].any() and not hl[:2].any()) or stretch_arc(old[i], hr, hl, old[j]) is not None:
+            continue  # (straight, or an arc QGIS shows as itself)
+        want, want_h = from_parts([("arc", _fitted(old[i], hr, hl, old[j], float(fit)))])
+        for start in range(k):
+            idx = [at(start + m) for m in range(len(want))]
+            if (not closed and idx[-1] >= k) or len(set(idx)) != len(idx) or not keep[idx].all():
+                continue
+            if not all(same(new[x], w) for x, w in zip(idx, want)):
+                continue
+            # its arcs are the ones it was given: the handles between its ends are the circles', unmoved
+            inner_ok = True
+            for x, w in zip(idx[1:-1], want_h[1:-1]):
+                got = hs[x]
+                if got is None or w is None:
+                    inner_ok = False
+                    break
+                for side in (0, 1):
+                    if np.hypot(*(np.asarray(got[side], float)[:2] - np.asarray(w[side], float)[:2])) > near * 5:
+                        inner_ok = False
+            first, last = hs[idx[0]], hs[idx[-1]]
+            if not inner_ok or first is None or last is None:
+                continue
+            if (
+                np.hypot(*(np.asarray(first[1], float)[:2] - np.asarray(want_h[0][1], float)[:2])) > near * 5
+                or np.hypot(*(np.asarray(last[0], float)[:2] - np.asarray(want_h[-1][0], float)[:2])) > near * 5
+            ):
+                continue  # fmt: skip
+            keep[idx[1:-1]] = False
+            hs[idx[0]] = (tuple(np.asarray(first[0], float)[:3]), tuple(hr))
+            hs[idx[-1]] = (tuple(hl), tuple(np.asarray(last[1], float)[:3]))
+            break
+    kept = np.flatnonzero(keep)
+    return new[kept], tuple(hs[x] for x in kept), kept
 
 
 def _is_arc_side(coords, handles, i, side, closed) -> bool:

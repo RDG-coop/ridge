@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.30 | 23 Dec 2026 (261223) | covers Ridge 0.105.30
+Regenerative Design Group | v0.105.31 | 23 Dec 2026 (261223) | covers Ridge 0.105.31
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.30, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.31, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1743,6 +1743,17 @@ latitude** (`RidgeProject.work_out_latlon`, `keep_latlon`, where pyproj is: a ne
 project is made, and by QGIS into a file that has none as soon as it is opened; every Save says itself in the
 diagnostics (`merge._said_saved`). **The plan symbols' source** (`libraryservice.symbols_source`): a file chosen
 on this computer (`plantlibrary.symbols_setting`), else the office library's folder.
+
+**0.105.31** (Fen 261223). **A Bezier in QGIS** (`arcs.py`). QGIS has arcs and no Beziers. A stretch of a line
+whose handles follow a circle was already an arc there (0.84.0). Any other curved stretch is now drawn as a few
+arcs: `fit_arcs` cuts the cubic in half (de Casteljau) until the arc through a piece's ends and its middle stays
+within `fit_for(project)` (an inch) of it in plan, `FIT_MOST` times at most; `to_parts(fit=)` gives them as one
+CircularString part. QGIS hands a changed line back as points and the circles' handles (`from_parts`), the arcs'
+ends among them. `put_back` looks, for each such stretch of the line as it was, for the very arcs it was given
+(their ends where they were, their handles the circles'): found, the ends between the stretch's own two points
+are taken out again and its two handles are the Bezier's own, so a stretch QGIS left alone is exactly what it was;
+not found, the stretch is what QGIS drew. `reconcile` calls it before `carry` for Areas, Alignments and the lines
+previewed while editing; `layers._curve_geometry` draws with the fit.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over
