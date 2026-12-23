@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.26 | 22 Dec 2026 (261222) | covers Ridge 0.105.26
+Regenerative Design Group | v0.105.27 | 22 Dec 2026 (261222) | covers Ridge 0.105.27
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.26, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.27, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,20 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.27** (Fen 261222). **The rest of the design-state audit.** A setting that differs in an iteration is kept
+one of two ways. A single value is said by the state (`states.value`, `set_value`: the nearest state of the chain
+that says it, else the element's own): an object's Follow ground. An element whose change is more than a value
+becomes a copy that exists only in that iteration, the original hidden there: a plant (`plants.own`: its own size
+and dates, its species, Never cut), as a Planting Area already was (`plantareas.edit`, which now takes the area's
+land cover with it, `CARRIED`). What stays the element's own in every state, and why, is said in
+`panel.STATE_SCOPE`: an object's Kind (its IFC class) and a linked building's place (a linked file).
+**A scanned tree's own crown** (`fromscan.keep_crowns`, `crown_points`, `crown_of`; Ridge_FromScan.Crown): the
+points of each tree in the project's point clouds (TreeID = the plant's id in Ridge Points) that span it, the
+furthest in each of 62 directions, kept on the plant relative to where it stands and the ground there, at bring-in
+and once a session before the first solar clearing is worked out. A solar clearing fills the cubes inside their
+hull (`solarclearing._fill_tree`, `_fill_hull`), where it filled an ellipsoid. **A species' Office symbol**
+(`panel.office_symbol_field`) is a pulldown of the office's plan symbols, offered when the database is there.
 
 **0.105.26** (Fen 261222). **The draw order** (`draworder.py`; Ridge_Project.DrawOrder; General › Interface › Draw
 order in both apps): the major kinds of things from the bottom up (terrain, hardscape, contours, planting, objects,

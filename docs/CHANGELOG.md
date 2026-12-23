@@ -4,6 +4,28 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.27: the rest of the design-state list; a scanned tree's own crown for its shade; a species' Office symbol
+Fen 261222.
+
+- **"Everything in the Lib panel is independent of design states, everything else is by design state"** (the
+  audit begun in 0.105.24, finished): changed in an iteration, these are now that iteration's alone, where they
+  changed every state: **one plant's own size and dates, its species and Never cut** (the plant becomes a copy of
+  itself there, the original as it was everywhere else); **a Planting Area's land cover** (and a copy of an area
+  made by any change in an iteration lost its land cover: it takes it along now); **an object's Follow ground**.
+  Found on the way: a plant added in an iteration and then moved to another species showed in every state from
+  then on. Two things stay the same in every state and the Manual's table says so: **an object's Kind** (it is
+  what the object is in the file) and **a linked architect's building's place** (a linked file, as a linked
+  drawing is).
+- **"Im just seeing this 'see trees as the sun sees them' feature ... convex hull might be better to get a good
+  wrap of the canopy"**: a tree brought in from Ridge Points now keeps **its own crown**, taken from its points in
+  the point cloud, and a solar clearing shades by it when the cloud is off, where it used a rounded crown from its
+  height and width. Kept at bring-in, and once for trees already in a project (the first time a solar clearing is
+  worked out in a session; the cloud is read once, on or off). On Site E's copy: 2,661 of 2,697 trees, 2 s, 1.6 MB
+  in the file. A tree with too few points in the cloud keeps its rounded crown.
+- **A species' Office symbol** (Lib › Plants, when the office library holds the style database): its kind's
+  default, one of the office's symbols, or none (Ridge's own plan symbol). QGIS draws with it from the next
+  Refresh.
+
 ## 0.105.26: the draw order; the office's plan symbols and a canopy outline in QGIS; a new project's DEM kept
 Fen 261222.
 
