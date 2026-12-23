@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-22
 - **Author**: fenjoh, with Claude Code
-- **Pull request**: (added once opened)
+- **Pull request**: #25
 - **Ridge version it starts from**: 0.105.23
 
 ## Asked for
@@ -43,7 +43,7 @@ reshape, setting, delete; every reader), its result in this brief's Open and in 
 Added, passing: core `test_plans.py` (parts, a whole building, made and removed, by state), `test_093_core.py`
 (the trees of the state), `test_097_water_core.py` (ponds by state), `test_listkinds.py` (the table),
 `test_sources.py` (the badge, the DEM kept, its line), `test_updates.py`; Blender `test_xsections_blender.py` (the
-update line). The full runs: in the pull request.
+update line). The full runs: core and Blender all passed; QGIS all but the three known since 0.105.19.
 
 **Not tested, or not seen:**
 - **The update button in a real window**, in either app: Blender's `extensions.repo_sync_all` and
