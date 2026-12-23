@@ -123,6 +123,12 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         self.cad.refresh_cad()  # linked drawings read again where they changed (0.19)
         self._share_models()
         self.overlays_from_file()
+        try:  # (0.105.39: pictures and linked models this .blend looks for on another computer)
+            from . import shared_paths
+
+            shared_paths.found_again(self)
+        except Exception as e:  # never in the way of opening
+            ridge_log.caught(e, "finding this Blender file's pictures on this computer")
         self.build_view()
         self.timings = {"standalone_open_s": round(time.time() - t0, 1)}
 
@@ -919,6 +925,59 @@ def _mtime(path):
         return os.path.getmtime(path)
     except OSError:
         return None
+
+
+def bonsai_other_file() -> str:
+    """The file Bonsai has loaded in this Blender file when it is not the project Ridge has open ("" when Bonsai
+    has none, the same one, or there is no Bonsai): the name of a project left behind in a .blend (0.105.39)."""
+    from .ridge_core import util
+
+    if SESSION.project is None:
+        return ""
+    try:
+        tool = bonsai_tool()
+        path = str(tool.Ifc.get_path() or "") if tool is not None and tool.Ifc.get() is not None else ""
+    except Exception as e:  # never in the way of the panel
+        ridge_log.caught(e, "asking Bonsai which file it has loaded")
+        return ""
+    if not path or util.file_name(path) == util.file_name(str(SESSION.project.path)):
+        return ""
+    return util.file_name(path)
+
+
+def bonsai_let_go() -> str:
+    """Bonsai's own link to an IFC taken out of this Blender file (0.105.39, Fen 261223: the old project that came
+    back "like a ghost"): Bonsai forgets the file it has loaded, its kept path in every scene is emptied, and its
+    own drawing of that file (its IfcProject collections) is removed. No IFC on disk is touched, and Ridge's
+    project stays as it is. Returns what was done, in words."""
+    was = bonsai_other_file()
+    done = []
+    try:
+        from bonsai.bim.ifc import IfcStore
+
+        IfcStore.purge()
+        done.append("Bonsai let go of " + (was or "its file"))
+    except Exception as e:  # never silently
+        ridge_log.caught(e, "having Bonsai let go of its file")
+    n = 0
+    for sc in bpy.data.scenes:
+        props = getattr(sc, "BIMProperties", None)
+        if props is not None and getattr(props, "ifc_file", ""):
+            try:
+                props.ifc_file = ""
+                n += 1
+            except Exception as e:  # never silently
+                ridge_log.caught(e, "emptying Bonsai's kept path")
+    if n:
+        done.append("its kept path emptied")
+    cols = [c for c in bpy.data.collections if c.name.startswith("IfcProject/")]
+    for col in cols:
+        _remove_collection_tree(col)
+    if cols:
+        done.append("its drawing removed")
+    if not done:
+        return "Nothing of Bonsai's to let go"
+    return "; ".join(done) + ". Save this Blender file to keep it so"
 
 
 def remember_from_blend() -> None:

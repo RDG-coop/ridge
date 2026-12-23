@@ -229,6 +229,21 @@ class RIDGE_OT_reconnect(bpy.types.Operator):
             return _fail(self, e)
 
 
+class RIDGE_OT_bonsai_let_go(bpy.types.Operator):
+    """Have Bonsai let go of the other IFC it loads with this Blender file (an older project left in it). Nothing on disk is touched; Ridge's project stays open"""  # noqa: E501
+
+    bl_idname = "ridge.bonsai_let_go"
+    bl_label = "Let Bonsai's file go"
+
+    def execute(self, ctx):
+        from .session import bonsai_let_go
+
+        try:
+            return _ok(self, bonsai_let_go())
+        except Exception as e:
+            return _fail(self, e)
+
+
 @_need_project
 class RIDGE_OT_set_state(bpy.types.Operator):
     """Show state"""
@@ -1868,6 +1883,7 @@ CLASSES = [
     RIDGE_OT_attach,
     RIDGE_OT_open_bonsai,
     RIDGE_OT_reconnect,
+    RIDGE_OT_bonsai_let_go,  # (0.105.39)
     RIDGE_OT_open,
     RIDGE_OT_set_state,
     RIDGE_OT_new_state,

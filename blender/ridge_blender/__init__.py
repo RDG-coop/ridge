@@ -216,6 +216,16 @@ def _auto_attach():
             # has that same file
             if not path or (SESSION.closed_by_hand and SESSION.closed_by_hand == path) or path in _APART:
                 return 2.0
+            # 0.105.39 (Fen 261223: a template .blend saved with a project connected, then another project made
+            # in it: "when I open the blender again, its opening the old project somehow ... like a ghost"):
+            # Bonsai keeps its own link in the .blend and loads that file at every open; Ridge, with nothing open
+            # yet, took Bonsai's file for the project and then remembered it as its own. The project this .blend
+            # remembers is Ridge's: Bonsai's is followed only when the .blend remembers none, or that same file
+            from .ridge_core import util
+
+            mine = str(bpy.context.scene.get("ridge_path") or "")
+            if mine and util.file_name(mine) != util.file_name(path):
+                return 2.0
             m = tool.Ifc.get()
             proj = m.by_type("IfcProject")
 
@@ -332,6 +342,13 @@ def _on_save_pre(*_):
         _session.remember_from_blend()
     except Exception as e:
         ridge_log.caught(e, "keeping the project's path from this Blender file")
+    try:  # (0.105.39: what this .blend reads from the project's folder, kept by its path from the .blend)
+        from . import shared_paths
+        from .session import SESSION as _SESSION
+
+        shared_paths.kept_relative(_SESSION)
+    except Exception as e:
+        ridge_log.caught(e, "keeping this Blender file's pictures by their path from it")
     try:  # (0.43: the point clouds' points are not written into the .blend; back in _on_save_post)
         from . import cloud_save
 

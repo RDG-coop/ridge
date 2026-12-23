@@ -79,8 +79,6 @@ def find_moved(stored, base, rel="") -> str:
             got = folder.joinpath(*parts[-n:])
             if got.is_file():
                 return str(got)
-            if n > 1 and not folder.joinpath(*parts[-n:-1]).is_dir():
-                break  # (that folder is not here: a longer tail will not be either)
     return ""
 
 

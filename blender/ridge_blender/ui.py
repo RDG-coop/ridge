@@ -689,6 +689,15 @@ class RIDGE_PT_general(_Ridge, bpy.types.Panel):
                 row.label(text=at or "Latitude and longitude: save once in QGIS", icon="WORLD")
                 if at:
                     row.operator("ridge.copy_latlon", text="", icon="COPYDOWN")
+                from .session import bonsai_other_file
+
+                other = bonsai_other_file()
+                if other:  # (0.105.39: an older project left in this .blend by Bonsai: said, and let go by a button)
+                    box = col.box()
+                    for line in _wrap(f"Bonsai also loads {other} with this Blender file (an older project left "
+                                      "in it). It is not Ridge's project", ctx):  # fmt: skip
+                        box.label(text=line, icon="INFO" if line.startswith("Bonsai") else "BLANK1")
+                    box.operator("ridge.bonsai_let_go", icon="UNLINKED")
             elif key == "status":
                 _status_line(col, ctx)
             elif key in ("phases", "states"):  # 0.45 (Fen 261210): lists; the pulldowns stay above the tabs
