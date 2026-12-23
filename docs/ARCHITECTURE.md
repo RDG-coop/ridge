@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.22 | 22 Dec 2026 (261222) | covers Ridge 0.105.22
+Regenerative Design Group | v0.105.23 | 22 Dec 2026 (261222) | covers Ridge 0.105.23
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.22, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.23, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,25 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.23** (Fen 261222). The banana's shape is the convex hull of two sets of points (`SunPath.surface`, Ridge's
+own `_hull`: no scipy in what Blender loads): the dome (`SunPath.dome`: each of the sun's directions, the reach out
+from the clearing's middle, `centre`) and the corners of the clearing's outline on its plane; its floor left open. A
+hull cannot fold or stand fins, whatever the outline; it is a picture of the path, and what is cut is still every ray
+from the outline itself (`holds`, `catches`). The ground under the path (`footprint`) is worked out from the outline's
+corners, a hull a cell of the directions, not by joining outlines; the sun's bands for the point cloud are remembered
+by what they are made from (`clearing.asks`, the terraces' heights). All clearing is switched per design state
+(`clearing.all_on`, `clears`: Ridge_Project.ClearingsOff), the Clearing section's own checkbox in both apps. The
+hours-of-sun map's squares have their corners on the ground (`solar_view._on_ground`); its settings, legend and
+numbers are one group (`panel.SUN_MAP_GROUP`, `sun_map_notes`). A checkbox labelled "Row: Box" shares its row with
+others (`panel.box_text`). A source file that can't be used says which of two things it is (`sources.trouble`:
+missing, or there with other content) and one there can be taken (`accept_changed`, a DEM's grid compared where it
+can be read). A species' Name and Type are drawn apart from Plant Visualization (`panel.SPECIES_TOP`, `only_keys`,
+`without_keys`); a botanical name Ridge itself put there is none (`plantlibrary.PLACEHOLDER_NAMES`); the species the
+scan's trees come in as is a setting kept by its id (`fromscan.tree_species`). A context layer is always shown above
+(`beneath.above`) or resampled at its own length (`beneath.resample`), and a line drawn wide is set on the highest
+ground across its width (`linework.drape(half=)`). Where Ridge opens on its own a file Bonsai has loaded, Bonsai's
+drawing of it is left out of the view (`ridge_blender.bonsai_copy_aside`).
 
 **0.105.22** (Fen 261222): a solar clearing's place (`clearing.placed`: "ground", "float", "faces"; `plane_of`,
 `on_building`; `set_from_faces` from the faces Blender gives, `RidgeBlenderSession.selected_faces`). Off the ground,

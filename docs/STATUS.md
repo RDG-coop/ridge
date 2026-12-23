@@ -5,7 +5,16 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.22** (branch `build/0.105.22`): a solar clearing Draped on the ground, Free floating or From selected
+- **Built: 0.105.23** (branch `build/0.105.23`): the banana a clean skin round its dome and the clearing's outline;
+  all clearing switched by the section's checkbox; the hours-of-sun map on the ground, with its legend; a Refresh
+  after a clearing change quicker (Site E's copy: 12.3 s to about 7 s; the rest of what Fen saw, 35 s, not measured
+  here: no point cloud); + › From selected faces; a tree's Type and Species, a mix row's Share, a species' Name and
+  Type above Plant Visualization; Trees come in as; a context layer Always shown above, its Resample length, a wide
+  line on a slope; a DEM missing or changed said which, Use this DEM anyway; Bonsai's duplicate drawing switched off.
+  **Open from this build:** General › Advanced is last in the code and was reported not last (a screenshot asked
+  for); a building picked in Structures selects its object here (Site E's copy) and was reported not to (asked to
+  try again without Bonsai's duplicates). **Next, 0.105.24:** Over hardscape (clearing), and vehicles.
+- 0.105.22 (branch `build/0.105.22`): a solar clearing Draped on the ground, Free floating or From selected
   faces (a roof's, for solar panels); Planting's Opacity. 0.105.21: the banana without fins and drawn at once (its trees at Refresh);
   each limit its own checkbox; a Forest's mix shown when picked; + for a species; Species above Status; messages as
   words. 0.105.20 (released 22 Dec 2026): the solar banana worked out clean (no grid), its lines
