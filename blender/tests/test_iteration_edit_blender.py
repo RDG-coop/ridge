@@ -48,3 +48,65 @@ def test_a_line_moved_in_an_iteration_stays_moved(opened):  # noqa: F811
     # the Base has them where they were
     s.set_state(states.BASE)
     s.build_view()
+
+
+def test_a_line_curved_and_moved_in_an_iteration_is_there_after_switching_states(opened):  # noqa: F811
+    """The same, made a Bezier there, then the Base shown and the iteration again, then saved and opened again."""
+    from ridge_blender.ridge_core import grading, states
+
+    s = opened
+    areas = pad_obj()
+    cx, cy = (np.mean([(v.x, v.y) for v in pad_world_points(areas)], axis=0) + 40 * s.scale).tolist()
+    bpy.context.scene.cursor.location = (cx, cy, 0.0)
+    assert bpy.ops.ridge.add_linear() == {"FINISHED"}
+    bpy.ops.ridge.refresh()
+    base_line = _pts(_obj("linears"))[:, :2].copy()
+    it = states.create_state(s.project, "Iteration 1", parent=s.sid)
+    assert bpy.ops.ridge.set_state(state=it) == {"FINISHED"}
+    obj = _obj("linears")
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.curve.select_all(action="SELECT")
+    bpy.ops.curve.spline_type_set(type="BEZIER")
+    bpy.ops.curve.handle_type_set(type="AUTOMATIC")
+    bpy.ops.transform.translate(value=(0.0, 20.0 * s.scale, 0.0))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    sp = _obj("linears").data.splines[0]
+    q = sp.bezier_points[0]
+    q.handle_left_type = q.handle_right_type = "FREE"
+    q.handle_right = tuple(np.array(tuple(q.co)) + (0.0, 15.0 * s.scale, 0.0))
+    want = _pts(_obj("linears"))[:, :2].copy()
+    assert np.allclose(want, base_line + (0.0, 20.0 * s.scale), atol=1e-3)
+    print("pending", {k: v for k, v in s.pending_edits().items() if v})
+    bpy.ops.ridge.refresh()
+
+    def there(when):
+        o = _obj("linears")
+        [spl] = o.data.splines
+        print(
+            when,
+            spl.type,
+            np.round((_pts(o)[:, :2] - base_line).mean(axis=0) / s.scale, 2),
+            [grading.tag_of(e) for e in grading.elements(s.project, grading.LINEAR, s.sid)],
+        )
+        assert spl.type == "BEZIER", when
+        assert np.allclose(_pts(o)[:, :2], want, atol=1e-3), when
+        [lin] = grading.elements(s.project, grading.LINEAR, s.sid)
+        assert grading.handles_of(grading.params(lin)), when
+
+    there("after Refresh")
+    bpy.ops.ridge.refresh()
+    there("after a second Refresh")
+    assert bpy.ops.ridge.set_state(state=states.BASE) == {"FINISHED"}
+    assert np.allclose(_pts(_obj("linears"))[:, :2], base_line, atol=1e-3)  # (the Base: where it was)
+    assert _obj("linears").data.splines[0].type == "POLY"
+    assert bpy.ops.ridge.set_state(state=it) == {"FINISHED"}
+    there("back in the iteration")
+    bpy.ops.ridge.refresh()
+    there("refreshed there again")
+    path = s.project.path
+    s.save()
+    s.open_standalone(str(path))
+    assert bpy.ops.ridge.set_state(state=it) == {"FINISHED"}
+    there("saved and opened again")

@@ -5,7 +5,7 @@ repository. Read it whole before changing anything. `docs/README.md` is the road
 is the rules, the contract and the map of the code.
 
 Ridge: one IFC 4.3 file holds a landscape design; QGIS and Blender are two editors of it; all logic is in Ridge
-Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.31** (file format 3).
+Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.32** (file format 3).
 
 ## Rules for everyone
 
@@ -132,7 +132,7 @@ What each part is **now**, and the rule to keep when touching it. How each came 
 | `section_solid.py`, `section_view.py` | The exact cut (meshes really sliced: copies shown, originals switched off; point clouds copied with the points inside) and the section line (a curve), its camera and the draft cut; plants trimmed to the cut, and Cut plants' line (0.81.0). | Never rebuilt from inside Blender's scene-changed call. Read the line through `_own_points`, never `foreach_get` on edit data. |
 | `ground_view.py`, `soil_view.py`, `work_area.py`, `walls_view.py`, `hardscape_view.py`, `wetness_view.py`, `zone_view.py` | The drawers of the ground's solid, soils, the work area, walls, hardscape and (0.81.0) Show boundaries. | |
 | `view.py` `ELEMENT_KINDS` | What can be read as the user's work: only the kinds that ARE elements. | Anything else with a `ridge_kind` is something Ridge drew: never an edit, never written. |
-| `display.py` | The whole view (`build_view`). | An object's new data goes in through `_put_data` (nothing touched when it holds the same). |
+| `display.py` | The whole view (`build_view`). | An object's new data goes in through `_put_data` (nothing touched when it holds the same). The Areas, Alignments and Targets objects have their origin at the middle of their lines (0.105.32): read their points through the object's matrix, and write a new spline through `bundle_local`. |
 | `undo.py` | Ridge's steps joined to Blender's own Undo (off by default). | Every operator (`undo.watch`) and panel field (`update=undo.marks(...)`) marks a step. After Blender's Undo or Redo NOTHING is drawn or removed (`undo.settle`). Never `ed.undo_push` inside an operator. |
 | `selfcheck.py` | Advanced › Testing › Check the view: random changes of the display switches in the real window, the scene checked after each. | Add a check for every new thing the stage draws. |
 | `lists.py`, `list_ops.py`, `ui.py`, `props.py`, `ops.py` | The lists (several rows by each row's dot: `picked`, `together`) and their operators (`list_ops.py`, out of `lists.py` in 0.105.11, still reached as `lists.X`), the panels, properties, operators. | Panels follow "the split layout" (ARCHITECTURE §9.1). A section is never opened as a floating panel: `ui.show_alone` shows it alone in the Ridge panel (`ui.draw_alone`, the last rows of the Ridge caret; 0.105.30). An icon Blender may rename is named through `lists._icon`. A choice whose items are the project's own needs no menu written for it: it is drawn as a pulldown (`ridge.pick_choice`, 0.105.31). |

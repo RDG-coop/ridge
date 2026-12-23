@@ -1784,8 +1784,9 @@ def test_panel_round_0_8_7(opened):
     grading.edit(s.project, lin, s.sid, ZMode="project", Offset=1.0)
     s.build_view()
     shown = grading.display_points(s.project, [lin], s.sid)[lin.GlobalId]
-    spline = next(o for o in C("group:terrain").objects if o.get("ridge_kind") == "linears").data.splines[0]
-    z = [s.true_coordinates(q.co[:3])[2] for q in spline.points]
+    lines = next(o for o in C("group:terrain").objects if o.get("ridge_kind") == "linears")
+    # (0.105.32: the object's origin is the middle of its lines: its points are read through its matrix)
+    z = [s.true_coordinates(tuple(lines.matrix_world @ q.co.to_3d()))[2] for q in lines.data.splines[0].points]
     assert z == pytest.approx(list(shown[:, 2] + s.project.origin[2]), abs=1e-3)
     assert not s.pending_edits()  # drawn on the terrain, not taken for an edit
     assert hasattr(bpy.types, "RIDGE_OT_info")
@@ -2230,7 +2231,7 @@ def test_heights_by_station_0_10_0(opened):
     linears = next(o for o in bpy.data.objects if o.get("ridge_kind") == "linears" and o.type == "CURVE")
     el = next(e for e in grading.elements(p, grading.LINEAR, s.sid) if grading.tag_of(e) == tag)
     k = next(n for n, (g, _p) in enumerate(s.loaded["bundle:linears"]["lines"]) if g == el.GlobalId)
-    zs = [q.co[2] / s.scale for q in linears.data.splines[k].points]
+    zs = [(linears.matrix_world @ q.co.to_3d()).z / s.scale for q in linears.data.splines[k].points]  # (0.105.32)
     assert zs[:2] == pytest.approx([oz + 10.0, oz + 8.0], abs=0.01)
 
 
