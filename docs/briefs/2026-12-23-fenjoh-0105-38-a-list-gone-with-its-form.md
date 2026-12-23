@@ -26,7 +26,11 @@ error, thoughts?" (`badges.act` → `dock._status_action` → `refresh_ui` → `
 
 ## Tested
 
-RESULTS
+- Added: QGIS `test_10538_qgis.py`: a Forest's mix shown, another species picked, the panel refreshed. Run
+  without the fix it fails (the gone list is still on the roll); with it, it passes.
+- Full runs on this commit's code: core all passed (580 s); Blender all passed (494 s); QGIS all but the known
+  `test_text_added_to_a_closed_section_is_not_drawn_over_its_title`.
+- **Not tested**: a real QGIS window; a Mac.
 
 ## Open
 
