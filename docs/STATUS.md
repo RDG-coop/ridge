@@ -6,7 +6,8 @@ version is in `docs/CHANGELOG.md`.
 ## Now (23 Dec 2026)
 
 - **Built: 0.105.31** (branch `build/0.105.31`): a Bezier from Blender drawn in QGIS as a few arcs within an inch
-  of it, kept exactly when QGIS leaves it alone, the arcs drawn where QGIS reshapes it. **Next:** the Bezier
+  of it, kept exactly when QGIS leaves it alone, the arcs drawn where QGIS reshapes it; an Area clearing lower in
+  the list no longer takes a solar clearing's trees. **Next:** the Bezier
   Alignment that goes straight at Refresh on Fen's Mac (not reproduced in seven tries, all kept as tests: how it was
   drawn and made a Bezier is asked); why his first Save from QGIS did not write the latitude; the scanned buildings
   he did not see in QGIS; parking.

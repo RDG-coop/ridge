@@ -823,6 +823,15 @@ class as_they_are:
         return False
 
 
+def _counted(project) -> list:
+    """`_applied`, without the clearings left out while a solar one's trees are worked out (`without`: itself and
+    those after it in the list). 0.105.31 (Fen 261223, a picture: "When I have a hardscape clearing, and then turn
+    it off, it appears that the trees cleared by the hardscape then become invisible to the sun clearing, and
+    therefore arent cleared"): only the solar ones after it were left out, so an Area clearing lower in the list
+    took its trees first; they were never the solar clearing's to cut, and stood in its sun once the other was off."""
+    return [r for r in _applied(project) if r[0].GlobalId not in _IGNORE]
+
+
 def _applied(project) -> list:
     """The clearings whose effects count: as held, or as they are."""
     got = _held_rows(project)
@@ -1126,7 +1135,7 @@ def _solar_cuts(project) -> dict:
 def removals(project, plant, events) -> dict:
     """{phase id: "Remove"} the clearings put on a plant (only in phases where it has no event of its own).
     plants.status_in merges these with the plant's own events."""
-    found = _applied(project)
+    found = _counted(project)
     if not found:
         return {}
     from . import phases, plants, states
@@ -1161,7 +1170,7 @@ def removals(project, plant, events) -> dict:
 def removals_all(project, els, events: dict) -> dict:
     """{GlobalId: removals(project, el, events[GlobalId])} for many plants at once (0.104.1, the outside review of
     0.102.0): the phase chains worked out once, and every plant's point tested against each clearing in one call."""
-    found = _applied(project)
+    found = _counted(project)
     out = {el.GlobalId: {} for el in els}
     if not found or not els:
         return out

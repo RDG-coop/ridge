@@ -1,4 +1,4 @@
-# 0.105.31: a Blender Bezier drawn as arcs in QGIS
+# 0.105.31: a Blender Bezier drawn as arcs in QGIS; a lower clearing no longer takes a solar clearing's trees
 
 - **Date**: 2026-12-23
 - **Author**: fenjoh, with Claude Code
@@ -12,12 +12,18 @@ but when it refreshes, it fully resets the curve to straight again."; "Re the be
 handled in QGIS, as I know QGIS doesnt have bezier? Can it be made into arcs which QGIS does handle?"; "please build
 everything else first, and do the Beziers as a second build, the beziers arent as important."
 
+And while this build was running: "One important thing for the next build ... When I have a hardscape clearing, and
+then turn it off, it appears that the trees cleared by the hardscape then become invisible to the sun clearing, and
+therefore arent cleared. Can you roll this into the build thats going now?"
+
 ## Done
 
 See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_arcs`, `to_parts(fit=)`, `put_back`,
 `fit_for`), `qgis/ridge_qgis/layers.py`, `qgis/ridge_qgis/reconcile.py`; `AGENTS.md`, `docs/ARCHITECTURE.md`.
 
 The first of the two asks, the Alignment going straight at Refresh, is **not fixed: it was not found.**
+
+The clearing: `clearing.py` (`_counted`, used by `removals` and `removals_all`), `solarclearing.py` (`RULE` 4).
 
 ## Decisions
 
@@ -31,6 +37,11 @@ The first of the two asks, the Alignment going straight at Refresh, is **not fix
 - A stretch reshaped in QGIS has more points afterwards in Blender (the arcs' ends). Said to Fen before building.
 - The Alignment going straight was looked for in seven ways (below) and all seven are kept as tests, so the ways
   that do work stay working.
+- While a solar clearing is worked out, every clearing after it in the list is left out of what takes plants
+  away, the Area ones too. Only the solar ones were, which is how a lower Area clearing took its trees first. The
+  point clouds' part (which points an Area clearing hides) is left as it was: Fen's case is the plants.
+- `RULE` raised to 4, so a solar clearing worked out before is worked out again once: its kept trees were chosen
+  under the old order.
 - Proposed for `docs/DECISIONS.md`: recorded there by this build.
 
 ## Tested
@@ -40,6 +51,10 @@ stretch reshaped is arcs and the rest its Bezier; a closed outline); QGIS `test_
 CircularStrings of a few points, within an inch of the curve as QGIS itself traces it; exact after a Save and after
 moving another point; arcs after an arc's end is dragged; and the two tries with a second session on the same
 file); Blender `test_bezier_alignment_blender.py` (the four tries there).
+
+Also core `test_10531.py`: a tree in a solar clearing's sun and inside an Area clearing below it in the list is
+the solar clearing's own cut, and stays cut when the lower one is switched off. It fails with the old order (run
+once that way: the solar clearing cut nothing).
 
 The full runs are filled in below.
 

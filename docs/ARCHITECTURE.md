@@ -1753,7 +1753,9 @@ ends among them. `put_back` looks, for each such stretch of the line as it was, 
 (their ends where they were, their handles the circles'): found, the ends between the stretch's own two points
 are taken out again and its two handles are the Bezier's own, so a stretch QGIS left alone is exactly what it was;
 not found, the stretch is what QGIS drew. `reconcile` calls it before `carry` for Areas, Alignments and the lines
-previewed while editing; `layers._curve_geometry` draws with the fit.
+previewed while editing; `layers._curve_geometry` draws with the fit. **Clearings' order** (`clearing._counted`):
+while a solar clearing is worked out (`without`), the clearings after it in the list are left out of what takes
+plants away, Area clearings as well as solar ones; `solarclearing.RULE` is 4, so older work-outs are done again.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

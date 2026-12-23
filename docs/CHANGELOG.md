@@ -4,8 +4,17 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
-## 0.105.31: a Blender Bezier drawn as arcs in QGIS
+## 0.105.31: a Blender Bezier drawn as arcs in QGIS; a lower clearing no longer takes a solar clearing's trees
 Fen 261223.
+
+- **"When I have a hardscape clearing, and then turn it off, it appears that the trees cleared by the hardscape
+  then become invisible to the sun clearing, and therefore arent cleared"** (two pictures: trees standing in the
+  sun's path of a roof's clearing, inside the outline of an Over hardscape clearing switched off): a solar
+  clearing is worked out against the clearings **above** it in the list only (0.105.17), but an Area clearing
+  **below** it still took its trees away first, so they were never the solar clearing's to cut. A clearing lower in
+  the list is now left out while a solar one is worked out: a tree in both is the solar clearing's own cut,
+  whatever the lower one does. Every solar clearing worked out before is worked out again, once, at the next
+  Refresh.
 
 - **"Re the bezier in Blender, how would this be handled in QGIS, as I know QGIS doesnt have bezier? Can it be made
   into arcs which QGIS does handle?"**: a Bezier Area or Alignment from Blender was drawn in QGIS straight between

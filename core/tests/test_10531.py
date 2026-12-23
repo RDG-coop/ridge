@@ -2,6 +2,7 @@
 doesnt have bezier? Can it be made into arcs which QGIS does handle?")."""
 
 import numpy as np
+from test_hardscape import flat  # noqa: F401 (the fixture)
 
 from ridge_core import arcs
 
@@ -98,3 +99,34 @@ def test_a_closed_bezier_outline_comes_back_as_it_was():
     assert len(back) == 4 and np.allclose(back[:, :2], ring[:, :2], atol=1e-9)
     assert np.allclose(got[0][1], hs[0][1]) and np.allclose(got[1][0], hs[1][0])
     assert np.allclose(got[3][1], hs[3][1]) and np.allclose(got[0][0], hs[0][0])  # (round the end to the start)
+
+
+def test_an_area_clearing_lower_in_the_list_does_not_take_a_solar_clearings_trees(flat):  # noqa: F811
+    """Fen 261223, a picture: "When I have a hardscape clearing, and then turn it off, it appears that the trees
+    cleared by the hardscape then become invisible to the sun clearing, and therefore arent cleared." A solar
+    clearing is worked out against the clearings above it in the list only (0.105.17). An Area clearing below it
+    still took its trees away first, so they were never the solar clearing's to cut: switched off, they stood in the
+    sun's way. The tree in both is the solar clearing's own cut, whatever the lower one does."""
+    import shapely
+    from test_093_core import _site
+    from test_grading import _session
+
+    from ridge_core import clearing, phases, plants, states
+
+    p = flat
+    south, _north = _site(p)
+    s = _session(p)
+    pid = phases.phase_of_state(p, s.sid)
+    sun = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Roof")
+    s.kept_set_option("clearing", sun, "Kind", "solar")
+    sx, sy, _z = states.position(p, south, states.BASE)
+    paving = s.clearings.add_clearing(shapely.box(sx - 8, sy - 8, sx + 8, sy + 8), "Over paving")  # (below it)
+    assert [it.name for it in s.kept_items("clearing")] == ["Roof", "Over paving"]
+    s.core_refresh(recovery=False)
+    key = f"plant:{south.GlobalId}"
+    assert key in clearing.cuts(p.model.by_guid(sun))  # (the tree in the sun's way is the Roof's to cut)
+    assert plants.status_in(p, south, pid) == "Remove"
+    s.kept_set_option("clearing", paving, "SwitchedOn", False)
+    s.core_refresh(recovery=False)
+    assert plants.status_in(p, south, pid) == "Remove"  # (the paving's clearing off: still cut, for the sun)
+    assert key in clearing.cuts(p.model.by_guid(sun)) and not clearing.stale(p.model.by_guid(sun))
