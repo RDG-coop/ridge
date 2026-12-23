@@ -49,3 +49,20 @@ def test_a_clearing_over_each_hardscape_follows_it_with_its_buffer(flat):  # noq
     own = p.model.by_guid(s.clearings.add_clearing(shapely.box(0, 0, 10, 10), "Garden"))
     assert not clearing.follows(own)
     assert "HardscapeBuffer" not in [f.key for f, _v in s.kept_options("clearing", own.GlobalId).fields]
+
+
+def test_a_hold_left_by_a_project_let_go_is_never_another_projects(flat):  # noqa: F811
+    """0.105.28: what the clearings clear is held under the model's place in memory; a project let go without a
+    Refresh left its hold there, and a later project whose model took the same place read it as its own (its
+    clearings then cleared nothing). The hold knows its model: another's is dropped."""
+    p = flat
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Garden")
+    key = id(p.model)
+    gone = type("Model", (), {})()
+    clearing._HELD[key] = (clearing._model_ref(gone), [])  # (as a project long gone left it, in the same place)
+    assert not clearing.held(p) and key not in clearing._HELD
+    assert [r[0] for r in clearing._applied(p)] == [el]
+    assert clearing.hold(p) and clearing.held(p) and not clearing.hold(p)
+    with clearing.as_they_are(p):
+        assert not clearing.held(p)
+    assert clearing.held(p) and clearing.release(p) and not clearing.release(p)
