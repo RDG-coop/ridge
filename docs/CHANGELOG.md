@@ -4,6 +4,24 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.29: vehicles: Lib › Vehicles, a Vehicle on each Alignment shown with the rail preview, turnarounds
+Fen 261222.
+
+- **"A normal car or personal truck, and then a fire truck ... find the codes ... where do you propose to put
+  this vehicle"**: **Lib › Vehicles**. Two come with Ridge, and their lengths can be changed and more added: a
+  **passenger car** (AASHTO's design vehicle P: 19 ft long, 7 ft wide, 11 ft wheelbase, 14.4 ft inside radius) and
+  a **fire apparatus** (as the International Fire Code's Appendix D and NFPA 1 ask of an access road: 28 ft inside
+  and 48 ft outside radius, 8.5 ft wide, 40 ft long). The fire official's own numbers come first: type them in.
+- **A Vehicle on each Alignment** (its options): with the rail preview on, the ground the vehicle's body covers,
+  driven along the line, is drawn (teal), and where that is off the Alignment's travelled way is drawn too
+  (magenta). Its options say what was found: how far it leaves the way and near which station, which turns are
+  tighter than it can steer and the radius it needs, and for the fire apparatus that a dead end over 150 ft needs
+  a turnaround. Nothing is graded from it, and setting it regrades nothing.
+- **Add a turnaround** (an Alignment with a vehicle): a hammerhead (120 ft), a Y (60 ft arms) or a cul-de-sac
+  (96 ft across), as Appendix D draws them, at the end of the line: a hardscape Area of its own, to move and
+  reshape.
+- Parking is not in this build.
+
 ## 0.105.28: QGIS Rasters draped on the ground; Over hardscape clearings (experimental)
 Fen 261222.
 
