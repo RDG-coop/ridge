@@ -5,7 +5,6 @@ from __future__ import annotations
 import collections
 import os
 import platform
-from functools import partial
 
 from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject
 from qgis.PyQt.QtCore import QFileSystemWatcher, QSettings, Qt, QThread, QTimer, pyqtSignal
@@ -5794,6 +5793,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         n = 0
         from qgis.core import QgsProject
 
+        self._watched_layers &= set(QgsProject.instance().mapLayers())  # (those since gone)
         for lid in list(getattr(s, "layers", {}).values()) if s else ():
             lyr = QgsProject.instance().mapLayer(lid) if lid else None
             if lyr is None or lid in self._watched_layers or not hasattr(lyr, "featureAdded"):  # (vectors only)
@@ -5801,9 +5801,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             for sig in ("editingStarted", "editingStopped", "featureAdded", "featuresDeleted", "geometryChanged",
                         "attributeValueChanged", "afterRollBack", "afterCommitChanges"):  # fmt: skip
                 getattr(lyr, sig).connect(self._edits_moved)
-            # (0.105.25: a partial, not a lambda with a default argument: Qt called that one without it, "() missing 1
-            # required positional argument: 'lid'", in the full run since 0.105.19)
-            lyr.willBeDeleted.connect(partial(self._watched_layers.discard, lid))
+            # (0.105.25: nothing is hooked to the layer's own end any more: Qt called that hook without its argument,
+            # "() missing 1 required positional argument: 'lid'", in the full run since 0.105.19. An id is never used
+            # twice, and those of layers gone are dropped at the top of this, below)
             self._watched_layers.add(lid)
             n += 1
         return n

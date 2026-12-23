@@ -1571,11 +1571,6 @@ def add_to_box(layout, widget):
     if closed:
         box.setCollapsed(True)
         box.blockSignals(False)
-        # (0.105.25: in QGIS 4 the box closed again leaves what was just added to be shown, over its title: the test
-        # of this has failed since 0.105.19. Hidden as the box itself hides its contents when it closes, with the
-        # mark by which it shows them again when it opens)
-        widget.setProperty("CollGrpBxHide", True)
-        widget.hide()
 
 
 def tidy_closed_boxes(root) -> int:
