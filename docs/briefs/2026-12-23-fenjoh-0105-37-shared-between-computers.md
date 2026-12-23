@@ -45,7 +45,20 @@ should be stored in the IFC, Ridge Files, etc and relative paths should find the
 
 ## Tested
 
-RESULTS
+- Added: core `test_10537.py` (a relative path kept with forward slashes and read with either; a file kept by
+  another computer's path found from this one's folder; a linked model and a source kept with backslashes found; a
+  later phase's clearing not shown, and said; "Started" lines in the diagnostics file); Blender
+  `test_10537_blender.py` (a .blend carrying a Windows path reconnects; a later phase's clearing not drawn; a
+  texture's material made again when its pictures are elsewhere); QGIS `test_10537_qgis.py` (a QGIS project
+  carrying a Windows path finds its IFC; a later phase's clearing not in the layer, and not read as deleted).
+- Full runs: core all passed (585 s) and QGIS all but the known
+  `test_text_added_to_a_closed_section_is_not_drawn_over_its_title`, both on the commit before the texture
+  change (Blender only); Blender all passed (370 s) on the final commit.
+- On a copy of the colleague's project with its DEM (outside the repository), on Linux: the DEM, kept as
+  "Ridge Files\\Sources\\…", was found and the terrain regraded.
+- **Not tested**: a Mac; Windows; a real shared drive mounted under two roots; a real window in either app (the
+  panel's new button and wording were not looked at); the colleague's point cloud and linked model themselves
+  (their files were not here: the reading of their kept paths is tested with made-up files).
 
 ## Open
 
