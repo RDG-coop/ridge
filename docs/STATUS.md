@@ -5,7 +5,10 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.37** (branch `build/0.105.37`): a project shared between computers (relative paths written
+- **Built: 0.105.38** (branch `build/0.105.38`): QGIS no longer raises a Python error after a Forest species'
+  settings were shown and another species picked (a list that went with its form was still refreshed).
+  **Next:** as below.
+- 0.105.37 (branch `build/0.105.37`): a project shared between computers (relative paths written
   with forward slashes and read with either; a .blend or QGIS project made on another computer finds its IFC); a
   clearing of a later phase not drawn in an earlier one; "Started" lines in the diagnostics. **Next:** the
   colleague's hang at Refresh if it happens again (the diagnostics will now say where).
