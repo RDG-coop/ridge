@@ -169,6 +169,9 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
 
         snow_view._INDOORS_DONE.clear()  # (0.105.14: which of a building's faces are under its roof)
         cad_view._UNDER.clear()
+        from . import display
+
+        display._HIDES.clear()  # (0.105.26: what hides the contours, by the draw order)
         from . import hardscape_view
 
         hardscape_view.TOPS[0] = None  # (0.62.0: the paving's tops the terrain's edge keeps under)
