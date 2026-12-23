@@ -64,6 +64,26 @@ def test_a_plans_cut_passes_through_a_building_and_the_ground(flat):  # noqa: F8
     assert "building" in kinds
     walls = shapely.union_all([ln for k, ln in lines if k == "building"])
     assert walls.length == pytest.approx(36.0, abs=0.01)  # (the box's outline at 4 ft above the ground)
+    # 0.105.24 (Fen 261222: "an audit of the system ... that checks if any systems are not respond to the design
+    # states"): the part moved in an iteration: the plan cuts it there where it was put, and in Base where it was;
+    # the part itself is drawn by state too (`fromscan.shapes(sid=)`)
+    from ridge_core import fromscan, states
+
+    base = s.sid
+    part = structures.parts(b)[0]
+    it = states.create_state(flat, "Option B", parent=base)
+    structures.reshape_in_state(flat, part, it, v + (105.0, 5.0, 0.0), f)
+
+    def cut_at(sid):
+        s.sid = sid
+        return shapely.union_all([ln for k, ln in s.plan_cut_lines() if k == "building"])
+
+    assert cut_at(base).length == pytest.approx(36.0, abs=0.01) and cut_at(base).bounds[0] == pytest.approx(5.0)
+    assert cut_at(it).is_empty  # (out of the plan's outline there: at x 105)
+    assert np.asarray(fromscan.shapes(flat, b, it)[0]["verts"])[:, 0].min() == pytest.approx(105.0)
+    assert np.asarray(fromscan.shapes(flat, b, base)[0]["verts"])[:, 0].min() == pytest.approx(5.0)
+    assert np.asarray(fromscan.shapes(flat, b)[0]["verts"])[:, 0].min() == pytest.approx(5.0)  # (no state: Base's)
+    s.sid = base
     s.kept_set_option("plans", ident, "Elevation", z0 + flat.origin[2] + 20.0)  # (above the box: nothing of it)
     assert not [k for k, _ln in s.plan_cut_lines() if k == "building"]
     s.kept_use("plans", "")

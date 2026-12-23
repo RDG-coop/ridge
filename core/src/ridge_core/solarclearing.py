@@ -1026,7 +1026,7 @@ def site_sun_map(project, el, sid, when="period", after=True, month=None) -> dic
         _fill_plant(grid, n, pxy, base, top, max(radius, v / 2))
     with clearing.as_they_are(project), clearing.without(el, project):
         _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
-    _buildings(project, pid, area, grid, notes)
+    _buildings(project, pid, area, grid, notes, sid=sid)
     pts = np.column_stack([xy, np.where(ok, zs, z0) + 0.5 * ft])
     win = clearing.window_of(s)
     starts, dirs, mon, point = [], [], [], []
@@ -1170,7 +1170,7 @@ def _ground(project, sid, grid):
     grid.ground = z.reshape(grid.nx, grid.ny)
 
 
-def _buildings(project, pid, area, grid, notes, skip: str = "") -> int:
+def _buildings(project, pid, area, grid, notes, skip: str = "", sid=None) -> int:
     """The buildings standing at phase pid within `area` into the cubes (0.105.17, Fen 261222: "Buildings as shade
     ... would be amazing"): every part of each (walls, roofs, an architect's linked model's shapes), its triangles
     sampled closer than a cube apart. They stop the sun as the ground does and are never cut. Returns how many
@@ -1189,7 +1189,7 @@ def _buildings(project, pid, area, grid, notes, skip: str = "") -> int:
             if fp is not None and not fp.is_empty and not fp.intersects(area):
                 continue
             hit = False
-            for part in fromscan.shapes(project, b):
+            for part in fromscan.shapes(project, b, sid):  # (0.105.24: as the design state has them)
                 if part.get("kind") in ("opening",):
                     continue
                 v = np.asarray(part["verts"], float).reshape(-1, 3)
@@ -1431,7 +1431,7 @@ def _work_out(project, el, sid) -> Result:
         gz = 0.0 if not np.isfinite(gz) else float(gz)
         tree.crown = (gz + (base + top) / 2.0, max((top - base) / 2.0, grid.v / 2), float(radius))
     _clouds(project, psid, area, grid, trees, keys_of_plants, notes)
-    built = _buildings(project, pid, area, grid, notes, skip=clearing.on_building(el))
+    built = _buildings(project, pid, area, grid, notes, skip=clearing.on_building(el), sid=sid)
     from . import zones
 
     prop = zones.get(project).get("property")

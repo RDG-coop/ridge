@@ -200,7 +200,7 @@ def cut_lines(project, sid, p, session=None) -> list:
     for b in structures.buildings(project):
         if structures.hidden(b):
             continue
-        for part in fromscan.shapes(project, b):
+        for part in fromscan.shapes(project, b, sid):  # (0.105.24: as this design state has them)
             if part["kind"] == "opening":
                 continue
             f = np.asarray(part["faces"])

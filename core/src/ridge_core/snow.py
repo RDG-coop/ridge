@@ -348,7 +348,7 @@ def grid(project, sid, day: int, progress=None) -> Snow:
 
         for b in structures.buildings(project):
             foot = fromscan.footprint(project, b)
-            parts = fromscan.shapes(project, b)
+            parts = fromscan.shapes(project, b, sid)  # (0.105.24: as this design state has them)
             if foot is None or not parts:
                 continue
             h = max(float(np.max(np.asarray(q["verts"])[:, 2])) for q in parts)
