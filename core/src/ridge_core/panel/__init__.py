@@ -4848,6 +4848,7 @@ def _general_notice(n, session, project, pending):
     if landfx_dwg.dwgread_path() is None:  # (Fen 261125: "a warning in the General panel by default")
         n.details += ["", landfx_dwg.INSTALL_STEPS]
         n.actions.append((f"copy:{landfx_dwg.INSTALL_MAC}", "Copy the Mac install command"))
+        n.actions.append((f"copy:{landfx_dwg.INSTALL_WINDOWS}", "Copy the Windows download address"))  # (0.105.32)
         if n.kind != "warning":
             n.kind, n.short = "warning", "LibreDWG not installed"
 

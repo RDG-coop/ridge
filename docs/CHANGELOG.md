@@ -13,6 +13,9 @@ Fen 261223.
   name. They are handed over as the type that has one name everywhere, at all four places Ridge does it (the
   surroundings, hardscape, the ground as a solid, TINs). **Not run on Windows**: the diagnosis is from the error
   and the code.
+- **"When theres a new install, LibreDWG is needed but theres only a button to copy the mac install command. Can
+  you add a second button to copy the windows URL?"**: General's notice has **Copy the Windows download address**
+  beside the Mac one.
 - **"The center point / origin, ie. where the gadget centers, is way off of where the actual 'area' operation
   is"** (Blender): all Areas are one curve object and all Alignments another, and each object's origin was the
   world's zero, the project's origin. It is the middle of the object's lines, set again whenever they are drawn:

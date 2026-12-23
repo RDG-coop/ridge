@@ -78,3 +78,17 @@ def test_edges_go_to_the_triangulation_library_as_c_unsigned_int():
     u, v = xy[tris[:, 1]] - xy[tris[:, 0]], xy[tris[:, 2]] - xy[tris[:, 0]]
     area = float(np.abs(u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum() / 2)
     assert len(tris) >= 8 and area == 96.0
+
+
+def test_the_libredwg_notice_offers_the_windows_address_too(flat, monkeypatch):  # noqa: F811
+    """ "Theres only a button to copy the mac install command. Can you add a second button to copy the windows
+    URL?": General's notice, when LibreDWG is not found, has both."""
+    from test_grading import _session
+
+    from ridge_core import landfx_dwg, panel
+
+    monkeypatch.setattr(landfx_dwg, "dwgread_path", lambda: None)
+    s = _session(flat)
+    n = panel.section_notice(s, "general")
+    assert (f"copy:{landfx_dwg.INSTALL_MAC}", "Copy the Mac install command") in n.actions
+    assert ("copy:https://github.com/LibreDWG/libredwg/releases", "Copy the Windows download address") in n.actions

@@ -18,6 +18,8 @@ Fen, while 0.105.31 was being built:
 - "In new design states, the hardscapes decouple from their alignments/areas."
 - A colleague, opening a project in Blender 5.2 on Windows: "RuntimeError: Incompatible format: expected a
   CDT::VertInd array!" (with diagnostics); Fen: "Coud you run this build right away? Its a bit urgent."
+- "When theres a new install, LibreDWG is needed but theres only a button to copy the mac install command. Can
+  you add a second button to copy the windows URL?"
 - "Proceed to the next build without holding. Never hold on a build in progress unless I specifically ask you to."
 
 ## Done
@@ -28,6 +30,9 @@ See `docs/CHANGELOG.md`, 0.105.32. Files: Blender `display.py` (`_bundle_object`
 
 The Windows opening: core `util.py` (`cdt_edges`), used in `background.py`, `hardscape.py`, `ground_solid.py`,
 `tin.py`.
+
+The Windows button: core `landfx_dwg.py` (`INSTALL_WINDOWS`), `panel/__init__.py`; both apps draw a notice's
+copy buttons already.
 
 **Not fixed, because not found:** a line going back to where it was in a new design state. The file and
 diagnostics Fen said he would send had not come when this was built.
