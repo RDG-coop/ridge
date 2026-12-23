@@ -3020,7 +3020,7 @@ def test_closing_qgis_project_during_a_save_waits_for_it_0_9_1(session):
 # vanished from the rail preview). If this fails: bump the style's version, then update its line.
 STYLES = {
     "style_plants": (8, "2b62dd7edb"), "style_plant_canopy": (1, "4adf41a489"), "style_plant_outlines": (1, "a1a93ba1ac"), "style_plant_lines": (1, "fcb282344d"), "style_areas": (2, "cf95b62490"), "style_linears": (4, "172b66d877"),
-    "style_targets": (1, "19f5ad18be"), "style_rail_preview": (8, "5404c7cad5"),
+    "style_targets": (1, "19f5ad18be"), "style_rail_preview": (9, "17fc1210f9"),
     "style_stations": (2, "52bbfd49f5"), "style_station_labels": (4, "56416984d6"),
     "style_profiles": (2, "1685e19a73"), "style_hardscape": (1, "ff36b47595"),
     "style_retaining_walls": (1, "041818a4b8"), "style_planting_areas": (1, "5f3e449824"),

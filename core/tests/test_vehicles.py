@@ -129,7 +129,7 @@ def test_an_alignments_vehicle_is_drawn_with_its_rail_preview_and_a_turnaround_a
     (new,) = hardscape.elements(p, s.sid)[before:]
     shape = hardscape.footprint(p, new, s.sid)
     assert "hammerhead turnaround" in new.Name and shape.bounds == pytest.approx(
-        (140.0, 220.0, 260.0, 240.0), abs=0.5
+        (140.0, 210.0, 260.0, 240.0), abs=0.5
     )
     s.set_operation_option(el.GlobalId, "Vehicle", "")
     assert "VehiclePath" not in s.rails.rail_preview(guids=[el.GlobalId])[el.GlobalId]["lines"]

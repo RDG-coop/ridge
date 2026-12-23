@@ -315,7 +315,9 @@ def style_rail_preview(layer):
     layer.setRenderer(QgsCategorizedSymbolRenderer("rail", cats))
 
 
-style_rail_preview.version = 8  # 0.10.0 SectionPoint; 0.27 soil; 0.43.1 colours; 0.44 solid; 0.45 overall; 0.56.5
+style_rail_preview.version = (
+    9  # 0.10.0 SectionPoint; 0.27 soil; 0.43.1 colours; 0.44 solid; 0.45 overall; 0.56.5; 0.105.29 a vehicle's path
+)
 
 
 def style_stations(layer):
