@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-23
 - **Author**: fenjoh, with Claude Code
-- **Pull request**: (to be filled in)
+- **Pull request**: #32
 - **Ridge version it starts from**: 0.105.30
 
 ## Asked for
@@ -82,7 +82,12 @@ Blender `test_10531_blender.py`: Terrain Operations off, nothing of an Alignment
 through a Refresh and a redraw, and all of it is back when on. The carets: `test_056_blender.py`,
 `test_stations.py` (QGIS).
 
-The full runs are filled in below.
+The full runs, with the merge tool switched on (the tests that combine two apps' saves had been skipped in the
+full runs of the builds before: no `RIDGE_IFCMERGE` was set): core all passed (574 s). After that run only
+Blender's code and tests, and one QGIS test, changed (a hardscape's Assembly; a test that depended on another's
+leftovers). QGIS and Blender in full on the last commit: their results are in the pull request. QGIS on the commit
+before: all but `test_text_added_to_a_closed_section_is_not_drawn_over_its_title` (known since 0.105.19) and the
+test since corrected.
 
 **The seven tries at the Alignment going straight**, each keeping the curve:
 
@@ -100,6 +105,9 @@ What is known of Fen's case: Blender 5.3.1 on a Mac, QGIS open on the same proje
 no stations; the file he sent afterwards holds the Alignment with four points and no handles.
 
 **Not tested, or not seen:**
+
+- Nothing of this build was looked at in a real window: the arcs in QGIS, the Assembly pulldown, the carets,
+  Terrain Operations off, a clearing following a building in an iteration. Tests only.
 
 - The arcs in a real QGIS window: how they look, and dragging an arc's end with the vertex tool by hand.
 - A Bezier on a real project sent Blender to QGIS and back by a person.
