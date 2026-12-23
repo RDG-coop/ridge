@@ -304,12 +304,16 @@ def chunk_of(project, el):
     return None
 
 
-def follows_ground(el) -> bool:
-    """Whether a mesh element sits on finished grade by its origin."""
-    return bool((cached_pset(el, PSET) or {}).get("FollowGround"))
+def follows_ground(el, project=None, sid=None) -> bool:
+    """Whether a mesh element sits on finished grade by its origin (0.105.27: in design state sid, when given)."""
+    own = bool((cached_pset(el, PSET) or {}).get("FollowGround"))
+    return bool(states.value(project, el, sid, "FollowGround", own)) if project is not None and sid else own
 
 
-def set_follows_ground(project, el, value: bool):
+def set_follows_ground(project, el, value: bool, sid=None):
+    """(0.105.27, the design-state audit: changed in an iteration, it is that iteration's alone.)"""
+    if sid and states.set_value(project, el, sid, "FollowGround", bool(value)):
+        return
     project.set_pset(el, PSET, {"FollowGround": bool(value)})
 
 
@@ -317,7 +321,7 @@ def redrape(project, sid=states.BASE) -> int:
     """Put every Follow-ground element visible in sid on finished grade at its origin."""
     from .sampling import GradeSampler
 
-    els = [e for e in mesh_elements(project) if follows_ground(e) and states.visible(project, e, sid)]
+    els = [e for e in mesh_elements(project) if follows_ground(e, project, sid) and states.visible(project, e, sid)]
     if not els:
         return 0
     g = GradeSampler(project, sid)

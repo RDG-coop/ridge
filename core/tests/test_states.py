@@ -10,6 +10,7 @@ from conftest import EPSG, ORIGIN
 from ridge_core import phases, plants, states, terrain
 from ridge_core.project import RidgeProject
 from ridge_core.sampling import GradeSampler
+from test_hardscape import flat  # noqa: F401 (the fixture)
 
 TILE = 50.0
 
@@ -285,3 +286,35 @@ def test_while_a_promote_regrades_the_session_already_shows_the_base(proj, monke
     monkeypatch.setattr(refresh_mod, "refresh", watching)
     s.promote(show=False)
     assert seen and s.sid == states.BASE
+
+
+def test_settings_changed_in_an_iteration_are_that_iterations_alone(flat):  # noqa: F811
+    """0.105.27, the design-state audit (Fen 261222: "Everything in the Lib panel is independent of design states,
+    everything else is by design state"): an object's Follow ground and a Planting Area's land cover, changed in an
+    iteration, are that iteration's; the Base keeps its own; an iteration made after inherits its parent's."""
+    from ridge_core import objects, plantareas, soilcarbon
+    from ridge_core.project import Chunk
+    from ridge_core.pset_cache import cached_pset
+
+    p = flat
+    verts = np.array([[0, 0, 0], [4, 0, 0], [0, 4, 0], [0, 0, 4]], float)
+    tris = np.array([[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]])
+    el = objects.add_mesh_element(p, Chunk.ENTOURAGE, "Bench", verts, tris, np.eye(4))
+    objects.set_follows_ground(p, el, False)
+    a = states.create_state(p, "A")
+    assert states.value(p, el, a, "FollowGround", False) is False
+    objects.set_follows_ground(p, el, True, a)
+    assert objects.follows_ground(el, p, a) and not objects.follows_ground(el, p, states.BASE)
+    assert not objects.follows_ground(el)  # (the element itself: the Base's)
+    b = states.create_state(p, "B", parent=a)
+    assert objects.follows_ground(el, p, b)  # (inherited from A)
+    objects.set_follows_ground(p, el, False, b)
+    assert not objects.follows_ground(el, p, b) and objects.follows_ground(el, p, a)
+
+    area = plantareas.add(p, shapely.box(10, 10, 40, 40), "Meadow", plantareas.MODES[0][0], states.BASE)
+    soilcarbon.set_area(p, area, cover="deciduous")
+    copy = plantareas.edit(p, area, a, Seed=3)
+    assert copy is not area and (cached_pset(copy, soilcarbon.PSET) or {}).get("DesignCover") == "deciduous"
+    soilcarbon.set_area(p, copy, cover="meadow")
+    assert (cached_pset(area, soilcarbon.PSET) or {}).get("DesignCover") == "deciduous"
+    assert states.visible(p, copy, a) and not states.visible(p, area, a) and states.visible(p, area, states.BASE)

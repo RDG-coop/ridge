@@ -441,8 +441,8 @@ class EditsMixin:
         for obj, _col in view.tree_objects():  # Follow ground toggles
             if obj.get(KIND) == "object" and obj.get(GUID) and "ridge_follow_ground" in obj:
                 el = p.model.by_guid(obj[GUID])
-                if bool(obj["ridge_follow_ground"]) != ridge_objects.follows_ground(el):
-                    ridge_objects.set_follows_ground(p, el, bool(obj["ridge_follow_ground"]))
+                if bool(obj["ridge_follow_ground"]) != ridge_objects.follows_ground(el, p, sid):
+                    ridge_objects.set_follows_ground(p, el, bool(obj["ridge_follow_ground"]), sid)
         for guid in gone:
             core_edits.delete(p, p.model.by_guid(guid), sid)
         self._apply_grading(d["grading"], d["strays"])
