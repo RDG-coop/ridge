@@ -1450,6 +1450,7 @@ def options_form(view, set_value, act=None, keep_last=False) -> QWidget:
                 ol.addWidget(holder)
     _deps()
     text_line(view.lines)
+    outer.widgets = widgets  # (0.105.23: each field's own widget by its key, for whoever asks which are drawn)
     if not keep_last:  # nobody else places them: at the end here
         for w in outer.last:
             ol.addWidget(w)

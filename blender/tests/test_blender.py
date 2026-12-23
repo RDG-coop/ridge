@@ -1625,6 +1625,7 @@ class _Layout:
         if name == "prop":
             data, prop = a[0], a[1]
             assert hasattr(data, prop.strip("[]\"'")) or prop.startswith("["), f"no property {prop} on {data}"
+            self.log.append(("prop", prop))  # (0.105.23: which properties a panel draws, for tests that ask)
         elif name == "operator":
             mod, _, op = a[0].partition(".")
             assert hasattr(getattr(bpy.ops, mod), op), f"no operator {a[0]}"

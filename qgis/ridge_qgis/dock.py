@@ -2850,6 +2850,11 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 elif row == "plant_library":  # the picked plant's name and type (0.18.6, Fen 261130)
                     from qgis.gui import QgsCollapsibleGroupBox
 
+                    # (0.105.23, Fen 261222: "the name and type should be at the top of the options under the list,
+                    # and not inside 'plant visualization'": a form of their own above its caret)
+                    self.library_top_layout = QVBoxLayout()
+                    self.library_top_form = None
+                    bl.addLayout(self.library_top_layout)
                     lib = QgsCollapsibleGroupBox(panel.LABELS["plant_library"])
                     lib.setToolTip(panel.TIPS["plant_library"])
                     lib.setCollapsed(True)
@@ -3897,6 +3902,18 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             if str(key).startswith("Ground"):
                 self.show_ground_rings()
 
+        top_lay = getattr(self, "library_top_layout", None)
+        if top_lay is not None:  # (0.105.23: its Name and Type, above the caret)
+            if self.library_top_form is not None:
+                top_lay.removeWidget(self.library_top_form)
+                self.library_top_form.deleteLater()
+                self.library_top_form = None
+            top = panel.only_keys(view, panel.SPECIES_TOP)
+            if top.fields:
+                self.library_top_form = options_form(top, set_value)
+                self.library_top_form.setObjectName("ridge_species_top")
+                top_lay.addWidget(self.library_top_form)
+            view = panel.without_keys(view, panel.SPECIES_TOP)
         w = options_form(view, set_value)
         if getattr(view, "sublist", "") == "forest_mix" and guid:  # 0.102.0 (Fen 261220): a Forest's mix, a list
             from qgis.PyQt.QtWidgets import QPushButton

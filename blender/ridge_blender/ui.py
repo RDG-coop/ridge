@@ -825,6 +825,10 @@ class RIDGE_PT_plant_species(_RidgeSection, bpy.types.Panel):
         col.prop(ctx.window_manager, "ridge_species_changed_only")
         # (0.83.0: Type ▸ Species, each type its defaults; 0.105.21: + adds a species)
         lists.draw(col, ctx, "plant_species", move=False, add_operator="ridge.add_species")
+        # (0.105.23, Fen 261222: "the name and type should be at the top of the options under the list, and not
+        # inside 'plant visualization'")
+        if _picked_species() is not None:
+            lists._draw_options(self.layout, ctx, "plant_library", keys=panel.SPECIES_TOP)
         # 0.81.0 (Fen 261217: "Plant visualization should be under the plants in Lib"; the model library and
         # the defaults "under an advanced tab")
         _plant_library(self.layout, ctx)
@@ -1358,6 +1362,17 @@ def _timeline(layout, ctx):
     _marks(sub, smarks, to_day)
 
 
+def _picked_species():
+    """The species picked in Lib › Plants (its IfcTypeObject), or None (nothing picked, or a type's row)."""
+    ident = lists.current("plant_library")
+    if not ident or SESSION.project is None:
+        return None
+    try:
+        return SESSION.project.model.by_guid(ident)
+    except (RuntimeError, TypeError):
+        return None
+
+
 def _plant_library(layout, ctx):
     """Plant Visualization (Fen 261130; in Lib › Plants under the species since 0.81.0): the picked species'
     name, type and plan symbol, its models (with leaves, without, dead) just under them, and a picture of its
@@ -1392,7 +1407,7 @@ def _plant_library(layout, ctx):
     if t is None:
         lists.info_line(body.column(), "Pick a species in the list above")
         return
-    lists._draw_options(body, ctx, "plant_library")
+    lists._draw_options(body, ctx, "plant_library", skip=panel.SPECIES_TOP)  # (0.105.23: those above the caret)
     from . import plant_looks, plant_models
     from .ridge_core import plantmodels, plants
 

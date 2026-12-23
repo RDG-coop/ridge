@@ -143,3 +143,19 @@ def test_a_forests_tree_made_a_tree_keeps_the_species_it_was_drawn_as(tmp_path):
     assert s.plants._one_plant_options(tree.GlobalId).fields[0][1] == "own"
     s.plants.set_plant_option(tree.GlobalId, "PlantIn", "forest")
     assert get_type(tree) == forest
+
+
+def test_a_species_name_and_type_are_drawn_apart_from_plant_visualization(tmp_path):
+    """0.105.23 (Fen 261222: "the name and type should be at the top of the options under the list, and not inside
+    'plant visualization'"): both apps draw `panel.SPECIES_TOP` just under the list (`only_keys`) and the rest in
+    Plant Visualization (`without_keys`); between them nothing is lost or drawn twice."""
+    from ridge_core import panel
+
+    p, gp = _scan_site(tmp_path)
+    s = _session(p, gp)
+    oak = p.model.by_guid(s.plants.add_new_species(None))
+    view = panel.plant_library_options(p, oak.GlobalId)
+    top, rest = panel.only_keys(view, panel.SPECIES_TOP), panel.without_keys(view, panel.SPECIES_TOP)
+    assert [f.label for f, _v in top.fields] == ["Name", "Type"]
+    assert sorted(f.key for f, _v in top.fields + rest.fields) == sorted(f.key for f, _v in view.fields)
+    assert not {f.key for f, _v in rest.fields} & set(panel.SPECIES_TOP) and rest.lines == view.lines

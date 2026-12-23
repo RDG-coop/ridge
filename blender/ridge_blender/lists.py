@@ -3171,7 +3171,7 @@ def _draw_sublists(host, ctx, view) -> None:
             draw(body, ctx, "vertices", move=False, remove=False, rows=5)
 
 
-def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None):
+def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None, keys=None, skip=()):
     """The selected item's options, below its list (basic: the HUD's, nothing Advanced: 0.16). subs_in: the layout
     its Stations and Vertices are drawn in, after everything else (0.35: the rest is inside the list's caret,
     layout, which is None while that caret is closed)."""
@@ -3204,6 +3204,10 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None):
         from .ridge_core import hud
 
         view = hud.basic(view)
+    if keys:  # (0.105.23: only these fields, e.g. a species' Name and Type just under its list)
+        view = panel.only_keys(view, keys)
+    elif skip:
+        view = panel.without_keys(view, skip)
     if only:
         view = panel.only_group(view, only)
     elif key == "analyses":  # (its Balance settings: a sub-section of their own, 0.22)

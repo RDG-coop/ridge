@@ -2801,6 +2801,21 @@ def without_group(view, group):
     return replace(view, fields=[(f, v) for f, v in view.fields if f.group != group])
 
 
+# 0.105.23 (Fen 261222: "the name and type should be at the top of the options under the list, and not inside 'plant
+# visualization'"): a species' Name and Type, drawn just under the list in both apps; the rest in Plant Visualization
+SPECIES_TOP = ("Name", "RidgeType")
+
+
+def only_keys(view, keys):
+    """view with only the fields of these keys, in their order there (nothing else of the item's)."""
+    return OptionsView(fields=[(f, v) for f, v in view.fields if f.key in keys], length=view.length)
+
+
+def without_keys(view, keys):
+    """view with the fields of these keys left out (drawn elsewhere)."""
+    return replace(view, fields=[(f, v) for f, v in view.fields if f.key not in keys])
+
+
 def only_group(view, group):
     """view with only group's fields (its section drawn on its own), nothing else of the item's."""
     return OptionsView(fields=[(replace(f, group=""), v) for f, v in view.fields if f.group == group],

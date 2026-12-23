@@ -64,6 +64,21 @@ def test_a_forests_mix_shows_when_the_forest_is_picked_in_either_list(opened):  
     assert shares["share"] == 100.0 and shares["plant"] == maple.GlobalId
     # (0.105.23, Fen 261222: "there is no setting below ... to change their relative percentages": Blender had no
     # control for the share; it has one, filled with the row's share)
+    # (0.105.23: a species' Name and Type are drawn just under the list, the rest inside Plant Visualization)
+    from test_blender import _Layout
+
+    from ridge_blender import ui
+    from ridge_blender.ridge_core import panel
+
+    assert lists.current("plant_library") == woods.GlobalId  # (the species picked in Lib › Plants)
+    top, rest = [], []
+    lists._draw_options(_Layout(top), bpy.context, "plant_library", keys=panel.SPECIES_TOP)
+    lists._draw_options(_Layout(rest), bpy.context, "plant_library", skip=panel.SPECIES_TOP)
+    view = lists.options("plant_library", woods.GlobalId)
+    name = {f.key: lists.prop_name(f) for f, _v in view.fields}
+    props = lambda log: [x[1] for x in log if x[0] == "prop"]  # noqa: E731
+    assert props(top) == [name["Name"], name["RidgeType"]] and ui._picked_species() == woods
+    assert not {name["Name"], name["RidgeType"]} & set(props(rest)) and len(props(rest)) >= 1
     lists.select("forest_mix", "0")
     opts = bpy.context.window_manager.ridge_options_forest_mix
     share = next(f for f, _v in s.planting.forest_mix_options(woods.GlobalId, 0).fields if f.key == "share")
