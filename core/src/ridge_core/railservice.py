@@ -95,8 +95,16 @@ class RailService:
             if el.GlobalId not in pick or not operations.enabled(self.project, el, self.sid):
                 continue  # (0.33.4, Fen 261207: an operation switched off isn't previewed)
             e = (edited or {}).get(el.GlobalId)
-            out.append((el.GlobalId, repr(kinds.operation(el).signature(self.project, el, self.sid)),
-                        None if e is None else np.round(np.asarray(e, float), 3).tobytes()))  # fmt: skip
+            from . import vehicles
+
+            out.append(
+                (
+                    el.GlobalId,
+                    repr(kinds.operation(el).signature(self.project, el, self.sid)),
+                    None if e is None else np.round(np.asarray(e, float), 3).tobytes(),
+                    vehicles.signature(self.project, el),
+                )
+            )  # fmt: skip  (0.105.29: its vehicle's path with it)
         if (
             self.session.soils.soil_crossings
         ):  # (0.27: its marks where rails pass a horizon, the soils as they are now)

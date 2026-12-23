@@ -1096,3 +1096,34 @@ def test_exports_carets_and_labels_checkbox_in_qgis(session):  # noqa: F811
     assert not node.itemVisibilityChecked() and lyr.featureCount() == 1
     box.setChecked(True)
     assert node.itemVisibilityChecked()
+
+
+def test_an_alignments_vehicle_in_qgis_its_path_on_the_map_and_lib_vehicles(session):
+    """0.105.29 (Fen 261222: Lib › Vehicles, "a Vehicle setting on each Alignment shown with the rail preview"). Lib
+    has the Vehicles list (Ridge's two); an Alignment's options offer Vehicle; with one set, the rail preview layer
+    has its path as a rail of its own (styled apart), and what was found is said in its options."""
+    from ridge_qgis.ridge_core import grading, vehicles
+
+    s = session
+    _draw_linear(s)
+    d = _panel(s)
+    lst = d.lists["vehicles"]
+    names = [lst.tree.topLevelItem(k).text(1) for k in range(lst.tree.topLevelItemCount())]
+    assert names == [v["name"] for v in vehicles.defaults()]
+    el = next(e for e in grading.elements(s.project, sid=s.sid) if s._takes_vehicle(e))
+    g = el.GlobalId
+    assert "Vehicle" in [f.key for f, _v in s.operation_options(g).fields]
+    s.set_operation_option(g, "Vehicle", "fire")
+    s.rails.set_rail_preview("precise", {g})
+    s.load_rail_preview()
+    rails = {f["rail"] for f in s.layer("rail_preview").getFeatures()}
+    assert {"BaseEdge", "VehiclePath"} <= rails
+    r = s.layer("rail_preview").renderer()
+    assert "VehiclePath" in [c.value() for c in r.categories()] and "VehicleOver" in [
+        c.value() for c in r.categories()
+    ]
+    said = [x for x in s.operation_options(g).lines if x.startswith("Fire apparatus")]
+    assert said and ("too tight" in said[0] or "fits" in said[0] or "leaves" in said[0])
+    s.set_operation_option(g, "Vehicle", "")
+    s.load_rail_preview()
+    assert "VehiclePath" not in {f["rail"] for f in s.layer("rail_preview").getFeatures()}
