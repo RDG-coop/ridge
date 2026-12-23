@@ -398,7 +398,7 @@ def test_the_ridge_caret_and_the_tabs_in_blender(opened, monkeypatch):  # noqa: 
         assert [x.key for x in panel.tab_sections("geo", "blender")] == [
             "terrain", "operations", "grading", "soils", "water", "wind"]  # fmt: skip
         assert [x.key for x in panel.tab_sections("lib", "blender")] == [
-            "xsections", "assemblies", "materials", "plant_species", "textures"]  # fmt: skip
+            "xsections", "assemblies", "materials", "plant_species", "textures", "vehicles"]  # fmt: skip
         # Soils draws its list and the soil carbon study, in its own panel
         wm.ridge_tab = "geo"
         log.clear()

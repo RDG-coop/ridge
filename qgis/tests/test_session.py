@@ -1368,7 +1368,13 @@ def test_the_ridge_caret_and_the_tabs_in_qgis(session):
         "wind",  # (0.103.0)
     ]
     assert [x.key for x in panel.tab_sections("lib", "qgis")] == [
-        "xsections", "assemblies", "materials", "plant_species", "textures"]  # fmt: skip
+        "xsections",
+        "assemblies",
+        "materials",
+        "plant_species",
+        "textures",
+        "vehicles",
+    ]  # fmt: skip  (0.105.29)
     assert [x.key for x in panel.tab_sections("bio", "qgis")] == [
         "timeline",
         "seasons",  # (0.95.0)
@@ -2149,6 +2155,7 @@ def test_lists_have_headers_and_the_same_buttons(session):
             "wind_studies",  # (0.103.0: in the order made)
             "seasons",  # (0.95.0: fixed rows)
             "textures",  # (0.95.0: Ridge's catalogue)
+            "vehicles",  # (0.105.29: a list with no order)
             "materials",  # (0.44: by name)
             "spots",  # (0.45: in the order made)
         ):  # (0.34: cross-sections by name, as in each dropdown)
