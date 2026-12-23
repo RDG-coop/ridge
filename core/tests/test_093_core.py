@@ -1227,3 +1227,27 @@ def test_the_hours_of_sun_map_has_its_own_caret_with_a_legend_and_its_numbers(fl
     mine = [(f, v) for f, v in s.clearings.clearing_options(guid).fields if f.group == panel.SUN_MAP_GROUP]
     assert mine[-1][0].key == "sun_map_numbers"
     assert mine[-1][1].startswith("Least ") and "% of it has 6 h or more" in mine[-1][1]
+
+
+def test_a_solar_clearing_reads_the_trees_of_the_design_state(flat):  # noqa: F811
+    """0.105.24 (the design-state audit, Fen 261222: "check if any systems are not respond to the design states"):
+    every tree was read where Base has it, whatever state was shown. In an iteration where the tree in the way was
+    taken out, the clearing finds nothing to cut; in one where it was moved out of the sun's way, the same; Base
+    still finds it."""
+    p = flat
+    south, _north = _site(p)
+    pid = phases.phases(p)[-1]["id"]
+    base = phases.states_of(p, pid)[0]["id"]
+    el = clearing.add(p, shapely.box(0, 0, 20, 20), "Garden sun", pid, types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    clearing.set_solar(p, el, "SunHours", 12)
+    key = f"plant:{south.GlobalId}"
+    assert solarclearing.work_out(p, el, base).cut == [key]
+    gone = states.create_state(p, "No tree", parent=base)
+    states.remove(p, south, gone)
+    assert key not in [t.key for t in solarclearing.work_out(p, el, gone).trees]
+    away = states.create_state(p, "Tree moved", parent=base)
+    x, y, z = states.position(p, south, base)
+    states.move(p, south, away, (x, y + 300.0, z))  # (to the north of it: no shade there)
+    assert solarclearing.work_out(p, el, away).cut == []
+    assert solarclearing.work_out(p, el, base).cut == [key]

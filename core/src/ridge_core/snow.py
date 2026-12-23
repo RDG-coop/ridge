@@ -291,11 +291,11 @@ def _shelter(g, tops: np.ndarray, wind_from: float, reach: float) -> np.ndarray:
     return np.where(best > -90.0, best, 0.0)
 
 
-def _plants(project, pid, area, ft) -> list:
+def _plants(project, pid, area, ft, sid=None) -> list:
     from .solarclearing import _plants as found
 
     try:
-        return found(project, pid, area, ft)
+        return found(project, pid, area, ft, sid)  # (0.105.24: the trees as the design state has them)
     except Exception as e:  # noqa: BLE001 (said: the snow without the canopy)
         log.caught(e, "snow: the plants")
         return []
@@ -331,7 +331,7 @@ def grid(project, sid, day: int, progress=None) -> Snow:
     xy = g.centres(np.arange(nx * ny))
     tops = np.where(np.isfinite(g.z), g.z, -np.inf).copy()
     pid = phases.phase_of_state(project, sid)
-    for tree, (px, py), _base, top, radius, _el in _plants(project, pid, area, ft):
+    for tree, (px, py), _base, top, radius, _el in _plants(project, pid, area, ft, sid):
         month = min(max(int((day - 1) / 30.5) + 1, 1), 12)
         ever = all(tree.leaves) if tree.leaves else True
         near = np.flatnonzero((np.abs(xy[:, 0] - px) <= radius) & (np.abs(xy[:, 1] - py) <= radius))

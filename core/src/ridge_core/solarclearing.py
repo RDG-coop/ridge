@@ -1002,7 +1002,7 @@ def site_sun_map(project, el, sid, when="period", after=True, month=None) -> dic
     notes = []
     area = poly.buffer(REACH_FT * ft)
     with clearing.as_they_are(project), clearing.without(el, project):
-        found = _plants(project, pid, area, ft)
+        found = _plants(project, pid, area, ft, sid if phases.phase_of_state(project, sid) == pid else psid)
     tall = max([f[3] for f in found] + [80.0 * ft])
     box = area.bounds
     step = max(math.sqrt(poly.area / SITE_SAMPLES), 2.0 * ft)
@@ -1218,9 +1218,11 @@ def _buildings(project, pid, area, grid, notes, skip: str = "", sid=None) -> int
     return n
 
 
-def _plants(project, pid, area, ft) -> list:
+def _plants(project, pid, area, ft, sid=None) -> list:
     """[(Tree, centre xy, base z offset, top, radius, plant)] the plants (trees and shrubs) standing at phase pid
-    within `area`, at their size then."""
+    within `area`, at their size then. sid (0.105.24, the design-state audit): the design state: a tree added,
+    moved or taken out in an iteration is read as it is there (each was read where Base has it, whatever was
+    shown)."""
     import ifcopenshell.util.element
 
     from . import phases, plantlife, plants, states
@@ -1234,7 +1236,9 @@ def _plants(project, pid, area, ft) -> list:
         if plants.plant_type(t) not in ("Tree", "Shrub"):
             continue
         for el in plants.plants_of(project, t):
-            x, y, _z = states.position(project, el, states.BASE)
+            if sid is not None and not states.visible(project, el, sid):
+                continue
+            x, y, _z = states.position(project, el, sid or states.BASE)
             if not shapely.contains_xy(area, float(x), float(y)):
                 continue
             if plants.status_in(project, el, pid) in ("Remove", "Kill", plants.GONE):
@@ -1408,7 +1412,7 @@ def _work_out(project, el, sid) -> Result:
     # (what can shade it at any hour, for its hours of sun; and all the trees its path reaches)
     area = shapely.union_all([poly.buffer(REACH_FT * ft), path.footprint().buffer(40.0 * ft)])
     trees = []
-    found = _plants(project, pid, area, ft)
+    found = _plants(project, pid, area, ft, sid if phases.phase_of_state(project, sid) == pid else psid)
     tall = max([f[3] for f in found] + [80.0 * ft])
     box = area.bounds
     ends = np.asarray(grade.sample(np.vstack([samples(area, ft, 4000), samples(poly, ft)])), float)
