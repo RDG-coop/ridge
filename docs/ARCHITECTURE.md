@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.39 | 23 Dec 2026 (261223) | covers Ridge 0.105.39
+Regenerative Design Group | v0.105.40 | 23 Dec 2026 (261223) | covers Ridge 0.105.40
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.39, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.40, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1843,6 +1843,28 @@ shown or one that phase builds on (`phases.start_chain`) is not drawn in either 
 with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
 taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
 from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
+
+**0.105.40** (Fen 261223). **Iterations.** Design states are called iterations in every text the person reads
+(the panel's labels and hover texts, messages, the Manual made from them, the emergency export's README) and in
+the documents' present tense; the code and the IFC keep "state" (§6). **One section alone.** What the search, the
+pop-up menu and a click for options go to is shown alone in the panel, in both apps: Blender `ui.show_alone`
+(0.105.30) now also from `hud_view.show` (`_alone`; a vertex's height keeps its small popup), and Esc is bound to
+`ridge.focus_clear` in "3D View Generic" (so over the panel too), whose `poll` is true only while a section is
+shown alone; QGIS `dock.show_alone`, `show_alone_for` (the clicked thing picked in its list), `show_all_sections`,
+an All sections button, a click on any tab, and Esc as a shortcut enabled only meanwhile. Which section holds a
+clicked thing is said once (`hud.SECTION_OF`). **A solar clearing's sun** is asked for one way or the other
+(`clearing.SUN_BY`, `Ridge_Clearing.SunBy`): so many hours a day round solar noon, or from an hour to an hour; the
+working-out reads it through `clearing.solar_asked`, which takes out the way not chosen (by hours: the whole day
+open; by a window: the hours wanted are its length, `hours_wanted`). A file from before, which read both at once,
+is read as the one that was deciding it (`_sun_by`). **The Secondary sun** (`secondary_settings`, the `Sec*`
+settings, `ShowSecondary`): its own months and hours, never read by what is cleared or by the banana;
+`SunPath(..., secondary=True)`, `banana(..., secondary=True)` and `banana_plan(..., secondary=True)` give its
+lines, drawn in Blender as an object of the lines' kind "solar_secondary" (`solar_view._build_secondary`) and in
+QGIS in the banana's layer (kinds `second_*`, `solarclearing.SECOND_COLOUR`). **UTF-8.** Every text read and
+write in the three packages says its encoding (`core/tests/test_10540.py` holds it): the core suite's first run
+on Windows read the report's "320–321" as other letters. **QGIS 4** (`panel_qt.add_to_box`): a widget added to a
+closed section is hidden with QGIS's own mark instead of opening and closing the box round it, which showed it
+again a moment later. Blender forgets the last project's way of cutting a section when it is closed.
 
 **0.105.39** (Fen 261223, a round of feedback from two computers). **The project a .blend remembers is
 Ridge's.** `_auto_attach` no longer follows the file Bonsai has loaded when the scene names another

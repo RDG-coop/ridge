@@ -5,7 +5,17 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.39** (branch `build/0.105.39`): a round of feedback from two computers: a .blend opens Ridge's
+- **Built: 0.105.40** (branch `build/0.105.40`): design states named Iterations; one section shown alone in both
+  apps (search, pop-up menu, click for options; Esc or All sections for the rest); a solar clearing's sun by
+  hours or by a window, and a Secondary sun drawn only; UTF-8 everywhere (the first Windows run); the QGIS test
+  failing since 0.105.19 fixed. **Next:** 0.105.41 (an Area builds its cross-section's retaining wall), 0.105.42
+  (a scanned building as one clean shell; assemblies and materials shipped with Ridge; a raster from a GeoTIFF),
+  0.105.43 (a solar clearing measured by energy: a pulldown that puts solar access, clear sky or the site's
+  weather, in place of the options as they are, which stay the default; Fen 261223).
+  **Open:** GitHub had no Mac to run the core suite on (0.105.39's check); `test_081_blender.py` and
+  `test_sections_blender.py` still fail when run in one Blender (each passes alone and in the suite); the "faint
+  copies over a plan" view fault was not looked at (nothing to reproduce it from).
+- 0.105.39 (branch `build/0.105.39`): a round of feedback from two computers: a .blend opens Ridge's
   own project whatever Bonsai loaded; pictures found on another computer; a building's true outline; things
   deleted by hand in Blender removed at Refresh; + for a phase and an iteration at the top; Bring in all; the
   Assembly pulldown; Site E's Road a third faster; diagnostics that say more; no traced trunks.
