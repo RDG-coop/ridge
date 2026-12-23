@@ -87,6 +87,8 @@ def test_ponds_follow_the_design_state(site):  # noqa: F811
     iteration is removed there; its name is one name everywhere."""
     p = site
     base = states.BASE
+    for q in water.ponds(p, base):  # (the site is shared with the tests before: start from none)
+        water.remove(p, q["id"], base)
     one = water.add(p, shapely.Point(BOWLS[0][:2]).buffer(R + 5), "Upper pond", base)
     it = states.create_state(p, "Option B", parent=base)
     kid = states.create_state(p, "Option B2", parent=it)
