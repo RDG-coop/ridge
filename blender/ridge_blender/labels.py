@@ -135,8 +135,10 @@ def note_text_places(region, rv3d, texts) -> list:
         up = location_3d_to_region_2d(region, rv3d, (xyz[0] - sa * height, xyz[1] + ca * height, xyz[2]))
         if at is None or along is None or up is None:
             continue
-        px = math.hypot(up.x - at.x, up.y - at.y)
         run = math.hypot(along.x - at.x, along.y - at.y)
+        # (its letters face the screen: in a tilted view the ground's "up" is foreshortened and the text would
+        # shrink to nothing, so it is as big as the larger of the two ways its height is seen)
+        px = max(math.hypot(up.x - at.x, up.y - at.y), run)
         if px < 4.0 or run < 1e-6 or px > 2000.0:
             continue
         turn = math.atan2(along.y - at.y, along.x - at.x)
