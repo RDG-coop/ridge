@@ -53,6 +53,86 @@ def started(what: str) -> None:
     _write(f"Started: {what}")
 
 
+def did(what: str) -> None:
+    """Something the person did, written to the rolling diagnostics file (0.105.39, Fen 261223: "I cant remember
+    the context"; "anything else we can be rolling into our diagnostics that would make it better at capturing
+    situations?"): one line an action, so what led up to a fault is there to read. Only the file. The same thing
+    said twice within a second (an operator and the step it made) is written once."""
+    what = str(what or "").strip()
+    now = time.time()
+    if not what or (_DID["what"] == what and now - _DID["at"] < 1.0):
+        return
+    _DID.update(what=what, at=now)
+    _write(f"Did: {what}")
+
+
+_DID = {"what": "", "at": 0.0}
+
+
+HANG_S = 120.0  # a step still running after this long writes where it is in the code to the diagnostics file
+_HANG = {"depth": 0, "file": None}
+
+
+class hang_watch:
+    """While a step that can take long runs (Refresh, Save): `started` first, and, if it is still running after
+    HANG_S, Python itself writes where every thread is in the code to the rolling diagnostics file, and again each
+    HANG_S after (0.105.39, Fen 261223: a colleague's Blender "was hanging, I think when she hit refresh"; a Save
+    that "just took forever and I force quit": a program that hangs can write nothing itself, and its file said
+    nothing). `faulthandler` does it from a thread of its own, so it works while the program is stuck. A step
+    inside another (Save's Refresh) is watched by the outer one. Never in the way of the step."""
+
+    def __init__(self, what: str, seconds: float | None = None):
+        self.what, self.seconds, self.outer, self.t0 = what, float(seconds or HANG_S), False, 0.0
+
+    def __enter__(self):
+        import faulthandler
+
+        started(self.what)
+        self.t0 = time.time()
+        self.outer = _HANG["depth"] == 0
+        _HANG["depth"] += 1
+        if self.outer and _file["path"] is not None:
+            try:
+                _HANG["file"] = open(_file["path"], "a", encoding="utf-8")  # noqa: SIM115 (kept open while watched)
+                faulthandler.dump_traceback_later(self.seconds, repeat=True, file=_HANG["file"])
+            except Exception:  # noqa: BLE001 (no file to write in, or no faulthandler here: the step runs as it did)
+                _HANG["file"] = None
+        return self
+
+    def __exit__(self, *_exc):
+        import faulthandler
+
+        _HANG["depth"] = max(0, _HANG["depth"] - 1)
+        if self.outer:
+            try:
+                faulthandler.cancel_dump_traceback_later()
+                if _HANG["file"] is not None:
+                    _HANG["file"].close()
+            except Exception as e:  # noqa: BLE001 (never in the way of the step; said)
+                logger.debug("letting go of the hang watch: %s", e)
+            _HANG["file"] = None
+            took = time.time() - self.t0
+            if took > self.seconds:
+                note(f"{self.what} took {took:.0f} s: where it was in the code after each {self.seconds:.0f} s is "
+                     "written above it in the diagnostics file", "WARNING")  # fmt: skip
+        return False
+
+
+def hang_watched(what: str):
+    """A method run under `hang_watch(what)`."""
+    import functools
+
+    def wrap(fn):
+        @functools.wraps(fn)
+        def run(*a, **k):
+            with hang_watch(what):
+                return fn(*a, **k)
+
+        return run
+
+    return wrap
+
+
 # ---------- the rolling diagnostics file (0.35)
 # Fen 261207: "would it make sense to append the diagnostics on a rolling basis ... purging say diagnostics that
 # are older than a day? That way when I send you the file, it has all the diagnostic logs" and "can it set next
@@ -60,7 +140,9 @@ def started(what: str) -> None:
 # Diagnostics (so two people never write the same file through Google Drive): every line noted here, and each
 # Copy diagnostics in full; lines older than a day dropped when the project is opened and now and then after.
 
-KEEP_S = 24 * 3600.0
+# 0.105.39 (Fen 261223: "Should they self delete too after say 3 days so it doesnt get crazy?"): three days (it was
+# one: gone by the morning after something happened). A day of work is some tens of kilobytes.
+KEEP_S = 3 * 24 * 3600.0
 _file = {"path": None, "writes": 0}
 _STAMP = "%Y-%m-%dT%H:%M:%S"
 

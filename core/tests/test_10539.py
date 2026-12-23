@@ -121,3 +121,39 @@ def test_traced_trunks_do_not_come_in_unless_asked_for(tmp_path):
     fromscan.set_settings(p, trunks=False)
     fromscan.bring_in_trees(p, run)
     assert not fromscan.trunks_shown(p) and all(fromscan.trunks(e) == [] for e in fromscan.scanned(p, "tree"))
+
+
+def test_the_diagnostics_keep_three_days_a_trail_and_where_a_hang_is(tmp_path):
+    """Fen 261223: "Is there anything else we can be rolling into our diagnostics that would make it better at
+    capturing situations? I know our diagnostics dont seem to capture python errors ... Should they self delete
+    too after say 3 days"."""
+    import time
+
+    from ridge_core import log
+
+    assert log.KEEP_S == 3 * 24 * 3600.0
+    was = dict(log._file)
+    path = tmp_path / "diagnostics.txt"
+    log._file["path"] = path
+    try:
+        log.did("Refresh")
+        with log.hang_watch("Save", seconds=0.3), log.hang_watch("Refresh", seconds=0.3):  # (the outer one watches)
+            time.sleep(0.8)  # (a step that runs on: where it is in the code is written by itself, while it runs)
+        text = path.read_text(encoding="utf-8")
+        with log.hang_watch("Refresh"):
+            pass  # (a quick one: nothing but its start)
+        after = path.read_text(encoding="utf-8")
+        try:
+            raise KeyError("an error nothing handled")
+        except KeyError as e:
+            assert log.uncaught(type(e), e, e.__traceback__, "test_10539")
+    finally:
+        log._file.update(was)
+    lines = text.splitlines()
+    assert lines[0].endswith("Did: Refresh") and lines[1].endswith("Started: Save")
+    assert lines[2].endswith("Started: Refresh")
+    assert "Timeout" in text and "most recent call first" in text  # (Python's own report of where it was)
+    assert "test_the_diagnostics_keep_three_days_a_trail_and_where_a_hang_is" in text  # (this very line)
+    assert "Save took" in text and after.count("Timeout") == text.count("Timeout")
+    assert any("an error nothing handled" in x for x in log.errors())
+    assert not any("Did:" in m for _t, _lvl, m in log._recent)  # (the trail is the file's, not a handled problem)

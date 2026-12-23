@@ -196,9 +196,17 @@ def _wrapped(fn, cls):
         _STATE["depth"] += 1
         try:
             result = fn(self, *a)
+        except Exception as e:
+            # 0.105.39 (Fen 261223: "our diagnostics dont seem to capture python errors"): an error an operator
+            # did not handle went to Blender's console, which nobody sees, and never to Ridge's file. Written
+            # whole, then left to Blender as before
+            ridge_log.uncaught(type(e), e, e.__traceback__, "ridge")
+            raise
         finally:
             _STATE["depth"] = max(0, _STATE["depth"] - 1)
         finished = isinstance(result, set) and bool(result & {"FINISHED", "CANCELLED"})
+        if isinstance(result, set) and "FINISHED" in result and _STATE["depth"] == 0 and fn.__name__ != "modal":
+            ridge_log.did(label)  # (the trail of what was done: one line an action the person started)
         if finished or _session().history is not None and _session().history.changed():
             done(label, push=False)  # (Blender records the step itself when the operator has finished)
         return result

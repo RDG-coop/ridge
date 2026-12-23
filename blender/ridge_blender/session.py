@@ -375,6 +375,7 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
 
     # ------------------------------------------------------------------ view
 
+    @ridge_log.hang_watched("Refresh")
     def refresh(
         self, moved_out: str = "delete", upstream: str | None = None, progress=None, for_save: bool = False
     ) -> dict:
@@ -389,6 +390,12 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         if self.precision.precision_pending:  # (0.79.0: Terrain Mode and Precision are drawn from this Refresh on)
             self._background = None
         progress(0, "Applying edits")
+        try:  # (0.105.39: what was waiting, written before it is applied: a Refresh that moves 648 trees says so)
+            waiting = {k: v for k, v in self.pending_edits().items() if v}
+            if waiting:
+                ridge_log.started(f"applying edits: {waiting}")
+        except Exception as e:  # never in the way of the Refresh
+            ridge_log.caught(e, "saying what was waiting before Refresh")
         edits = self.apply_edits(moved_out)
         self.alignments.pending_lines = {}  # (applied now: the stations read the IFC again)
         prefs = _preferences()
@@ -629,16 +636,19 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
             self.write_recovery()
         return None
 
-    def save(self, keep_mine: bool = False) -> str:
+    @ridge_log.hang_watched("Save")
+    def save(self, keep_mine: bool = False, progress=None) -> str:
         """Refresh, then save the IFC (merging if another app saved it), and keep the emergency
         export up to date when that preference is on. keep_mine: the file changed on disk and
         can't be combined (merge.MergeUnavailable); save this version over it, the one on disk
         kept as a backup."""
         self.keep_mine = keep_mine
+        self._save_progress = progress  # (0.105.39: Save's Refresh says how far it is, as Refresh's own does)
         try:
             result = self._save()
         finally:
             self.keep_mine = False
+            self._save_progress = None
         self.saved_over_recovery()  # (Fen 261213: the unsaved-work note stayed after saving)
         prefs = _preferences()
         if prefs is not None:
@@ -656,7 +666,11 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         return merge.save(self.project)
 
     def _save(self) -> str:
-        self.refresh(for_save=True)
+        from .ridge_core.progress import Progress
+
+        progress = Progress.of(getattr(self, "_save_progress", None))
+        self.refresh(for_save=True, progress=progress.part(0.0, 0.9))
+        progress(0.9, "Saving the IFC")
         import time
 
         if self.mode == "standalone":

@@ -503,6 +503,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def _button(self, text, slot, tip=""):
         b = QPushButton(text)
+        b.clicked.connect(lambda *_a, _t=text: ridge_log.did(_t))  # (0.105.39: the trail of what was done)
         b.clicked.connect(_no_click_value(slot))
         b.setToolTip(tip)
         return b

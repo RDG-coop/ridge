@@ -614,7 +614,12 @@ class RIDGE_OT_save(bpy.types.Operator):
 
     def execute(self, ctx):
         try:
-            r = SESSION.save()
+            # 0.105.39 (Fen 261223: "Saving in blender just took forever and I force quit"): Save refreshes
+            # first, and said nothing while it did. The same bar as Refresh's, with what it is doing
+            from .progress_ui import StatusProgress
+
+            with StatusProgress(ctx, "Saving") as progress:
+                r = SESSION.save(progress=progress)
             return _ok(
                 self, ("Saved (merged with changes on disk)" if r == "merged" else "Saved") + SESSION.eject_note
             )

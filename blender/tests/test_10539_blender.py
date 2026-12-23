@@ -451,3 +451,52 @@ def test_what_stands_for_a_lists_item_deleted_by_hand_removes_the_item_at_refres
         assert not s.pending_edits() and deleted_view.deleted(s) == []
     finally:
         SESSION.close()
+
+
+def test_an_operators_error_is_in_the_diagnostics_and_save_says_how_far_it_is(tmp_path):
+    """Fen 261223: "I know our diagnostics dont seem to capture python errors"; "Saving in blender just took
+    forever and I force quit". An error an operator does not handle is written whole to Ridge's file (it went to
+    Blender's console alone); what was done is written as a trail; Save reports its Refresh's progress."""
+    import pytest
+
+    from ridge_blender import undo
+    from ridge_blender.ridge_core import log
+    from ridge_blender.session import SESSION
+
+    path = tmp_path / "p.ifc"
+    shutil.copy(FIXTURE, path)
+    SESSION.open_standalone(str(path))
+    was = dict(log._file)
+    log._file["path"] = tmp_path / "diagnostics.txt"
+    try:
+
+        class RIDGE_OT_breaks(bpy.types.Operator):
+            bl_idname = "ridge.test_breaks"
+            bl_label = "Breaks"
+
+            def execute(self, ctx):
+                raise KeyError("an operator's own fault")
+
+        class RIDGE_OT_works(bpy.types.Operator):
+            bl_idname = "ridge.test_works"
+            bl_label = "Works here"
+
+            def execute(self, ctx):
+                return {"FINISHED"}
+
+        undo.watch([RIDGE_OT_breaks, RIDGE_OT_works])
+        with pytest.raises(KeyError):
+            RIDGE_OT_breaks.execute(None, bpy.context)
+        assert RIDGE_OT_works.execute(None, bpy.context) == {"FINISHED"}
+        said = []
+        assert SESSION.save(progress=lambda pct, text=None: said.append((pct, text))) == "written"
+        text = log._file["path"].read_text(encoding="utf-8")
+    finally:
+        log._file.update(was)
+        SESSION.close()
+    assert "an operator's own fault" in text and "Traceback" in text
+    assert any("an operator's own fault" in e for e in log.errors())
+    assert "Did: Works here" in text and "Did: Breaks" not in text
+    assert "Started: Save" in text and "Started: Refresh" in text
+    assert len(said) > 3 and any(t == "Saving the IFC" for _p, t in said), said
+    assert [p for p, _t in said] == sorted(p for p, _t in said), said  # (never backwards)

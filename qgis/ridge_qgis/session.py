@@ -496,6 +496,7 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
 
             ridge_log.caught(e, "working out the conversion to the office's coordinate system")
 
+    @ridge_log.hang_watched("Refresh")  # (0.105.39: a hang writes where it is in the code)
     def refresh(self, upstream=None) -> dict:
         """Apply edits, rebuild this phase's terrain, re-drape and redraw."""
         import time
@@ -552,6 +553,7 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
         self.prepared = self.prepare_display(progress)
         return out
 
+    @ridge_log.hang_watched("Save")
     def persist(self, progress=None, keep_mine: bool = False) -> str:
         """Worker-safe: update derived data, save with merge, prepare display files. keep_mine:
         the file changed on disk and can't be combined (merge.MergeUnavailable); save this

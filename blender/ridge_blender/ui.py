@@ -177,7 +177,13 @@ def _timed_draw(fn, doing):
 
     def wrapped(self, context):
         with ridge_log.timed(doing, slow=SLOW_DRAW):
-            return fn(self, context)
+            try:
+                return fn(self, context)
+            except Exception as e:
+                # (0.105.39: an error while a panel is drawn went to Blender's console alone; the same error at
+                # every redraw is counted in the file, not repeated)
+                ridge_log.uncaught(type(e), e, e.__traceback__, "ridge")
+                raise
 
     return functools.wraps(fn)(wrapped)
 

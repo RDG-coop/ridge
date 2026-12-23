@@ -1490,7 +1490,10 @@ class HostSession(
         """What has changed since the last step becomes one named step (the apps call this when an action is
         done). Returns its key, or None: nothing changed."""
         h = self.history
-        return h.mark(label) if h is not None else None
+        key = h.mark(label) if h is not None else None
+        if key is not None and label:
+            log.did(label)  # (0.105.39: the trail of what was done, in the diagnostics file)
+        return key
 
     def can_undo(self) -> bool:
         h = self.history
