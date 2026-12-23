@@ -6639,7 +6639,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if not (s and s.project):
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Locate the project's DEM", "", "Rasters (*.tif *.tiff);;All files (*)"
+            self, f"Locate the project's DEM ({self._dem_name()})", "", "Rasters (*.tif *.tiff);;All files (*)"
         )
         if not path:
             return
@@ -6659,6 +6659,13 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()
+
+    def _dem_name(self) -> str:
+        """The DEM's file name as the project has it, for the file picker's title (0.105.24)."""
+        from .ridge_core import sources
+
+        src = sources.dem_source(self.session.project) if self.session and self.session.project else None
+        return src.name if src is not None and src.name else "its file"
 
     def show_update(self):
         """The line under the bar when a newer Ridge is in RDG's repository (0.105.24); never waits for the

@@ -1401,6 +1401,11 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
         return SESSION.project is not None
 
     def invoke(self, ctx, event):
+        from .ridge_core import sources
+
+        src = sources.dem_source(SESSION.project)
+        if src is not None and src.name:  # (0.105.24: the name looked for, where the file picker shows it)
+            self.filepath = src.name
         ctx.window_manager.fileselect_add(self)
         return {"RUNNING_MODAL"}
 

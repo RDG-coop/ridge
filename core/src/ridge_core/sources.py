@@ -399,6 +399,12 @@ def dem_status(project, date: str = "") -> tuple[str, bool]:
     if source is None:
         return "This project has no DEM reference.", False
     line = f"DEM: {source.name} ({date or 'undated'})"
+    # (0.105.24, Fen 261222: "is there a way to relocated the missing DEM? That shows me what the old file name
+    # was"): the folder it is expected in, beside the project's file
+    rel = str(source.ref.get("RelativePath") or "").replace("\\", "/")
+    where = rel.rsplit("/", 1)[0] if "/" in rel else ""
+    if where:
+        line += f", in “{where}” beside the project"
     why, _path = trouble(project, source)
     if not why:
         return line, False

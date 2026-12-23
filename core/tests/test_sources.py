@@ -252,7 +252,7 @@ def test_the_same_ground_made_again_as_another_file_can_be_located(proj, tmp_pat
     said = s.locate_dem(again, anyway=True)
     proj.forget()
     assert "ground_again.tif" in said and survey.locate_dem(proj) == again and s.ifc_dirty
-    assert sources.dem_status(proj) == ("DEM: ground_again.tif (undated)", False)
+    assert sources.dem_status(proj) == ("DEM: ground_again.tif (undated), in “Lidar” beside the project", False)
     with pytest.raises(FileNotFoundError):
         s.locate_dem(tmp_path / "nothing.tif", anyway=True)
 
