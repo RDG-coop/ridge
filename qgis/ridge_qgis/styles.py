@@ -124,7 +124,8 @@ def style_plants(layer):
 # marks half as big (Fen 261125)
 # 0.29: the middle mark sized from the canopy
 # 0.104.1: the outline and lines in their own layers, the mark sized from the canopy field
-style_plants.version = 7
+# 0.105.26: a renderer of its own (the layer may have been drawn by the office's symbols)
+style_plants.version = 8
 
 
 OFFICE_TAG = "ridge/office_symbols"  # on the Plants layer: the office's symbols it is drawn with (their key)
