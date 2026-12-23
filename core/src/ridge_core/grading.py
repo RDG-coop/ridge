@@ -241,6 +241,33 @@ def _graded(project) -> list:
     return found
 
 
+def area_pieces_unused(project, prm) -> str:
+    """What an Area does not build of its cross-section, said ("" when it builds all of it). 0.105.39 (Fen 261223:
+    "I have an Area that has a cross section called Retaining wall patio assigned to it. That cross section has a
+    two foot retaining wall. But that retaining wall doesnt show up in the actual grading after refresh?"): an
+    Area takes its cross-section's cut and fill slopes for its sides and nothing else; the pieces of a
+    cross-section (a retaining wall, a curb, a shoulder) are built along an Alignment only. It was never said."""
+    from . import profiles, xsections
+
+    name = prm.get("Profile") or ""
+    prof = profiles.get(project, name) or profiles.preset(name, project) if name else None
+    if prof is None:
+        return ""
+    try:
+        pieces = list(xsections.recipe(project, prof).pieces)
+    except Exception:  # noqa: BLE001 (a cross-section with no recipe: a base and slopes, nothing to leave out)
+        pieces = []
+    if not pieces and not prof.walls:
+        return ""
+    kinds = sorted(
+        {xsections.KIND_NAMES.get(str(q.get("kind") or ""), str(q.get("kind") or "piece")) for q in pieces}
+    )
+    what = ", ".join(kinds) if kinds else "retaining wall"
+    return (f"“{name}” has pieces ({what.lower()}) that an Area does not build: an Area uses its cross-section's "
+            "cut and fill slopes only. For a wall round it, add a Retaining Wall operation along its edge, or give "
+            "its paving Where graded over: Held by a retaining wall")  # fmt: skip
+
+
 def current_in(project, el, sid):
     """The element that holds el's changes in state sid: el itself, or (el hidden there) the iteration's own copy of
     it, the one with its id (L1, A2 …) that sid shows. Fen 261210: several edits in one go (every station deleted)
@@ -1184,6 +1211,9 @@ class _GradingOperation(kinds.OperationKind):
                 n_s = sum(1 for e in ins if tin_role(e) == "spot")
                 n_b = len(ins) - n_s
                 v.lines.append(f"Inside: {n_s} spot{'s' * (n_s != 1)}, {n_b} break line{'s' * (n_b != 1)}")
+            said = area_pieces_unused(project, prm)
+            if said:
+                v.lines.append(f"⚠ {said}")
             v.sublist = "inside_list"  # (0.68.0: a list of its own, its + adding a spot or a break line)
             v.more_sublists = ("sides_list",)  # (0.80.0: TIN Outside Area)
         problem = anchor_problem(prm) if self.kind == AREA and prm.get("ZMode") == "plane" else ""

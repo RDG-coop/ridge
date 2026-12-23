@@ -1276,20 +1276,41 @@ style_seams.version = 1
 
 
 def style_plan_cut(layer):
-    """The plan's cut (0.71.0): what it passes through, by what it is: buildings heavy black, hardscape dark grey, the
-    ground's line at that height brown."""
-    from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory
+    """The plan's cut (0.71.0): what it passes through, by what it is: buildings black, hardscape dark grey, the
+    ground's line at that height brown. 0.105.39 (Fen 261223: "the floor plan of the architects provided building
+    is doubling when I turn on Plan mode"): a wall cut through is the outline of its cut, its two faces and its
+    ends, and drawn as heavy lines alone that read as every wall drawn twice. What is cut through is filled, as a
+    plan is drawn (a wall a dark band, a deck or a paving a tone), its outline fine."""
+    from qgis.core import (
+        QgsCategorizedSymbolRenderer,
+        QgsFillSymbol,
+        QgsGeometryGeneratorSymbolLayer,
+        QgsRendererCategory,
+    )
 
     cats = []
-    for kind, colour, width, label in (("building", "0,0,0", "0.7", "Buildings cut"),
-                                       ("hardscape", "70,70,70", "0.45", "Hardscape cut"),
-                                       ("ground", "120,84,40", "0.35", "The ground at the cut")):  # fmt: skip
+    looks = (("building", "0,0,0", "0.25", "45,45,45,230", "Buildings cut"),
+             ("hardscape", "70,70,70", "0.25", "120,120,120,110", "Hardscape cut"),
+             ("ground", "120,84,40", "0.35", "", "The ground at the cut"))  # fmt: skip
+    for kind, colour, width, fill, label in looks:
         sym = QgsLineSymbol.createSimple({"line_color": colour, "line_width": width})
+        if fill:
+            gen = QgsGeometryGeneratorSymbolLayer.create(
+                {"geometryModifier": "if(is_closed($geometry), make_polygon($geometry), NULL)"}
+            )
+            try:
+                gen.setSymbolType(Qgis.SymbolType.Fill)
+            except AttributeError:  # (QGIS 3.34)
+                from qgis.core import QgsSymbol
+
+                gen.setSymbolType(QgsSymbol.Fill)
+            gen.setSubSymbol(QgsFillSymbol.createSimple({"color": fill, "outline_style": "no"}))
+            sym.insertSymbolLayer(0, gen)  # (under its outline)
         cats.append(QgsRendererCategory(kind, sym, label))
     layer.setRenderer(QgsCategorizedSymbolRenderer("kind", cats))
 
 
-style_plan_cut.version = 1
+style_plan_cut.version = 2
 
 
 def style_panel_lines(layer):

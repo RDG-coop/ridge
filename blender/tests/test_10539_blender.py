@@ -103,3 +103,41 @@ def test_pictures_a_blend_looks_for_on_another_computer_are_found_from_the_proje
         SESSION.close()
         bpy.data.images.remove(img)
         bpy.data.images.remove(other)
+
+
+def test_contours_are_hidden_under_each_deck_not_between_them(tmp_path):
+    """Fen 261223 (two decks in one structure): "when the decks are there not only are there no contours below the
+    decks, but there are non between them either". The contours were hidden under the building's outline, which
+    was one shape round both decks."""
+    import numpy as np
+    import shapely
+
+    from ridge_blender import display
+    from ridge_blender.ridge_core import draworder, structures
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        p = s.project
+        b = structures.new_building(p, "Decks")
+
+        def deck(x, y):
+            v = np.array([[x, y, 1], [x + 8, y, 1], [x + 8, y + 6, 1], [x, y + 6, 1],
+                          [x, y, 1.5], [x + 8, y, 1.5], [x + 8, y + 6, 1.5], [x, y + 6, 1.5]], float)  # fmt: skip
+            f = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+            structures.make_part(p, b, "SLAB", "Deck", v, f)
+
+        deck(0.0, 0.0)
+        deck(0.0, 14.0)
+        s.ifc_dirty = True
+        if not draworder.over(p, "structures", "contours"):
+            return  # (the project's own order puts contours over structures: nothing is hidden)
+        cover, _key = display._contours_hidden_under(s)
+        assert cover is not None
+        assert cover.contains(shapely.Point(4.0, 3.0)) and cover.contains(shapely.Point(4.0, 17.0))
+        assert not cover.intersects(shapely.Point(4.0, 10.0))  # (the ground between the two decks)
+    finally:
+        SESSION.close()

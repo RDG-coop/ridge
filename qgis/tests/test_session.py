@@ -3038,7 +3038,7 @@ STYLES = {
     "style_context": (1, "d6b238649c"), "style_mesh": (1, "056cf5e408"), "style_elevation": (1, "d00b74cd0f"),
     "style_terrain_plain": (1, "5cc7e0db8c"), "style_terrain_raster": (1, "5ff216290b"),
     "style_objects": (1, "1eb3794d5e"), "style_contours": (1, "ba36e09654"), "style_cut_fill": (1, "0da5dc1efb"),
-    "style_cut_fill_outline": (1, "2bc9df646e"), "style_slope": (1, "75eddfb7ef"), "style_wetness": (1, "39559ed19b"), "style_wetness_weights": (1, "dabd976c2a"), "style_soil_groups": (1, "968d6ab14c"), "style_panel_lines": (1, "8bffa14d13"), "style_plan_cut": (1, "91c0ca738c"),
+    "style_cut_fill_outline": (1, "2bc9df646e"), "style_slope": (1, "75eddfb7ef"), "style_wetness": (1, "39559ed19b"), "style_wetness_weights": (1, "dabd976c2a"), "style_soil_groups": (1, "968d6ab14c"), "style_panel_lines": (1, "8bffa14d13"), "style_plan_cut": (2, "a57147353c"),
     "style_contours_overlay": (1, "2d55843492"), "style_new_contours": (1, "c74ce387af"),
     "style_breaks": (1, "725bfc53d6"), "style_spots": (1, "13733a1a8a"), "style_problems": (1, "f88a54b13c"),
     "style_problem_lines": (1, "d7a19298e2"), "style_tin_boundary": (1, "b6251ade1d"),
