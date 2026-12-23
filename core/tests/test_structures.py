@@ -103,7 +103,7 @@ def test_tree_settings_and_show(s, tmp_path):
     s.scan.set_scan_setting("min_height", 10.0)
     s.scan.set_scan_setting("show", "plants")
     assert fromscan.settings(p) == {"within": fromscan.WITHIN_GROUND, "min_height": 10.0, "min_confidence": 0.0,
-                                    "show": "plants", "buildings_as": "light", "trees_as": ""}  # fmt: skip
+                                    "show": "plants", "buildings_as": "light", "trees_as": "", "trunks": False}  # fmt: skip
     s.scan.bring_in_scan_trees()
     assert s.scan.scan_hidden_trees() == {"x_points.gpkg": {1, 2}}
     # (0.105.16, Fen 261222, Site E: 2,697 scanned trees, each asking for every tree of its file again: 46 s a
