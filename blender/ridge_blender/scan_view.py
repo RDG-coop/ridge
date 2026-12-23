@@ -365,7 +365,9 @@ def take_edits(session) -> int:
         b = session.project.model.by_guid(g)
         if not linked.is_linked(b):  # (0.91.0: any other building: its parts moved and turned where they are)
             th = math.atan2(m[1, 0], m[0, 0])
-            structures.move(session.project, b, float(m[0, 3]) / sc, float(m[1, 3]) / sc, th, (0.0, 0.0))
+            structures.move(
+                session.project, b, float(m[0, 3]) / sc, float(m[1, 3]) / sc, th, (0.0, 0.0), sid=session.sid
+            )  # (0.105.24: in an iteration, there only)
             for o in bpy.data.objects:
                 if o.get(KIND) == PART and o.get(BUILDING) == g:
                     o.matrix_world = Matrix.Identity(4)

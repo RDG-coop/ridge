@@ -83,6 +83,12 @@ def test_a_plans_cut_passes_through_a_building_and_the_ground(flat):  # noqa: F8
     assert np.asarray(fromscan.shapes(flat, b, it)[0]["verts"])[:, 0].min() == pytest.approx(105.0)
     assert np.asarray(fromscan.shapes(flat, b, base)[0]["verts"])[:, 0].min() == pytest.approx(5.0)
     assert np.asarray(fromscan.shapes(flat, b)[0]["verts"])[:, 0].min() == pytest.approx(5.0)  # (no state: Base's)
+    # a whole building moved in an iteration (0.105.24): moved there only; in a Base, everywhere that follows it
+    other = states.create_state(flat, "Option C", parent=base)
+    assert structures.move(flat, b, 0.0, 40.0, sid=other) == 1
+    low = lambda sid: np.asarray(fromscan.shapes(flat, b, sid)[0]["verts"])[:, :2].min(axis=0)  # noqa: E731
+    assert low(other) == pytest.approx([5.0, 45.0]) and low(base) == pytest.approx([5.0, 5.0])
+    assert low(it) == pytest.approx([105.0, 5.0]) and len(fromscan.shapes(flat, b, other)) == 1
     s.sid = base
     s.kept_set_option("plans", ident, "Elevation", z0 + flat.origin[2] + 20.0)  # (above the box: nothing of it)
     assert not [k for k, _ln in s.plan_cut_lines() if k == "building"]

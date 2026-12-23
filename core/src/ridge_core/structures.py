@@ -216,7 +216,7 @@ def parts(b) -> list:
     return list(out.values())
 
 
-def move(project, b, dx: float, dy: float, turn: float = 0.0, pivot=(0.0, 0.0)) -> int:
+def move(project, b, dx: float, dy: float, turn: float = 0.0, pivot=(0.0, 0.0), sid=None) -> int:
     """A building moved by (dx, dy) and turned by `turn` (radians, about the vertical through `pivot`), local project
     units (0.91.0, Fen 261217: "I also cant move a building in QGIS, the layer is locked"). A linked architect's
     building: its Shift and Turn, as Blender's G and R set them. Any other: every part's placement, and its openings'
@@ -231,6 +231,27 @@ def move(project, b, dx: float, dy: float, turn: float = 0.0, pivot=(0.0, 0.0)) 
     c, s = math.cos(turn), math.sin(turn)
     rot = np.array([[c, -s], [s, c]])
     px, py = float(pivot[0]), float(pivot[1])
+    if sid is not None and not states.is_base(project, sid) and not linked.is_linked(b):
+        # 0.105.24 (the design-state audit, Fen 261222: "check if any systems are not respond to the design states"):
+        # moved in an iteration, a building is moved there only: each of its parts shown there reshaped in that
+        # state (`reshape_in_state`: a copy of its own there), where every state's placements were moved before.
+        # Its parts become the meshes they are drawn as; a wall's openings are cut into them no longer there.
+        from . import fromscan
+
+        by = {}
+        for sh in fromscan.shapes(project, b, sid):
+            if sh["kind"] == "opening":
+                continue
+            v, f, n = by.setdefault(sh["guid"], ([], [], [0]))
+            v.append(np.asarray(sh["verts"], float))
+            f.extend([[int(k) + n[0] for k in face] for face in sh["faces"]])
+            n[0] += len(sh["verts"])
+        for guid, (v, f, _n) in by.items():
+            pts = np.vstack(v)
+            pts[:, :2] = (pts[:, :2] - (px, py)) @ rot.T + (px + dx, py + dy)
+            reshape_in_state(project, project.model.by_guid(guid), sid, pts, f)
+        project.forget("hardscape_outlines")
+        return len(by)
     if linked.is_linked(b):
         p = linked.params(b)
         x, y = rot @ np.array([p["ShiftX"] - px, p["ShiftY"] - py]) + (px + dx, py + dy)
