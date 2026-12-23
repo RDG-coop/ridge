@@ -3453,7 +3453,7 @@ class RIDGE_OT_add_clearing(bpy.types.Operator):
             return self.execute(ctx)
 
         def menu(pop, _ctx):
-            for how in ("clearing_draw", "clearing_outline"):
+            for how in ("clearing_draw", "clearing_outline", "clearing_from_faces"):  # (0.105.23: a roof's faces)
                 pop.layout.operator("ridge.add_clearing", text=panel.LABELS[how]).how = how
 
         ctx.window_manager.popup_menu(menu, title="Add a clearing")
@@ -3465,6 +3465,15 @@ class RIDGE_OT_add_clearing(bpy.types.Operator):
         from .ops import _fail, _ok
 
         try:
+            if self.how == "clearing_from_faces":  # (0.105.23: a solar clearing on the faces selected, in one step)
+                guid = SESSION.kept_add("clearing", "clearing_from_faces", None, "")
+                if ctx.mode != "OBJECT":
+                    bpy.ops.object.mode_set(mode="OBJECT")  # (out of Edit Mode: its banana and limits can be drawn)
+                _clearing_redraw()
+                lists.sync_list("clearing")
+                lists.select("clearing", guid)
+                return _ok(self, "Solar clearing added on the faces selected: its months and hours are in its "
+                                 "options; Refresh works out its trees")  # fmt: skip
             obj = ctx.active_object
             yours = not (obj is None or obj.type not in ("CURVE", "MESH") or obj.get("ridge_kind")
                          or obj.get("ridge_guid"))  # fmt: skip

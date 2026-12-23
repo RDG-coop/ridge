@@ -1161,6 +1161,18 @@ def test_a_clearing_floats_or_lies_on_a_roofs_faces(flat):  # noqa: F811
         s.clearings.use_faces(guid, [], "")
     s.kept_set_option("clearing", guid, "Placed", "ground")
     assert clearing.plane_of(el) is None
+    # 0.105.23 (Fen 261222: "To do the face of a building, would I just select the face in blender?"): + › From
+    # selected faces: a solar clearing on them in one step; with none selected (QGIS has none), said in words
+    with pytest.raises(clearing.ClearingError, match="No faces selected"):
+        s.kept_add("clearing", "clearing_from_faces")
+    type(s).selected_faces = lambda self: (faces, "BUILDING-ID")
+    try:
+        new = p.model.by_guid(s.kept_add("clearing", "clearing_from_faces"))
+    finally:
+        del type(s).selected_faces
+    assert clearing.kind_of(new) == "solar" and clearing.placed(new) == "faces" and new.Name == "Roof"
+    assert clearing.outline(new).equals(shapely.box(0, 0, 20, 10)) and clearing.on_building(new) == "BUILDING-ID"
+    assert clearing.plane_of(new)[1] == pytest.approx(0.5) and s.clearings.clearings_pending
 
 
 def test_the_clearing_sections_switch_stops_all_clearing(flat):  # noqa: F811

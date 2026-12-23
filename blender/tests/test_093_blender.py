@@ -333,6 +333,18 @@ def test_a_clearing_taken_from_a_roofs_selected_faces(opened):  # noqa: F811
     assert min(zs) > 11.9 and max(zs) < 17.1  # (on the roof, not on the ground)
     (banana,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
     assert min(v.co.z / sc - oz for v in banana.data.vertices) > 11.9
+    # 0.105.23 (Fen 261222: "To do the face of a building, would I just select the face in blender?"): + › From
+    # selected faces, in one step: a solar clearing on them, picked in the list, its outline on the roof
+    bpy.context.view_layer.objects.active = roof
+    before = {e.GlobalId for e in clearing.all_clearings(s.project)}
+    assert bpy.ops.ridge.add_clearing(how="clearing_from_faces") == {"FINISHED"}
+    (new,) = [e for e in clearing.all_clearings(s.project) if e.GlobalId not in before]
+    assert clearing.kind_of(new) == "solar" and clearing.placed(new) == "faces"
+    assert clearing.outline(new).equals(shapely.box(0, 0, 20, 10)) and clearing.on_building(new) == "SOME-BUILDING"
+    assert lists.current("clearing") == new.GlobalId
+    (line,) = [o for o in bpy.data.objects
+               if o.get("ridge_kind") == display.CLEARING and o.get("ridge_guid") == new.GlobalId]  # fmt: skip
+    assert min(v.co.z / sc - oz for v in line.data.vertices) > 11.9
     bpy.data.objects.remove(roof)
     s.clearings.remove_clearing(guid)
     s.build_view()

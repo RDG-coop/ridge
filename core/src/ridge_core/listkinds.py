@@ -636,7 +636,8 @@ class Clearings(KeptList):
     eyes = True  # (0.105.17, Fen 261222: "their eye on and off independently, like terrain operations")
     moves = True  # (0.105.17: "the clearing list order should matter ... up and down arrows")
     checks = True  # (0.105.18, Fen 261222: "Switch as checkbox in the row, please tackle this too")
-    adds = ("clearing_draw", "clearing_outline")  # (0.105.15: drawn on the map, or over what is selected)
+    # (0.105.15: drawn on the map, or over what is selected; 0.105.23: from the faces selected in Blender, a roof's)
+    adds = ("clearing_draw", "clearing_outline", "clearing_from_faces")
 
     def items(self, s):
         return s.clearings.clearing_items()
@@ -664,6 +665,30 @@ class Clearings(KeptList):
     def add(self, s, how, geom=None, name=""):
         if how not in self.adds:
             raise KeyError(how)
+        if how == "clearing_from_faces":
+            # 0.105.23 (Fen 261222: "To do the face of a building, would I just select the face in blender?"): a
+            # solar clearing on the faces selected, in one step (before: a clearing drawn, made Solar, Placed set,
+            # then Use selected faces)
+            import shapely
+
+            from . import clearing
+
+            got = s.selected_faces()
+            if not got or not got[0]:
+                raise clearing.ClearingError(
+                    "No faces selected: in Blender, select one or more faces of a roof (in Edit Mode, or with its "
+                    "faces selected), then + › From selected faces. QGIS has no faces to pick: do this in Blender"
+                )
+            faces, building = got
+            rings = [shapely.Polygon([(x, y) for x, y, _z in f]).buffer(0) for f in faces if len(f) >= 3]
+            shape = shapely.union_all([r for r in rings if not r.is_empty]).convex_hull
+            if shape.is_empty or shape.area <= 0:
+                raise clearing.ClearingError("The faces selected are seen edge on from above: pick faces that face "
+                                             "the sky")  # fmt: skip
+            guid = s.clearings.add_clearing(shape, name or "Roof")
+            s.clearings.set_clearing_option(guid, "Kind", clearing.KIND_SOLAR)
+            s.clearings.use_faces(guid, faces, building)
+            return guid
         if geom is None:
             raise ValueError("A clearing takes an outline: draw one, or select a polygon first")
         return s.clearings.add_clearing(geom, name)
