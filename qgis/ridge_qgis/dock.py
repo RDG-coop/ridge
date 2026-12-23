@@ -2638,7 +2638,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 elif row == "scan_bring":
                     hl = QHBoxLayout()
                     self.scan_btns = {}
-                    for what, key in (("trees", "scan_trees"), ("buildings", "scan_buildings_bring")):
+                    # (0.105.39, Fen 261223: "before the bring in trees and buildings ... a bring in all button")
+                    for what, key in (("all", "scan_all"), ("trees", "scan_trees"),
+                                      ("buildings", "scan_buildings_bring")):  # fmt: skip
                         b = QPushButton(panel.LABELS[key])
                         b.setObjectName(f"ridge_{key}")
                         b.setToolTip(panel.TIPS[key])
@@ -5557,38 +5559,41 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         from qgis.PyQt.QtCore import Qt
         from qgis.PyQt.QtWidgets import QApplication, QProgressDialog
 
-        bar = QProgressDialog(f"Bringing in the scan's {what}…", None, 0, 100, self)
+        whats = ("buildings", "trees") if what == "all" else (what,)  # (0.105.39: Bring in all)
+        words = "buildings and trees" if what == "all" else what
+        bar = QProgressDialog(f"Bringing in the scan's {words}…", None, 0, 100, self)
         bar.setWindowTitle("Ridge")
         bar.setWindowModality(Qt.WindowModality.WindowModal)
         bar.setMinimumDuration(0)
         bar.setValue(0)
 
-        def told(f, bar=bar):
-            bar.setValue(int(round(100 * float(f))))
-            QApplication.processEvents()
-
+        gots = []
         try:
             sc = s.scan
-            got = (
-                sc.bring_in_scan_trees(progress=told)
-                if what == "trees"
-                else sc.bring_in_scan_buildings(progress=told)
-            )
+            for n, word in enumerate(whats):
+
+                def told(f, bar=bar, n=n):
+                    bar.setValue(int(round(100 * (n + float(f)) / len(whats))))
+                    QApplication.processEvents()
+
+                gots.append(sc.bring_in_scan_trees(progress=told) if word == "trees"
+                            else sc.bring_in_scan_buildings(progress=told))  # fmt: skip
         except Exception as e:
             return self._report(e)
         finally:
             if bar is not None:
                 bar.close()
         try:
-            if what == "trees":
+            if "trees" in whats:
                 s.load_plants() if hasattr(s, "load_plants") else None
-            else:
+            if "buildings" in whats:
                 s.load_buildings()
         except Exception as e:  # never silently
             self._report(e)
-        self.result("WARNING" if got.kept or got.missing or got.skipped else "INFO", "; ".join(got.said()))
+        warn = any(got.kept or got.missing or got.skipped for got in gots)
+        self.result("WARNING" if warn else "INFO", "; ".join(x for got in gots for x in got.said()))
         self.refresh_ui()
-        return got
+        return gots[0] if len(gots) == 1 else gots
 
     def set_scan_setting(self, key, value):
         """A From Ridge Points tree setting (0.33), kept in the IFC; Show as redraws the plants and points."""

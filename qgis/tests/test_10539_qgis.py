@@ -61,3 +61,27 @@ def test_walls_a_plan_cuts_are_filled_and_two_decks_have_two_outlines(session): 
         from test_10536_qgis import _render
 
         _render(s, [cut, lyr]).save(os.path.join(os.environ["RIDGE_LOOK_DIR"], "qgis-plan.png"))
+
+
+def test_bring_in_all_brings_the_buildings_and_the_trees(session, tmp_path):  # noqa: F811
+    """Fen 261223: "Import > Ridge points, before the bring in trees and buildings, can you add a bring in all
+    button": the first of the three, and it does both."""
+    from qgis.PyQt.QtCore import QSettings
+
+    from ridge_qgis.ridge_core import fromscan, panel
+    from ridge_qgis.ridge_core.fromscan_sample import sample
+
+    s = session
+    QSettings().remove("ridge/scan_file")
+    oe, on, oz = s.project.origin
+    gp = sample(tmp_path / "site_pcc.gpkg", oe - 150, on - 150, oz)
+    d = _panel(s)
+    d.refresh_ui()
+    assert list(d.scan_btns)[:3] == ["all", "trees", "buildings"]
+    assert d.scan_btns["all"].text() == panel.LABELS["scan_all"] == "Bring in all"
+    assert not d.scan_btns["all"].isEnabled()  # (no file chosen yet, as the other two)
+    assert d.use_scan_file(gp) and d.scan_btns["all"].isEnabled()
+    buildings, trees = d.bring_in_scan("all")
+    assert buildings.added == 1 and trees.added == 2
+    assert len(fromscan.scanned(s.project, "tree")) == 2 and len(fromscan.scanned(s.project, "building")) == 1
+    assert s.layer("buildings") is not None and s.layer("buildings").featureCount() == 1

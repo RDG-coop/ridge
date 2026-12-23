@@ -1826,6 +1826,10 @@ class RIDGE_PT_from_scan(_RidgeSection, bpy.types.Panel):
                 lists.split_row(col, label).prop(ctx.scene, f"ridge_{key}", text="")
         row = col.row(align=True)
         row.enabled = run is not None
+        # (0.105.39, Fen 261223: "before the bring in trees and buildings, can you add a bring in all button")
+        row.operator("ridge.scan_bring", text=panel.LABELS["scan_all"]).what = "all"
+        row = col.row(align=True)
+        row.enabled = run is not None
         row.operator("ridge.scan_bring", text=panel.LABELS["scan_trees"]).what = "trees"
         row.operator("ridge.scan_bring", text=panel.LABELS["scan_buildings_bring"]).what = "buildings"
         row = col.row(align=True)  # 0.102.0 (Fen 261220): again, remove what came in, let go of the file

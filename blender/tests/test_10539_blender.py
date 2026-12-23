@@ -244,3 +244,29 @@ def test_a_click_on_a_panel_over_the_view_ends_the_click_tools(tmp_path, monkeyp
         assert got == {"FINISHED", "PASS_THROUGH"} and len(lists._items_raw("spots")) == before + 1
     finally:
         SESSION.close()
+
+
+def test_bring_in_all_brings_the_buildings_and_the_trees(tmp_path):
+    """Fen 261223: "Import > Ridge points, before the bring in trees and buildings, can you add a bring in all
+    button"."""
+    from ridge_blender import lists
+    from ridge_blender.ridge_core import fromscan, panel, plants
+    from ridge_blender.ridge_core.fromscan_sample import sample
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        assert panel.LABELS["scan_all"] == "Bring in all" and panel.TIPS["scan_all"]
+        oe, on, oz = s.project.origin
+        s.scan.set_scan_file(sample(tmp_path / "site_points.gpkg", oe - 150, on - 150, oz, version=5))
+        fromscan.set_settings(s.project, within=fromscan.WITHIN_ALL)
+        trees, buildings = len(plants.plants(s.project)), len(fromscan.scanned(s.project, "building"))
+        assert bpy.ops.ridge.scan_bring(what="all") == {"FINISHED"}
+        assert len(plants.plants(s.project)) > trees and len(fromscan.scanned(s.project, "building")) > buildings
+        assert "Ridge Points" in {i.note for i in lists.items("buildings")}
+        assert "Buildings:" in s.last_result[1] and "Trees:" in s.last_result[1]  # (both said, in one line)
+    finally:
+        SESSION.close()

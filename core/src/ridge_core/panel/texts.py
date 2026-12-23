@@ -92,6 +92,7 @@ LABELS = {
     "structure_none": "Select a building in the list first",
     "scan_choose": "Choose…",
     "scan_none": "No file chosen",
+    "scan_all": "Bring in all",  # 0.105.39 (Fen 261223)
     "scan_trees": "Bring in trees",
     "scan_buildings_bring": "Bring in buildings",
     "scan_buildings": "Buildings",
@@ -600,6 +601,8 @@ TIPS = {
     "the page in mm, in Blender times Line widths",
     "scan_file": "Ridge Points' GeoPackage for this site (<site>_points.gpkg; <site>_pcc.gpkg from before its 0.7): "
     "what it found in the scan",
+    "scan_all": "Everything Ridge Points found, in one go: its buildings, then its trees, each as the settings above "
+    "say. Brought in again, what you changed here is left as it is",
     "scan_trees": "Each tree it found (within the outline, as tall and as sure as set above) as an existing plant "
     "(type Tree, species Unknown tree) at its trunk, with its height and canopy; brought in again, a tree you have "
     "not changed is updated and one you have is left as it is",

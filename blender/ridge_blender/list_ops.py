@@ -3310,13 +3310,13 @@ class RIDGE_OT_scan_bring(bpy.types.Operator):
     bl_idname = "ridge.scan_bring"
     bl_label = "Bring in from Ridge Points"
 
-    what: EnumProperty(items=[("trees", "Trees", ""), ("buildings", "Buildings", "")])  # noqa: F821
+    what: EnumProperty(items=[("trees", "Trees", ""), ("buildings", "Buildings", ""), ("all", "All", "")])  # noqa: F821
 
     @classmethod
     def description(cls, ctx, props):
         from .ridge_core import panel
 
-        return panel.TIPS["scan_trees" if props.what == "trees" else "scan_buildings_bring"]
+        return panel.TIPS[{"trees": "scan_trees", "all": "scan_all"}.get(props.what, "scan_buildings_bring")]
 
     def execute(self, ctx):
         from .ops import _fail, _ok
@@ -3324,26 +3324,28 @@ class RIDGE_OT_scan_bring(bpy.types.Operator):
 
         # (0.99.0: thousands of trees take a while: the cursor counts; 0.100.0, Fen 261220: "I dont see a counting
         # cursor" for buildings: the status bar says it too, as Refresh's does)
-        word = "trees" if self.what == "trees" else "buildings"
+        whats = ("buildings", "trees") if self.what == "all" else (self.what,)  # (0.105.39: Bring in all)
+        gots = []
         try:
-            with StatusProgress(ctx, f"Bringing in Ridge Points' {word}") as progress:
+            for n, word in enumerate(whats):
+                with StatusProgress(ctx, f"Bringing in Ridge Points' {word}") as progress:
 
-                def fn(f):
-                    progress(100.0 * float(f), f"Bringing in Ridge Points' {word}")
+                    def fn(f, word=word, n=n, progress=progress):
+                        progress(100.0 * (n + float(f)) / len(whats), f"Bringing in Ridge Points' {word}")
 
-                if self.what == "trees":
-                    got = SESSION.scan.bring_in_scan_trees(progress=fn)
-                else:
-                    got = SESSION.scan.bring_in_scan_buildings(progress=fn)
+                    if word == "trees":
+                        gots.append(SESSION.scan.bring_in_scan_trees(progress=fn))
+                    else:
+                        gots.append(SESSION.scan.bring_in_scan_buildings(progress=fn))
         except Exception as e:
             return _fail(self, e)
-        if self.what == "trees":
+        if "trees" in whats:
             _clearing_redraw()  # (the plants, drawn again; their points, as Show scanned trees as says)
-        else:
+        if "buildings" in whats:
             _buildings_redraw()
             lists.sync_list("buildings")
-        said = "; ".join(got.said())
-        if got.kept or got.missing or got.skipped:
+        said = "; ".join(x for got in gots for x in got.said())
+        if any(got.kept or got.missing or got.skipped for got in gots):
             self.report({"WARNING"}, said)
         return _ok(self, said)
 
