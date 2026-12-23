@@ -318,3 +318,35 @@ def test_settings_changed_in_an_iteration_are_that_iterations_alone(flat):  # no
     soilcarbon.set_area(p, copy, cover="meadow")
     assert (cached_pset(area, soilcarbon.PSET) or {}).get("DesignCover") == "deciduous"
     assert states.visible(p, copy, a) and not states.visible(p, area, a) and states.visible(p, area, states.BASE)
+
+
+def test_a_plant_changed_in_an_iteration_is_that_iterations_plant(flat):  # noqa: F811
+    """0.105.27, the design-state audit: one plant's own planted size, its species and Never cut, changed in an
+    iteration, are that iteration's: a copy of the plant there (where it stands there, its species, its own values,
+    its phase), the original hidden there and as it was everywhere else. In a Base, and for a plant added in the
+    iteration, the plant itself is changed."""
+    from ridge_core import plantbrowser
+    from ridge_core.pset_cache import cached_pset
+
+    p = flat
+    grade = GradeSampler(p)
+    oak, elm = plants.add_species(p, "Oak"), plants.add_species(p, "Elm")
+    tree = plants.place_plant(p, oak, 50.0, 60.0, grade)
+    plantbrowser.set_plant_value(p, tree, "PlantedHeight", 6.0)
+    assert plants.own(p, tree, states.BASE) is tree
+    a = states.create_state(p, "A")
+    states.set_override(p, tree, a, pos=[70.0, 80.0, 300.0])  # (moved in A)
+    mine = plants.own(p, tree, a)
+    assert mine is not tree and mine.GlobalId != tree.GlobalId
+    assert states.visible(p, mine, a) and not states.visible(p, tree, a)
+    assert states.visible(p, tree, states.BASE) and not states.visible(p, mine, states.BASE)
+    assert [round(v, 3) for v in states.position(p, mine, a)[:2]] == [70.0, 80.0]
+    assert ifcopenshell.util.element.get_type(mine) == oak and phases.phase_of(p, mine) == phases.phase_of(p, tree)
+    assert plantbrowser.plant_own(mine)["PlantedHeight"] == 6.0
+    plantbrowser.set_plant_value(p, mine, "PlantedHeight", 9.0)
+    assert plants.set_species(p, [mine], elm) == 1
+    assert plantbrowser.plant_own(tree)["PlantedHeight"] == 6.0 and ifcopenshell.util.element.get_type(tree) == oak
+    assert (cached_pset(tree, "Ridge_Plant") or {}).get("Species") == "Oak"
+    assert plants.own(p, mine, a) is mine  # (it exists only there: itself)
+    shown = [e for e in plants.plants(p) if states.visible(p, e, a)]
+    assert shown == [mine] and [e for e in plants.plants(p) if states.visible(p, e, states.BASE)] == [tree]

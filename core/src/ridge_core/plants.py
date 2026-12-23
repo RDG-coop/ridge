@@ -361,9 +361,14 @@ def set_species(project, els, species_type) -> int:
     els = [e for e in els if ifcopenshell.util.element.get_type(e) != species_type]
     if not els:
         return 0
+    from . import states
+
+    only = [e for e in els if not states.is_standard(project, e)]  # (those that exist only in iterations)
     ifcopenshell.api.run("type.assign_type", project.model, related_objects=els, relating_type=species_type)
     for p in els:
         project._set_pset(p, "Ridge_Plant", {"Species": species_type.Name})
+    for p in only:  # (0.105.27: the new type gave each a shape of its own: it showed in every state from then on)
+        states.make_nonstandard(project, p)
     return len(els)
 
 
