@@ -1879,9 +1879,7 @@ def building_lines(project, b) -> list[str]:
     out += (
         []
         if is_light(b)
-        else [
-            _said_parts(parts, n) + (f"; {fp.area:,.0f} sq {u} outside" if fp is not None else "")
-        ]
+        else [_said_parts(parts, n) + (f"; {fp.area:,.0f} sq {u} outside" if fp is not None else "")]
     )
     if v.get("FootprintFrom"):
         out.append(f"Outline from: {v['FootprintFrom']}")

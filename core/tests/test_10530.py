@@ -124,3 +124,65 @@ def test_a_building_of_added_objects_has_an_outline_and_says_what_it_holds(flat)
         assert line.startswith("1 object added to it (a volume") and "600 sq" in line and "0 walls" not in line
     finally:
         fromscan.shapes = real
+
+
+def test_a_clearing_taken_from_faces_follows_its_building(flat):  # noqa: F811
+    """ "when I move a building that a clearing was added to its face, the clearing doesnt move with the building.
+    Can this be parametric ... Stays stuck to those faces, even if they move or are changed in shape?" It keeps its
+    faces' corners and the building's points; at Refresh each corner goes where its point is now. Moved, turned and
+    reshaped point by point it follows exactly and is worked out again; with other points than when it was taken
+    (faces added) it moves as far as the building's middle and says to take the faces again."""
+    import numpy as np
+    import shapely
+    from test_grading import _session
+
+    from ridge_core import clearing, fromscan, structures
+
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    s = _session(p)
+    b = structures.new_building(p, "Shed")
+    box = np.array([(0, 0, 0), (30, 0, 0), (30, 20, 0), (0, 20, 0), (0, 0, 12), (30, 0, 12), (30, 20, 14), (0, 20, 14)],
+                   float)  # fmt: skip
+    state = {"verts": box}
+    real = fromscan.shapes
+    fromscan.shapes = lambda project, bb, sid=None: (
+        [{"guid": "x", "name": "Shed", "kind": "other", "verts": state["verts"], "faces": [[4, 5, 6, 7]]}]
+        if bb == b else real(project, bb, sid))  # fmt: skip
+    try:
+        guid = s.clearings.add_clearing(shapely.box(0, 0, 5, 5), "Roof")
+        s.kept_set_option("clearing", guid, "Kind", "solar")
+        s.clearings.use_faces(guid, [box[[4, 5, 6, 7]].tolist()], b.GlobalId)
+        el = p.model.by_guid(guid)
+        assert clearing.outline(el).symmetric_difference(shapely.box(0, 0, 30, 20)).area < 1e-6
+        assert s.clearings.clearing_options(guid).lines[0].startswith("Follows its building")
+        s.clearings.work_out_stale()
+        assert not clearing.stale(el) and s.clearings.follow_buildings() == 0  # (where it was: nothing)
+        # moved and turned a quarter: every corner with its point
+        turned = np.column_stack([-box[:, 1] + 200.0, box[:, 0] + 50.0, box[:, 2] + 3.0])
+        state["verts"] = turned
+        assert s.clearings.follow_buildings() == 1
+        el = p.model.by_guid(guid)
+        assert clearing.outline(el).symmetric_difference(shapely.box(180, 50, 200, 80)).area < 1e-3
+        assert clearing.stale(el)
+        a, bb, c = clearing.plane_of(el)
+        assert a * 190.0 + bb * 65.0 + c == pytest.approx(16.0, abs=0.05)  # (the roof's middle, 3 higher)
+        assert s.clearings.follow_buildings() == 0  # (followed: once)
+        # reshaped: one corner of the roof pulled out
+        pulled = turned.copy()
+        pulled[6] += (-10.0, 0.0, 0.0)
+        state["verts"] = pulled
+        assert s.clearings.follow_buildings() == 1
+        assert clearing.outline(p.model.by_guid(guid)).bounds[0] == pytest.approx(170.0, abs=1e-3)
+        # other points than when it was taken: by its middle, and said
+        more = np.vstack([pulled + (40.0, 0.0, 0.0), pulled[:2] + (40.0, 0.0, 1.0)])
+        state["verts"] = more
+        was = clearing.outline(p.model.by_guid(guid)).centroid
+        assert s.clearings.follow_buildings() == 1
+        now = clearing.outline(p.model.by_guid(guid)).centroid
+        assert now.x - was.x == pytest.approx(40.0, abs=0.01) and now.y == pytest.approx(was.y, abs=0.01)
+        assert "Use selected faces again" in s.clearings.clearing_options(guid).lines[0]
+        assert s.clearings.follow_buildings() == 0  # (and not moved again by the same)
+        assert "Use selected faces again" in s.clearings.clearing_options(guid).lines[0]
+    finally:
+        fromscan.shapes = real

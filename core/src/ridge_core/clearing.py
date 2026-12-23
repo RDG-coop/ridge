@@ -479,11 +479,13 @@ def _ground_height(project, el) -> float:
     return z if np.isfinite(z) else 0.0
 
 
-def set_from_faces(project, el, faces, building: str = "") -> None:
+def set_from_faces(project, el, faces, building: str = "", sid=None, keep: bool = True) -> bool:
     """A solar clearing taken from faces (0.105.22): faces as [[(x, y, z) local, ...], ...] (each a flat face, its
     corners in order). Its outline is what they cover seen from above; its plane is fitted to their corners (one
     plane: faces of one roof slope; faces of several slopes give their average); `building`: the GlobalId of the
-    building they belong to, never shade for it."""
+    building they belong to, never shade for it. 0.105.30: the faces and that building's points are kept, so the
+    clearing follows the building (`follow_faces`); sid: the design state they were taken in. keep=False: only its
+    outline and plane are put where these faces are (what it was taken as is left). Returns whether it changed."""
     import json
 
     rings = [np.asarray(f, float) for f in faces if len(f) >= 3]
@@ -498,10 +500,102 @@ def set_from_faces(project, el, faces, building: str = "") -> None:
     pts = np.vstack(rings)
     a = np.column_stack([pts[:, 0], pts[:, 1], np.ones(len(pts))])
     k = np.linalg.lstsq(a, pts[:, 2], rcond=None)[0]
+    plane = json.dumps([round(float(v), 6) for v in k])
+    if not keep:  # (only put where its faces are now: what they were taken as stays, to be followed from)
+        same = shape.symmetric_difference(outline(el)).area <= 1e-6 * max(shape.area, 1.0)
+        if not same or (cached_pset(el, PSET) or {}).get("Plane") != plane:
+            set_outline(project, el, shape)
+            project._set_pset(el, PSET, {"Plane": plane})
+            _CACHE.clear()
+            return True
+        return False
     set_outline(project, el, shape)
-    project._set_pset(el, PSET, {"Placed": "faces", "Plane": json.dumps([float(v) for v in k]),
-                                 "OnBuilding": str(building or "")})  # fmt: skip
+    ref = _building_points(project, building, sid) if building else None
+    project._set_pset(el, PSET, {
+        "Placed": "faces", "Plane": plane, "OnBuilding": str(building or ""),
+        "Faces": json.dumps([np.round(r, 4).tolist() for r in rings]),
+        "FaceRef": json.dumps(np.round(ref, 4).tolist()) if ref is not None and len(ref) <= FACE_REF_MOST else None,
+    })  # fmt: skip
     _CACHE.clear()
+    return True
+
+
+# ---------- a clearing taken from faces follows its building (0.105.30) ----------
+# Fen 261223: "when I move a building that a clearing was added to its face, the clearing doesnt move with the
+# building. Can this be parametric, so the clearing moves with the building? Stays stuck to those faces, even if they
+# move or are changed in shape?" The clearing kept only what the faces covered when they were taken. It now keeps the
+# faces' corners and every point of the building as they were then; at Refresh each corner goes where its point of
+# the building is now. A building moved, turned, resized or reshaped point by point takes the clearing with it. One
+# whose points are no longer the same ones (faces added or removed: a mesh has no lasting names for its faces) moves
+# the clearing by as much as the building's middle moved, and its lines say to take the faces again.
+FACE_REF_MOST = 4000  # a building of more points than this is followed by its middle only (an architect's model)
+FACE_NEAR = 0.02  # a face's corner is the building's point nearer than this (project units)
+
+
+def _building_points(project, building: str, sid=None):
+    """Every point of a building's parts as drawn in a design state, (n, 3) local, in the parts' own order; None
+    when the building is not there (deleted, or not in this state)."""
+    from . import fromscan
+
+    try:
+        b = project.model.by_guid(str(building))
+    except RuntimeError:
+        return None
+    pts = [np.asarray(s["verts"], float).reshape(-1, 3) for s in fromscan.shapes(project, b, sid)
+           if s["kind"] != "opening" and len(s["verts"])]  # fmt: skip
+    return np.vstack(pts) if pts else None
+
+
+def faces_of(el):
+    """(the faces a clearing was taken from, the building's points then), each None when not kept (one taken before
+    0.105.30, or a building of too many points)."""
+    import json
+
+    p = cached_pset(el, PSET) or {}
+
+    def read(key):
+        try:
+            return json.loads(p.get(key) or "null")
+        except ValueError:
+            return None
+
+    faces, ref = read("Faces"), read("FaceRef")
+    return ([np.asarray(f, float) for f in faces] if faces else None,
+            np.asarray(ref, float).reshape(-1, 3) if ref else None)  # fmt: skip
+
+
+def follow_faces(project, el, sid=None):
+    """Where the faces a clearing was taken from are now: (the faces, a note), the faces None when they are where
+    they were (or can't be followed: the note then says why, "" when there is nothing to say)."""
+    building = on_building(el)
+    if not building:
+        return None, ""
+    faces, ref = faces_of(el)
+    if faces is None:
+        return None, "Taken from its faces before 0.105.30: Use selected faces again and it follows its building"
+    now = _building_points(project, building, sid)
+    if now is None:
+        return None, "The building its faces belong to is not in this design state: left where it was"
+    if ref is None:
+        return None, ""
+    if len(now) == len(ref):
+        if np.allclose(now, ref, atol=1e-3):
+            return None, ""
+        moved, lost = [], 0
+        for ring in faces:
+            d = np.linalg.norm(ref[None, :, :] - ring[:, None, :], axis=2)
+            idx = d.argmin(axis=1)
+            near = d[np.arange(len(ring)), idx] <= FACE_NEAR
+            lost += int((~near).sum())
+            # (a corner that was no point of the building goes as far as the point nearest it went)
+            moved.append(np.where(near[:, None], now[idx], ring + (now[idx] - ref[idx])))
+        return moved, ""
+    # other points than when the faces were taken: by as much as the building's middle moved
+    shift = (now.min(axis=0) + now.max(axis=0)) / 2 - (ref.min(axis=0) + ref.max(axis=0)) / 2
+    note = "Its building's faces changed since it was taken from them: Use selected faces again"
+    if np.allclose(shift, 0.0, atol=1e-3):
+        return None, note
+    return [ring + shift for ring in faces], note
 
 
 LABEL_SIZES = (0.25, 10.0)  # the banana's labels: from a quarter to ten times the size of other labels

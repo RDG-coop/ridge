@@ -5155,7 +5155,7 @@ def building_items(project, sid=None) -> list:
         built = fromscan.built_in(project, b)
         gone = names.get(pid, "—") if pid else ""
         # (from the start: the phase that demolishes it, as before; built later: that phase, then the other)
-        when = (f"{names.get(built, '?')}{' – ' + gone if gone else ''}" if built else gone or "—")
+        when = f"{names.get(built, '?')}{' – ' + gone if gone else ''}" if built else gone or "—"
         it = Item(b.GlobalId, b.Name or "Building", None, when, "building")
         it.renamable = True
         it.shown = not structures.hidden(b)
