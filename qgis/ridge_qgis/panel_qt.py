@@ -1561,20 +1561,21 @@ def watch_boxes(root) -> int:
 def add_to_box(layout, widget):
     """Add a widget to a layout, laid out properly even when its caret section is closed (Fen 261203:
     "sometimes the carrot panels render text behind them": a widget added to a closed QGIS group box
-    was drawn over its title). The box is opened, the widget added, and the box closed again."""
+    was drawn over its title). Added, and hidden as QGIS hides what is in a closed box."""
     from qgis.gui import QgsCollapsibleGroupBox
 
     box = layout.parentWidget()
     closed = isinstance(box, QgsCollapsibleGroupBox) and box.isCollapsed()
     if isinstance(box, QgsCollapsibleGroupBox):
         watch_boxes(box)
-    if closed:
-        box.blockSignals(True)
-        box.setCollapsed(False)
     layout.addWidget(widget)
     if closed:
-        box.setCollapsed(True)
-        box.blockSignals(False)
+        # 0.105.40 (failing since 0.105.19's first run on QGIS 4): the box was opened, the widget added and the box
+        # closed again, its signals blocked; on QGIS 4 the widget was then shown again a moment later, over the
+        # title. It is now added and hidden the way QGIS hides a closed box's contents (its own mark on it), so
+        # opening the section shows it
+        widget.setProperty("CollGrpBxHide", True)
+        widget.hide()
 
 
 def tidy_closed_boxes(root) -> int:
