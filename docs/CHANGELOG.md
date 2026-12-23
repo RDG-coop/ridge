@@ -4,6 +4,26 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.28: QGIS Rasters draped on the ground; Over hardscape clearings (experimental)
+Fen 261222.
+
+- **"Raster context ... draped on the terrain? ... say in Context theres another carrot menu after QGIS called QGIS
+  Rasters"**: **Context › QGIS Rasters**. In QGIS it lists the raster layers of the QGIS project (an aerial photo,
+  a survey sheet, a web map); tick one and Ridge keeps a picture of it, as it is styled there, in Ridge Files ›
+  Rasters (up to 4,096 pixels on its longer side, over the part of the site it covers). **Update pictures** makes
+  them again after the layer's style changed. In Blender each is draped on the terrain, with an eye and a bin in
+  Context. The raster itself is never copied and never read by Ridge. QGIS shows the layer as it always did.
+- **Over hardscape clearings** (experimental; Fen: "one clearing following the hardscape with a buffer (5 ft
+  default), a list with a checkbox and buffer per piece; for Solar each piece gets its own sun and banana"):
+  Clearing's **+ › Over hardscape (experimental)** makes a clearing for each hardscape of the design state that
+  has none yet, its outline the hardscape's and 5 ft more. Each is a row of the Clearings list: its checkbox
+  switches it, its **Buffer** is in its options, and it follows its hardscape at every Refresh (moved, widened,
+  reshaped). Made Solar, each has its own sun, banana and limit. Built as one clearing a piece, not one clearing
+  with a list inside it: the limits are drawn piece by piece, not merged.
+- Found on the way: what the clearings clear, held until Refresh, could be read by another project opened later
+  in the same session (after a project was closed with a change still waiting): its clearings then cleared
+  nothing until a Refresh. Fixed.
+
 ## 0.105.27: the rest of the design-state list; a scanned tree's own crown for its shade; a species' Office symbol
 Fen 261222.
 

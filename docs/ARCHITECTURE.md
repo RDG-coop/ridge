@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.27 | 22 Dec 2026 (261222) | covers Ridge 0.105.27
+Regenerative Design Group | v0.105.28 | 22 Dec 2026 (261222) | covers Ridge 0.105.28
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.27, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.28, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,18 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
+Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over
+the part of the site it covers, to a picture in Ridge Files › Rasters (`dock._render_raster`), and the project
+keeps a line about it (its name, the picture's file, its rectangle in local coordinates). Blender drapes the
+picture on the ground (`raster_view.build`: `ctxrasters.drape`'s grid, a tenth of a foot above the terrain, made
+again only when the picture, its rectangle or the ground under it changed). The same in every design state, as
+the rest of Context. **Over hardscape** (experimental; `clearing.follows`, `followed_outline`,
+`clearingservice.add_over_hardscape`, `follow_hardscape`): a clearing whose outline is a hardscape's, a buffer
+wider, written again at Refresh when it differs; one clearing a hardscape, so each is a row with its switch and,
+made Solar, its own sun. **A hold knows its model** (`clearing._held_rows`): what the clearings clear was held
+under the model's id alone, and a project let go without a Refresh left a hold a later project could read.
 
 **0.105.27** (Fen 261222). **The rest of the design-state audit.** A setting that differs in an iteration is kept
 one of two ways. A single value is said by the state (`states.value`, `set_value`: the nearest state of the chain
