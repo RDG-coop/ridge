@@ -5,13 +5,19 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.24** (branch `build/0.105.24`): design states kept to (buildings, their parts' readers, the trees
+- **Built: 0.105.25** (branch `build/0.105.25`): Replace DEM…; a switched-off point cloud not read by clearings
+  (Site E's copy: the clearings' part of a Refresh 15 s to 1.4 s with Point Clouds off);
+  Blender's panels in Ridge's order whatever the .blend remembers; a pick in the view picks its row, a plant's row
+  selects it; the trees' limit without corridors; the Planting panel quick with a Forest picked; a paving whose
+  Alignment is not in the state says so. **Next (0.105.26):** the three QGIS tests failing since 0.105.19; the rest
+  of the design-state list; the draw order list; QGIS Rasters; the office's plan symbols; a scanned tree's own hull
+  for its shade (Fen: "convex hull might be better to get a good wrap of the canopy").
+- 0.105.24 (branch `build/0.105.24`): design states kept to (buildings, their parts' readers, the trees
   solar clearings and snow read, ponds), with the table of what follows them in the Manual; the Refresh needed badge
   that stayed; the DEM kept in Ridge Files › Sources at a Save; a newer Ridge said at the top, with Update.
-  **Next (0.105.25), agreed with Fen:** the rest of the design-state list (a plant's species and own size, an
+  **Next, agreed with Fen:** the rest of the design-state list (a plant's species and own size, an
   object's Kind and Follow ground, a Planting Area's land cover, a hardscape's texture, a linked building's place,
-  a building's eye, snow pile areas, wind results); Replace DEM… in QGIS (the difference said, everything rebuilt);
-  a draw order list under General (terrain, hardscape, contours, plants and objects, buildings; context ticked
+  a building's eye, snow pile areas, wind results); a draw order list under General (terrain, hardscape, contours, plants and objects, buildings; context ticked
   Always show above in front); QGIS Rasters under Context (linked, rendered to an image in Ridge Files, draped in
   Blender); the office's plan symbols for plants in QGIS from its style database in the office library
   (Deciduous-07, Evergreen-03, Shrub-02 by default), sized to the crown. **Then:** Over hardscape clearings;

@@ -4,6 +4,38 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.25: Replace DEM; a switched-off point cloud not read; panels in Ridge's order; picking both ways
+Fen 261222, testing 0.105.23.
+
+- **"Can we refresh with a new DEM, like what Im trying to do now? Seems like this is something we need to
+  resolve"** (Ridge Points run again made the ground as a new file on another grid, which Locate DEM rightly
+  refused): **Replace DEM…** in Advanced (Terrain), in both apps. Ridge compares the file with the project's ground
+  as it is (what it covers; how far its heights are, on average and at the most) and says so; on a yes, the starting
+  terrain is rebuilt from it and every phase regraded, plants and objects put on the new ground. One that does not
+  cover the site is refused and nothing changes. The design is not changed.
+- **"With these refreshes the point cloud has been off, Ive been using the plants. So is it for some reason
+  refreshing the point cloud when its off?"**: it was. A solar clearing read every cloud for its shade and worked
+  its limit in the clouds out again at every change (the ground under 1.5 million points, twice). A cloud that is
+  switched off (its eye, or Point Clouds itself) is not read; its limit is worked out at the first Refresh with a
+  cloud on. On Site E's copy with its cloud, the clearings' part of a Refresh after a clearing change: 15 s
+  before; about 10 s with the cloud on (the ground under its points looked up once); 1.4 s with Point Clouds off.
+- **"Context used to be at the top of the Views tab right? Now its showing randomly down"**: Blender keeps each
+  panel's place in the .blend as it was when the file was saved, whatever Ridge's order. Every panel is now
+  registered under a name that carries Ridge's order, so a file from any earlier version shows this one's. (Which
+  carets were open starts again when the order changes, and only then.)
+- **"Thats how Id like all lists to work. IN blender select the geometry ... Right now plants dont seem to be working
+  that way"**: a single plant's row selects that plant. **"It should go the other way too. Selecting a plant in the
+  viewport in blender should open up the plants tab and go to the item in the list"**: a plant, a building, a
+  hardscape, a clearing, an object, a point cloud or a context layer picked in the view picks its row and shows its
+  tab. (QGIS already makes the layer current without selecting on the map; plants there are selected on purpose:
+  their Status is set for the ones selected.)
+- **"The preview outline seems to be tunneling tree to tree"**: the trees' limit of clearing has no corridors: the
+  clearing and each cut tree's crown, joined only where they are near; a tree standing apart has a ring of its own.
+- **The Planting panel with a Forest picked** ("Slow: working out the panel's options ... took 1.7 s", at every
+  redraw, 2,697 trees): plants that are alike are worked out once. 3.1 s to 0.17 s on Site E's copy.
+- **"It follows L1, which isn't in this state"**, in the log at every redraw: said once, on the paving's own row and
+  at the top of its settings, with what to do.
+
 ## 0.105.24: Design states kept to; the DEM kept with the project; updates said in Ridge
 Fen 261222.
 
