@@ -39,6 +39,8 @@ LISTS = (
     "forest_mix",  # a Forest's species and shares (0.102.0, Fen 261220)
     "habitat",  # 0.47: Habitat Pattern (worked out on asking)
     "spots",  # 0.45 (Fen 261210): Labels › Spot elevations
+    "dimensions",  # 0.105.36 (Fen 261223): Views › Dimensions
+    "leaders",  # 0.105.36: Views › Leaders
     "linked_layers",  # 0.46 (Fen 261210): a linked architect's model's layers
     "phases",  # 0.45 (Fen 261210): General's Phases, one ticked
     "states",  # 0.45: the shown phase's Design states, one ticked
@@ -689,6 +691,29 @@ class _SpotsApp(_KeptApp):
         _spots_redraw()
 
 
+class _NotesApp(_KeptApp):
+    """Dimensions and Leaders in Blender (0.105.36): a change works them out and draws them again; its + is its
+    own menu; Place again and Make free are handled here (the first needs clicks in the view)."""
+
+    own_actions = ("dimension_again", "leader_again", "note_free")
+
+    def set_option(self, key, ident, field, value) -> None:
+        try:
+            SESSION.kept_set_option(key, ident, field, value)
+        except (ValueError, KeyError) as e:  # never silently
+            from .ops import _remember_result
+
+            _remember_result("ERROR", str(e))
+        _notes_redraw(key)
+        sync_options(key)
+
+    def after_rename(self, key, ident, name="") -> None:
+        sync_list(key)
+
+    def after_remove(self, key, ident) -> None:
+        _notes_redraw(key)
+
+
 class _HabitatApp(_KeptApp):
     """Habitat Pattern in Blender (the standard list 0.105.10): a setting works it out again and draws it."""
 
@@ -705,6 +730,7 @@ class _HabitatApp(_KeptApp):
 
 
 KEPT_APPS = {"sections": _SectionsApp(), "clearing": _ClearingsApp(), "spots": _SpotsApp(),
+             "dimensions": _NotesApp(), "leaders": _NotesApp(),
              "habitat": _HabitatApp(), "materials": _MaterialsApp(), "soils": _SoilsApp(),
              "buildings": _BuildingsApp(), "analyses": _AnalysesApp(),
              "slope_breaks": _SlopeBreaksApp(), "cad": _CadApp(),
@@ -1661,6 +1687,165 @@ class RIDGE_OT_spot_click(bpy.types.Operator):
                 ridge_log.caught(e, "a spot elevation where clicked")
                 self.report({"WARNING"}, f"No spot there: {e}")
         return {"RUNNING_MODAL"}
+
+
+def _notes_redraw(key="") -> None:
+    """The Dimensions and Leaders worked out again and the views redrawn (0.105.36)."""
+    SESSION.build_notes()
+    for k in ("dimensions", "leaders") if not key else (key,):
+        sync_list(k)
+    for win in bpy.context.window_manager.windows:
+        for area in win.screen.areas:
+            if area.type == "VIEW_3D":
+                area.tag_redraw()
+
+
+def note_snap_tolerance(rv3d) -> float:
+    """How near a click must be to a point of the design to snap to it, the project's units: about a sixtieth of
+    how far the view is from what it looks at, and never less than Ridge's own (annotate.SNAP_FT)."""
+    from .ridge_core import annotate
+
+    sc = float(getattr(SESSION, "scale", 1.0) or 1.0)
+    ft = 0.3048 / SESSION.project.length_unit.metres
+    return max(annotate.SNAP_FT * ft, float(getattr(rv3d, "view_distance", 0.0) or 0.0) / sc / 60.0)
+
+
+class RIDGE_OT_note_click(bpy.types.Operator):
+    """A dimension or a leader placed by clicks on the terrain. Keeps placing until Esc or a right click"""
+
+    # 0.105.36 (Fen 261223: "click a first point and second point (at any angle) and it gives you a dimensions
+    # line"; "Leaders - CAD style text labels with leader lines")
+    bl_idname = "ridge.note_click"
+    bl_label = "Place a dimension or a leader"
+    bl_options = {"REGISTER"}
+
+    kind: EnumProperty(items=(("dimension", "Dimension", ""), ("leader", "Leader", "")), options={"SKIP_SAVE"})
+    again: StringProperty(default="", options={"SKIP_SAVE"})  # the one whose points are clicked again
+
+    STEPS = {
+        "dimension": (
+            "click the dimension's first point",
+            "click its second point",
+            "click where its line goes (Enter: the usual offset)",
+        ),  # fmt: skip
+        "leader": ("click what the leader points at", "click where its text goes"),
+    }
+
+    @classmethod
+    def poll(cls, ctx):
+        return SESSION.project is not None and not SESSION.busy
+
+    def _say(self, ctx):
+        steps = self.STEPS[self.kind]
+        if ctx.area:
+            ctx.area.header_text_set(f"Ridge: {steps[len(self.points)]}. A click on a vertex, a plant or a "
+                                     "building's corner snaps to it. Esc or right click when done")  # fmt: skip
+
+    def invoke(self, ctx, event):
+        area = ctx.area
+        if area is None or area.type != "VIEW_3D":
+            self.report({"WARNING"}, "Start it from the 3D View's Ridge panel")
+            return {"CANCELLED"}
+        self._region = next((r for r in area.regions if r.type == "WINDOW"), ctx.region)
+        self._rv3d = area.spaces.active.region_3d
+        self.points, self.placed = [], 0
+        ctx.window.cursor_modal_set("CROSSHAIR")
+        self._say(ctx)
+        ctx.window_manager.modal_handler_add(self)
+        return {"RUNNING_MODAL"}
+
+    def _end(self, ctx):
+        try:
+            ctx.window.cursor_modal_restore()
+            if ctx.area:
+                ctx.area.header_text_set(None)
+                ctx.area.tag_redraw()
+        except Exception as e:  # never silently
+            ridge_log.caught(e, "leaving the dimension tool")
+        n = getattr(self, "placed", 0)
+        word = "dimension" if self.kind == "dimension" else "leader"
+        _note((f"{n} {word}{'s' if n != 1 else ''} placed (unsaved until you Save)"
+               + ("; type a leader's text in its settings" if word == "leader" and not self.again else ""))
+              if n else f"No {word} placed")  # fmt: skip
+        return {"FINISHED"} if n else {"CANCELLED"}
+
+    def _make(self, ctx):
+        """The clicks so far as a dimension or a leader (a new one, or the one placed again)."""
+        key = "dimensions" if self.kind == "dimension" else "leaders"
+        tol = note_snap_tolerance(self._rv3d)
+        try:
+            if self.again:
+                SESSION.annotations.place_again(self.again, self.points, tol)
+                guid = self.again
+            else:
+                guid = SESSION.kept_add(key, f"{self.kind}_click", {"points": self.points, "tol": tol})
+            _notes_redraw(key)
+            select(key, guid)
+            self.placed = getattr(self, "placed", 0) + 1
+        except Exception as e:  # said, not silent; the tool stays for the next
+            ridge_log.caught(e, "a dimension or leader where clicked")
+            self.report({"WARNING"}, f"Not placed: {e}")
+        self.points = []
+
+    def modal(self, ctx, event):
+        if getattr(ctx, "area", None) is None or SESSION.project is None:
+            return self._end(ctx)
+        t, v = event.type, event.value
+        if t in {"MIDDLEMOUSE", "WHEELUPMOUSE", "WHEELDOWNMOUSE", "TRACKPADPAN", "TRACKPADZOOM", "MOUSEMOVE",
+                 "INBETWEEN_MOUSEMOVE"}:  # fmt: skip
+            return {"PASS_THROUGH"}  # (the view still turns and zooms between clicks)
+        if v != "PRESS":
+            return {"RUNNING_MODAL"}
+        need = len(self.STEPS[self.kind])
+        if t in {"RET", "NUMPAD_ENTER"} and self.kind == "dimension" and len(self.points) == 2:
+            self._make(ctx)  # (without a third click: the usual offset)
+            return self._end(ctx) if self.again else (self._say(ctx) or {"RUNNING_MODAL"})
+        if t in {"ESC", "RIGHTMOUSE", "RET", "NUMPAD_ENTER"}:
+            return self._end(ctx)
+        if t == "LEFTMOUSE":
+            r = self._region
+            if not (r.x <= event.mouse_x <= r.x + r.width and r.y <= event.mouse_y <= r.y + r.height):
+                return {"PASS_THROUGH"}  # (a click in the sidebar or header: Blender's)
+            try:
+                at = _spot_ground(ctx, r, self._rv3d, (event.mouse_x - r.x, event.mouse_y - r.y))
+                sc = SESSION.scale
+                self.points.append((float(at[0]) / sc, float(at[1]) / sc))
+            except Exception as e:  # said, not silent
+                ridge_log.caught(e, "a click for a dimension or leader")
+                self.report({"WARNING"}, f"No point there: {e}")
+                return {"RUNNING_MODAL"}
+            if len(self.points) >= need:
+                self._make(ctx)
+                if self.again:
+                    return self._end(ctx)
+            self._say(ctx)
+        return {"RUNNING_MODAL"}
+
+
+class RIDGE_MT_add_dimension(bpy.types.Menu):
+    bl_idname = "RIDGE_MT_add_dimension"
+    bl_label = "Add a dimension"
+
+    def draw(self, ctx):
+        from .ridge_core import panel
+
+        op = self.layout.operator(
+            "ridge.note_click", text=panel.LABELS["dimension_click"], icon=_icon("DRIVER_DISTANCE", "ARROW_LEFTRIGHT")
+        )
+        op.kind = "dimension"
+
+
+class RIDGE_MT_add_leader(bpy.types.Menu):
+    bl_idname = "RIDGE_MT_add_leader"
+    bl_label = "Add a leader"
+
+    def draw(self, ctx):
+        from .ridge_core import panel
+
+        op = self.layout.operator(
+            "ridge.note_click", text=panel.LABELS["leader_click"], icon=_icon("FONT_DATA", "OUTLINER_OB_FONT")
+        )
+        op.kind = "leader"
 
 
 class RIDGE_OT_area_inside_draw(bpy.types.Operator):
@@ -3706,6 +3891,9 @@ CLASSES = [
     RIDGE_OT_area_inside_draw,  # (0.61.0)
     RIDGE_OT_spot_on_selected,
     RIDGE_MT_add_spot,
+    RIDGE_OT_note_click,  # (0.105.36)
+    RIDGE_MT_add_dimension,
+    RIDGE_MT_add_leader,
     RidgeListItem,
     RidgeOptions,
     RIDGE_UL_items,

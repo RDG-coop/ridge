@@ -37,7 +37,7 @@ PRESENTATION = ("panel", "listkinds", "hostsession", "report", "cadexport", "are
                 "timelineservice", "sectionservice", "analysisservice", "plantingservice", "scanservice",
                 "soilservice", "assemblyservice", "hardscapeservice", "clearingservice", "habitatservice",
                 "structureservice", "soilcarbonservice", "cadservice", "workareaservice",
-                "libraryservice", "plantservice", "spotservice", "xsectionservice",
+                "libraryservice", "plantservice", "spotservice", "annotateservice", "xsectionservice",
                 "alignmentservice", "contourservice", "slopeservice",
                 "wetnessservice", "railservice", "elevationservice", "dxfservice",
                 "precisionservice")  # fmt: skip

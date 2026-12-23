@@ -1172,6 +1172,74 @@ def style_section_lines(layer):
 style_section_lines.version = 1
 
 
+def style_notes(layer):
+    """Dimensions and Leaders (0.105.36): thin black lines; the features that are an arrowhead or a dot (part
+    "fill") filled; the text of each drawn where Ridge worked it out (its place, its turn and its height on the
+    ground, each from the feature), as CAD's model-space text: the same size on the ground at any zoom."""
+    from qgis.core import (
+        QgsFillSymbol,
+        QgsGeometryGeneratorSymbolLayer,
+        QgsLineSymbol,
+        QgsProperty,
+        QgsTextBufferSettings,
+        QgsUnitTypes,
+    )
+
+    sym = QgsLineSymbol.createSimple({"color": "0,0,0", "width": "0.2"})
+    gen = QgsGeometryGeneratorSymbolLayer.create(
+        {"geometryModifier": "if(\"part\" = 'fill', make_polygon($geometry), NULL)"}
+    )
+    try:
+        gen.setSymbolType(Qgis.SymbolType.Fill)
+    except AttributeError:  # (QGIS 3.34)
+        from qgis.core import QgsSymbol
+
+        gen.setSymbolType(QgsSymbol.Fill)
+    gen.setSubSymbol(QgsFillSymbol.createSimple({"color": "0,0,0", "outline_color": "0,0,0",
+                                                 "outline_width": "0.1"}))  # fmt: skip
+    sym.appendSymbolLayer(gen)
+    layer.renderer().setSymbol(sym)
+    pal = QgsPalLayerSettings()
+    pal.fieldName = "text"
+    try:
+        pal.placement = Qgis.LabelPlacement.Horizontal
+    except AttributeError:  # (QGIS 3.34)
+        pal.placement = QgsPalLayerSettings.Horizontal
+    fmt = pal.format()
+    fmt.setSize(1.0)
+    try:
+        fmt.setSizeUnit(Qgis.RenderUnit.MapUnits)
+    except AttributeError:  # (QGIS 3.34)
+        fmt.setSizeUnit(QgsUnitTypes.RenderMapUnits)
+    fmt.setColor(QColor(0, 0, 0))
+    buf = QgsTextBufferSettings()
+    buf.setEnabled(False)
+    fmt.setBuffer(buf)
+    pal.setFormat(fmt)
+    props = pal.dataDefinedProperties()
+    P = QgsPalLayerSettings.Property if hasattr(QgsPalLayerSettings, "Property") else QgsPalLayerSettings
+    # (the font's size is the height of its capitals divided by about 0.72: the height asked for is the letters')
+    props.setProperty(P.Size, QgsProperty.fromExpression('"height" / 0.72'))
+    props.setProperty(P.PositionX, QgsProperty.fromField("text_x"))
+    props.setProperty(P.PositionY, QgsProperty.fromField("text_y"))
+    props.setProperty(P.LabelRotation, QgsProperty.fromExpression(NOTE_TURN))
+    props.setProperty(
+        P.Hali,
+        QgsProperty.fromExpression(
+            "case when \"side\" = 'left' then 'Left' when \"side\" = 'right' then 'Right' else 'Center' end"
+        ),
+    )
+    props.setProperty(P.Vali, QgsProperty.fromExpression("if(\"side\" = 'centre', 'Bottom', 'Half')"))
+    pal.setDataDefinedProperties(props)
+    layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
+    layer.setLabelsEnabled(True)
+
+
+# QGIS turns a label clockwise for a positive angle (3.x and 4); Ridge's turn is counter-clockwise from east
+NOTE_TURN = '-"turn"'
+style_notes.version = 1
+
+
 def style_spot_elevations(layer):
     """Spot elevations (0.45): a small circle with a cross, as in RDG's DWG plans, the elevation to its right."""
     from qgis.core import QgsMarkerSymbol, QgsSimpleMarkerSymbolLayer

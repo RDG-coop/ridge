@@ -9,7 +9,8 @@ def test_views_is_a_tab_beside_general():
     Area, Labels, Context; "Views is good"."""
     assert [k for k, _l in panel.TABS][:2] == ["general", "views"]
     # (0.105.15, Fen 261222: "in the views tab, Context should go at the top")
-    assert panel.TAB_SECTIONS["views"] == ("point_clouds", "context", "sections", "plans", "work_area", "labels")
+    assert panel.TAB_SECTIONS["views"] == ("point_clouds", "context", "sections", "plans", "work_area", "labels",
+                                            "dimensions", "leaders")  # fmt: skip
     for k in panel.TAB_SECTIONS["views"]:
         assert k not in panel.TAB_SECTIONS["general"] and panel.tab_of(k) == "views"
     # (0.104.2: in Geo; 0.105.18, Fen 261222: "place point clouds under Views at the top of the list")
@@ -49,7 +50,8 @@ def test_the_pop_up_menu_has_each_tabs_sections():
     tabs = panel.popup_tabs("qgis")
     assert [t for t, _l, _s in tabs] == [k for k, _l in panel.TABS]
     views = dict((t, s) for t, _l, s in tabs)["views"]
-    assert [k for k, _t in views] == ["point_clouds", "context", "sections", "plans", "work_area", "labels"]
+    assert [k for k, _t in views] == ["point_clouds", "context", "sections", "plans", "work_area", "labels",
+                                      "dimensions", "leaders"]  # fmt: skip
     assert panel.TABS_KEY == "Alt+3" and "Pop-up menu" in panel.LABELS["tabs_pie"]
 
 

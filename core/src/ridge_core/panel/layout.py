@@ -231,10 +231,26 @@ SECTIONS = (
     # elevations""): points labelled with the elevation of what is on top there, worked out from the design
     Section(
         "labels",
-        "Labels",
+        "Spot elevations",  # (0.105.36, Fen 261223: "change the name of "Labels" to spot elevations")
         ("spots",),
-        hint="Spot elevations: a circle with a cross and the elevation of the hardscape or terrain there, kept up to "
+        hint="A circle with a cross and the elevation of the hardscape or terrain there, kept up to "
         "date as the design changes. Free, or tied to a terrain operation's vertex or station.",
+    ),
+    # 0.105.36 (Fen 261223: "add two more carrot menus under: Dimensions ... Leaders")
+    Section(
+        "dimensions",
+        "Dimensions",
+        ("dimensions",),
+        hint="Click a first point and a second, at any angle, then where the dimension line goes. A point clicked "
+        "on a vertex of an Area or Alignment, a plant or a building's corner stays on it and the distance follows "
+        "the design. Text size, units and precision are each dimension's own.",
+    ),
+    Section(
+        "leaders",
+        "Leaders",
+        ("leaders",),
+        hint="A text with a line and an arrow to what it is about: click the point, then where the text goes. A "
+        "point clicked on the design stays on it, and the text goes with it.",
     ),
     # 0.43 (Fen 261209: "Work area ... under the General tab, below section views, with a toggle"; display only)
     Section(
@@ -417,7 +433,7 @@ TAB_SECTIONS = {
     # 0.91.0 (Fen 261217: "split out the following panels under General to a panel next to general": Sections, Plans,
     # Work Area, Labels, Context; "Views is good")
     # 0.105.18 (Fen 261222: "place point clouds under Views at the top of the list")
-    "views": ("point_clouds", "context", "sections", "plans", "work_area", "labels"),
+    "views": ("point_clouds", "context", "sections", "plans", "work_area", "labels", "dimensions", "leaders"),
     # (0.104.2: Point Clouds from General, after Soils: Terrain Operations stays just under Terrain, Fen 261122)
     "geo": ("terrain", "operations", "grading", "soils", "water", "wind"),
     "bio": ("timeline", "seasons", "planting", "planting_areas", "clearing", "habitat"),
@@ -470,6 +486,11 @@ STATE_SCOPE = {
     "plans": (EVERY_STATE, "A tool for looking: as Sections"),
     "work_area": (EVERY_STATE, "A tool for looking"),
     "labels": (EVERY_STATE, "A tool for looking: the labels are the project's; their heights are the state's"),
+    "dimensions": (
+        EVERY_STATE,
+        "A tool for looking: the dimensions are the project's; what they measure is the state's",
+    ),  # fmt: skip
+    "leaders": (EVERY_STATE, "A tool for looking: the leaders are the project's; where they point is the state's"),
     # Geo
     "terrain": (
         EVERY_STATE,
@@ -663,6 +684,8 @@ SHOW_SWITCHES = {
     "context": ("group:context",),
     # 0.56 (Fen 261212: "the "Labels" carrot menu should also have a check box toggle Like the rest")
     "labels": ("spot_elevations",),
+    "dimensions": ("dimensions",),  # (0.105.36)
+    "leaders": ("leaders",),
     # 0.96.0 (Fen 261219: "Water needs a check box to turn it on and off"): its surfaces and flow lines
     "water": ("water", "water_flow"),
 }

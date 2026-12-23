@@ -154,7 +154,7 @@ def switched(key):
                     lists._note("Clearing switched " + ("on" if is_on(key) else "off") + ": Refresh to apply")
             except Exception as e:  # never silently
                 ridge_log.caught(e, "switching all clearing")
-        if key == "labels":  # (0.56: drawn over the view, not objects: the views drawn again)
+        if key in ("labels", "dimensions", "leaders"):  # (0.56: drawn over the view, not objects: redrawn)
             for win in getattr(ctx.window_manager, "windows", ()) if ctx is not None else ():
                 for area in win.screen.areas:
                     if area.type == "VIEW_3D":

@@ -130,9 +130,10 @@ DEFAULTS = (
     _r("station_label", "Station labels", "L-ANNO-LABL", False, "Annotation", 7),
     _r("plant_tag", "Plant tags", "L-ANNO-LABL", False, "Annotation", 7),
     _r("dimension", "Dimensions", "L-ANNO-DIMS", False, "Annotation", 8),
+    _r("leader", "Leaders", "L-ANNO-NOTE", False, "Annotation", 7),  # 0.105.36
 )
 # rows the table has and this version does not draw yet (said in every export's notes: never silently)
-NOT_YET = ("curb_face", "curb_back", "vine", "scan_tree", "soil", "contour_label", "dimension")
+NOT_YET = ("curb_face", "curb_back", "vine", "scan_tree", "soil", "contour_label")  # (0.105.36: dimensions drawn)
 
 HEADERS = ("Key", "Ridge line", "CAD layer", "Add status", "Export", "Group", "Linetype", "Pen", "Notes")
 
@@ -295,6 +296,7 @@ class Item:
     radius: float = 0.0
     text: str = ""
     turn: float = 0.0
+    halign: int = 0  # a text's side at its point: 0 its left end (as before), 1 its middle, 2 its right end
     pen: int = 0  # its own colour and linetype, when its row's differ from its layer's (two rows on one layer)
     linetype: str = ""
 
@@ -748,6 +750,32 @@ class Collector:
                 self.line("spot_label", [[x, y, m.z] for x, y in ln])
             self.text("spot_label", [m.xy[0] + r * 1.4, m.xy[1] - r * 0.5, m.z], m.text)
 
+    def notes_drawn(self):
+        """Dimensions and Leaders (0.105.36, Fen 261223): their lines, their arrowheads and dots as closed lines,
+        their text at its own height and turn (a dimension's centred over its line). One that couldn't be worked
+        out is left out and said in the notes."""
+        import math
+
+        from . import annotate
+
+        for kind, row in ((annotate.DIMENSION, "dimension"), (annotate.LEADER, "leader")):
+            for m in annotate.place(self.p, self.sid, kind):
+                if m.problem or m.text_at is None:
+                    self.notes.append(f"{annotate.WORDS[kind]} “{m.name}” left out: {m.problem or 'not placed'}")
+                    continue
+                if row not in self.on:
+                    continue
+                z = m.z if m.z is not None else 0.0
+                for ln in m.lines:
+                    self.line(row, [[x, y, z] for x, y in ln])
+                for ln in m.filled:
+                    self.line(row, [[x, y, z] for x, y in ln], closed=True)
+                at = [m.text_at[0], m.text_at[1], z]
+                if m.align != "centre":  # (beside its landing: its middle at that height)
+                    at[1] -= m.size / 2.0
+                self.items.append(Item(row, "text", self.xyz([at]), "", text=m.text, turn=math.degrees(m.angle),
+                                       radius=m.size, halign={"centre": 1, "right": 2}.get(m.align, 0)))  # fmt: skip
+
     def run(self):
         for what, fn in (("The contours", self.contours), ("The grading's lines", self.grading),
                          ("The stations", self.stations), ("The retaining walls", self.walls),
@@ -755,7 +783,8 @@ class Collector:
                          ("The objects", self.objects), ("The plants", self.plants),
                          ("The planting areas and clearings", self.areas), ("The context", self.context),
                          ("The section lines", self.section_lines),
-                         ("The spot elevations", self.spot_labels)):  # fmt: skip
+                         ("The spot elevations", self.spot_labels),
+                         ("The dimensions and leaders", self.notes_drawn)):  # fmt: skip
             self.step(what, fn)
         return self
 
@@ -843,6 +872,8 @@ def write_dxf(path, layers: dict, entities: list) -> None:
             text = re.sub(r"[\r\n]+", " ", it.text).encode("ascii", "replace").decode()[:250]
             w(0, "TEXT"), w(8, layer), own(it), w(10, _n(p0[0])), w(20, _n(p0[1])), w(30, _n(p0[2]))
             w(40, _n(it.radius or 1.0)), w(1, text), w(50, _n(it.turn))
+            if it.halign:  # (0.105.36: centred on or ending at its point; R12 takes that point a second time)
+                w(72, it.halign), w(11, _n(p0[0])), w(21, _n(p0[1])), w(31, _n(p0[2]))
     w(0, "ENDSEC"), w(0, "EOF")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -998,7 +1029,7 @@ def export(session, path=None) -> Result:
         look = (row.pen, row.linetype.upper())
         if layers.setdefault(name, look) != look:  # two rows on one layer: the layer is the first's, this
             it.pen, it.linetype = look  # line carries its own pen and linetype
-        if it.kind == "text":
+        if it.kind == "text" and not it.radius:  # (0.105.36: a dimension's or leader's text has its own height)
             it.radius = got.text_h
         ents.append((name, it))
         res.layers[name] = res.layers.get(name, 0) + 1

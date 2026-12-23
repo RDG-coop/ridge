@@ -776,6 +776,13 @@ class RIDGE_OT_list_action(bpy.types.Operator):
                 return _ok(self, said)
             if self.action == "structure_add":  # (0.71.0: a button of the building's)
                 return bpy.ops.ridge.structure_add("INVOKE_DEFAULT")
+            if self.action in ("dimension_again", "leader_again"):  # (0.105.36) its points clicked again
+                return bpy.ops.ridge.note_click("INVOKE_DEFAULT", kind=self.action.split("_")[0], again=ident)
+            if self.action == "note_free":
+                said = SESSION.kept_action(self.key, ident, self.action)
+                lists._notes_redraw(self.key)
+                lists.sync_options(self.key)
+                return _ok(self, said)
             if self.action == "building_select":  # (0.71.0, Fen 261215) every part of the building selected
                 return _ok(self, _select_building(ctx, ident))
             if self.action in ("building_remove_part", "building_restore_parts"):  # (0.105.35, Fen 261223)

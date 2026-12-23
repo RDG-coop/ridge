@@ -185,6 +185,20 @@ def _tris(faces) -> np.ndarray:
     return np.asarray(out, np.int64).reshape(-1, 3)
 
 
+def triangles_of(faces) -> np.ndarray:
+    """A part's faces as triangles (n, 3): as they are when every face is a triangle, each fanned otherwise.
+    0.105.36 (a colleague's project, QGIS on Windows, turning a plan on: "setting an array element with a
+    sequence. The requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (28,)"): a
+    part whose faces have different numbers of corners (a volume made in Blender: quads and n-gons) cannot be made
+    an array to look at; they are never made one."""
+    faces = list(faces) if not isinstance(faces, np.ndarray) else faces
+    if isinstance(faces, np.ndarray) and faces.ndim == 2 and faces.shape[1] == 3:
+        return faces.astype(np.int64)
+    if len(faces) and all(len(f) == 3 for f in faces):
+        return np.asarray([[int(i) for i in f] for f in faces], np.int64).reshape(-1, 3)
+    return _tris(faces)
+
+
 def cut_lines(project, sid, p, session=None) -> list:
     """What the plan's level passes through, inside its outline: [(kind, shapely LineString, local)], kind "ground"
     (the terrain's line at that height), "building", "hardscape" or "wall"."""
@@ -203,8 +217,7 @@ def cut_lines(project, sid, p, session=None) -> list:
         for part in fromscan.shapes(project, b, sid):  # (0.105.24: as this design state has them)
             if part["kind"] == "opening":
                 continue
-            f = np.asarray(part["faces"])
-            tri = f if f.ndim == 2 and f.shape[1] == 3 else _tris(part["faces"])
+            tri = triangles_of(part["faces"])
             out.append(("building", plane_segments(part["verts"], tri, z)))
     if session is not None:
         try:

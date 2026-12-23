@@ -1040,9 +1040,28 @@ class RIDGE_PT_labels(_RidgeSection, bpy.types.Panel):
     bl_order = panel.SECTION_KEYS.index("labels")
 
     def draw(self, ctx):
-        col = self.layout.column()
-        col.label(text="Spot elevations")
+        col = self.layout.column()  # (0.105.36: the section itself is named Spot elevations now)
         lists.draw(col, ctx, "spots", add_menu="RIDGE_MT_add_spot", move=False, rows=3)
+
+
+class RIDGE_PT_dimensions(_RidgeSection, bpy.types.Panel):
+    """Dimensions (0.105.36, Fen 261223): two points and where the line goes, clicked on the terrain."""
+
+    bl_label = panel.section("dimensions").title
+    bl_order = panel.SECTION_KEYS.index("dimensions")
+
+    def draw(self, ctx):
+        lists.draw(self.layout.column(), ctx, "dimensions", add_menu="RIDGE_MT_add_dimension", move=False, rows=3)
+
+
+class RIDGE_PT_leaders(_RidgeSection, bpy.types.Panel):
+    """Leaders (0.105.36, Fen 261223): a text, a line and an arrow to what it is about."""
+
+    bl_label = panel.section("leaders").title
+    bl_order = panel.SECTION_KEYS.index("leaders")
+
+    def draw(self, ctx):
+        lists.draw(self.layout.column(), ctx, "leaders", add_menu="RIDGE_MT_add_leader", move=False, rows=3)
 
 
 class RIDGE_PT_work_area(_RidgeSection, bpy.types.Panel):
@@ -2239,6 +2258,8 @@ CLASSES = [
     RIDGE_PT_plant_species,
     RIDGE_PT_sections,
     RIDGE_PT_labels,  # (0.45)
+    RIDGE_PT_dimensions,  # (0.105.36)
+    RIDGE_PT_leaders,
     RIDGE_PT_habitat,  # (0.47)
     RIDGE_PT_plans,
     RIDGE_PT_water,

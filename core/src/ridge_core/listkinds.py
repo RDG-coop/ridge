@@ -818,6 +818,67 @@ class Spots(KeptList):
         raise KeyError(how)
 
 
+class _Notes(KeptList):
+    """Views › Dimensions and Leaders (0.105.36, Fen 261223): each a list of its own. Its + is each app's own
+    (clicks on the map or the terrain): `add` takes the clicked points as geom, [(x, y), ...] local, or a dict
+    {"points": [...], "tol": how near a click snaps}."""
+
+    kind = ""
+
+    def items(self, s):
+        return s.annotations.items(self.kind)
+
+    def options(self, s, ident):
+        return s.annotations.options(ident)
+
+    def set_option(self, s, ident, key, value):
+        s.annotations.set_option(ident, key, value)
+
+    def rename(self, s, ident, name):
+        return s.annotations.rename(ident, name)
+
+    def remove(self, s, ident):
+        s.annotations.remove(ident)
+        return True
+
+    def action(self, s, ident, action):
+        return s.annotations.action(ident, action)
+
+    @staticmethod
+    def _clicks(geom):
+        if geom is None:
+            raise ValueError("Click its points on the map or the terrain")
+        if isinstance(geom, dict):
+            return list(geom.get("points") or ()), geom.get("tol")
+        return list(geom), None
+
+
+@register
+class Dimensions(_Notes):
+    key = "dimensions"
+    kind = "dimension"
+    adds = ("dimension_click",)
+
+    def add(self, s, how, geom=None, name=""):
+        if how != "dimension_click":
+            raise KeyError(how)
+        pts, tol = self._clicks(geom)
+        return s.annotations.add_dimension(pts, tol, name=name)
+
+
+@register
+class Leaders(_Notes):
+    key = "leaders"
+    kind = "leader"
+    adds = ("leader_click",)
+
+    def add(self, s, how, geom=None, name=""):
+        if how != "leader_click":
+            raise KeyError(how)
+        pts, tol = self._clicks(geom)
+        return s.annotations.add_leader(pts, tol, name=name)
+
+
 @register
 class Habitat(KeptList):
     """Habitat Pattern (0.47; the standard list 0.105.10): Settings and summary, the woodland patches, the vernal

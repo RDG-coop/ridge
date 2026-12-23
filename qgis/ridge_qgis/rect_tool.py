@@ -231,6 +231,53 @@ class PointTool(Line2Tool):
         pass
 
 
+class ClicksTool(Line2Tool):
+    """A few clicks on the map, one after another (0.105.36: a dimension's first point, its second and where its
+    line goes; a leader's point and where its text goes), a line from the clicks so far to the cursor. Enter ends
+    it early where the last click is optional; Esc or a right click cancels."""
+
+    HINT = "Click its points. Esc to cancel"
+    COUNT = 2  # how many clicks finish it
+    LEAST = 2  # how many are enough when Enter is pressed
+
+    def __init__(self, canvas, dock, done):
+        super().__init__(canvas, dock, done)
+        self.points = []
+
+    def click_at(self, x, y) -> bool:
+        self.points.append((float(x), float(y)))
+        self.first = self.points[-1]
+        if len(self.points) < self.COUNT:
+            return False
+        return self.finish()
+
+    def finish(self) -> bool:
+        pts = list(self.points)
+        self.stop()
+        if len(pts) >= self.LEAST:
+            self.done(pts)
+            return True
+        self.dock.result("INFO", "Nothing drawn")
+        return False
+
+    def keyPressEvent(self, e):  # noqa: N802
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and len(self.points) >= self.LEAST:
+            self.finish()
+            return
+        super().keyPressEvent(e)
+
+
+class DimensionTool(ClicksTool):
+    HINT = ("Click the dimension's first point, its second, then where its line goes (Enter: the usual offset). "
+            "A click on a vertex, a plant or a building's corner snaps to it. Esc to cancel")  # fmt: skip
+    COUNT, LEAST = 3, 2
+
+
+class LeaderTool(ClicksTool):
+    HINT = "Click what the leader points at (it snaps to the design), then where its text goes. Esc to cancel"
+    COUNT, LEAST = 2, 2
+
+
 class CentredRectTool(Rect3Tool):
     """A rectangle from its centre (0.100.0, Fen 261220: Crop project, "draw a rectangle from a center point"): click
     the centre, move out and click a corner. Esc or a right click cancels."""
