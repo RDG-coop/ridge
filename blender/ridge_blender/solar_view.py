@@ -22,6 +22,7 @@ from .ridge_core import log as ridge_log
 KIND, GUID = "ridge_kind", "ridge_guid"
 BANANA = "solar_banana"
 BANANA_LINES = "solar_banana_lines"  # (0.105.19)
+SECOND_LINES = "solar_secondary_lines"  # (0.105.40: the Secondary sun's lines, of the lines' kind "solar_secondary")
 LABEL = "solar_banana_label"  # (the empties a first draft made: taken away when met)
 TEXT = "ridge_labels"
 COLOUR = (1.0, 0.72, 0.1, 1.0)
@@ -108,6 +109,44 @@ def build(session) -> int:
         linestyle.remove(o)
     for o in [*meshes.values(), *stale]:
         soil_view._remove(o)
+    _build_secondary(session, parent)
+    return n
+
+
+def _build_secondary(session, parent) -> int:
+    """Each solar clearing's Secondary sun, as lines alone (0.105.40, Fen 261223: "they dont impact the clearing or
+    the solar banana, but they draw a separate second preview line ... I could see the January through december, but
+    then also ... another line transposed for say May Thru Sept"): the same lines as the banana's (a month's arcs,
+    the hours, the few that go up), for the Secondary's months and hours, in a color of their own. Returns how many
+    are drawn; the others' are taken away."""
+    from . import linestyle
+    from .ridge_core import clearing, solarclearing
+    from .ridge_core.sampling import GradeSampler
+
+    drawn = {o.get(GUID): o for o in bpy.data.objects if o.get(KIND) == SECOND_LINES}
+    project = session.project
+    found = []
+    if parent is not None:
+        found = [el for el in clearing.all_clearings(project) if clearing.kind_of(el) == clearing.KIND_SOLAR
+                 and clearing.secondary_shown(el) and session.clearings.shown(el)]  # fmt: skip
+    col = view.sub_collection("clearings", "Clearings", parent) if found else None
+    n = 0
+    for el in found:
+        try:
+            grade = GradeSampler(project, session.sid)
+            b = solarclearing.banana(project, el, ground=lambda xy, g=grade: g.sample(xy), secondary=True)
+        except Exception as e:  # never silently: no line for this one, said
+            ridge_log.caught(e, f"working out the Secondary sun of “{el.Name}”")
+            continue
+        polylines = [a["points"] for a in b["arcs"]] + [h["points"] for h in b["hours"]] + b["rays"]
+        lo = linestyle.lines(session, f"Solar secondary {el.Name or ''} lines".replace("  ", " "), "solar_secondary",
+                             col, polylines=polylines, ground=False, old=drawn.pop(el.GlobalId, None),
+                             tag={KIND: SECOND_LINES, GUID: el.GlobalId})  # fmt: skip
+        if lo is not None:
+            lo.show_in_front = lo.hide_render = True
+            n += 1
+    for o in drawn.values():
+        linestyle.remove(o)
     return n
 
 

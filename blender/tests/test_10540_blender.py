@@ -60,3 +60,65 @@ def test_click_for_options_shows_the_things_section_alone_in_the_panel(opened, m
     wm.ridge_focus = ""
     hud_view.show(ctx, s.hud.hud_target(lin.GlobalId, (0.0, -40.0), 1.0))
     assert hud_view.STATE["target"].key == hud.VERTEX and wm.ridge_focus == "" and len(popped) == 1
+
+
+def test_a_solar_clearings_secondary_sun_is_a_second_set_of_lines(opened):  # noqa: F811
+    """Fen 261223: "under can there be a 'Secondary' Carrot, that has those same five features... and they dont
+    impact the clearing or the solar banana, but they draw a separate second preview line"; and "the 'hours of the
+    sun' and then ... the sun from and to. Are these two separate options that need a toggle between them?" """
+    import shapely
+    from test_blender import _Layout
+
+    from ridge_blender import linestyle, lists, solar_view, view
+    from ridge_blender.ridge_core import panel
+
+    s = opened
+    if s.project.site_latlon() is None:
+        s.project.set_site_latlon(42.4, -72.6)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Garden")
+    s.build_view()
+    lists.sync_list("clearing")
+    lists.select("clearing", guid)
+    lists.set_option("clearing", guid, "Kind", "solar")
+    lists.set_option("clearing", guid, "ShowBanana", True)
+    (lines,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA_LINES]
+    before = (lines.data.name, len(lines.data.vertices) if hasattr(lines.data, "vertices") else 0)
+
+    def second():
+        return [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SECOND_LINES]
+
+    assert not second()
+    s.clearings.clearings_pending = False  # (what was asked so far is not the Secondary's)
+    # the Secondary: its line drawn, of a kind and color of its own; the banana and its lines as they were
+    lists.set_option("clearing", guid, "ShowSecondary", True)
+    (sec,) = second()
+    assert sec.get("ridge_guid") == guid and sec.get(linestyle.LINE_KIND) == "solar_secondary" and sec.show_in_front
+    assert solar_view.SECOND_LINES not in view.ELEMENT_KINDS and not s.clearings.clearings_pending
+    (lines,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA_LINES]
+    assert (lines.data.name, len(lines.data.vertices) if hasattr(lines.data, "vertices") else 0) == before
+
+    def size(o):
+        dg = bpy.context.evaluated_depsgraph_get()
+        me = o.evaluated_get(dg).to_mesh()
+        n = len(me.vertices) if me is not None else 0
+        o.evaluated_get(dg).to_mesh_clear()
+        return n or len(getattr(o.data, "splines", ())) or len(getattr(o.data, "vertices", ()))
+
+    five = size(sec)
+    lists.set_option("clearing", guid, "SecFromMonth", "6")
+    lists.set_option("clearing", guid, "SecToMonth", "6")  # (one month of the five: fewer lines, drawn at once)
+    (sec,) = second()
+    assert 0 < size(sec) < five, (size(sec), five)
+    # without the banana: the Secondary's line alone; switched off: gone
+    lists.set_option("clearing", guid, "ShowBanana", False)
+    assert len(second()) == 1 and not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    lists.set_option("clearing", guid, "ShowSecondary", False)
+    assert not second()
+    # the panel: the Secondary's rows in a caret of their own (which rows are shown: the core's test, and seen in
+    # a real window); Sun by is set as any other choice
+    log = []
+    lists._draw_options(_Layout(log), bpy.context, "clearing")
+    assert ("label", panel.SECONDARY_GROUP) in log
+    lists.set_option("clearing", guid, "SunBy", "window")
+    assert dict((f.key, v) for f, v in lists.options("clearing", guid).fields)["SunBy"] == "window"
+    assert s.clearings.clearings_pending  # (what is cleared changes: Refresh)

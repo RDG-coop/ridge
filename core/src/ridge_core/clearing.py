@@ -59,6 +59,78 @@ SOLAR_DEFAULTS = {
 }  # (TreeHeight, project units: the flat banana's tree; 0: 400 ft)
 
 
+# 0.105.40 (Fen 261223: "there is the 'hours of the sun' and then there is the sun from and to. Are these two
+# separate options that need a toggle between them? If so, can you add that?"): they were both read at once (so many
+# hours round noon, inside the window). Now one or the other, chosen: so many hours a day round noon, or from an hour
+# to an hour.
+SUN_BY = (("hours", "Hours a day (round noon)"), ("window", "From an hour to an hour"))
+# The Secondary sun (Fen 261223: "a 'Secondary' Carrot, that has those same five features... and they dont impact the
+# clearing or the solar banana, but they draw a separate second preview line ... I could see the January through
+# december, but then also ... another line transposed for say May Thru Sept"): its own months and hours, drawn only
+SECONDARY_DEFAULTS = {"FromMonth": 5, "ToMonth": 9, "SunHours": 6.0, "FromHour": 0.0, "ToHour": 24.0}
+SEC = "Sec"  # (its settings' names: the primary's with this before them)
+
+
+def _sun_by(p: dict, prefix: str = "") -> str:
+    """How a clearing's sun is asked for: as kept, or (a file from before 0.105.40, which read both at once) the
+    one that was deciding it: the hours, when those hours round noon lie inside the window."""
+    by = str(p.get(prefix + "SunBy") or "")
+    if by in dict(SUN_BY):
+        return by
+    a = _num(p.get(prefix + "FromHour"), 0.0)
+    b = _num(p.get(prefix + "ToHour"), 24.0)
+    if (a <= 0.0 and b >= 24.0) or b <= a:
+        return "hours"
+    h = _num(p.get(prefix + "SunHours"), 6.0)
+    return "hours" if 12.0 - h / 2.0 >= a - 1e-9 and 12.0 + h / 2.0 <= b + 1e-9 else "window"
+
+
+def _num(v, default: float) -> float:
+    try:
+        return float(v) if v not in (None, "") else float(default)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def secondary_settings(el) -> dict:
+    """The Secondary sun of a solar clearing: {FromMonth, ToMonth, SunHours, FromHour, ToHour, SunBy}."""
+    p = cached_pset(el, PSET) or {}
+    out = dict(SECONDARY_DEFAULTS)
+    for k in ("FromMonth", "ToMonth"):
+        if p.get(SEC + k) not in (None, ""):
+            out[k] = min(max(int(p[SEC + k]), 1), 12)
+    for k in ("SunHours", "FromHour", "ToHour"):
+        out[k] = min(max(_num(p.get(SEC + k), out[k]), 0.0), 24.0)
+    out["SunBy"] = _sun_by(p, SEC)
+    return out
+
+
+def secondary_shown(el) -> bool:
+    """Whether a solar clearing's Secondary line is drawn."""
+    return bool((cached_pset(el, PSET) or {}).get("ShowSecondary"))
+
+
+def solar_asked(el, secondary: bool = False) -> dict:
+    """What a solar clearing asks of the sun, as the working-out reads it: `solar_settings` (or, secondary, the
+    Secondary sun's months and hours with the clearing's own tree height and reach), with the one way of asking not
+    chosen taken out: by hours, the whole day is open; by a window, the hours wanted are the window's length."""
+    s = solar_settings(el)
+    if secondary:
+        s = {**s, **secondary_settings(el)}
+    by = s.pop("SunBy", "hours")
+    if by == "window":
+        w = window_of(s)
+        s["SunHours"] = 24.0 if w is None else float(w[1] - w[0])
+    else:
+        s["FromHour"], s["ToHour"] = 0.0, 24.0
+    return s
+
+
+def hours_wanted(el) -> float:
+    """The hours of sun a day a solar clearing asks for (by a window: its length)."""
+    return float(solar_asked(el)["SunHours"])
+
+
 # 0.105.28, experimental (Fen 261222: "one clearing following the hardscape with a buffer (5 ft default), a list with
 # a checkbox and buffer per piece; for Solar each piece gets its own sun"): a clearing that follows a hardscape: its
 # outline is that hardscape's, a buffer wider, made again at every Refresh. Each hardscape has a clearing of its
@@ -135,6 +207,7 @@ def solar_settings(el) -> dict:
         out["TreeHeight"] = max(float(p["TreeHeight"]), 0.0)
     if p.get("Reach") not in (None, ""):
         out["Reach"] = max(float(p["Reach"]), 0.0)
+    out["SunBy"] = _sun_by(p)  # (0.105.40: by hours a day, or by a window)
     return out
 
 
@@ -210,7 +283,14 @@ def window_of(s: dict) -> tuple | None:
 
 
 def set_solar(project, el, key: str, value) -> None:
-    if key in ("FromMonth", "ToMonth"):
+    name, key = key, key[len(SEC) :] if key.startswith(SEC) else key  # (the Secondary's: checked as the primary's)
+    if name.startswith(SEC) and key in ("TreeHeight", "Reach"):
+        raise ClearingError(f"No solar setting {name!r}")
+    if key == "SunBy":
+        value = str(value)
+        if value not in dict(SUN_BY):
+            raise ClearingError(f"The sun is asked for {' or '.join(v for _k, v in SUN_BY)}, not {value!r}")
+    elif key in ("FromMonth", "ToMonth"):
         value = int(value)
         if not 1 <= value <= 12:
             raise ClearingError("A month is 1 to 12")
@@ -231,8 +311,8 @@ def set_solar(project, el, key: str, value) -> None:
         if value < 0:
             raise ClearingError("The solar banana's reach is not less than 0")
     else:
-        raise ClearingError(f"No solar setting {key!r}")
-    project._set_pset(el, PSET, {key: value})
+        raise ClearingError(f"No solar setting {name!r}")
+    project._set_pset(el, PSET, {name: value})
     _CACHE.clear()
 
 
@@ -978,7 +1058,8 @@ def elements(project, sid) -> list:
 
 
 COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight",
-          "Reach", "Cut",
+          "Reach", "Cut", "SunBy", "SecFromMonth", "SecToMonth", "SecSunHours", "SecFromHour", "SecToHour",
+          "SecSunBy", "ShowSecondary",
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
           "ShowBanana",
           "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff",

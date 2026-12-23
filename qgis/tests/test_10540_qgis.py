@@ -71,3 +71,44 @@ def test_click_for_options_shows_the_things_section_alone_in_the_panel(session):
     station = s.hud.hud_station_target(lin.GlobalId, "0") if hasattr(s.hud, "hud_station_target") else None
     if station is not None:
         assert not d.show_alone_for(station)  # (its own small box, as before)
+
+
+def test_a_solar_clearings_secondary_sun_is_drawn_in_its_own_color(session):  # noqa: F811
+    """Fen 261223: a 'Secondary' caret with the same five inputs, that "dont impact the clearing or the solar
+    banana, but they draw a separate second preview line". In QGIS its lines are in the banana's layer, each said
+    to be the Secondary's and in one color of its own; with the banana off, they are there alone."""
+    import shapely
+
+    from ridge_qgis.ridge_core import clearing, solarclearing
+
+    s = session
+    p = s.project
+    if p.site_latlon() is None:
+        p.set_site_latlon(42.4, -72.6)
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 30), "Garden")
+    s.kept_set_option("clearing", guid, "Kind", "solar")
+    s.kept_set_option("clearing", guid, "ShowBanana", True)
+    s.load_clearings()
+    own = sorted((f["kind"], f["label"], f["colour"]) for f in s.layer("solar_banana").getFeatures())
+    assert own and not any(k.startswith("second_") for k, _l, _c in own)
+    s.kept_set_option("clearing", guid, "ShowSecondary", True)
+    s.kept_set_option("clearing", guid, "SecFromMonth", "6")
+    s.kept_set_option("clearing", guid, "SecToMonth", "7")
+    s.load_clearings()
+    rows = sorted((f["kind"], f["label"], f["colour"]) for f in s.layer("solar_banana").getFeatures())
+    second = [r for r in rows if r[0].startswith("second_")]
+    assert [r for r in rows if not r[0].startswith("second_")] == own  # (the banana's own lines as they were)
+    assert sorted(lab for k, lab, _c in second if k == "second_month") == ["Jul", "Jun"]
+    assert {c for _k, _l, c in second} == {solarclearing.SECOND_COLOUR}
+    s.kept_set_option("clearing", guid, "ShowBanana", False)
+    s.load_clearings()
+    assert {f["kind"].split("_")[0] for f in s.layer("solar_banana").getFeatures()} == {"second"}
+    assert clearing.solar_settings(p.model.by_guid(guid))["FromMonth"] == 4  # (the clearing's own: untouched)
+    # the panel's form: Sun by, and the Secondary's rows under a caret of their own
+    d = _panel(s)
+    d.refresh_ui()
+    d.lists["clearing"].select_id(guid)
+    from qgis.gui import QgsCollapsibleGroupBox
+
+    titles = [b.title() for b in d.findChildren(QgsCollapsibleGroupBox)]
+    assert "Secondary" in titles

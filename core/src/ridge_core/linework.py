@@ -67,6 +67,8 @@ KINDS = {
         Kind("clearing_crown_kept", "Solar clearing: crowns kept", (0.15, 0.55, 0.20), 0.25, 1.0, None, False),
         Kind("clearing_limit_cloud", "Clearing: limit, point cloud", (0.10, 0.50, 0.85), 1.75, 5.0),
         Kind("solar_banana", "Clearing: solar banana's lines", (0.95, 0.70, 0.05), 0.5, 2.0, None, False),
+        # (0.105.40, Fen 261223: the Secondary sun's "separate second preview line")
+        Kind("solar_secondary", "Clearing: Secondary sun's lines", (0.69, 0.25, 0.85), 0.5, 2.0, None, False),
         Kind("building", "Building edges", (0.15, 0.15, 0.15), 0.35, 1.0, None, False),
         Kind("trunk", "Tree trunks (scan)", (0.40, 0.26, 0.13), 0.35, 2.0, None, False),  # 0.33: Ridge Points
         Kind("section_line", "Section lines", (0.0, 0.0, 0.0), 0.50, 0.5, None, False),  # (Blender: Fen 261207)

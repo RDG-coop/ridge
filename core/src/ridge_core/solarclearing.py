@@ -165,6 +165,7 @@ def _terraces(project, poly, ft, plane=None) -> list:
 RULE = 4
 REACH_DEFAULT_FT = 750.0  # (0.105.20, Fen 261222: "Let make the solar banana reach 750 feet by default")
 PATH_STEP_H = 0.25  # the sun's path every so many hours (at most)
+SECOND_COLOUR = "#B040D8"  # (0.105.40) the Secondary sun's lines, in both apps: apart from the banana's own colors
 PATH_BETWEEN = 3  # steps from one month's day to the next's
 
 
@@ -219,7 +220,7 @@ class SunPath:
     The clearing's ground is one plane fitted to it (its slope kept). dirs: (months, hours, 3), unit, towards the
     sun; empty when no hour is wanted, or none can be had."""
 
-    def __init__(self, project, el, ground=None):
+    def __init__(self, project, el, ground=None, secondary: bool = False):
         from . import clearing
 
         at = project.site_latlon()
@@ -227,7 +228,7 @@ class SunPath:
             raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                          "worked out from the map) and save")  # fmt: skip
         self.ft = ft = _ft(project)
-        s = clearing.solar_settings(el)
+        s = clearing.solar_asked(el, secondary)
         self.poly = clearing.outline(el)
         self.dirs = path_directions(at[0], s, clearing.window_of(s))
         self.months = path_months(at[0], s, clearing.window_of(s))
@@ -481,7 +482,7 @@ def reach(project, el) -> float:
     from . import clearing
 
     at = project.site_latlon()
-    s = clearing.solar_settings(el)
+    s = clearing.solar_asked(el)
     dirs = path_directions(at[0], s, clearing.window_of(s)) if at is not None else np.zeros((0, 0, 3))
     return reach_of(dirs, s, _ft(project))
 
@@ -502,7 +503,7 @@ def sun_bands(project, el) -> list:
     if at is None:
         return []
     ft = _ft(project)
-    s = clearing.solar_settings(el)
+    s = clearing.solar_asked(el)
     poly = clearing.outline(el)
     win = clearing.window_of(s)
     grid = path_directions(at[0], s, win)  # (0.105.19: the banana's own directions, as far as it reaches)
@@ -719,7 +720,7 @@ def month_colour(lat: float, month: int, summer: str = SUMMER, winter: str = WIN
     return "#" + "".join(f"{round(255 * (x + (y - x) * t)):02X}" for x, y in zip(a, b, strict=True))
 
 
-def banana(project, el, ground=None) -> dict:
+def banana(project, el, ground=None, secondary: bool = False) -> dict:
     """The solar banana of a solar clearing (0.105.15, Fen 261222: "a toggle called 'show solar banana' that would
     show the 'cutting object' that the sun creates down to the area on the ground ... label the times and months"):
     the sun's path down to the clearing (`SunPath`), drawn as one shape and its lines.
@@ -745,9 +746,9 @@ def banana(project, el, ground=None) -> dict:
     if at is None:
         raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                      "worked out from the map) and save")  # fmt: skip
-    s = clearing.solar_settings(el)
+    s = clearing.solar_asked(el, secondary)
     style = clearing.banana_style(el)
-    path = SunPath(project, el, ground)
+    path = SunPath(project, el, ground, secondary=secondary)
     centre = path.centre()
     colours = {m: month_colour(at[0], m, style["Summer"], style["Winter"]) for m in range(1, 13)}
     out = {"centre": centre.tolist(), "reach": float(path.reach), "arcs": [], "hours": [], "rays": [], "labels": [],
@@ -803,7 +804,7 @@ def banana(project, el, ground=None) -> dict:
     return out
 
 
-def banana_plan(project, el) -> list:
+def banana_plan(project, el, secondary: bool = False) -> list:
     """The solar banana flat on the map (0.105.15, Fen 261222: "in QGIS some kind of flat approximation ... something
     like my 'rail preview' style"): where the top of a tree of the clearing's Tree height stands when it is between
     the sun and the clearing. [{"kind", "label", "line": [(x, y)]}], local:
@@ -821,9 +822,9 @@ def banana_plan(project, el) -> list:
         raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                      "worked out from the map) and save")  # fmt: skip
     ft = _ft(project)
-    s = clearing.solar_settings(el)
+    s = clearing.solar_asked(el, secondary)
     win = clearing.window_of(s)
-    path = SunPath(project, el)
+    path = SunPath(project, el, secondary=secondary)
     tall = float(s.get("TreeHeight") or 0.0)  # (0: the lines as far as the banana reaches, 0.105.19)
     months = months_of(s["FromMonth"], s["ToMonth"])
     grid = np.arange(0.0, 24.0 + 1e-9, BANANA_STEP_H)
@@ -869,6 +870,10 @@ def banana_plan(project, el) -> list:
                     "line": [tuple(q[:2]) for q in foot.exterior.coords], "colour": SUMMER})  # fmt: skip
     for r in out:
         r["size"] = style["LabelSize"]
+        if secondary:  # (0.105.40: the Secondary sun's lines: one color of their own, said to be the secondary's)
+            r["kind"], r["colour"] = f"second_{r['kind']}", SECOND_COLOUR
+            if r["kind"] == "second_sweep":
+                r["label"] = "Secondary: " + r["label"][0].lower() + r["label"][1:]
     return out
 
 
@@ -904,7 +909,7 @@ def sun_rays(project, el, when="period", month=None) -> tuple:
     if at is None:
         raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                      "worked out from the map) and save")  # fmt: skip
-    s = clearing.solar_settings(el)
+    s = clearing.solar_asked(el)
     months = months_of(s["FromMonth"], s["ToMonth"])
     if when == "month" and months:
         m = int(month) if month else months[0]
@@ -993,7 +998,7 @@ def site_sun_map(project, el, sid, when="period", after=True, month=None) -> dic
         raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                      "worked out from the map) and save")  # fmt: skip
     ft = _ft(project)
-    s = clearing.solar_settings(el)
+    s = clearing.solar_asked(el)
     months = months_of(s["FromMonth"], s["ToMonth"])
     if when == "month" and months:
         m = int(month) if month else months[0]
@@ -1463,7 +1468,7 @@ def _work_out(project, el, sid) -> Result:
     if at is None:
         raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                      "worked out from the map) and save")  # fmt: skip
-    s = clearing.solar_settings(el)
+    s = clearing.solar_asked(el)
     poly = clearing.outline(el)
     pid = clearing.phase_of(el) or phases.phase_of_state(project, sid)
     psid = next((x["id"] for x in phases.states_of(project, pid)), sid)
