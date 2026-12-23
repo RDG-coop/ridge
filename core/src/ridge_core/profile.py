@@ -1204,6 +1204,8 @@ PSETS = (
             _p("FromHour", "float", AUTHORED, "0.105.15, Solar: only the sun from this hour counts (solar time)"),
             _p("TreeHeight", "float", AUTHORED, "0.105.15, Solar: the flat banana's tree height (0: its reach)"),
             _p("KeepOff", "bool", AUTHORED, "0.105.19, Solar: the trees off the property are left standing"),
+            _p("Follows", "id", AUTHORED, "0.105.28, experimental: the hardscape (GlobalId) its outline follows"),
+            _p("Buffer", "float", AUTHORED, "0.105.28: how far past that hardscape it reaches, project units"),
             _p("Reach", "float", AUTHORED, "0.105.19, Solar: how far the sun's path goes (0: 750 ft, 0.105.20)"),
             _p("Placed", "str", AUTHORED, "0.105.22, Solar: 'ground', 'float' or 'faces' (where the sun is wanted)"),
             _p("Elevation", "float", AUTHORED, "0.105.22, Solar: a free-floating clearing's height (local)"),

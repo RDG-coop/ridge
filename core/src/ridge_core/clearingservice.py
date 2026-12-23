@@ -105,6 +105,59 @@ class ClearingService:
         self.clearings_pending = True
         return el.GlobalId
 
+    # ---- Over hardscape (0.105.28, experimental)
+
+    def add_over_hardscape(self) -> list:
+        """+ › Over hardscape: a clearing for each hardscape of the design state shown that has none yet, its
+        outline the hardscape's and 5 ft more (its Buffer), kept to it at every Refresh. Returns the new ids."""
+        from . import clearing, hardscape, log, states
+
+        p, sid = self.project, self.session.sid
+        have = {clearing.follows(el) for el in clearing.all_clearings(p) if states.visible(p, el, sid)}
+        made = []
+        for h in hardscape.elements(p, sid):
+            if h.GlobalId in have:
+                continue
+            try:
+                shape = hardscape.footprint(p, h, sid)
+            except hardscape.HardscapeError as e:
+                log.note(f"Over hardscape: {h.Name} is left out ({e})")
+                continue
+            if shape is None or shape.is_empty:
+                continue
+            ft = 0.3048 / p.length_unit.metres
+            out = shape.buffer(clearing.FOLLOW_BUFFER_FT * ft, join_style="mitre", mitre_limit=2.0)
+            if out.geom_type != "Polygon":
+                out = max(clearing.shapely.get_parts(out), key=lambda q: q.area)
+            guid = self.add_clearing(out, f"Over {h.Name or 'hardscape'}")
+            p.set_pset(p.model.by_guid(guid), clearing.PSET, {"Follows": h.GlobalId})
+            made.append(guid)
+        return made
+
+    def follow_hardscape(self) -> int:
+        """Every clearing that follows a hardscape given that hardscape's outline as it is now (at Refresh, and
+        when its Buffer changes). One whose hardscape is not in this state is left as it is, and said. Returns how
+        many changed."""
+        from . import clearing, log, states, workarea
+
+        p, sid = self.project, self.session.sid
+        n = 0
+        for el in list(clearing.all_clearings(p)):
+            if not clearing.follows(el) or not states.visible(p, el, sid):
+                continue
+            want = clearing.followed_outline(p, el, sid)
+            if want is None:
+                log.note(f"{el.Name}: the hardscape it follows is not in this design state (or has no outline); "
+                         "its outline is left as it is")  # fmt: skip
+                continue
+            if workarea.same(want, clearing.outline(el)):
+                continue
+            clearing.set_outline(p, self._own(el.GlobalId), want)
+            self.session.ifc_dirty = True
+            self.clearings_pending = True
+            n += 1
+        return n
+
     def set_clearing_outline(self, guid, poly) -> None:
         """A clearing's outline reshaped in an app (0.105.15): kept, and a solar one's trees worked out again."""
         self._hold()
@@ -158,6 +211,13 @@ class ClearingService:
         el = self._own(guid)
         if key == "ClearingPhase":
             clearing.set_phase(self.project, el, str(value))
+        elif key == "HardscapeBuffer":  # (0.105.28: how far past its hardscape it reaches; its outline at once)
+            if float(value) < 0:
+                raise clearing.ClearingError("A buffer can't be below 0")
+            self.project.set_pset(el, clearing.PSET, {"Buffer": float(value)})
+            want = clearing.followed_outline(self.project, el, self.session.sid)
+            if want is not None:
+                clearing.set_outline(self.project, el, want)
         elif key == "Kind":  # 0.93.0 (Fen 261217): Area or Solar
             clearing.set_kind(self.project, el, str(value))
         elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Reach"):
@@ -263,6 +323,10 @@ class ClearingService:
         from . import clearing, log
 
         n = 0
+        try:  # (0.105.28: those that follow a hardscape take its outline as it is now, before any is worked out)
+            self.follow_hardscape()
+        except Exception as e:  # never silently, never in the way of the Refresh
+            log.caught(e, "the clearings that follow a hardscape")
         clouds = self._clouds_now()
         for el in clearing.all_clearings(self.project):
             if not clearing.clears(self.project, el):

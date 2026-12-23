@@ -3453,7 +3453,8 @@ class RIDGE_OT_add_clearing(bpy.types.Operator):
             return self.execute(ctx)
 
         def menu(pop, _ctx):
-            for how in ("clearing_draw", "clearing_outline", "clearing_from_faces"):  # (0.105.23: a roof's faces)
+            # (0.105.23: a roof's faces; 0.105.28: over each hardscape)
+            for how in ("clearing_draw", "clearing_outline", "clearing_from_faces", "clearing_hardscape"):
                 pop.layout.operator("ridge.add_clearing", text=panel.LABELS[how]).how = how
 
         ctx.window_manager.popup_menu(menu, title="Add a clearing")
@@ -3465,6 +3466,13 @@ class RIDGE_OT_add_clearing(bpy.types.Operator):
         from .ops import _fail, _ok
 
         try:
+            if self.how == "clearing_hardscape":  # (0.105.28, experimental: one for each hardscape, following it)
+                guid = SESSION.kept_add("clearing", "clearing_hardscape", None, "")
+                _clearing_redraw()
+                lists.sync_list("clearing")
+                lists.select("clearing", guid)
+                return _ok(self, "A clearing added over each hardscape: each follows its hardscape at Refresh; its "
+                                 "Buffer is in its options")  # fmt: skip
             if self.how == "clearing_from_faces":  # (0.105.23: a solar clearing on the faces selected, in one step)
                 guid = SESSION.kept_add("clearing", "clearing_from_faces", None, "")
                 if ctx.mode != "OBJECT":

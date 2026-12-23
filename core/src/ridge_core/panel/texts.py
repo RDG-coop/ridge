@@ -43,6 +43,7 @@ LABELS = {
     "soil_pit_selected": "Test pit at the selected point",
     "clearing_outline": "Over the selected shape",  # 0.105.9 (the standard list's +)
     "clearing_draw": "Draw its outline",  # 0.105.15
+    "clearing_hardscape": "Over hardscape (experimental)",  # 0.105.28: a clearing a hardscape, following it
     "clearing_from_faces": "From selected faces",  # 0.105.23 (Blender: a roof's faces, in one step)
     "work_area_property": "From the property boundary",  # 0.44 (Fen 261210): the + of the Work Area list
     "work_area_set_new": "From what is selected",
@@ -517,6 +518,9 @@ TIPS = {
     "horizons there",
     "clearing_draw": "Draw the clearing's outline, corner by corner (any shape): double-click, right-click or "
     "Enter to finish. Reshape it after: QGIS, its layer's own editing (Refresh applies it); Blender, Tab on it",
+    "clearing_hardscape": "Experimental. A clearing for each hardscape of this design state that has none yet: its "
+    "outline is the hardscape's and 5 ft more (its Buffer, in its options), and follows it at every Refresh. Each is "
+    "a row of its own: its checkbox switches it, and made Solar it has its own sun",
     "clearing_from_faces": "A solar clearing on the faces selected in Blender's view (one or more of a roof's, in "
     "Edit Mode or with its faces selected): its outline and its slope are theirs, and their building is not counted "
     "as its shade. QGIS has no faces to pick",

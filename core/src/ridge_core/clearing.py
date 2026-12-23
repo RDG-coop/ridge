@@ -59,6 +59,46 @@ SOLAR_DEFAULTS = {
 }  # (TreeHeight, project units: the flat banana's tree; 0: 400 ft)
 
 
+# 0.105.28, experimental (Fen 261222: "one clearing following the hardscape with a buffer (5 ft default), a list with
+# a checkbox and buffer per piece; for Solar each piece gets its own sun"): a clearing that follows a hardscape: its
+# outline is that hardscape's, a buffer wider, made again at every Refresh. Each hardscape has a clearing of its
+# own (a row of the list, with its checkbox and its buffer), so a solar one has its own sun and banana.
+FOLLOW_BUFFER_FT = 5.0
+
+
+def follows(el) -> str:
+    """The hardscape (its GlobalId) a clearing's outline follows, "" when it is its own."""
+    if isinstance(el, _Held):
+        return ""
+    return str((cached_pset(el, PSET) or {}).get("Follows") or "")
+
+
+def buffer_of(project, el) -> float:
+    """How far past its hardscape a following clearing reaches (project units; 5 ft unless it says)."""
+    v = (cached_pset(el, PSET) or {}).get("Buffer")
+    return float(v) if v not in (None, "") else FOLLOW_BUFFER_FT * 0.3048 / project.length_unit.metres
+
+
+def followed_outline(project, el, sid):
+    """The outline a following clearing should have now: its hardscape's, its buffer wider (one polygon: the
+    largest part). None when its hardscape is not in the state, or can't be worked out."""
+    from . import hardscape
+
+    h = project.model.by_guid(follows(el)) if follows(el) else None
+    if h is None or h not in hardscape.elements(project, sid):
+        return None
+    try:
+        shape = hardscape.footprint(project, h, sid)
+    except hardscape.HardscapeError:
+        return None
+    if shape is None or shape.is_empty:
+        return None
+    out = shapely.make_valid(shape.buffer(buffer_of(project, el), join_style="mitre", mitre_limit=2.0))
+    if out.geom_type != "Polygon":
+        out = max(shapely.get_parts(out), key=lambda q: q.area)
+    return out if out.geom_type == "Polygon" and out.area > 0 else None
+
+
 def kind_of(el) -> str:
     if isinstance(el, _Held):
         return el.kind
@@ -807,7 +847,8 @@ COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHou
           "Reach", "Cut",
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
           "ShowBanana",
-          "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff")  # fmt: skip
+          "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff",
+          "Follows", "Buffer")  # fmt: skip
 
 
 def own(project, el, sid=None):
