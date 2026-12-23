@@ -305,16 +305,28 @@ def accept_changed(project, source: Source, path) -> str:
     return f"{path.name} is the project's {source.label} from now on ({checked}). Refresh to rebuild the terrain"
 
 
-def relocate(project, source: Source, path) -> Path:
+class ContentDiffers(ValueError):
+    """The file pointed at is not the one the project was built from (its content differs): the person may take it
+    anyway (`relocate(anyway=True)`)."""
+
+
+def relocate(project, source: Source, path, anyway: bool = False) -> Path:
     """The person pointed at the file (Locate…). Refused, in plain words, if it isn't the same
-    content the project was built from: a different DEM would silently change the terrain."""
+    content the project was built from: a different DEM would silently change the terrain. anyway (0.105.23, Fen
+    261222: Ridge Points run again made the same ground as a new file, under another name, and Locate DEM refused
+    it: "Seems like this is something we need to resolve"): taken on the person's word (`accept_changed`: a DEM's
+    grid compared with the project's where it can be read)."""
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"{path} is not a file")
     if not source.check(path):
-        raise ValueError(
-            f"{path.name} is not the file this project refers to as its {source.label} (its content is "
-            "different). Choose the original file."
+        if anyway:
+            accept_changed(project, source, path)
+            return path
+        raise ContentDiffers(
+            f"{path.name} is not the file this project was built from as its {source.label} (its content is "
+            "different: another file, or the same survey made again). If it is the same ground, it can be used "
+            "anyway."
         )
     _point_at(project, source, path)
     return path

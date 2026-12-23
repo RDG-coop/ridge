@@ -59,6 +59,9 @@ Fen 261222, testing 0.105.22 on Site E.
   other than what the project was built from. **Locate DEM…** is always in Geo › Terrain › Advanced (Terrain), and
   offered with the message itself in Blender; **Use this DEM anyway** takes a file whose content differs, its grid
   compared with the project's where it can be read.
+- **"Deleted the old ridge points file, and reran it. So there is a new ground DEM in there that should be the
+  same. But when I try it I get this error"**: Locate DEM… pointed at a file whose content differs (another name
+  too) asks whether to use it anyway, instead of only refusing.
 
 **Buildings**
 - **"I made a cube, and then added it to a 'structure' ... When I select it theres no outline or gadgets ... when I
