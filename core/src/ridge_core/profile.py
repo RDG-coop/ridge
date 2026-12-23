@@ -59,6 +59,13 @@ PSETS = (
             _p("RidgeVersion", "str", DERIVED, "The Ridge version that last wrote the file"),
             _p("ClearingsOff", "str", AUTHORED, "0.105.23: JSON, the design states in which no clearing clears"),
             _p("DrawOrder", "str", AUTHORED, "0.105.26: JSON, the major elements' draw order, bottom to top"),
+            _p(
+                "ContextRasters",
+                "str",
+                AUTHORED,
+                "0.105.28: JSON, the QGIS raster layers draped on the ground: "
+                "each one's name, its picture's file in Ridge Files and the rectangle it covers",
+            ),
             _p("FormatVersion", "int", DERIVED, "The Ridge file format (see project.FORMAT_VERSION)"),
             _p("EPSG", "int", AUTHORED, "EPSG code of the project CRS (also on the IfcProjectedCRS)"),
             _p(
@@ -1197,6 +1204,8 @@ PSETS = (
             _p("FromHour", "float", AUTHORED, "0.105.15, Solar: only the sun from this hour counts (solar time)"),
             _p("TreeHeight", "float", AUTHORED, "0.105.15, Solar: the flat banana's tree height (0: its reach)"),
             _p("KeepOff", "bool", AUTHORED, "0.105.19, Solar: the trees off the property are left standing"),
+            _p("Follows", "id", AUTHORED, "0.105.28, experimental: the hardscape (GlobalId) its outline follows"),
+            _p("Buffer", "float", AUTHORED, "0.105.28: how far past that hardscape it reaches, project units"),
             _p("Reach", "float", AUTHORED, "0.105.19, Solar: how far the sun's path goes (0: 750 ft, 0.105.20)"),
             _p("Placed", "str", AUTHORED, "0.105.22, Solar: 'ground', 'float' or 'faces' (where the sun is wanted)"),
             _p("Elevation", "float", AUTHORED, "0.105.22, Solar: a free-floating clearing's height (local)"),

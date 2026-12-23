@@ -637,7 +637,8 @@ class Clearings(KeptList):
     moves = True  # (0.105.17: "the clearing list order should matter ... up and down arrows")
     checks = True  # (0.105.18, Fen 261222: "Switch as checkbox in the row, please tackle this too")
     # (0.105.15: drawn on the map, or over what is selected; 0.105.23: from the faces selected in Blender, a roof's)
-    adds = ("clearing_draw", "clearing_outline", "clearing_from_faces")
+    # (0.105.28, experimental: one for each hardscape, following it)
+    adds = ("clearing_draw", "clearing_outline", "clearing_from_faces", "clearing_hardscape")
 
     def items(self, s):
         return s.clearings.clearing_items()
@@ -665,6 +666,14 @@ class Clearings(KeptList):
     def add(self, s, how, geom=None, name=""):
         if how not in self.adds:
             raise KeyError(how)
+        if how == "clearing_hardscape":  # (0.105.28, experimental)
+            from . import clearing
+
+            made = s.clearings.add_over_hardscape()
+            if not made:
+                raise clearing.ClearingError("Every hardscape of this design state has its clearing already (or "
+                                             "there is no hardscape yet)")  # fmt: skip
+            return made[0]
         if how == "clearing_from_faces":
             # 0.105.23 (Fen 261222: "To do the face of a building, would I just select the face in blender?"): a
             # solar clearing on the faces selected, in one step (before: a clearing drawn, made Solar, Placed set,

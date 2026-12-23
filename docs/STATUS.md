@@ -5,7 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.27** (branch `build/0.105.27`): the design-state list finished (a plant's own size, dates,
+- **Built: 0.105.28** (branch `build/0.105.28`): Context › QGIS Rasters (a QGIS raster layer's picture kept in
+  Ridge Files and draped on the terrain in Blender); Over hardscape clearings, experimental (a clearing a
+  hardscape, following it with its Buffer); a hold of the clearings can no longer be read by another project.
+  **Next:** vehicles (Lib › Vehicles, a Vehicle on each Alignment shown with the rail preview, turnarounds);
+  merging the limits of clearings that follow hardscape; wind results marked stale by design state.
+- 0.105.27 (branch `build/0.105.27`): the design-state list finished (a plant's own size, dates,
   species and Never cut; a Planting Area's land cover; an object's Follow ground; an object's Kind and a linked
   building's place declared the same in every state); a scanned tree's own crown kept from the cloud and used for
   its shade; a species' Office symbol in Lib › Plants. **Next:** QGIS Rasters under Context (0.105.28); Over

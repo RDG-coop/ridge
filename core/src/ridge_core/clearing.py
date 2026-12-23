@@ -59,6 +59,46 @@ SOLAR_DEFAULTS = {
 }  # (TreeHeight, project units: the flat banana's tree; 0: 400 ft)
 
 
+# 0.105.28, experimental (Fen 261222: "one clearing following the hardscape with a buffer (5 ft default), a list with
+# a checkbox and buffer per piece; for Solar each piece gets its own sun"): a clearing that follows a hardscape: its
+# outline is that hardscape's, a buffer wider, made again at every Refresh. Each hardscape has a clearing of its
+# own (a row of the list, with its checkbox and its buffer), so a solar one has its own sun and banana.
+FOLLOW_BUFFER_FT = 5.0
+
+
+def follows(el) -> str:
+    """The hardscape (its GlobalId) a clearing's outline follows, "" when it is its own."""
+    if isinstance(el, _Held):
+        return ""
+    return str((cached_pset(el, PSET) or {}).get("Follows") or "")
+
+
+def buffer_of(project, el) -> float:
+    """How far past its hardscape a following clearing reaches (project units; 5 ft unless it says)."""
+    v = (cached_pset(el, PSET) or {}).get("Buffer")
+    return float(v) if v not in (None, "") else FOLLOW_BUFFER_FT * 0.3048 / project.length_unit.metres
+
+
+def followed_outline(project, el, sid):
+    """The outline a following clearing should have now: its hardscape's, its buffer wider (one polygon: the
+    largest part). None when its hardscape is not in the state, or can't be worked out."""
+    from . import hardscape
+
+    h = project.model.by_guid(follows(el)) if follows(el) else None
+    if h is None or h not in hardscape.elements(project, sid):
+        return None
+    try:
+        shape = hardscape.footprint(project, h, sid)
+    except hardscape.HardscapeError:
+        return None
+    if shape is None or shape.is_empty:
+        return None
+    out = shapely.make_valid(shape.buffer(buffer_of(project, el), join_style="mitre", mitre_limit=2.0))
+    if out.geom_type != "Polygon":
+        out = max(shapely.get_parts(out), key=lambda q: q.area)
+    return out if out.geom_type == "Polygon" and out.area > 0 else None
+
+
 def kind_of(el) -> str:
     if isinstance(el, _Held):
         return el.kind
@@ -617,28 +657,53 @@ class _Held:
                 self.bands = []
 
 
-_HELD: dict = {}  # id(model) -> [(_Held, polygon, phase, types)]
+_HELD: dict = {}  # id(model) -> (the model, weakly; [(_Held, polygon, phase, types)])
+
+
+def _model_ref(model):
+    import weakref
+
+    try:
+        return weakref.ref(model)
+    except TypeError:  # (a model that can't be referred to weakly: kept, so its id is never another's)
+        return lambda: model
+
+
+def _held_rows(project):
+    """What is held for this project, None when nothing is. 0.105.28: held by the model's id AND the model itself:
+    a project let go without a Refresh left its hold behind, and a project opened later whose model happened to
+    take the same place in memory read it as its own (its clearings cleared nothing: seen as a test that failed
+    one run in two)."""
+    got = _HELD.get(id(project.model))
+    if got is None:
+        return None
+    if got[0]() is not project.model:  # (another project's, long gone)
+        del _HELD[id(project.model)]
+        return None
+    return got[1]
 
 
 def hold(project) -> bool:
     """What the clearings clear, held as it is now until `release`. Returns whether it was taken now (False: held
     already)."""
-    key = id(project.model)
-    if key in _HELD:
+    if _held_rows(project) is not None:
         return False
-    _HELD[key] = [(_Held(project, el), poly, pid, kinds) for el, poly, pid, kinds in _read(project)
-                  if clears(project, el)]  # fmt: skip
+    rows = [(_Held(project, el), poly, pid, kinds) for el, poly, pid, kinds in _read(project)
+            if clears(project, el)]  # fmt: skip
+    _HELD[id(project.model)] = (_model_ref(project.model), rows)
     return True
 
 
 def release(project) -> bool:
     """What the clearings clear is what they are now again (Refresh; a project let go). Returns whether it was
     held."""
-    return _HELD.pop(id(project.model), None) is not None
+    was = _held_rows(project) is not None
+    _HELD.pop(id(project.model), None)
+    return was
 
 
 def held(project) -> bool:
-    return id(project.model) in _HELD
+    return _held_rows(project) is not None
 
 
 class as_they_are:
@@ -646,9 +711,10 @@ class as_they_are:
     is worked out against the clearings as they will be at the next Refresh, never as they were held."""
 
     def __init__(self, project):
-        self.key, self.was = id(project.model), None
+        self.project, self.key, self.was = project, id(project.model), None
 
     def __enter__(self):
+        _held_rows(self.project)  # (another project's, left behind: dropped)
         self.was = _HELD.pop(self.key, None)
         return self
 
@@ -660,7 +726,7 @@ class as_they_are:
 
 def _applied(project) -> list:
     """The clearings whose effects count: as held, or as they are."""
-    got = _HELD.get(id(project.model))
+    got = _held_rows(project)
     if got is not None:
         return got
     return [r for r in _read(project) if clears(project, r[0])]  # (0.105.17: one switched off clears nothing)
@@ -807,7 +873,8 @@ COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHou
           "Reach", "Cut",
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
           "ShowBanana",
-          "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff")  # fmt: skip
+          "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff",
+          "Follows", "Buffer")  # fmt: skip
 
 
 def own(project, el, sid=None):

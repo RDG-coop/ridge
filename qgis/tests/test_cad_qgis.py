@@ -60,7 +60,7 @@ def test_a_linked_drawing_shows_as_context_with_its_layers(session, tmp_path, mo
 
     s = session
     d = _panel(s)
-    assert panel.section("context").rows == ("context", "cad")
+    assert panel.section("context").rows == ("context", "slot:rasters", "cad")  # (0.105.28: QGIS Rasters)
     guid = _link(s, tmp_path, monkeypatch)
     d.refresh_ui()
     lst = d.lists["cad"]
@@ -586,3 +586,50 @@ def test_context_is_drawn_beneath_the_design_unless_unticked(session):  # noqa: 
     assert draworder.over(s.project, "contours", "planting") and max(place("contours:")) < min(place("plants"))
     d.move_draw_order("contours", False)
     assert draworder.order(s.project) == list(draworder.DEFAULT)
+
+
+def test_a_qgis_raster_layer_is_draped_on_ridges_ground(session, site_layers):  # noqa: F811
+    """0.105.28 (Fen 261222: "raster context ... draped on the terrain? ... say in Context theres another carrot menu
+    after QGIS called QGIS Rasters"). Context › QGIS Rasters lists the QGIS project's raster layers that are not
+    Ridge's own; ticking one writes a picture of it, as QGIS draws it, into Ridge Files › Rasters and keeps a line
+    about it in the project (the ground it covers, within the site); Update pictures makes it again; unticking
+    takes it off and leaves the picture's file."""
+    from pathlib import Path
+
+    from qgis.core import QgsProject, QgsRasterLayer
+    from qgis.PyQt.QtGui import QImage
+    from qgis.PyQt.QtWidgets import QCheckBox
+
+    from ridge_qgis.ridge_core import ctxrasters
+
+    s = session
+    dem, _vecs = site_layers
+    aerial = QgsRasterLayer(dem.source(), "Aerial")
+    assert aerial.isValid()
+    QgsProject.instance().addMapLayer(aerial)
+    d = _panel(s)
+    d.show_rasters()
+    names = [c.text() for c in d.rasters_box.findChildren(QCheckBox)]
+    assert "Aerial" in names and not any(n.startswith(("Existing", "Finished")) for n in names)  # (not Ridge's own)
+    box = d.findChild(QCheckBox, "ridge_raster_Aerial")
+    assert not box.isChecked() and s.raster_rows() == []
+    d.drape_raster("Aerial", True)
+    (r,) = s.raster_rows()
+    assert r["name"] == "Aerial" and r["found"] and not r["hidden"]
+    path = ctxrasters.path_of(s.project, r)
+    assert path.parent.name == "Rasters" and path.parent.parent.name == "Ridge Files" and path.suffix == ".png"
+    img = QImage(str(path))
+    assert (
+        max(img.width(), img.height()) == ctxrasters.MAX_PIXELS
+        and img.pixelColor(img.width() // 2, img.height() // 2).alpha() == 255
+    )
+    x0, y0, x1, y1 = r["bounds"]
+    assert x1 - x0 > 100 and y1 - y0 > 100 and abs((x1 - x0) / (y1 - y0) - img.width() / img.height()) < 0.01
+    assert d.findChild(QCheckBox, "ridge_raster_Aerial").isChecked()
+    stamp = Path(path).stat().st_mtime_ns
+    assert d.update_rasters() == 1 and Path(path).stat().st_mtime_ns >= stamp and len(s.raster_rows()) == 1
+    QgsProject.instance().removeMapLayer(aerial.id())
+    d.show_rasters()  # (its layer gone from QGIS: still listed, and said)
+    assert any("not in this QGIS project" in c.text() for c in d.rasters_box.findChildren(QCheckBox))
+    d.drape_raster("Aerial", False)
+    assert s.raster_rows() == [] and Path(path).exists()

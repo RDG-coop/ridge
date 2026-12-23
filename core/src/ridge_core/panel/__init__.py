@@ -2172,6 +2172,11 @@ def _cleared_fields(el, rows) -> list:
 
 
 # 0.105.17 (Fen 261222: "turn their process on and off ... like terrain operations"): a clearing's switch, by state
+FIELDS["ClearingBuffer"] = (
+    Field("HardscapeBuffer", "Buffer", "float", "Experimental. This clearing follows a hardscape: its outline is the "
+          "hardscape's and this much more on every side, made again at every Refresh",
+          min=0.0, max=1000.0, step=1.0, decimals=1, unit="L"),
+)  # fmt: skip
 FIELDS["ClearingOn"] = (
     Field("SwitchedOn", "On", "bool", "Off: it clears nothing in this design state (its outline, settings and trees "
           "worked out are kept). Each design state has its own clearings, switches and order. From the next "
@@ -2214,6 +2219,8 @@ def clearing_options(project, guid) -> OptionsView:
     v.fields = [(FIELDS["ClearingOn"][0], clearing.enabled(project, el)),
                 (replace(phase_f, choices=tuple((p["id"], p["name"]) for p in phases.phases(project))),
                  clearing.phase_of(el)), (kind_f, clearing.kind_of(el))]  # fmt: skip
+    if clearing.follows(el):  # (0.105.28, experimental: its outline is a hardscape's, this much wider)
+        v.fields.append((FIELDS["ClearingBuffer"][0], clearing.buffer_of(project, el)))
     if clearing.kind_of(el) == clearing.KIND_SOLAR:
         return _solar_options(project, el, v, [f for f in rest if not f.key.startswith("Clear")])
     kinds = clearing.types_of(el)

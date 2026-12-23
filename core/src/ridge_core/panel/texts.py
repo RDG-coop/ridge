@@ -43,6 +43,7 @@ LABELS = {
     "soil_pit_selected": "Test pit at the selected point",
     "clearing_outline": "Over the selected shape",  # 0.105.9 (the standard list's +)
     "clearing_draw": "Draw its outline",  # 0.105.15
+    "clearing_hardscape": "Over hardscape (experimental)",  # 0.105.28: a clearing a hardscape, following it
     "clearing_from_faces": "From selected faces",  # 0.105.23 (Blender: a roof's faces, in one step)
     "work_area_property": "From the property boundary",  # 0.44 (Fen 261210): the + of the Work Area list
     "work_area_set_new": "From what is selected",
@@ -171,6 +172,8 @@ LABELS = {
     "sides_list": "TIN Outside Area",  # (0.80.0) an Area's; an Alignment's is "TIN On Sides" (LABELS["sides_linear"])
     "sides_linear": "TIN On Sides",
     "area_mix": "Plants",
+    "rasters": "QGIS Rasters",  # 0.105.28 (Fen 261222): raster layers of the QGIS project, draped on the ground
+    "rasters_update": "Update pictures",
     "cad": "CAD",  # linked drawings, under Context (0.19, Fen 261201)
     "conflicts": "Conflicts",  # Working Together (0.21, Fen 261202: "flag in the moment and also have a list")
     "your_name": "Your name",
@@ -515,6 +518,9 @@ TIPS = {
     "horizons there",
     "clearing_draw": "Draw the clearing's outline, corner by corner (any shape): double-click, right-click or "
     "Enter to finish. Reshape it after: QGIS, its layer's own editing (Refresh applies it); Blender, Tab on it",
+    "clearing_hardscape": "Experimental. A clearing for each hardscape of this design state that has none yet: its "
+    "outline is the hardscape's and 5 ft more (its Buffer, in its options), and follows it at every Refresh. Each is "
+    "a row of its own: its checkbox switches it, and made Solar it has its own sun",
     "clearing_from_faces": "A solar clearing on the faces selected in Blender's view (one or more of a roof's, in "
     "Edit Mode or with its faces selected): its outline and its slope are theirs, and their building is not counted "
     "as its shade. QGIS has no faces to pick",
@@ -729,6 +735,11 @@ TIPS = {
     "side, in purple (off: its number and station, in gray)",
     "vertex_even": "Every vertex between From and To set on one straight grade, by distance (From and To stay)",
     "plant_labels": "Show or hide the plants' labels (their names) on the plan or in the view",
+    "rasters": "A raster layer of the QGIS project (an aerial photo, a survey sheet, a web map) shown on Ridge's "
+    "ground: tick it in QGIS and Ridge keeps a picture of it, as it is styled there, in Ridge Files › Rasters; "
+    "Blender drapes the picture on the terrain. The raster itself stays where it is",
+    "rasters_update": "Make the pictures again from the layers as they are styled now",
+    "raster_eye": "Show or hide this raster on the ground",
     "canopy_outline": "Draw the trees' crowns on the plan as one shape: the edge of the canopy, with the clearings "
     "and gaps open inside it, in place of each tree's own outline (shrubs and smaller plants keep theirs)",
     "plant_opacity": "Every plant (the Plantings' and the Planting Areas') drawn this opaque: 100 % as they are, "

@@ -66,7 +66,8 @@ def test_the_plus_offers_the_two_ways_qgis_does(opened):  # noqa: F811
 
     s = opened
     # (0.105.23: and from the faces selected, a roof's; QGIS has no faces to pick)
-    assert listkinds.Clearings.adds == ("clearing_draw", "clearing_outline", "clearing_from_faces")
+    assert listkinds.Clearings.adds == ("clearing_draw", "clearing_outline", "clearing_from_faces",
+                                        "clearing_hardscape")  # fmt: skip
     assert all(panel.LABELS[how] for how in listkinds.Clearings.adds)
     bpy.context.view_layer.objects.active = None
     before = len(clearing.all_clearings(s.project))

@@ -2615,12 +2615,22 @@ class _Clearings(_Kept):
             from .ridge_core import panel
 
             m = QMenu(button)
-            for how, fn in (("clearing_draw", self.draw_on_map), ("clearing_outline", self.add_selected)):
+            for how, fn in (("clearing_draw", self.draw_on_map), ("clearing_outline", self.add_selected),
+                            ("clearing_hardscape", self.add_over_hardscape)):  # fmt: skip
                 m.addAction(panel.LABELS[how], fn).setToolTip(panel.TIPS[how])
             m.setToolTipsVisible(True)
             m.exec(button.mapToGlobal(button.rect().bottomLeft()))
             return None
         return self.add_selected()
+
+    def add_over_hardscape(self):
+        """+ › Over hardscape (0.105.28, experimental): a clearing for each hardscape, following it."""
+        try:
+            guid = self.s.kept_add(self.key, "clearing_hardscape", None, "")
+        except Exception as e:
+            return self.dock._report(e)
+        self.dock.refresh_ui()
+        return guid
 
     def draw_on_map(self):
         """Point by point (0.105.15, Fen 261222: "clearings should be able to be drawn (point by point for irregular

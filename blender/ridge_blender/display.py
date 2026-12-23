@@ -478,6 +478,12 @@ class DisplayMixin:
             scan_view.show(self)
         except Exception as e:  # never silently
             ridge_log.caught(e, "drawing the buildings")
+        try:  # QGIS Rasters (0.105.28): each raster's picture draped on the ground
+            from . import raster_view
+
+            raster_view.build(self)
+        except Exception as e:  # never silently
+            ridge_log.caught(e, "draping the QGIS rasters")
         try:  # wind studies (0.103.0): each one run and shown, its heat map (drawn again only when it changed)
             from . import wind_view
 

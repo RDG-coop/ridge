@@ -1452,6 +1452,36 @@ class RIDGE_OT_draw_order_move(bpy.types.Operator):
             return _fail(self, e)
 
 
+class RIDGE_OT_raster(bpy.types.Operator):
+    """Show or hide this raster on the ground, or take it off the project (its picture's file stays in Ridge Files)"""
+
+    bl_idname = "ridge.raster"
+    bl_label = "A draped raster"
+    ident: StringProperty()
+    what: StringProperty(default="eye")  # "eye": shown or hidden; "remove": taken off the project
+
+    @classmethod
+    def poll(cls, ctx):
+        return SESSION.project is not None
+
+    def execute(self, ctx):
+        from . import ui
+
+        try:
+            if self.what == "remove":
+                self.report({"INFO"}, SESSION.remove_raster(self.ident))
+            else:
+                row = next((r for r in SESSION.raster_rows() if r["id"] == self.ident), None)
+                if row is None:
+                    raise ValueError("That raster is not in the project")
+                SESSION.set_raster_hidden(self.ident, not row["hidden"])
+            SESSION.build_view()
+            ui.changed()
+            return {"FINISHED"}
+        except (ValueError, KeyError) as e:
+            return _fail(self, e)
+
+
 class RIDGE_OT_replace_dem(bpy.types.Operator):
     """Another survey of the same ground in place of the project's DEM: Ridge compares it with the ground now and says what it found, in Advanced (Terrain), before anything changes"""  # noqa: E501
 
@@ -1862,5 +1892,6 @@ CLASSES = [
     RIDGE_OT_update_plugin,
     RIDGE_OT_replace_dem,
     RIDGE_OT_draw_order_move,
+    RIDGE_OT_raster,
     RIDGE_OT_collect_sources,
 ]
