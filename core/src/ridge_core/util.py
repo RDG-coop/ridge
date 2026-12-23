@@ -26,3 +26,15 @@ def clean_value(v):
     if isinstance(v, np.bool_):
         return bool(v)
     return v
+
+
+def cdt_edges(edges):
+    """Constraint edges as PythonCDT takes them: a contiguous (n, 2) array of C's `unsigned int`.
+
+    0.105.32 (a colleague's Windows PC, opening a project: "RuntimeError: Incompatible format: expected a
+    CDT::VertInd array!"): they were given as numpy's uint32. On Linux and macOS that is `unsigned int`; on Windows
+    numpy calls its 32-bit unsigned type `unsigned long`, the same size under another name, and the library, which
+    checks the name, refused it. `np.uintc` is `unsigned int` everywhere."""
+    import numpy as np
+
+    return np.ascontiguousarray(np.asarray(edges).reshape(-1, 2), dtype=np.uintc)

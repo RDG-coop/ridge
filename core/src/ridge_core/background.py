@@ -26,6 +26,7 @@ from . import contours as contours_mod
 from . import log as ridge_log
 from . import survey, zones
 from .terrain import contour_segments
+from .util import cdt_edges
 
 PARTS = ("project", "property", "background")  # the same names as the zones
 
@@ -59,7 +60,7 @@ def _triangulate(poly):
         return xy, np.zeros((0, 3), np.int64)
     t = cdt.Triangulation(cdt.VertexInsertionOrder.AS_PROVIDED, cdt.IntersectingConstraintEdges.TRY_RESOLVE, 0.0)
     t.insert_vertices(np.ascontiguousarray(xy))
-    t.insert_edges(np.ascontiguousarray(e))
+    t.insert_edges(cdt_edges(e))  # (0.105.32: the type Windows takes too)
     t.erase_outer_triangles_and_holes()
     v = t.vertices_array()
     xy = np.column_stack([v["x"], v["y"]])

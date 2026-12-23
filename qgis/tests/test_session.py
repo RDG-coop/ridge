@@ -3120,6 +3120,11 @@ def test_info_icons_on_every_title_line_and_generals_icons_at_the_right(qgis_app
     assert not [w for w in d.sections["planting"].findChildren(dock_mod.QLabel) if "Plants always" in w.text()]
     gb.act("copy:brew install libredwg")
     assert dock_mod.QApplication.clipboard().text() == "brew install libredwg"
+    # 0.105.32 (Fen 261223: "a second button to copy the windows URL"): the address its Windows zip comes from
+    from ridge_qgis.ridge_core import landfx_dwg
+
+    gb.act(f"copy:{landfx_dwg.INSTALL_WINDOWS}")
+    assert dock_mod.QApplication.clipboard().text() == "https://github.com/LibreDWG/libredwg/releases"
     d.hide()
 
 

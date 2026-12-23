@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.31 | 23 Dec 2026 (261223) | covers Ridge 0.105.31
+Regenerative Design Group | v0.105.32 | 23 Dec 2026 (261223) | covers Ridge 0.105.32
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.31, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.32, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1756,6 +1756,15 @@ not found, the stretch is what QGIS drew. `reconcile` calls it before `carry` fo
 previewed while editing; `layers._curve_geometry` draws with the fit. **Clearings' order** (`clearing._counted`):
 while a solar clearing is worked out (`without`), the clearings after it in the list are left out of what takes
 plants away, Area clearings as well as solar ones; `solarclearing.RULE` is 4, so older work-outs are done again.
+
+**0.105.32** (Fen 261223). **The origin of the Areas and Alignments objects** (Blender, `display._bundle_object`).
+Each kind is one curve object, a spline a line. Its origin is the middle of its lines' box, set when it is drawn
+(`matrix_world`, so it can be read at once), and its points are written from there. What reads a spline goes
+through the object's matrix (`edits._splines`, `labels`, the tests' `pad_world_points`); what adds one writes
+through `display.bundle_local` (the + buttons, `list_ops._start_line`; drawing with dimensions, `draw_tool`).
+The object moved whole in Object Mode is read as every line moved, as before. **New lines' Heights**
+(`grading.NEW_HEIGHTS`): given where an app adds one (`edits._apply_grading`, `reconcile`), not in `DEFAULTS`,
+which is what a line already in a file is read with.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

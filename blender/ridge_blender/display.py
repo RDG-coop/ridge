@@ -2786,17 +2786,22 @@ RAIL_COLOURS = {  # (0.43.1, Fen 261210: base rails red, daylight orange, the fi
 
 def _bundle_object(name, role, lines, closed, scale, zoff=0.0, handles=None):
     """The Areas (or Alignments) curve object: one poly spline per line (0.48: a Bezier spline for a line with
-    handles, its handles as kept), in order, the object at the world origin. An object already there keeps its
-    materials and settings; its curve is new."""
+    handles, its handles as kept), in order. An object already there keeps its materials and settings; its curve is
+    new. 0.105.32 (Fen 261223, a picture: "the center point / origin, ie. where the gadget centers, is way off of
+    where the actual 'area' operation is"): the object's origin is the middle of its lines (it was the world's
+    zero, the project's origin), its points written from there; everything that reads them goes through the
+    object's matrix, and what adds a spline to it writes through `bundle_local`."""
     cu = bpy.data.curves.new(name, "CURVE")
     cu.dimensions = "3D"
-    for gid, pts in lines:
+    worlds = [(np.asarray(pts, float).reshape(-1, 3) + (0.0, 0.0, zoff)) * scale for _gid, pts in lines]
+    every = np.vstack(worlds) if worlds and sum(len(w) for w in worlds) else None
+    at = (every.min(axis=0) + every.max(axis=0)) / 2.0 if every is not None else np.zeros(3)
+    for (gid, pts), world in zip(lines, worlds):
         hs = (handles or {}).get(gid)
         if hs:
             sp = cu.splines.new("BEZIER")
             sp.bezier_points.add(len(pts) - 1)
-            world = (np.asarray(pts, float) + (0.0, 0.0, zoff)) * scale
-            for q, co, h in zip(sp.bezier_points, world, hs):
+            for q, co, h in zip(sp.bezier_points, world - at, hs):
                 q.handle_left_type = q.handle_right_type = "FREE"
                 q.co = tuple(co)
                 left, right = (np.zeros(3), np.zeros(3)) if h is None else (np.asarray(h[0], float),
@@ -2807,14 +2812,26 @@ def _bundle_object(name, role, lines, closed, scale, zoff=0.0, handles=None):
             continue
         sp = cu.splines.new("POLY")
         sp.points.add(len(pts) - 1)
-        world = (np.asarray(pts, float) + (0.0, 0.0, zoff)) * scale
-        sp.points.foreach_set("co", np.column_stack([world, np.ones(len(pts))]).astype(np.float32).ravel())
+        sp.points.foreach_set("co", np.column_stack([world - at, np.ones(len(pts))]).astype(np.float32).ravel())
         sp.use_cyclic_u = closed
     obj = next((o for o in bpy.data.objects if o.get(KIND) == role and o.type == "CURVE"), None)
     obj = _put_data(obj, cu, name, bpy.data.curves, _same_curves)
-    obj.matrix_basis = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))
+    from mathutils import Matrix
+
+    # (its world matrix set, not only its own: read at once by what compares its splines, before Blender's next
+    # update of the scene would work it out)
+    obj.matrix_world = Matrix.Translation(tuple(float(v) for v in at))
     obj[KIND] = role
     return obj
+
+
+def bundle_local(obj, world) -> tuple:
+    """A world point (x, y, z) as the Areas or Alignments object has it (its origin is the middle of its lines,
+    0.105.32): what a spline added to it is written with."""
+    from mathutils import Vector
+
+    v = obj.matrix_world.inverted() @ Vector(tuple(float(c) for c in world[:3]))
+    return (v.x, v.y, v.z)
 
 
 def _show(obj, visible: bool):

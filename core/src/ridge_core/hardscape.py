@@ -34,6 +34,7 @@ import shapely
 from . import kinds, log, states
 from .project import Chunk
 from .pset_cache import cached_pset
+from .util import cdt_edges
 
 KIND = "hardscape"
 PSET = "Ridge_Hardscape"
@@ -583,7 +584,7 @@ def _triangulated(xy, edges, poly=None):
     e = np.array([(inv[i], inv[j]) for i, j in edges if inv[i] != inv[j]], np.uint32)
     t = cdt.Triangulation(cdt.VertexInsertionOrder.AS_PROVIDED, cdt.IntersectingConstraintEdges.TRY_RESOLVE, 0.0)
     t.insert_vertices(np.ascontiguousarray(xy))
-    t.insert_edges(np.ascontiguousarray(e))
+    t.insert_edges(cdt_edges(e))  # (0.105.32: the type Windows takes too)
     if poly is None:
         t.erase_outer_triangles_and_holes()
     else:

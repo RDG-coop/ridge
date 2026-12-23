@@ -30,9 +30,13 @@ from .pset_cache import cached_pset
 PLANT_APP = "PLANT"  # LandFX's XDATA application name on its plant blocks
 CONCEPT_APP = "DGPLANT"  # … on its concept plants (Design Graphics: "DECIDUOUS SM", Fen 261125)
 CANDIDATES = ("/opt/homebrew/bin/dwgread", "/usr/local/bin/dwgread", "/usr/bin/dwgread")
-INSTALL = ("Install LibreDWG (Mac, in Terminal: brew install libredwg), or in AutoCAD Save As a DXF and import that "
-           "instead (nothing to install)")  # fmt: skip
+INSTALL = ("Install LibreDWG (Mac, in Terminal: brew install libredwg; Windows: its win64 zip from "
+           "https://github.com/LibreDWG/libredwg/releases, its folder added to PATH), or in AutoCAD Save As a DXF "
+           "and import that instead (nothing to install)")  # fmt: skip
 INSTALL_MAC = "brew install libredwg"
+# 0.105.32 (Fen 261223: "theres only a button to copy the mac install command. Can you add a second button to copy
+# the windows URL?"): where its Windows zip is downloaded from
+INSTALL_WINDOWS = "https://github.com/LibreDWG/libredwg/releases"
 INSTALL_STEPS = (
     "Reading a LandFX .dwg needs LibreDWG (free).\n"
     "Mac: open Terminal and run:  brew install libredwg   (Homebrew: https://brew.sh)\n"

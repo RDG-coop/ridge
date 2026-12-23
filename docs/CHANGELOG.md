@@ -4,6 +4,35 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.32: a project opens in Blender on Windows; the Areas' and Alignments' origin on them; Project to terrain by default
+Fen 261223.
+
+- **A project would not open in Blender on Windows** (a colleague's PC, Blender 5.2: "RuntimeError: Incompatible
+  format: expected a CDT::VertInd array!"): the edges Ridge hands the triangulation library were numpy's 32-bit
+  unsigned integers, which Windows names differently from Mac and Linux (the same size); the library checks the
+  name. They are handed over as the type that has one name everywhere, at all four places Ridge does it (the
+  surroundings, hardscape, the ground as a solid, TINs). **Not run on Windows**: the diagnosis is from the error
+  and the code.
+- **"When theres a new install, LibreDWG is needed but theres only a button to copy the mac install command. Can
+  you add a second button to copy the windows URL?"**: General's notice has **Copy the Windows download address**
+  beside the Mac one.
+- **"The center point / origin, ie. where the gadget centers, is way off of where the actual 'area' operation
+  is"** (Blender): all Areas are one curve object and all Alignments another, and each object's origin was the
+  world's zero, the project's origin. It is the middle of the object's lines, set again whenever they are drawn:
+  with one Area the gizmo sits on it, with several in the middle of them. Nothing moves on screen and nothing
+  changes in the file.
+- **"Id like project to terrain to be the default height setting"**: an Area or Alignment drawn in either app has
+  Heights "Project to terrain" (an Area was a level plane, an Alignment kept its drawn heights). One already in a
+  file is as it was. An Area drawn in QGIS with an elevation typed is still a plane at it.
+- **"Sometimes when I move alignments or area in a new state, they end up reverting back to their original
+  locations"; "all their settings ... seem to reset to default"; "in new design states, the hardscapes decouple
+  from their alignments/areas"**: the core was checked and keeps all three (an iteration's copy of an Area or
+  Alignment has every setting and its id; a paving goes on following through two new iterations with both moved
+  and its own setting changed). The settings and the pavings are what 0.105.31's fix answers: a curve moved far
+  was a new operation, with default settings and a new id. **The reverting is not found**: a line moved three
+  times in an iteration, curved there, the Base shown and the iteration again, saved and opened again, stayed
+  where it was put each time. Those are kept as tests.
+
 ## 0.105.31: a Blender Bezier drawn as arcs in QGIS; a lower clearing no longer takes a solar clearing's trees
 Fen 261223.
 

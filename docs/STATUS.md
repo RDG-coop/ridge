@@ -5,7 +5,13 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.31** (branch `build/0.105.31`): a Bezier from Blender drawn in QGIS as a few arcs within an inch
+- **Built: 0.105.32** (branch `build/0.105.32`): a project that would not open in Blender on Windows (the
+  triangulation library's edges, by a type Windows names differently: not run on Windows); the Areas' and Alignments' origin at the middle of their lines
+  (Blender); Project to terrain the Heights of one newly drawn. **Next:** a line that goes back to where it was in
+  a new design state, and the Bezier Alignment that goes straight at Refresh (neither reproduced: Fen's file and
+  diagnostics asked for); why a first Save from QGIS did not write the latitude; the scanned buildings not seen in
+  QGIS; parking.
+- 0.105.31 (branch `build/0.105.31`): a Bezier from Blender drawn in QGIS as a few arcs within an inch
   of it, kept exactly when QGIS leaves it alone, the arcs drawn where QGIS reshapes it; an Area clearing lower in
   the list no longer takes a solar clearing's trees; Terrain Operations off hides the Alignment's line drawn over
   the view; General's Phases and Design states closed at first; an iteration's copy of a clearing carries where it lies; a hardscape's Assembly chosen in Blender; an Area moved far in Blender stays the Area it was. **Next:** the Bezier

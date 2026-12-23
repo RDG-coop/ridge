@@ -983,8 +983,11 @@ def _start_line(role, ctx) -> int:
             q.select = False
     sp = obj.data.splines.new("POLY")
     sp.points.add(len(xy) - 1)
+    from . import display
+
     for q, (dx, dy) in zip(sp.points, xy):
-        q.co = ((c[0] + dx) * sc, (c[1] + dy) * sc, z * sc, 1.0)
+        # (0.105.32: the object's origin is the middle of its lines, not the world's zero)
+        q.co = (*display.bundle_local(obj, ((c[0] + dx) * sc, (c[1] + dy) * sc, z * sc)), 1.0)
         q.select = True
     sp.use_cyclic_u = role == "areas"
     try:
