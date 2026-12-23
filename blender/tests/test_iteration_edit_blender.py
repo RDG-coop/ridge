@@ -110,3 +110,51 @@ def test_a_line_curved_and_moved_in_an_iteration_is_there_after_switching_states
     s.open_standalone(str(path))
     assert bpy.ops.ridge.set_state(state=it) == {"FINISHED"}
     there("saved and opened again")
+
+
+def test_in_an_iteration_an_area_moved_far_keeps_its_settings_and_its_paving(opened):  # noqa: F811
+    """Fen 261223: "when I work on alignments and areas in a new iterations, all their settings (like for example
+    their 'heights' settings) seem to reset to default"; "in new design states, the hardscapes decouple from their
+    alignments/areas". An Area and an Alignment, each with a paving that follows it and Heights and an Offset of
+    their own, are moved far (many times their size) in a new iteration, twice: each is still itself (its id, its
+    settings), each paving still follows, and the Base has them where they were."""
+    from ridge_blender.ridge_core import grading, hardscape, states
+
+    s = opened
+    areas = pad_obj()
+    cx, cy = (np.mean([(v.x, v.y) for v in pad_world_points(areas)], axis=0) + 40 * s.scale).tolist()
+    bpy.context.scene.cursor.location = (cx, cy, 0.0)
+    assert bpy.ops.ridge.add_linear() == {"FINISHED"}
+    bpy.ops.ridge.refresh()
+    [area] = grading.elements(s.project, grading.AREA, s.sid)
+    [lin] = grading.elements(s.project, grading.LINEAR, s.sid)
+    for el in (area, lin):
+        s.set_operation_option(el.GlobalId, "ZMode", "project")
+        s.set_operation_option(el.GlobalId, "Offset", 1.25)
+    ha = s.hardscape.add_hardscape(hardscape.AREA, "Area paving", follows=grading.tag_of(area))
+    hl = s.hardscape.add_hardscape(hardscape.LINEAR, "Drive paving", follows=grading.tag_of(lin))
+    bpy.ops.ridge.refresh()
+    base = {grading.tag_of(e): grading.params(e)["points"].copy() for e in grading.elements(s.project, sid=s.sid)}
+    it = states.create_state(s.project, "Iteration 1", parent=s.sid)
+    assert bpy.ops.ridge.set_state(state=it) == {"FINISHED"}
+    at = 0.0
+    for step, dx in ((1, 70.0), (2, -140.0)):  # (further than its own size each time, and still on the ground)
+        at += dx
+        for kind in ("areas", "linears"):
+            _obj(kind).location.x += dx * s.scale
+        bpy.context.view_layer.update()
+        bpy.ops.ridge.refresh()
+        els = {grading.tag_of(e): e for e in grading.elements(s.project, sid=s.sid)}
+        assert sorted(els) == sorted(base), (step, sorted(els))  # (the same ids: none made new)
+        for tag, el in els.items():
+            prm = grading.params(el)
+            assert (prm["ZMode"], prm["Offset"]) == ("project", 1.25), (step, tag)
+            assert np.allclose(prm["points"][:, 0], base[tag][:, 0] + at, atol=1e-2), (step, tag)
+        for name in ("Area paving", "Drive paving"):
+            h = next(e for e in hardscape.elements(s.project, s.sid) if e.Name == name)
+            assert hardscape.lost(s.project, h, s.sid) == "", (step, name)
+            assert hardscape.footprint(s.project, h, s.sid) is not None
+    assert bpy.ops.ridge.set_state(state=states.BASE) == {"FINISHED"}
+    for e in grading.elements(s.project, sid=s.sid):
+        assert np.allclose(grading.params(e)["points"], base[grading.tag_of(e)], atol=1e-6)
+    del ha, hl

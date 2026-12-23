@@ -276,7 +276,6 @@ class RIDGE_OT_draw_dims(bpy.types.Operator):
 
 def commit(ctx, into, pts, closed) -> str:
     """Put what was drawn (local x, y) where it goes; returns what was done, in plain words."""
-    from .lists import _bundle
 
     sc = SESSION.scale
     if into == "PLANTING":  # straight into the Planting Areas list (Fen 261125: it didn't show up)
@@ -343,18 +342,14 @@ def commit(ctx, into, pts, closed) -> str:
     holder = _Z()
     zs = [RIDGE_OT_draw_dims.z_of(holder, p) for p in pts]
     if into in ("AREA", "LINEAR", "WALL"):
-        obj = _bundle("areas" if into == "AREA" else "linears")
-        for sp in obj.data.splines:
-            for q in sp.points:
-                q.select = False
-        sp = obj.data.splines.new("POLY")
-        sp.points.add(len(pts) - 1)
-        from . import display
+        from . import display, view
 
-        for q, (x, y), z in zip(sp.points, pts, zs):
-            q.co = (*display.bundle_local(obj, (x * sc, y * sc, z)), 1.0)  # (0.105.32: from its own origin)
+        # (0.105.34: an Area or Alignment is an object of its own)
+        role = "areas" if into == "AREA" else "linears"
+        obj = display.new_line_object(role, [(x * sc, y * sc, z) for (x, y), z in zip(pts, zs)], into == "AREA")
+        view.link_only_to(obj, view.collection("group:terrain"))
+        for q in obj.data.splines[0].points:
             q.select = True
-        sp.use_cyclic_u = into == "AREA"
         what = {"AREA": "Pad", "LINEAR": "Alignment", "WALL": "Retaining wall"}[into]
     else:
         cu = bpy.data.curves.new("Ridge drawn", "CURVE")

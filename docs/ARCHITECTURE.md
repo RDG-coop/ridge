@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.33 | 23 Dec 2026 (261223) | covers Ridge 0.105.33
+Regenerative Design Group | v0.105.34 | 23 Dec 2026 (261223) | covers Ridge 0.105.34
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.33, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.34, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1765,6 +1765,20 @@ through `display.bundle_local` (the + buttons, `list_ops._start_line`; drawing w
 The object moved whole in Object Mode is read as every line moved, as before. **New lines' Heights**
 (`grading.NEW_HEIGHTS`): given where an app adds one (`edits._apply_grading`, `reconcile`), not in `DEFAULTS`,
 which is what a line already in a file is read with.
+
+**0.105.34** (Fen 261223). **Areas and Alignments as objects** (Blender). Each is a curve object of one spline
+(`display._line_objects`, from `build_grading_lines`), named by its id and name, its GlobalId on it
+(`ridge_guid`), its origin the middle of its line. `session.loaded["bundle:areas"]` keeps what was drawn as
+before (`lines`, `handles`) and which object was drawn for which id (`objects`). `edits._grading_changes(role)`
+reads every object of the kind in the Ridge tree: one whose id was drawn, and is the first to claim it (the object
+Ridge drew comes first), is that Area, an edit when its points or handles differ; its further splines, an object
+without an id (`display.new_line_object`: the + buttons, drawing with dimensions; marked `NEW_LINE`), and a copy
+carrying an id already claimed are new lines, and those objects are taken away once Refresh has made them Areas
+(with the strays); an id drawn and not claimed is a deletion; a line closed or opened is a new one of the other
+kind and the old one deleted. At a redraw an object whose id is no longer drawn (deleted, hidden, not in this
+state) is removed, as is the one object of all of them from a .blend saved before. The Targets are still one
+object told apart by `ridge_core.bundles`. **The latitude after a Save** (QGIS, `session._latlon_kept`): looked
+for in the file after `merge.save`, written and saved again when it is not there.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

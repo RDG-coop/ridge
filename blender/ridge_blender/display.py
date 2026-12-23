@@ -577,12 +577,16 @@ class DisplayMixin:
                 hs = grading.handles_of(grading.params(el))
                 if hs and any(h is not None for h in hs):
                     handles[el.GlobalId] = hs
-            o = _bundle_object(Names.layer(role), role, lines, kind == grading.AREA, sc, oh, handles)
-            o["ridge_tags"] = [grading.tag_of(el) for el in els]  # drawn beside each line (labels.py)
-            o.show_in_front = True  # seen through the terrain (RDG request 0.8.7)
-            view.link_only_to(o, tcol)
-            names.add(o.name)
-            self.loaded[f"bundle:{role}"] = {"kind": role, "lines": lines, "handles": handles}
+            # 0.105.34 (Fen 261223: "Each Area as its own object in Blender (gizmo on each one)"): an object each,
+            # with its id on it (`_line_objects`)
+            labels_ = {el.GlobalId: (grading.tag_of(el), el.Name or Names.layer(role)) for el in els}
+            objects = {}
+            for o in _line_objects(role, lines, kind == grading.AREA, sc, oh, handles, labels_):
+                o.show_in_front = True  # seen through the terrain (RDG request 0.8.7)
+                view.link_only_to(o, tcol)
+                names.add(o.name)
+                objects[o[GUID]] = o.name
+            self.loaded[f"bundle:{role}"] = {"kind": role, "lines": lines, "handles": handles, "objects": objects}
         # target lines (0.8.8): drawn on the ground (their heights don't matter)
         from .ridge_core import phases, regrade
 
@@ -2822,6 +2826,96 @@ def _bundle_object(name, role, lines, closed, scale, zoff=0.0, handles=None):
     # update of the scene would work it out)
     obj.matrix_world = Matrix.Translation(tuple(float(v) for v in at))
     obj[KIND] = role
+    return obj
+
+
+NEW_LINE = "ridge_new"  # on an Area's or Alignment's object started here and not yet applied by a Refresh
+
+
+def _line_curve(name, pts, closed, scale, zoff, hs):
+    """(a curve of one spline, its middle in the world): one Area's or Alignment's line, its points from its
+    middle; a Bezier spline where it has handles (0.48), a poly spline otherwise."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    world = (np.asarray(pts, float).reshape(-1, 3) + (0.0, 0.0, zoff)) * scale
+    at = (world.min(axis=0) + world.max(axis=0)) / 2.0 if len(world) else np.zeros(3)
+    if hs:
+        sp = cu.splines.new("BEZIER")
+        sp.bezier_points.add(len(world) - 1)
+        for q, co, h in zip(sp.bezier_points, world - at, hs):
+            q.handle_left_type = q.handle_right_type = "FREE"
+            q.co = tuple(co)
+            left, right = (np.zeros(3), np.zeros(3)) if h is None else (np.asarray(h[0], float),
+                                                                         np.asarray(h[1], float))  # fmt: skip
+            q.handle_left = tuple(co + left * scale)
+            q.handle_right = tuple(co + right * scale)
+    else:
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(world) - 1)
+        sp.points.foreach_set("co", np.column_stack([world - at, np.ones(len(world))]).astype(np.float32).ravel())
+    sp.use_cyclic_u = closed
+    return cu, at
+
+
+def _line_objects(role, lines, closed, scale, zoff, handles, labels_) -> list:
+    """The Areas' (or Alignments') objects: one curve object each, its line one spline, its origin its own middle,
+    its GlobalId on it. 0.105.34 (Fen 261223: "Each Area as its own object in Blender (gizmo on each one)").
+
+    Until then all Areas were one object and all Alignments another, like a shapefile (RDG request 0.8.6), and
+    since a Blender spline carries no id, which spline was which Area was worked out after each edit by comparing
+    them with what Ridge drew (`ridge_core.bundles`): the one place an Area could lose its id (0.105.31: moved far,
+    it was a new one, with default settings, and its paving lost it) or an edit be taken for another line's. With
+    its id on its object nothing is compared: an object is the Area it says it is.
+
+    An object already there for a line keeps its materials and settings and, when its line is as it was, is not
+    touched. One whose line is gone (deleted, hidden, not in this state) is removed. The one object of all of
+    them, from a .blend saved before 0.105.34, is removed too. One started here and not yet applied (`NEW_LINE`)
+    is left: Refresh makes it an Area."""
+    from mathutils import Matrix
+
+    here = {gid for gid, _pts in lines}
+    have = {}
+    for o in [o for o in bpy.data.objects if o.get(KIND) == role and o.type == "CURVE"]:
+        gid = o.get(GUID)
+        if gid in here and gid not in have:
+            have[gid] = o
+        elif gid or not o.get(NEW_LINE):  # (its line gone; a copy of one, applied by now; the old one object of all)
+            _remove_object(o)
+    out = []
+    for gid, pts in lines:
+        tag, name = labels_.get(gid, ("", role))
+        title = f"{tag} {name}".strip()
+        cu, at = _line_curve(title, pts, closed, scale, zoff, (handles or {}).get(gid))
+        obj = _put_data(have.get(gid), cu, title, bpy.data.curves, _same_curves)
+        # (its world matrix set, not only its own: read at once by what compares its spline, before Blender's next
+        # update of the scene would work it out)
+        obj.matrix_world = Matrix.Translation(tuple(float(v) for v in at))
+        obj[KIND], obj[GUID] = role, gid
+        obj["ridge_tags"] = [tag]  # drawn beside its line (labels.py)
+        if obj.get(NEW_LINE):
+            del obj[NEW_LINE]
+        out.append(obj)
+    return out
+
+
+def new_line_object(role, world, closed, name=""):
+    """An Area's or Alignment's object started here (the + buttons, drawing with dimensions): one spline through
+    `world` ((n, 3), Blender's units), its origin its middle, marked `NEW_LINE` until a Refresh applies it."""
+    from mathutils import Matrix
+
+    world = np.asarray(world, float).reshape(-1, 3)
+    at = (world.min(axis=0) + world.max(axis=0)) / 2.0
+    title = name or ("New Area" if role == "areas" else "New Alignment")
+    cu = bpy.data.curves.new(title, "CURVE")
+    cu.dimensions = "3D"
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(world) - 1)
+    sp.points.foreach_set("co", np.column_stack([world - at, np.ones(len(world))]).astype(np.float32).ravel())
+    sp.use_cyclic_u = closed
+    obj = bpy.data.objects.new(title, cu)
+    obj.matrix_world = Matrix.Translation(tuple(float(v) for v in at))
+    obj[KIND], obj[NEW_LINE] = role, True
+    obj.show_in_front = True
     return obj
 
 

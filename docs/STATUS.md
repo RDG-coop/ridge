@@ -5,7 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.33** (branch `build/0.105.33`): a project whose DEM is not found opens in QGIS (its TIN's points
+- **Built: 0.105.34** (branch `build/0.105.34`): each Area and Alignment an object of its own in Blender, with
+  its id (nothing is worked out by comparing curves any more); QGIS writes the latitude again after a Save that
+  lost it. **Next:** a line that goes back to where it was in a new design state and the Bezier Alignment that
+  goes straight at Refresh, if they happen on this version (never reproduced); the Targets as objects of their own
+  too; parking.
+- 0.105.33 (branch `build/0.105.33`): a project whose DEM is not found opens in QGIS (its TIN's points
   were taken for a grid of billions of cells). **Next:** a line that goes back to where it was in a new design
   state, and the Bezier Alignment that goes straight at Refresh (neither reproduced: Fen's file and diagnostics
   asked for); whether the Windows fix of 0.105.32 holds on Windows; why a first Save from QGIS did not write the
