@@ -321,6 +321,12 @@ class PlantService:
             view.fields = [*view.fields, *panel.ground_fields(self.project, self.project.model.by_guid(guid))]
         except Exception as e:
             log.caught(e, "a species' ground treatment")
+        try:  # (0.105.27) its own choice of the office's plan symbols, when the office library has them
+            got = panel.office_symbol_field(self.project.model.by_guid(guid), self.session.library.library_folder())
+            if got is not None:
+                view.fields = [*view.fields, got]
+        except Exception as e:
+            log.caught(e, "a species' office symbol")
         said = self.plant_season_said(guid)
         if said:
             view.lines = [*view.lines, said]
@@ -592,6 +598,10 @@ class PlantService:
             if str(value) not in wind.TOLERANCE:
                 raise ValueError(f"Wind tolerance is one of {', '.join(wind.TOLERANCE)}")
             self.project._set_pset(t, "Ridge_PlantType", {"WindTolerance": str(value)})
+        elif key == "OfficeSymbol":  # (0.105.27) the office's plan symbol its plants are drawn with in QGIS
+            from . import plansymbols
+
+            plansymbols.set_own(self.project, t, str(value or ""))
         elif key == "PlanSymbol":  # how its plants are drawn in plan (0.21, Fen 261202)
             from . import plantmodels
 

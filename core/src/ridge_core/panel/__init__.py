@@ -3439,6 +3439,29 @@ FIELDS["PlantIn"] = (
 )  # fmt: skip
 
 
+# 0.105.27 (Fen 261222: "Our firm has a styles database ... Id love for the way trees and plants are made visibile to
+# use these"): a species' own choice among the office's plan symbols (QGIS draws with it); its choices are the
+# symbols in the office's style database, so the field is offered only when there is one
+FIELDS["OfficeSymbol"] = (
+    Field("OfficeSymbol", "Office symbol", "choice", "The office's plan symbol its plants are drawn with in QGIS, "
+          "sized to each crown: its kind's default, one chosen here, or none (Ridge's own plan symbol)",
+          choices=(("", "By its kind (the office's default)"),)),
+)  # fmt: skip
+
+
+def office_symbol_field(t, folder):
+    """(the field with the office's symbols as its choices, the species' own choice), or None with no database."""
+    from .. import plansymbols
+
+    choices = plansymbols.choices(folder)
+    if not choices:
+        return None
+    mine = plansymbols.own(t)
+    if mine and mine not in dict(choices):  # (one no longer in the database: said, not lost)
+        choices = [*choices, (mine, f"{mine} (not in the office's database)")]
+    return replace(FIELDS["OfficeSymbol"][0], choices=tuple(choices)), mine
+
+
 def species_field(project, t, every=False) -> Field:
     """A plant's species in Bio (0.43): its name, with the pencil to Lib › Plants. every (0.102.0, one plant's
     row): every species of the project offered, so a plant can be moved to another (a Forest's tree to a Tree)."""
