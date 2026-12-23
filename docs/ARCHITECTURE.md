@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.38 | 23 Dec 2026 (261223) | covers Ridge 0.105.38
+Regenerative Design Group | v0.105.39 | 23 Dec 2026 (261223) | covers Ridge 0.105.39
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.38, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.39, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1843,6 +1843,46 @@ shown or one that phase builds on (`phases.start_chain`) is not drawn in either 
 with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
 taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
 from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
+
+**0.105.39** (Fen 261223, a round of feedback from two computers). **The project a .blend remembers is
+Ridge's.** `_auto_attach` no longer follows the file Bonsai has loaded when the scene names another
+(`scene["ridge_path"]`): a .blend made from a template kept Bonsai's link to the template's project, and Ridge
+opened that one. `session.bonsai_other_file` says so in General, and `bonsai_let_go` empties Bonsai's store
+(`IfcStore.purge`, `BIMProperties.ifc_file`, its `IfcProject/` collections). **A .blend's files on another
+computer** (`shared_paths.py`): pictures and linked libraries whose path is not found are looked for under the
+project's folder (`util.find_moved`, which no longer gives up above the first folder) when a project is opened,
+and written by their path from the .blend at saving. **A building's outline** (`fromscan.plan_shape`,
+`_parts_outline`, `linked.footprint`): the union of its parts' own shapes seen from above, a MultiPolygon where
+parts stand apart; it was a hull, which joined two decks and hid the contours between them. **What a plan cuts**
+is filled in QGIS (`styles.style_plan_cut` 2, a geometry generator). **Under a section's exact cut**
+(`section_solid.stand_ins`, `carry_moves`; `scan_view.carry_unseen`): a building is selected by the copies that
+stand for its parts, and a move of them is carried to the originals. **A copy of a part** made by hand
+(`scan_view.is_copy`, `take_copies`) carries its original's id: it is told apart by `DRAWN_AS`, never taken for
+the part, and becomes a part of its own at Refresh. **What stands for a list's item, deleted by hand**
+(`deleted_view.py`): Ridge notes what it drew after each action (`undo.done`, `stage.update`,
+`display.build_view`); a section's line, a plan, a pond, a work area, a clearing or a scanned building that is
+no longer there is a pending edit ("deleted in the view") and is removed through `session.kept_remove` at Refresh.
+In QGIS a feature deleted from a layer has always removed its element, and a whole Ridge layer removed from the
+Layers panel is put back. **Lists and the top bar.** A + beside the Phase and the Iteration pulldowns
+(`ridge.new_phase`, `ridge.new_state`; QGIS two tool buttons); a new iteration is based on the Base of the phase
+unless another is chosen. Import › Ridge Points has Bring in all. Blender's Assembly pulldown is a button that
+opens `popup_menu` (`ridge.pick_choice`: `operator_menu_enum` asked for its items before the button's key was
+set). A click tool ends on a click in a panel (`lists.click_in_view`). Context's QGIS settings are inside its
+caret (`CARET_HOLDS_OPTIONS`), Rasters a caret of its own. QGIS finds its root group by the project's file name
+and merges two into one (`layers._root_group`, `_merge_group`). **Faster.** `grading.Design._other_legs`
+measured how far along the edge every place was against the whole edge; it is now the piece's start plus the
+place along the piece, and pieces all within the point's own stretch are left out first: Site E's Road
+25.4 s to 17.8 s, the ground identical at all 249,007 points. **Diagnostics** (`log.py`): kept three days;
+`log.did` writes each thing done (`HostSession.step`, Blender's finished operators, QGIS's buttons);
+`log.hang_watch` round Refresh and Save has Python's `faulthandler` write where every thread is after two
+minutes, and each two after, from a thread of its own; Blender's operators (`undo._wrapped`) and panels
+(`ui._timed_draw`) write an error nothing handled before Blender has it; what waits is written before a
+Refresh applies it. Blender's Save shows Refresh's progress (`session.save(progress=)`). **Ridge Points'
+traced trunks** are not brought in or drawn unless `Ridge_FromScanSettings.TreesTrunks` says so
+(`fromscan.trunks_shown`). **A QGIS line's width** in points, pixels or inches is stored in millimetres
+(`styles._in_mm`). An Area whose cross-section has pieces says they are not built
+(`grading.area_pieces_unused`). GitHub's check also runs the core suite on Windows and a Mac
+(`core-other-systems`, reported, not yet required).
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

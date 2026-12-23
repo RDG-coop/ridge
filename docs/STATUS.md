@@ -5,7 +5,17 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.38** (branch `build/0.105.38`): QGIS no longer raises a Python error after a Forest species'
+- **Built: 0.105.39** (branch `build/0.105.39`): a round of feedback from two computers: a .blend opens Ridge's
+  own project whatever Bonsai loaded; pictures found on another computer; a building's true outline; things
+  deleted by hand in Blender removed at Refresh; + for a phase and an iteration at the top; Bring in all; the
+  Assembly pulldown; Site E's Road a third faster; diagnostics that say more; no traced trunks.
+  **Next:** 0.105.40 (Design states named Iterations everywhere; a section shown alone from Esc, the search and
+  click-for-options in both apps), 0.105.41 (an Area builds its cross-section's retaining wall), 0.105.42 (a
+  scanned building as one clean shell; assemblies and materials shipped with Ridge; a raster from a GeoTIFF).
+  **Not found:** why Blender's pop-up menu key did nothing on a colleague's Windows computer (the key is bound
+  the same way on every system; the add-on's preferences now show it, or say it is missing); a hardscape's
+  options slow to draw on Site E (0.1 to 0.25 s the first time here, then remembered).
+- 0.105.38 (branch `build/0.105.38`): QGIS no longer raises a Python error after a Forest species'
   settings were shown and another species picked (a list that went with its form was still refreshed).
   **Next:** as below.
 - 0.105.37 (branch `build/0.105.37`): a project shared between computers (relative paths written
@@ -195,6 +205,15 @@ The issues and pull requests are the list of open work: read them at every build
   (tried in git, 22 Dec 2026); it is reviewed at the next build as any other.
 
 ## Backlog
+
+- **A Windows computer to test on** (Fen 261223): a sandbox on Fen's PC where Ridge's real windows can be opened
+  on Windows. GitHub's check runs the core suite there from 0.105.39; QGIS and Blender windows are not covered.
+- **A session on Fen's Mac** for the look in real windows there (Blender 5.3, QGIS 4.4).
+- **Deleted by hand, the other kinds** (0.105.39 did six in Blender): hardscape, linked CAD, point clouds,
+  dimensions and leaders, each to be audited before it is added.
+- **A context layer's categories** (0.105.39): Blender draws a QGIS layer with its first symbol's color, width
+  and dashes; a categorized or rule-based layer's other symbols, a symbol of several layers (a cased road) and
+  marker lines are not carried.
 
 **In GitHub issues**, by label: `bug` (something wrong), `watch` (a known limit or risk), `future` (nice to have,
 deferred), `needs Fen` (a decision for Fen). The backlog of 16 Dec 2026 was the archive's #49 to #64, grouped by subject;
