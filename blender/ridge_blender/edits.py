@@ -78,6 +78,9 @@ class EditsMixin:
         from . import scan_view
 
         counts["buildings moved"] = scan_view.pending(self)  # (0.71.0)
+        from . import deleted_view
+
+        counts["deleted in the view"] = deleted_view.pending(self)  # (0.105.39)
         from . import plan_view
 
         counts["plans reshaped"] = plan_view.pending(self)  # (0.72.0)
@@ -374,6 +377,9 @@ class EditsMixin:
         from . import scan_view
 
         scan_view.take_edits(self)  # (0.71.0: a linked building moved or turned in the view)
+        from . import deleted_view
+
+        deleted_view.take(self)  # (0.105.39: a list's item whose drawing was deleted by hand)
         from . import plan_view
 
         plan_view.take_edits(self)  # (0.72.0: a plan's outline reshaped in the view)

@@ -117,6 +117,12 @@ def before() -> None:
 def done(label: str = "", push: bool = True) -> str | None:
     """An action is done: a step, if the IFC changed; its key on the scene; a Blender step asked for (push) unless
     Blender records one itself. Returns the step's key, or None."""
+    try:  # (0.105.39: what Ridge drew for its lists, noted after everything it does: deleted_view)
+        from . import deleted_view
+
+        deleted_view.note(_session())
+    except Exception as e:  # never silently, never in the way of the action
+        ridge_log.caught(e, "noting what Ridge drew after an action")
     if _STATE["playing"] or not on():
         return None
     s = _session()
@@ -333,7 +339,9 @@ def settle():
         return None
     _STATE["settle"] = False
     s = _session()
-    from . import lists, stage
+    from . import deleted_view, lists, stage
+
+    deleted_view.note(s)  # (0.105.39: Blender put the scene back: nothing in it was deleted by hand)
 
     try:
         if s.project is None or stage.busy():

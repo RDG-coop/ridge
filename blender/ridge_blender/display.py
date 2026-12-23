@@ -53,6 +53,9 @@ class DisplayMixin:
             self.building_view = False
         self.view_drawn()  # (what it was drawn from: a Refresh that changes nothing leaves it alone)
         view.entourage_labels(bool(getattr(bpy.context.scene, "ridge_objects_labels", False)))  # (0.58.0)
+        from . import deleted_view
+
+        deleted_view.note(self)  # (0.105.39: what stands for a list's item, as Ridge has just drawn it)
         return out
 
     def _build_view(self):

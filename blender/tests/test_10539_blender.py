@@ -392,3 +392,62 @@ def test_a_copy_of_a_buildings_part_is_a_part_of_its_own(tmp_path):
         assert fromscan.footprint(p, b).geom_type == "MultiPolygon" and len(fromscan.footprint(p, b).geoms) == 3
     finally:
         SESSION.close()
+
+
+def test_what_stands_for_a_lists_item_deleted_by_hand_removes_the_item_at_refresh(tmp_path):
+    """Fen 261223: "When you delete a ridge object in the blender or QGIS outliner, should ridge check in and see
+    if it should delete the related Ridge objects? If not, the ridge info stays in the panels, but is gone from the
+    actual file"; and the building from a scan he deleted in Blender, still in the project, that QGIS's plan cut
+    beside the architect's ("two full copies of the building")."""
+    import shapely
+
+    from ridge_blender import deleted_view, display, lists, scan_view
+    from ridge_blender.ridge_core import fromscan
+    from ridge_blender.ridge_core.fromscan_sample import sample
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        oe, on, oz = s.project.origin
+        s.scan.set_scan_file(sample(tmp_path / "site_points.gpkg", oe - 150, on - 150, oz, version=5))
+        fromscan.set_settings(s.project, within=fromscan.WITHIN_ALL)
+        assert bpy.ops.ridge.scan_bring(what="buildings") == {"FINISHED"}
+        (b,) = fromscan.scanned(s.project, "building")
+        cl = s.clearings.add_clearing(shapely.box(5, 5, 25, 25), "Glade")
+        s.build_view()
+        body = next(o for o in bpy.data.objects if o.get(scan_view.BUILDING) == b.GlobalId
+                    and o.get("ridge_part") == scan_view.JOINED)  # fmt: skip
+        outline = next(
+            o for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING and o.get("ridge_guid") == cl
+        )
+        assert not s.pending_edits() and deleted_view.deleted(s) == []
+        # Ridge taking its own drawing away is not a deletion: the clearing's eye closed, its outline goes
+        lists.set_shown("clearing", cl, False)
+        assert not [
+            o for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING and o.get("ridge_guid") == cl
+        ]
+        deleted_view.note(s)  # (as the end of the eye's operator does)
+        assert deleted_view.deleted(s) == [] and not s.pending_edits()
+        lists.set_shown("clearing", cl, True)
+        s.build_view()
+        outline = next(
+            o for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING and o.get("ridge_guid") == cl
+        )
+        # deleted by hand (X in the view, Delete in the Outliner): waiting, nothing removed yet
+        bpy.data.objects.remove(body, do_unlink=True)
+        bpy.data.objects.remove(outline, do_unlink=True)
+        assert s.pending_edits().get("deleted in the view") == 2
+        assert len(fromscan.scanned(s.project, "building")) == 1 and cl in [
+            r.id for r in s.clearings.clearing_items()
+        ]
+        # Refresh: the building and the clearing are out of the project, and out of their lists
+        assert bpy.ops.ridge.refresh() == {"FINISHED"}
+        assert fromscan.scanned(s.project, "building") == []
+        assert cl not in [r.id for r in s.clearings.clearing_items()]
+        assert b.GlobalId not in [i.id for i in lists.items("buildings")]
+        assert not s.pending_edits() and deleted_view.deleted(s) == []
+    finally:
+        SESSION.close()
