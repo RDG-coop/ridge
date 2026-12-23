@@ -45,8 +45,13 @@ def test_the_grid_a_picture_is_draped_on_follows_the_ground_and_leaves_out_where
         z[xy[:, 0] > 300.0] = np.nan  # (no ground east of 300)
         return z
 
-    verts, faces, uv = ctxrasters.drape((0, 0, 400, 200), sample, cells=40)
+    verts, faces, uv = ctxrasters.drape((0, 0, 400, 200), sample, cells=40, over=False)
     assert verts[:, 0].max() <= 300.0 and verts[:, 0].min() == 0.0 and len(faces) == 30 * 20
     assert np.allclose(verts[:, 2], 100.0 + 0.1 * verts[:, 0])
     assert np.allclose(uv[:, 0], verts[:, 0] / 400.0) and np.allclose(uv[:, 1], verts[:, 1] / 200.0)
     assert faces.max() == len(verts) - 1 and faces.min() == 0
+    # over the ground round each corner (the way it is draped): never under it, at most a cell's rise above it
+    high, faces2, _uv = ctxrasters.drape((0, 0, 400, 200), sample, cells=40)
+    own = 100.0 + 0.1 * high[:, 0]
+    assert len(faces2) == len(faces) and (high[:, 2] >= own - 1e-9).all() and (high[:, 2] <= own + 1.0 + 1e-9).all()
+    assert high[:, 2].max() > own.max() - 1e-9 and np.isfinite(high).all()
