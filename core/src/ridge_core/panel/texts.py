@@ -8,6 +8,8 @@ from ..naming import Names
 from .layout import HUD_KEY, REDO_KEY, REFRESH_KEY, TABS_KEY, UNDO_KEY
 
 LABELS = {
+    "update_plugin": "Update…",  # 0.105.24 (Fen 261222: updates "right in Ridge")
+    "check_updates": "Check for updates",
     "soils_show_all": "Show soils",  # 0.40: Soils' switch inside its own section (QGIS)
     "lib_assembly": "Edit…",  # 0.40: the pencil beside an Assembly pulldown: to the Lib tab, that one selected
     "lib_back": "Back",  # 0.40: from the Lib tab to where the pencil was
@@ -437,6 +439,11 @@ PLANT_STATUS_TIP = (
 )
 
 TIPS = {
+    "update_plugin": "Install the newer Ridge from RDG's plugin repository with this app's own updater (Blender: its "
+    "extensions; QGIS: its plugin manager, on the Upgradeable tab). Save first: the app is restarted afterwards",
+    "check_updates": "Once a day, in the background, read RDG's plugin repository's public listing to see whether a "
+    "newer Ridge is there, and say so at the top of the panel. Nothing about you, this computer or the project is "
+    "sent. Kept on this computer",
     "context_add_selected": "Adds the vector layer selected in QGIS's Layers panel to the project as context",
     "context_new": "Makes a new layer of points, lines or polygons to draw in; once its edits are saved it is a "
     "context layer of the project",

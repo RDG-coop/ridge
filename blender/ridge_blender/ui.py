@@ -271,6 +271,19 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
         right = row.row(align=True)
         right.alignment = "RIGHT"
         _draw_toolbar(right, ctx, panel.BAR_RIGHT)
+        try:  # 0.105.24 (Fen 261222: updates "right in Ridge"): a newer version in RDG's repository, with Update
+            from .ridge_core import __version__, updates
+
+            newer = memo("update_said", lambda: updates.said("blender", __version__), at_most=60.0)
+        except Exception as e:  # never in the way of the bar
+            from .ridge_core import log as ridge_log
+
+            ridge_log.caught(e, "the update check")
+            newer = ""
+        if newer:
+            up = col.row(align=True)
+            up.label(text=newer, icon="IMPORT")
+            up.operator("ridge.update_plugin", text=panel.LABELS["update_plugin"])
         if getattr(SESSION, "undo_said", ""):  # an Undo Ridge could not follow: said, never silently (0.53)
             warn = col.column(align=True)
             warn.alert = True
@@ -1893,6 +1906,7 @@ class RIDGE_PT_advanced(_Ridge, bpy.types.Panel):
     def draw(self, ctx):
         col = self.layout.column(align=True)
         col.label(text=panel.version_text())  # (Fen 261130: the version, first)
+        col.prop(ctx.window_manager, "ridge_check_updates")  # (0.105.24)
         prefs = _prefs()
         if prefs is not None:
             col.prop(prefs, "point_budget")  # (contour interval and display blocks: Advanced (Terrain))

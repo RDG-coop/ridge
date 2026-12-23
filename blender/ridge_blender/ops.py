@@ -1425,6 +1425,33 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
             return _fail(self, e)
 
 
+class RIDGE_OT_update_plugin(bpy.types.Operator):
+    """Install the newer Ridge from RDG's plugin repository with Blender's own extensions updater. Save first: restart Blender afterwards"""  # noqa: E501
+
+    bl_idname = "ridge.update_plugin"
+    bl_label = "Update Ridge"
+
+    def invoke(self, ctx, event):
+        return ctx.window_manager.invoke_confirm(self, event)
+
+    def execute(self, ctx):
+        # (0.105.24, Fen 261222: updates "right in Ridge": Blender's own updater does the work, from the repository
+        # the extension came from; where it can't be started, its page of the preferences is opened and said)
+        try:
+            bpy.ops.extensions.repo_sync_all()
+            bpy.ops.extensions.package_upgrade_all()
+        except Exception as e:
+            ridge_log.caught(e, "starting Blender's extensions updater")
+            try:
+                bpy.ops.screen.userpref_show(section="EXTENSIONS")
+            except Exception as e2:
+                ridge_log.caught(e2, "opening Blender's preferences")
+            return _fail(self, ValueError("Blender's updater could not be started from here: in Preferences › Get "
+                                          "Extensions, press Update beside Ridge"))  # fmt: skip
+        return _ok(self, "Blender is updating its extensions: when Ridge shows the new version there, save and "
+                         "restart Blender")  # fmt: skip
+
+
 class RIDGE_OT_use_dem_anyway(bpy.types.Operator):
     """Use the DEM that is where the project expects it, though its content is not what the project was built from (another program may have written into it). Its grid is compared where it can be read"""  # noqa: E501
 
@@ -1765,5 +1792,6 @@ CLASSES = [
     RIDGE_OT_discard_recovery,
     RIDGE_OT_locate_dem,
     RIDGE_OT_use_dem_anyway,
+    RIDGE_OT_update_plugin,
     RIDGE_OT_collect_sources,
 ]
