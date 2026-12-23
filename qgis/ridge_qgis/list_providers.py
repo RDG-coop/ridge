@@ -2828,6 +2828,18 @@ class _Buildings(_Provider):
             self._after(new[0] if new else i)
             self.dock.result("INFO", said)
             return None
+        if a == "building_remove_part":  # (0.105.35: a part is picked in Blender's view; QGIS draws outlines only)
+            self.dock.result("INFO", "A building's parts are picked in Blender's view: select the part there and "
+                             "use this button, or delete its object and Refresh. QGIS shows the result")  # fmt: skip
+            return None
+        if a == "building_restore_parts":
+            try:
+                said = self.s.structures.restore_parts(i)
+            except Exception as e:
+                return self.dock._report(e)
+            self._after(i)
+            self.dock.result("INFO", said + " (unsaved until you Save)")
+            return None
         if a != "linked_centre":  # (0.70.0, Fen 261215) a linked building put at the property's centre
             return None
         try:

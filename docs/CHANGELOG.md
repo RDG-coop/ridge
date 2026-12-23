@@ -4,6 +4,35 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.35: trees stay where they stand under a section's cut; one part of a building taken out
+Fen 261223: "is the ability to delete specific structures elements in one of these upcoming builds?"; "for
+structures, when you select them all, their origin is still at the 0,0,0 or maybe just for IFC imports"; "add both
+of these building features (origin and delete only a part) to the next build. If an IFC is refreshed, that portion
+of the IFC should stay deleted"; and, with a colleague's project and QGIS diagnostics: "in QGIS were getting this
+strange object on the Plantings layer ... some kind of like weird layered plant, almost looks like all the plant
+sizes are overlaid on this crazy concentric plant".
+
+- **Trees written onto one spot (Blender, a fault that changed the project).** In the colleague's file 648 of 693
+  scanned trees stood on the project's origin: that was the "concentric plant". Reproduced on a copy: with a
+  section cutting the view, a tree the cut trims had the middle of what was left of it taken for where it stands
+  (a check from 0.81.0, for a plant whose model had Apply Location), so it counted as moved and Refresh wrote that
+  place; 35 of the copy's trees were read as moved the moment the cut went on, nobody having touched them. Where a
+  plant stands is now read from its own settings and its own mesh, never from the shape Blender shows, and a plant
+  switched off in the viewport (by a cut or the work area) is never read as moved. Not reproduced: the exact path
+  that put the colleague's on the origin itself rather than beside where they stood (a tree switched off has no
+  shape or place worked out at all; the same reading, closed by the same change).
+  - **Putting them back:** bringing the trees in again from Ridge Points puts every scanned tree that stands on one
+    spot with another back where the scan has it, and says how many. A tree a person moved alone stays.
+- **One part of a building taken out.** In Blender select the part and use the building's **Remove selected from
+  building**, or delete its object and Refresh. In a Base it is deleted (a wall with its openings); in an iteration
+  it is taken out there and the other states keep it. A **linked model's** file is never changed: the part is left
+  out here, by its id in their file, and stays out however often the file is read again (**Put back removed
+  parts** draws them again). A light building (from a scan, one mesh) says to Make IFC first.
+- **A scanned or linked building's origin is under the building** (Blender), at its foot, where it was the
+  world's zero: with its parts selected the gizmo is on it and it turns about its own middle.
+- **QGIS on Windows:** "IFC and QGIS project saved 9:05 am" was never said there ("Invalid format string" in the
+  diagnostics after every Save): the hour's format was Linux's and the Mac's.
+
 ## 0.105.34: each Area and Alignment an object of its own in Blender
 Fen 261223: "In a next build can you tackle these... A line that goes back to where it was in a new design state;
 The Bezier Alignment that goes straight at Refresh; Settings resetting and pavings coming loose in a new state; Why

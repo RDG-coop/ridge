@@ -33,7 +33,11 @@ def test_label_structures_select_its_outline_and_layers_last(session, tmp_path):
     prov.action(b, "building_select")
     assert s.layer("buildings").selectedFeatureCount() == 1
     v = prov.options(b)
-    assert [a for a, _l in v.buttons] == ["building_select", "linked_centre"] and v.sublist == "linked_layers"
+    assert [a for a, _l in v.buttons] == [
+        "building_select",
+        "linked_centre",
+        "building_remove_part",
+    ] and v.sublist == "linked_layers"
     assert panel.LABELS["linked_layers"] == "Layers"
     assert "Scale" in [f.key for f, _v in v.fields]
 

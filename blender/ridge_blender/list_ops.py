@@ -778,6 +778,19 @@ class RIDGE_OT_list_action(bpy.types.Operator):
                 return bpy.ops.ridge.structure_add("INVOKE_DEFAULT")
             if self.action == "building_select":  # (0.71.0, Fen 261215) every part of the building selected
                 return _ok(self, _select_building(ctx, ident))
+            if self.action in ("building_remove_part", "building_restore_parts"):  # (0.105.35, Fen 261223)
+                if self.action == "building_restore_parts":
+                    said = SESSION.structures.restore_parts(ident)
+                else:
+                    from . import scan_view
+
+                    parts = [o.get("ridge_guid") for o in ctx.selected_objects
+                             if o.get("ridge_kind") == scan_view.PART and o.get(scan_view.BUILDING) == ident
+                             and o.get("ridge_part") != "opening"]  # fmt: skip
+                    said = SESSION.structures.remove_parts(ident, parts)
+                _buildings_redraw()
+                lists.sync_list("buildings")
+                return _ok(self, said)
             if self.action == "forest_even":  # (0.102.0) a Forest's species all the same share
                 said = SESSION.planting.even_forest_mix(lists.current("plant_library"))
                 lists._forest_mix_changed()

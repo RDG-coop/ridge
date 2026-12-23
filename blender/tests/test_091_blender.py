@@ -90,8 +90,8 @@ def test_a_scanned_building_moved_in_the_view_moves(opened, tmp_path):  # noqa: 
     before = fromscan.footprint(s.project, b)
     m = Matrix.Identity(4)
     m.translation = (6.0 * s.scale, -2.0 * s.scale, 0.0)
-    for o in parts:
-        o.matrix_world = m
+    for o in parts:  # (0.105.35: its origin is under the building: the move is put on top of where it is)
+        o.matrix_world = m @ o.matrix_world
     assert s.pending_edits().get("buildings moved") == 1
     assert bpy.ops.ridge.refresh() == {"FINISHED"}
     after = fromscan.footprint(s.project, b)

@@ -177,6 +177,35 @@ class StructureService:
             fromscan._remove_building(self.project, b)
         self.session.ifc_dirty = True
 
+    def remove_parts(self, guid, part_guids) -> str:
+        """Parts of a building taken out (0.105.35: the button, and a part's object deleted in Blender). Returns
+        what was done, one line; what can't be for a part is said in it, never silently."""
+        from . import structures
+
+        b = self.project.model.by_guid(guid)
+        done, said = 0, []
+        for g in dict.fromkeys(str(x) for x in part_guids if x):
+            try:
+                said.append(structures.remove_part(self.project, b, g, self.session.sid))
+                done += 1
+            except ValueError as e:
+                said.append(str(e))
+        if done:
+            self.session.ifc_dirty = True
+        if not said:
+            return "Nothing selected: select the part of this building to take out, in Blender's view"
+        return said[0] if len(said) == 1 else f"{done} of {len(said)} parts removed; " + "; ".join(sorted(set(said)))
+
+    def restore_parts(self, guid) -> str:
+        """A linked model's parts taken out here, drawn again."""
+        from . import linked
+
+        b = self.project.model.by_guid(guid)
+        n = linked.restore_parts(self.project, b) if linked.is_linked(b) else 0
+        if n:
+            self.session.ifc_dirty = True
+        return f"{n} part{'' if n == 1 else 's'} put back" if n else "No part of it was taken out"
+
     def buildings_to_draw(self) -> list:
         """[(building, its shapes)] standing in this state's phase and shown: what both apps draw (0.33: every
         building, Structures)."""

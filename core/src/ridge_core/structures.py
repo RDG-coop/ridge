@@ -185,6 +185,42 @@ def make_part(project, b, what: str, name: str, verts, faces, sid=None) -> objec
     return el
 
 
+def remove_part(project, b, part_guid: str, sid) -> str:
+    """One part of a building taken out (0.105.35, Fen 261223: "the ability to delete specific structures elements";
+    "delete only a part"). Returns what was done, in words; what can't be, a ValueError in words.
+
+    A linked model's part: left out here, its file untouched, and it stays out when the file is read again
+    (`linked.remove_parts`). A part of a building in this file: in a Base, or a part that exists only in this
+    iteration, deleted with the openings and what fills them when it is a wall; in an iteration, a part that came
+    from the state it grew from is not shown there, and every other state keeps it. A light building (one from a
+    scan, kept as a list of walls and roof faces, drawn as one mesh) has no part to take out: Make IFC first."""
+    from . import fromscan, linked
+
+    if linked.is_linked(b):
+        n = linked.remove_parts(project, b, [part_guid])
+        return "Taken out of the linked model here (its file is as it was)" if n else "It was taken out already"
+    if fromscan.is_light(b):
+        raise ValueError("A light building is drawn as one mesh and has no part to take out: Make IFC builds its "
+                         "walls and roof faces as parts, then one can be removed")  # fmt: skip
+    try:
+        el = project.model.by_guid(str(part_guid))
+    except RuntimeError:
+        raise ValueError("That part is not in the project any more") from None
+    parts = ifcopenshell.util.element.get_decomposition(b)
+    holes = [r.RelatedOpeningElement for w in parts for r in (getattr(w, "HasOpenings", None) or ())]
+    fills = [r.RelatedBuildingElement for h in holes for r in (h.HasFillings or ())]
+    if el.id() not in {e.id() for e in (*parts, *holes, *fills)}:
+        raise ValueError(f"{el.Name or 'That'} is not a part of {b.Name or 'this building'}")
+    name = el.Name or el.is_a()
+    if states.is_base(project, sid) or states.exists_only_in(project, el, sid):
+        mine = [r.RelatedOpeningElement for r in (getattr(el, "HasOpenings", None) or ())]
+        inside = [r.RelatedBuildingElement for h in mine for r in (h.HasFillings or ())]
+        fromscan.remove_products(project, list({e.id(): e for e in (el, *mine, *inside)}.values()))
+        return f"{name} removed from {b.Name or 'the building'}"
+    states.set_override(project, el, sid, vis=False)
+    return f"{name} removed from {b.Name or 'the building'} in this design state (the others keep it)"
+
+
 def reshape_in_state(project, el, sid, verts, faces):
     """A building part reshaped in a design state (0.105.24, Fen 261222: "in that new iteration, move that cube. When
     I then switch back to base, the cube stays where it was in the iteration"). In a Base, or a part that exists only

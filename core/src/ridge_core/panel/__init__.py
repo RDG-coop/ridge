@@ -5199,12 +5199,17 @@ def building_options(project, guid) -> OptionsView:
             v.lines = [f"⚠ {e}"]
         v.sublist = "linked_layers"
         v.buttons = [("building_select", LABELS["building_select"]),
-                     ("linked_centre", LABELS["linked_centre"])]  # (0.70.0; 0.71.0)  # fmt: skip
+                     ("linked_centre", LABELS["linked_centre"]),
+                     ("building_remove_part", LABELS["building_remove_part"])]  # (0.105.35)  # fmt: skip
+        if prm["removed"]:
+            v.buttons.append(("building_restore_parts", LABELS["building_restore_parts"]))
         return v
     v.lines = fromscan.building_lines(project, b)
     v.buttons = [("structure_add", LABELS["structure_add"]), ("building_select", LABELS["building_select"])]
     if fromscan.is_light(b):  # (0.100.0, Fen 261220: "convert specific buildings to IFC after at my discretion")
         v.buttons.append(("building_make_ifc", LABELS["building_make_ifc"]))
+    else:  # (0.105.35: one part of it taken out; a light building has none to take)
+        v.buttons.append(("building_remove_part", LABELS["building_remove_part"]))
     return v
 
 

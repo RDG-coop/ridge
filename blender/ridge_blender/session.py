@@ -162,6 +162,7 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         from . import cad_view
 
         cad_view._FLAT.clear()  # (drawing lines kept by piece: the project is gone)
+        self.building_parts = {}  # (0.105.35: which building parts were drawn, to see one deleted)
         from . import solar_view
 
         solar_view._EXACT.clear()  # (0.105.17: an exact hours-of-sun map kept for its clearing)
