@@ -26,6 +26,9 @@ and build it out, trust your judgement".
   panels; the Spot elevations panel no longer repeats its name); `switches.py`.
 - QGIS: `layers.load_notes`, `styles.style_notes`, `rect_tool.ClicksTool`, `DimensionTool`, `LeaderTool`,
   `list_providers._Notes`, `_Dimensions`, `_Leaders`, `dock.py`.
+- `plans.triangles_of`: a plan's cut through a building part whose faces differ in their number of corners (a
+  colleague's project, during this build: "We were just trying to turn on the plan settings in QGIS and got this
+  error in windows").
 - Documents: CHANGELOG, DECISIONS, STATUS, ARCHITECTURE, the map in AGENTS.md; the three version files.
 
 ## Decisions

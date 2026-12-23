@@ -35,6 +35,10 @@ and build it out, trust your judgement".
 - **In QGIS** each is a layer (Dimensions, Leaders) drawn from the design; **in Blender** they are drawn over the
   view, as spot elevations are (nothing added to the .blend); **in the DXF** they go to the office's Dimensions
   layer, which was waiting, and a new Leaders row (L-ANNO-NOTE).
+- **A plan switched on with certain buildings in the project** (a colleague's project, QGIS on Windows: "setting
+  an array element with a sequence. The requested array has an inhomogeneous shape"): a building part whose faces
+  do not all have the same number of corners (a volume made in Blender, a linked model) stopped the plan's cut
+  being worked out, in either app. 92 parts of that project were such. Fixed (`plans.triangles_of`).
 - Measured in plan. Not in this build: a dimension along the slope, a row of dimensions in a chain or from one
   baseline, angles and radii, text on several lines, dragging one in the view (Place again does that for now).
 

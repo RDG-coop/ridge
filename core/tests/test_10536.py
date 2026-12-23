@@ -187,3 +187,35 @@ def test_a_leader_points_at_the_design_and_its_text_goes_with_it(flat):  # noqa:
     assert m.align == "left" and not m.filled and m.lines[0][0] == (60.0, 60.0)
     s.kept_remove("leaders", guid)
     assert s.kept_items("leaders") == []
+
+
+def test_a_plan_cuts_a_building_whose_faces_have_different_numbers_of_corners(flat):  # noqa: F811
+    """A colleague's project (QGIS on Windows, a plan switched on): "setting an array element with a sequence. The
+    requested array has an inhomogeneous shape after 1 dimensions. The detected shape was (28,) + inhomogeneous
+    part": a building's part with triangles, quads and n-gons together."""
+    import shapely
+    from test_grading import _session
+
+    from ridge_core import plans, structures
+
+    p = flat
+    s = _session(p)
+    b = p.model.by_guid(s.structures.new_building("Decks"))
+    import ifcopenshell.api
+
+    el = ifcopenshell.api.run("root.create_entity", p.model, ifc_class="IfcBuildingElementProxy", name="Deck")
+    ifcopenshell.api.run("geometry.edit_object_placement", p.model, product=el)
+    ifcopenshell.api.run(
+        "spatial.assign_container", p.model, products=[el], relating_structure=structures.storey(p, b)
+    )
+    oz = 0.0
+    v = np.array([(0, 0, oz), (10, 0, oz), (10, 8, oz), (0, 8, oz), (0, 0, oz + 9), (10, 0, oz + 9), (10, 8, oz + 9),
+                  (0, 8, oz + 9)], float)  # fmt: skip
+    faces = [[0, 1, 2, 3], [4, 5, 6], [4, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+    structures.set_part_shape(p, el, v, faces)
+    assert plans.triangles_of(faces).shape == (12, 3)
+    assert plans.triangles_of([[0, 1, 2], [0, 2, 3]]).tolist() == [[0, 1, 2], [0, 2, 3]]
+    ident = plans.add(p, shapely.box(-20, -20, 40, 40), "Plan", elevation=p.origin[2] + 4.0)
+    lines = plans.cut_lines(p, s.sid, plans.plan(p, ident), session=s)
+    built = [ln for kind, ln in lines if kind == "building"]
+    assert built and sum(ln.length for ln in built) == pytest.approx(36.0, abs=1e-6)  # (the deck's outline at 4 up)
