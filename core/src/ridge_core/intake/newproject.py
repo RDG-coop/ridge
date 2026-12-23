@@ -104,6 +104,17 @@ class ProjectBuilder:
         progress(74, "Recording grading state")
         refresh(proj)  # records grading fingerprints; nothing to regrade yet
         progress(75, "Saving IFC")
+        # 0.105.26 (Fen 261222: "you'll be saving the dem used in the Ridge Files folder from now on right?"): a new
+        # project has its DEM beside it from its first file on (a Save kept it only from the next one)
+        try:
+            from .. import sources
+
+            proj.path = Path(p.path)
+            said = sources.keep_dem(proj)
+            if said:
+                self.log(said)
+        except Exception as e:  # noqa: BLE001 (never in the way of making the project: said)
+            self.log(f"The DEM could not be copied into the project's folder ({e}); Collect files does it later")
         proj.save(p.path)
         return p.path
 
