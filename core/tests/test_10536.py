@@ -219,3 +219,28 @@ def test_a_plan_cuts_a_building_whose_faces_have_different_numbers_of_corners(fl
     lines = plans.cut_lines(p, s.sid, plans.plan(p, ident), session=s)
     built = [ln for kind, ln in lines if kind == "building"]
     assert built and sum(ln.length for ln in built) == pytest.approx(36.0, abs=1e-6)  # (the deck's outline at 4 up)
+
+
+def test_a_dimension_snapped_to_a_buildings_corner_moves_with_the_building(flat):  # noqa: F811
+    from test_10535 import _building_of_two
+    from test_grading import _session
+
+    from ridge_core import fromscan, structures
+
+    p = flat
+    s = _session(p)
+    b, _parts = _building_of_two(p, s)  # (two volumes: x 0 to 10 and 20 to 30, y 0 to 8)
+    corners = {tuple(round(v, 3) for v in c[:2]) for g in getattr(fromscan.footprint(p, b), "geoms",
+               [fromscan.footprint(p, b)]) for c in g.exterior.coords}  # fmt: skip
+    near = min(corners, key=lambda c: (c[0] - 30.0) ** 2 + (c[1] - 8.0) ** 2)
+    guid = s.kept_add(
+        "dimensions", "dimension_click", [(near[0] + 0.4, near[1] + 0.3), (near[0] + 0.4, near[1] + 40.3)]
+    )
+    prm = annotate.Note.get(p, guid).params
+    assert prm["a"]["tied"] == "building" and prm["a"]["op"] == b.GlobalId and prm["b"]["tied"] == "free"
+    (m,) = s.annotations.marks("dimension")
+    first = m.value
+    assert "Studio" in s.kept_options("dimensions", guid).lines[-1]
+    structures.move(p, b, 0.0, 10.0, 0.0, (0.0, 0.0), sid=s.sid)  # (10 north, towards the free point)
+    (m,) = s.annotations.marks("dimension")
+    assert m.value == pytest.approx(first - 10.0, abs=0.05)

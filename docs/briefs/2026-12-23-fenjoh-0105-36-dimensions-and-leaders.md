@@ -45,7 +45,26 @@ and build it out, trust your judgement".
 
 ## Tested
 
-RESULTS
+- Added: core `test_10536.py` (the Views tab; a distance in every unit; a dimension at an angle, horizontal and
+  vertical, its line, extension lines, ends and text; snapping to an Area's vertex and a plant, following them, a
+  deleted plant said, Make free; a building's corner followed when the building moves; a leader and its text
+  following a moved corner; a plan cutting a building part of
+  mixed faces) and `test_cadexport.py` (both in the DXF); Blender `test_10536_blender.py` (drawn over the view,
+  each section's switch, options, saved and reopened; the click tool: three clicks, snapping, Enter, Place again);
+  QGIS `test_10536_qgis.py` (lists, layers, style, a rendered picture, nothing redrawn when nothing changed).
+  Older tests that list the Views tab's sections, the panels, the lists and the styles were given the new ones.
+- Full runs on the commit before the plan fix: core all passed (586 s); Blender all passed (520 s); QGIS all but
+  the known `test_text_added_to_a_closed_section_is_not_drawn_over_its_title`. On the final commit: core in full
+  again, and every plan test in Blender and QGIS (results in the pull request).
+- Seen: QGIS's layers rendered to a picture without a window (the text along its line at its angle, ticks, a
+  filled arrowhead, the leader's text beside its landing). A real Blender window (5.3, Linux, the built zip, the
+  made-up site): two dimensions snapped to the pad's corners and a leader, from above and tilted (the text
+  readable in both, turned with its line); the pad made wider and Refresh: 70'-0" became 105'-0".
+- On a copy of the colleague's file (kept outside the repository): 92 building parts have faces of mixed corner
+  counts; a plan's cut is worked out with the fix.
+- **Not tested**: clicking in a real window in either app (the click tools are tested with made-up clicks);
+  Windows; a Mac; Blender 5.2; a real QGIS window; a building's corner followed through a turn (it is not);
+  a DXF opened in CAD.
 
 ## Open
 
