@@ -277,26 +277,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self.tab_shortcut.activated.connect(self.toggle_editing)
 
     def _install_sections_menu(self):
-        """Ridge's sections in a numbered menu by the mouse (Fen 261203: "Could we do one in QGIS too?"),
-        on the same keys as in Blender: Control+Option+R on a Mac (Qt's "Meta" is the Control key
-        there), Ctrl+Alt+R elsewhere."""
-        win = self.iface.mainWindow() if self.iface is not None else None
-        if win is None:
-            return
-        import sys
-
-        from qgis.PyQt.QtGui import QKeySequence
-
-        from .ridge_core import panel
-
-        try:
-            from qgis.PyQt.QtGui import QShortcut  # Qt 6
-        except ImportError:  # Qt 5
-            from qgis.PyQt.QtWidgets import QShortcut
-        keys = panel.SECTIONS_KEY.replace("Ctrl", "Meta") if sys.platform == "darwin" else panel.SECTIONS_KEY
-        self.sections_shortcut = QShortcut(QKeySequence(keys), win)
-        self.sections_shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
-        self.sections_shortcut.activated.connect(self.sections_menu)
+        """Ridge's sections in a numbered menu by the mouse (Fen 261203: "Could we do one in QGIS too?"). No key of
+        its own since 0.105.30 (it was Ctrl+Alt+R): the pop-up menu lists the sections under their tabs; this one is
+        still in the Ridge menu's Help."""
 
     def sections_menu(self, at=None):
         """The numbered menu of sections at the mouse; typing a number or clicking opens that section."""
@@ -574,7 +557,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self.flatten_btn = tool("flatten", self.flatten, "/mActionSharingExport.svg")  # Export (RDG 0.8.7)
         self.close_btn = tool("close", self.close_project, "/mIconClose.svg")
         self.refresh_btn = tool("refresh", self.refresh_project, "/mActionRefresh.svg")
-        self.refresh_btn.setShortcut(panel.REFRESH_KEY)
+        # (0.105.30: its key is the registered action's, plugin.py: one place, changed in QGIS's own settings)
         # 0.53 (Fen 261212): Ridge's last change to the file stepped back, and done again (ridge_core.history)
         self.undo_btn = tool("undo", lambda: self.undo_last(True), "/mActionUndo.svg")
         self.undo_btn.setShortcut(panel.UNDO_KEY)
@@ -583,11 +566,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         # the HUD (0.16, Fen 261124): click for an item's basic settings by the cursor
         self.hud_btn = tool("hud", lambda: self.set_hud(self.hud_btn.isChecked()), "/mActionIdentify.svg")
         self.hud_btn.setCheckable(True)
-        import sys as _sys
-
-        # (0.91.0: Click for options on Ctrl+Shift+T; on a Mac the Control key, as Blender's, Fen 261217)
-        mac = _sys.platform == "darwin"
-        self.hud_btn.setShortcut(panel.HUD_KEY.replace("Ctrl", "Meta") if mac else panel.HUD_KEY)
+        # (0.105.30: its key is a registered action's, ridge_menu.install: changed in QGIS's own settings)
         self.hud_tool, self._tool_before_hud = None, None
         by_key = {
             "new": self.new_btn,

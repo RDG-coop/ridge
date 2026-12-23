@@ -1,5 +1,5 @@
 """The Ridge menu in QGIS (0.43, Fen 261209): in the main menu bar (before Help), on the map's right-click menu, and
-the tabs by the mouse (Ctrl+Shift+R; QGIS has no pie, so a small menu). What is in each is ridge_core.panel's MENU,
+the tabs by the mouse (Alt+3: a small menu, each tab with its sections). What is in each is ridge_core.panel's MENU,
 MENU_TOP and CONTEXT_MENU, the same as Blender's; this draws it with the panel's own buttons and methods."""
 
 from __future__ import annotations
@@ -132,15 +132,21 @@ def install(dock):
         canvas.contextMenuAboutToShow.connect(lambda m, _e: context(dock, m))
     from qgis.PyQt.QtGui import QAction, QKeySequence
 
-    seq = panel.TABS_KEY.replace("Ctrl", "Meta") if __import__("sys").platform == "darwin" else panel.TABS_KEY
-    act = QAction("Ridge: tabs by the mouse", iface.mainWindow())
-    act.setShortcut(QKeySequence(seq))
-    act.triggered.connect(lambda: tabs_by_mouse(dock))
-    act.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
-    # 0.91.0 (Fen 261217: "The pop up menu comes up when I click shift control R nicely in Blender, but nothing in
-    # QGIS"): an action fires its shortcut only from a widget it is in; it was registered, never added to one
-    iface.mainWindow().addAction(act)
-    iface.registerMainWindowAction(act, seq)
+    # 0.105.30 (Fen 261223: "Alt 3 for pop up menu, and Alt ~ for the info menu ... changable in the settings"): each
+    # an action registered with QGIS (Settings > Keyboard Shortcuts, search "Ridge": QGIS keeps a changed key). An
+    # action fires its shortcut only from a widget it is in (0.91.0, Fen 261217: "nothing in QGIS"): added to the
+    # main window
+    def keyed(name, key, call):
+        a = QAction(name, iface.mainWindow())
+        a.setShortcut(QKeySequence(key))
+        a.triggered.connect(call)
+        a.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
+        iface.mainWindow().addAction(a)
+        iface.registerMainWindowAction(a, key)
+        return a
+
+    act = keyed("Ridge: pop-up menu", panel.TABS_KEY, lambda: tabs_by_mouse(dock))
+    dock.click_action = keyed("Ridge: Click for options", panel.HUD_KEY, lambda: dock.hud_btn.click())
     dock.tabs_action = act
     return menu
 
@@ -151,13 +157,15 @@ def remove(dock):
         dock.iface.mainWindow().menuBar().removeAction(menu.menuAction())
         menu.deleteLater()
         dock.ridge_menu = None
-    act = getattr(dock, "tabs_action", None)
-    if act is not None and dock.iface is not None:
-        try:
-            dock.iface.mainWindow().removeAction(act)
-            dock.iface.unregisterMainWindowAction(act)
-        except Exception as e:  # noqa: BLE001
-            ridge_log.caught(e, "unregistering the tabs' shortcut")
+    for name in ("tabs_action", "click_action"):  # (0.105.30: Click for options' key too)
+        act = getattr(dock, name, None)
+        if act is not None and dock.iface is not None:
+            try:
+                dock.iface.mainWindow().removeAction(act)
+                dock.iface.unregisterMainWindowAction(act)
+            except Exception as e:  # noqa: BLE001
+                ridge_log.caught(e, "unregistering one of Ridge's keys")
+            setattr(dock, name, None)
 
 
 def context(dock, menu) -> int:
@@ -170,7 +178,7 @@ def context(dock, menu) -> int:
 
 
 def tabs_by_mouse(dock, at=None):
-    """The pop-up menu (Ctrl+Shift+R; 0.91.0, Fen 261217: "a menu of the top panels ... when you click on one of them,
+    """The pop-up menu (Alt+3; 0.91.0, Fen 261217: "a menu of the top panels ... when you click on one of them,
     a second tier menu comes up of all the carrot panels under that tab"): each tab a menu of its sections; choosing
     a section opens it, choosing the tab's own first entry shows the tab."""
     from qgis.PyQt.QtGui import QCursor

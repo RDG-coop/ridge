@@ -2648,7 +2648,7 @@ def plant_level_items():
 
 
 class RIDGE_OT_analyses_on(bpy.types.Operator):
-    """On: the analyses run again at each Refresh (Ctrl+Shift+E). Off: only with Run analysis"""
+    """On: the analyses run again at each Refresh (Alt+X). Off: only with Run analysis"""
 
     bl_idname = "ridge.analyses_on"
     bl_label = "Analyses on"

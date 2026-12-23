@@ -477,12 +477,12 @@ class RIDGE_OT_ar_usdz(_ArExport, bpy.types.Operator):
 
 @_need_project
 class RIDGE_OT_refresh(bpy.types.Operator):
-    """Apply edits in the Ridge tree to the IFC, regrade, re-drape, and redraw (Ctrl+Shift+E)"""
+    """Apply edits in the Ridge tree to the IFC, regrade, re-drape, and redraw (Alt+X)"""
 
     bl_idname = "ridge.refresh"
     bl_label = "Refresh"
     bl_description = (
-        "Apply edits in the Ridge tree to the IFC, rebuild this phase's terrain, re-drape, and redraw (Ctrl+Shift+E)"
+        "Apply edits in the Ridge tree to the IFC, rebuild this phase's terrain, re-drape, and redraw (Alt+X)"
     )
     upstream: StringProperty(default="", options={"SKIP_SAVE"})
     moved_out: EnumProperty(

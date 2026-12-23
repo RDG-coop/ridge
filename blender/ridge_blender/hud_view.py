@@ -1,4 +1,4 @@
-"""The HUD in Blender (0.16, Fen 261124): with it on (Ctrl+Alt+H, or its button by Refresh), a click
+"""The HUD in Blender (0.16, Fen 261124): with it on (Alt+`, or its button by Refresh), a click
 in the 3D View on a plant, a Pad, a Linear (or one of its stations or vertices), a hardscape item or
 a Planting Area brings its basic settings up in a small popup by the cursor. What a click picked
 and its settings come from Ridge Core (ridge_core.hud); its fields are the panel's own (the item is
@@ -139,7 +139,7 @@ class RIDGE_PT_hud(bpy.types.Panel):
     bl_label = "Ridge HUD"
     bl_space_type = "VIEW_3D"
     bl_region_type = "WINDOW"
-    bl_ui_units_x = 13
+    bl_ui_units_x = 24  # (0.105.30: all its options, so as wide as their labels need; it was 13)
 
     def draw(self, ctx):
         from . import lists
@@ -162,7 +162,9 @@ class RIDGE_PT_hud(bpy.types.Panel):
                 lists.info_line(col, line)
             return
         try:
-            lists._draw_options(lay, ctx, t.key, basic=True)
+            # 0.105.30 (Fen 261223: "For info mode, Id always like to see all the options"; it showed a short form, a
+            # plant's Status alone): what the panel shows under its list, all of it
+            lists._draw_options(lay, ctx, t.key)
         except Exception as e:  # never silently
             ridge_log.caught(e, "the HUD")
             lay.label(text=f"Problem: {e}", icon="ERROR")
@@ -239,7 +241,7 @@ def ends(event) -> bool:
 
 
 class RIDGE_OT_hud_toggle(bpy.types.Operator):
-    """Click for options (Ctrl+Shift+T): click a plant, Area, Alignment, station, vertex, hardscape or Planting Area and its settings come up by the cursor; a right click, Esc or any other key ends it"""  # noqa: E501
+    """Click for options (Alt+`): click a plant, Area, Alignment, station, vertex, hardscape or Planting Area and its settings come up by the cursor; a right click, Esc or any other key ends it"""  # noqa: E501
 
     bl_idname = "ridge.hud_toggle"
     bl_label = "Click for options"

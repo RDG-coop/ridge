@@ -25,7 +25,7 @@ def test_the_ridge_menu_and_the_tabs_pie(opened):  # noqa: F811
     for cls in ridge_menu.SUBS:
         cls.draw(SimpleNamespace(layout=_Layout(log)), ctx)
     ops = [x[1] for x in log if x[0] == "operator"]
-    assert {"ridge.save", "ridge.cad_export", "ridge.show_tab", "ridge.diagnostics", "wm.call_menu_pie"} <= set(ops)
+    assert {"ridge.save", "ridge.cad_export", "ridge.show_tab", "ridge.diagnostics", "wm.call_menu"} <= set(ops)
     log.clear()
     ridge_menu.draw_context(SimpleNamespace(layout=_Layout(log)), ctx)
     assert ops.count("ridge.show_tab") == 6 and ("label", "Ridge") in log
@@ -33,7 +33,7 @@ def test_the_ridge_menu_and_the_tabs_pie(opened):  # noqa: F811
     wm = bpy.context.window_manager
     wm.ridge_tab = "general"
     assert bpy.ops.ridge.show_tab(tab="bio") == {"FINISHED"} and wm.ridge_tab == "bio"
-    assert hasattr(bpy.types, "RIDGE_MT_tabs_pie") and hasattr(bpy.types, "RIDGE_MT_menu")
+    assert hasattr(bpy.types, "RIDGE_MT_tabs") and hasattr(bpy.types, "RIDGE_MT_menu")  # (0.105.30: a menu)
     wm.ridge_tab = "general"
     # its contents as plain text, for Fen to edit
     text = panel.menu_outline()

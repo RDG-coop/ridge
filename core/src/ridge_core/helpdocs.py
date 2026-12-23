@@ -139,13 +139,16 @@ def whats_new(app: str = "") -> str:
 def shortcuts(app: str) -> str:
     from . import panel
 
-    tabs = "The panel's tabs by the mouse (a pie in Blender, a small menu in QGIS); Control+Shift+R on a Mac"
-    click = ("Click for options: click what Ridge drew to see its settings by the cursor (right click, Esc or any "
-             "other key ends it)")  # fmt: skip
-    keys = [(panel.TABS_KEY, tabs), (panel.SECTIONS_KEY, "Ridge's sections by the mouse, numbered"),
-            (panel.HUD_KEY, click)]  # fmt: skip
+    tabs = ("The pop-up menu: the panel's tabs by the mouse, each with its sections; a section picked is shown "
+            "alone, open, in the panel (Option+3 on a Mac)")  # fmt: skip
+    click = ("Click for options: click what Ridge drew to see all its settings by the cursor (right click, Esc or "
+             "any other key ends it; Option+` on a Mac)")  # fmt: skip
+    refresh = "Refresh: apply edits, rebuild this phase's terrain, redraw (Option+X on a Mac)"
+    keys = [(panel.REFRESH_KEY, refresh), (panel.TABS_KEY, tabs), (panel.HUD_KEY, click)]
     rows = "".join(f"<tr><td><b>{html.escape(k)}</b></td><td>{html.escape(w)}</td></tr>" for k, w in keys)
-    return f"<p>The keys Ridge sets in {html.escape(app.capitalize())}.</p><table>{rows}</table>"
+    where = panel.KEYS_CHANGED_IN.get("qgis" if app.lower().startswith("q") else "blender", "the app's own settings")
+    return (f"<p>The keys Ridge sets in {html.escape(app.capitalize())}. To change one: {html.escape(where)}.</p>"
+            f"<table>{rows}</table>")  # fmt: skip
 
 
 # ---------- writing a page ----------

@@ -20,8 +20,8 @@ LABELS = {
     "top_plan": "Plan",  # 0.96.0 (Fen 261219): Plans' switch, beside Section and Work Area on their own row
     "top_season": "Season",  # 0.96.0: the season's day (month and day) beside the Year
     "station_table": "All stations as a table…",  # 0.43 (QGIS)
-    "sections_menu": "Sections by the mouse (Ctrl+Alt+R)",  # 0.43: the Ridge menu's Help
-    "tabs_pie": "Pop-up menu (Ctrl+Shift+R)",
+    "sections_menu": "Sections by the mouse",  # 0.43: the Ridge menu's Help (0.105.30: no key of its own)
+    "tabs_pie": f"Pop-up menu ({TABS_KEY})",
     "species": "Species",  # 0.43: a plant's species in Bio, its pencil to Lib › Plants
     "lib_species": "Edit…",
     "species_search": "Search",
@@ -839,8 +839,9 @@ TIPS = {
     "popup_on": f"On ({HUD_KEY}): click a plant, Pad, Linear, station, vertex, hardscape or Planting Area and "
     "its options pop up at the cursor",
     "hud": f"Click for options ({HUD_KEY}): click a plant, Area, Alignment, station, vertex, hardscape or Planting "
-    "Area and its basic settings come up by the cursor (Enter applies); a right click, Esc or any other key ends it",
-    "tabs_pie": f"Pop-up menu ({TABS_KEY}): the panel's tabs by the mouse; choosing one lists its sections",
+    "Area and all its settings come up by the cursor (Enter applies); a right click, Esc or any other key ends it",
+    "tabs_pie": f"Pop-up menu ({TABS_KEY}): the panel's tabs by the mouse, each with its sections; choosing a "
+    "section shows it alone in the panel",
     "refresh": f"Refresh ({REFRESH_KEY}): apply edits, rebuild this phase's terrain from its operations "
     "and re-drape plants",
     "undo": "Undo the last step. Blender: its own Undo (Ctrl+Z), which takes Ridge's file with it, one step at a "
@@ -880,7 +881,7 @@ TIPS = {
     "new_contours_variance": "How much the ground under a contour has to change for it to count as new (inches; cm "
     "in a metric project)",
     "analyses_on": "On: the analyses shown on the map (their band contours and each band's net), and each shown "
-    "one run again at every Refresh (Ctrl+Shift+E). Off: hidden, and run only with Run analysis",
+    f"one run again at every Refresh ({REFRESH_KEY}). Off: hidden, and run only with Run analysis",
     "terrain_on": "Off: the terrain and its contours hidden, so the analyses and the rest show on their own",
     "contour_labels": "Which contours carry their elevation",
     "contours_major": "The major contours: on or off, every how many feet (or meters), labeled with their "

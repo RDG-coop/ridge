@@ -33,6 +33,7 @@ from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; eve
     HEADER_CHECKS,
     HUD_KEY,
     IMPORT_CARETS,
+    KEYS_CHANGED_IN,
     LIB_OF,
     LIBRARY,
     MENU,
@@ -4942,7 +4943,7 @@ def readout_levels() -> list:
 
 def popup_key_text() -> str:
     """Click for options' key as a line."""
-    return f"Key: {HUD_KEY} (Control+Shift+T on a Mac)"
+    return f"Key: {HUD_KEY} (Option+` on a Mac); to change it: Ridge's keys, in the app's own settings"
 
 
 # 0.91.0 (Fen 261217: "Each item under the interface should have a one sentence description of what it does down
@@ -4950,11 +4951,11 @@ def popup_key_text() -> str:
 ABOUT = {
     "firm": "Written into every IFC Ridge saves: the firm as its organization, with its address, and the author. "
     "Empty: nothing written, and nothing taken out of a file that has them.",
-    "popup_menu": f"Press {TABS_KEY} (Control+Shift+R on a Mac) anywhere: the panel's tabs come up by the mouse, "
-    "and choosing one lists its sections; choosing a section opens it.",
-    "click_options": f"Press {HUD_KEY} (Control+Shift+T on a Mac): the cursor becomes a question mark, and clicking "
-    "anything Ridge drew shows its settings by the cursor, as in the panel; a right click, Esc or any other key ends "
-    "it.",
+    "popup_menu": f"Press {TABS_KEY} (Option+3 on a Mac) anywhere: the panel's tabs come up by the mouse, each with "
+    "its sections beside it; choosing a section shows it alone, open, in the panel.",
+    "click_options": f"Press {HUD_KEY} (Option+` on a Mac): the cursor becomes a question mark, and clicking "
+    "anything Ridge drew shows all its settings by the cursor, as in the panel; a right click, Esc or any other key "
+    "ends it.",
     "readout": "The volumes and carbon of what is selected and of the whole project, written in the corner of the "
     "view.",
     "lines": "Every kind of line Ridge draws and how heavy it is, for this project.",

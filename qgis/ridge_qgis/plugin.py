@@ -41,12 +41,12 @@ class RidgePlugin:
         self.iface.addToolBarIcon(show)
         self.iface.addPluginToMenu("Ridge", show)
 
-        # Control+Shift+E, left hand. On macOS Qt calls the Control key "Meta"
-        # ("Ctrl" there means Cmd), so this is the same physical keys as in Blender.
-        # Change it in Settings > Keyboard Shortcuts (search "Ridge").
-        import sys
+        # 0.105.30 (Fen 261223: "Alt X for Refresh ... changable in the settings"): Alt+X (Option+X on a Mac), the
+        # left hand's; it was Control+Shift+E. Registered with QGIS, so Settings > Keyboard Shortcuts (search
+        # "Ridge") changes it and QGIS keeps the change
+        from .ridge_core import panel
 
-        seq = "Meta+Shift+E" if sys.platform == "darwin" else "Ctrl+Shift+E"
+        seq = panel.REFRESH_KEY
         upd = QAction("Ridge: Refresh", self.iface.mainWindow())
         upd.setShortcut(QKeySequence(seq))
         upd.triggered.connect(lambda: self.dock.session and self.dock.refresh_project())
