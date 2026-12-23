@@ -600,6 +600,29 @@ def _scan_within_set(scene, i):
     _scan_set("within", "" if k == "__all__" else k)
 
 
+def _scan_trees_as_items(scene, ctx):
+    """Trees come in as (0.105.23): every species of the project, the one in use first."""
+    from .ridge_core import panel as _panel
+    from .session import SESSION
+
+    choices = _panel.scan_trees_as_choices(SESSION.project) if SESSION.project is not None else []
+    items = [(k or "__default__", label, "") for k, label in choices] or [
+        ("__default__", "A Forest made for them", "")
+    ]
+    _scan_trees_as_items.keep = items  # (Blender needs the strings kept alive)
+    return items
+
+
+def _scan_trees_as_get(scene):
+    return 0  # (the one in use is first in the list)
+
+
+def _scan_trees_as_set(scene, i):
+    keys = [k for k, _l, _d in _scan_trees_as_items(scene, None)]
+    if 0 <= i < len(keys) and keys[i] != "__default__":
+        _scan_set("trees_as", keys[i])
+
+
 _SHOW = ("plants", "points", "both")  # (ridge_core.panel.SCAN_SHOW's order)
 
 
@@ -1993,6 +2016,10 @@ def register():
         name=_labels.LABELS["scan_within"], description=_labels.TIPS["scan_within"], items=_scan_within_items,
         get=_scan_within_get, set=_scan_within_set,
     )  # fmt: skip
+    bpy.types.Scene.ridge_scan_trees_as = bpy.props.EnumProperty(  # 0.105.23 (Fen 261222)
+        name=_labels.LABELS["scan_trees_as"], description=_labels.TIPS["scan_trees_as"], items=_scan_trees_as_items,
+        get=_scan_trees_as_get, set=_scan_trees_as_set,
+    )  # fmt: skip
     bpy.types.Scene.ridge_scan_buildings_as = bpy.props.EnumProperty(  # 0.100.0 (Fen 261220)
         name=_labels.LABELS["scan_buildings_as"], description=_labels.TIPS["scan_buildings_as"],
         items=[(k, _labels.LABELS[label], "") for k, label in _panel.SCAN_BUILDINGS_AS],
@@ -2330,6 +2357,7 @@ def unregister():
         "ridge_soil_labels",
         "ridge_scan_file",
         "ridge_scan_within",
+        "ridge_scan_trees_as",
         "ridge_scan_min_height",
         "ridge_scan_min_confidence",
         "ridge_scan_show",

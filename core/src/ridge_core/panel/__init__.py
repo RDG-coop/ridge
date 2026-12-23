@@ -5102,6 +5102,20 @@ def soil_carbon_view(project) -> dict:
     return out
 
 
+def scan_trees_as_choices(project) -> list:
+    """[(species id, its name and type)] for Trees come in as (0.105.23): the one in use first."""
+    from .. import fromscan, plants
+    from ..plantlibrary import species_name
+
+    now = fromscan.tree_species(project, make=False)
+    out = []
+    for t in sorted(plants.species_types(project).values(), key=lambda t: (species_name(t) or t.Name or "").lower()):
+        kind = "Forest" if plants.is_forest(t) else plants.plant_type(t)
+        out.append((t.GlobalId, f"{species_name(t) or t.Name} ({kind})"))
+    out.sort(key=lambda c: now is None or c[0] != now.GlobalId)
+    return out or [("", "A Forest made for them")]
+
+
 def scan_within_choices(project) -> list:
     """What trees and buildings are brought in within (0.100.0): [(key, label)]: the project area first (the
     default), the ground Ridge uses, all of the scan, then the context layers' outlines."""

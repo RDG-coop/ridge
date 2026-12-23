@@ -50,6 +50,7 @@ LABELS = {
     "from_scan": "From Ridge Points",  # 0.32 (Fen 261206); renamed 0.33
     "scan_file": "File",
     "scan_within": "Bring in within",  # 0.33 (Fen 261206); 0.100.0: trees and buildings
+    "scan_trees_as": "Trees come in as",  # 0.105.23 (Fen 261222: "a default that can be changed")
     "scan_within_all": "All of the scan",
     "scan_within_project": "The project area",  # 0.100.0 (Fen 261220: "the main project DEM area")
     "scan_within_ground": "All the ground Ridge uses",
@@ -571,6 +572,9 @@ TIPS = {
     "and doors; brought in again, a building you have not changed is redrawn and one you have is left as it is. "
     "They are listed in Structures",
     "scan_buildings": "The buildings brought in from the scan; select one to see it and to have a phase demolish it",
+    "scan_trees_as": "The species the scan's trees are brought in as: by default a Forest made for them (its mix in "
+    "Lib › Plants); any species of the project can be chosen, and renamed like any other. Trees already brought in "
+    "stay as they are",
     "scan_within": "Only the trees and buildings inside it are brought in: all the ground Ridge uses (the "
     "surroundings too; the default), the project area (the main DEM's ground), all of the scan, or a context "
     "layer's outline (the property, say). What is left out is said",

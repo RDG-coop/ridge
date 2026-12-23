@@ -159,3 +159,50 @@ def test_a_species_name_and_type_are_drawn_apart_from_plant_visualization(tmp_pa
     assert [f.label for f, _v in top.fields] == ["Name", "Type"]
     assert sorted(f.key for f, _v in top.fields + rest.fields) == sorted(f.key for f, _v in view.fields)
     assert not {f.key for f, _v in rest.fields} & set(panel.SPECIES_TOP) and rest.lines == view.lines
+
+
+def test_a_scanned_trees_species_is_renamed_and_chosen_like_any_other(tmp_path):
+    """0.105.23 (Fen 261222: "when a tree was set to 'unknown' from the Ridge Points import, that name is fixed, when
+    I change it in the settings below it doesnt change. I think rather than having ridge points come in as a special
+    unknown species, there should just be a default that can be changed"). Three things: a species whose botanical
+    name is only a name Ridge gave it shows its own Name in the lists (a file renamed before this build too); a
+    rename takes such a name with it; and the species the scan's trees come in as is a setting, kept by its id, so
+    renaming it never makes a second one, and any species can be chosen."""
+    import pytest
+
+    from ridge_core import panel, plantlibrary
+    from ridge_core.pset_cache import cached_pset
+
+    p, gp = _scan_site(tmp_path)
+    fromscan.set_settings(p, within=fromscan.WITHIN_ALL)
+    s = _session(p, gp)
+    # a file from before: "Unknown tree", renamed there to Maple; the list showed "Unknown tree" still
+    old = plants.add_species(p, "Unknown tree", "Unknown tree")
+    old.Name = "Maple"
+    assert plantlibrary.species_name(old) == "Maple"
+    # renamed now: its standard names go with it
+    other = plants.add_species(p, "Unknown tree", "Unknown tree")
+    s.plants.set_plant_option(other.GlobalId, "Name", "Red oak")
+    veg = cached_pset(other, "Pset_VegetationCommon")
+    assert (other.Name, veg["BotanicalName"], veg["LocalName"]) == ("Red oak", "Red oak", "Red oak")
+    real = plants.add_species(p, "Lib Oak", botanical_name="Quercus alba")  # (a real botanical name stays)
+    s.plants.set_plant_option(real.GlobalId, "Name", "White oak")
+    assert cached_pset(real, "Pset_VegetationCommon")["BotanicalName"] == "Quercus alba"
+    assert plantlibrary.species_name(real) == "Quercus alba"
+    # the scan's trees: a Forest by default, found by its id once made
+    assert fromscan.tree_species(p, make=False) is None
+    s.scan.bring_in_scan_again()
+    forest = fromscan.tree_species(p)
+    get_type = plants.ifcopenshell.util.element.get_type
+    assert plants.is_forest(forest) and fromscan.settings(p)["trees_as"] == forest.GlobalId
+    assert all(get_type(t) == forest for t in fromscan.scanned(p, "tree"))
+    s.plants.set_plant_option(forest.GlobalId, "Name", "Back woods")
+    n = len(plants.species_types(p))
+    s.scan.bring_in_scan_again()
+    assert fromscan.tree_species(p) == forest and len(plants.species_types(p)) == n  # (no second Forest)
+    assert panel.scan_trees_as_choices(p)[0] == (forest.GlobalId, "Back woods (Forest)")
+    # another species chosen: what comes in from now on is that
+    assert s.scan.set_scan_setting("trees_as", other.GlobalId) == ""
+    assert fromscan.tree_species(p) == other and panel.scan_trees_as_choices(p)[0][0] == other.GlobalId
+    with pytest.raises(ValueError, match="a species of the project"):
+        fromscan.set_settings(p, trees_as="nothing")

@@ -134,11 +134,11 @@ class ScanService:
         return fromscan.settings(self.project)
 
     def set_scan_setting(self, key, value) -> str:
-        """key: within, min_height, min_confidence, show or buildings_as. Returns what to say, "" for nothing
+        """key: within, min_height, min_confidence, show, buildings_as or trees_as. Returns what to say, "" for none
         (0.105.15: Points chosen with no point cloud in the project to show them from)."""
         from . import fromscan
 
-        if key not in ("within", "min_height", "min_confidence", "show", "buildings_as"):
+        if key not in ("within", "min_height", "min_confidence", "show", "buildings_as", "trees_as"):
             raise KeyError(key)
         fromscan.set_settings(self.project, **{key: value})
         self.session.ifc_dirty = True

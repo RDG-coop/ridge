@@ -364,11 +364,45 @@ def settings(project) -> dict:
         "min_height": _num(v.get("TreesMinHeight"), 0.0),
         "min_confidence": _num(v.get("TreesMinConfidence"), 0.0),
         "show": show if show in SHOW else "both",
+        "trees_as": str(v.get("TreesAs") or ""),  # (0.105.23: the species' id; "": the scan's own Forest)
     }
 
 
-def set_settings(project, within=None, min_height=None, min_confidence=None, show=None, buildings_as=None) -> None:
+def tree_species(project, make=True):
+    """The species scanned trees come in as (0.105.23, Fen 261222: "rather than having ridge points come in as a
+    special unknown species, there should just be a default that can be changed"): the one chosen (Trees come in as),
+    found by its id, so it is renamed, given a type and a model like any other; by default a Forest made for them
+    the first time (0.102.0), remembered by its id from then on. None when there is none yet and `make` is False."""
+    from . import plants
+
+    st = settings(project)
+    if st["trees_as"]:
+        try:
+            t = project.model.by_guid(st["trees_as"])
+            if t.is_a("IfcTypeObject"):
+                return t
+        except RuntimeError:
+            pass  # (deleted since: the default again)
+    t = next((x for x in plants.species_types(project).values() if x.Name == FOREST_SPECIES), None)
+    if t is None and not make:
+        return None
+    if t is None:
+        t = plants.add_species(project, FOREST_SPECIES, FOREST_SPECIES)
+        plants.set_plant_type(project, t, plants.FOREST)
+    set_settings(project, trees_as=t.GlobalId)
+    return t
+
+
+def set_settings(project, within=None, min_height=None, min_confidence=None, show=None, buildings_as=None,
+                 trees_as=None) -> None:  # fmt: skip
     """Change any of them (None: as it is)."""
+    if trees_as:
+        try:
+            ok = project.model.by_guid(str(trees_as)).is_a("IfcTypeObject")
+        except RuntimeError:
+            ok = False
+        if not ok:
+            raise ValueError("Trees come in as a species of the project")
     if show is not None and show not in SHOW:
         raise ValueError(f"show is one of {', '.join(SHOW)}, not {show!r}")
     if buildings_as is not None and buildings_as not in BUILDINGS_AS:
@@ -382,6 +416,7 @@ def set_settings(project, within=None, min_height=None, min_confidence=None, sho
         else min(1.0, max(0.0, float(min_confidence))),
         "TreesShow": now["show"] if show is None else show,
         "BuildingsAs": now["buildings_as"] if buildings_as is None else buildings_as,
+        "TreesAs": now["trees_as"] if trees_as is None else str(trees_as),
     }
     project.set_pset(project.model.by_type("IfcProject")[0], SETTINGS, want)
 
@@ -569,10 +604,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
     out = Brought("Trees")
     if within is None and st["within"] != WITHIN_ALL:
         out.notes.append("The project has no ground yet: all of the scan brought in")
-    species = next((t for t in plants.species_types(project).values() if t.Name == FOREST_SPECIES), None)
-    if species is None:  # (0.102.0: a Forest, its mix in Lib › Plants)
-        species = plants.add_species(project, FOREST_SPECIES, FOREST_SPECIES)
-        plants.set_plant_type(project, species, plants.FOREST)
+    species = tree_species(project)  # (0.105.23: the one chosen; by default a Forest, its mix in Lib › Plants)
     have = {
         (cached_pset(el, PSET) or {}).get("SourceId"): el
         for el in scanned(project, "tree")

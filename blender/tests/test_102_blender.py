@@ -152,6 +152,18 @@ def test_bring_in_again_remove_and_let_go(opened, tmp_path):  # noqa: F811
     gone = {e.GlobalId for e in fromscan.scanned(s.project, "tree")}
     assert bpy.ops.ridge.scan_again() == {"FINISHED"}  # (updated, none added)
     assert len(fromscan.scanned(s.project, "tree")) == trees
+    # 0.105.23 (Fen 261222: "there should just be a default that can be changed"): Trees come in as, the one in use
+    # first; another species picked there is what the scan's trees come in as from then on
+    from ridge_blender import props
+    from ridge_blender.ridge_core import plants
+
+    forest = fromscan.tree_species(s.project)
+    oak = plants.add_species(s.project, "Scan oak")
+    items = props._scan_trees_as_items(sc, None)
+    assert items[0][0] == forest.GlobalId and sc.ridge_scan_trees_as == forest.GlobalId
+    sc.ridge_scan_trees_as = oak.GlobalId
+    assert fromscan.tree_species(s.project) == oak and sc.ridge_scan_trees_as == oak.GlobalId
+    sc.ridge_scan_trees_as = forest.GlobalId
     assert bpy.ops.ridge.scan_remove("EXEC_DEFAULT", keep_changed=False) == {"FINISHED"}
     assert not fromscan.scanned(s.project, "tree") and not fromscan.scanned(s.project, "building")
     assert not gone & {o.get("ridge_guid") for o in s.plant_objects()}

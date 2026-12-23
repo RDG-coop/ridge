@@ -2547,6 +2547,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.scan_min_confidence.setObjectName("ridge_scan_min_confidence")
                     self.scan_min_confidence.setRange(0.0, 1.0)
                     self.scan_min_confidence.setSingleStep(0.05)
+                    self.scan_trees_as = QComboBox()  # 0.105.23 (Fen 261222: "a default that can be changed")
+                    self.scan_trees_as.setObjectName("ridge_scan_trees_as")
                     self.scan_buildings_as = QComboBox()  # 0.100.0 (Fen 261220)
                     self.scan_buildings_as.setObjectName("ridge_scan_buildings_as")
                     for key, label in panel.SCAN_BUILDINGS_AS:
@@ -2557,6 +2559,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                         self.scan_show.addItem(panel.LABELS[label], key)
                     widgets = {
                         "scan_within": self.scan_within,
+                        "scan_trees_as": self.scan_trees_as,
                         "scan_buildings_as": self.scan_buildings_as,
                         "scan_min_height": self.scan_min_height,
                         "scan_min_confidence": self.scan_min_confidence,
@@ -2569,6 +2572,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                         form.addRow(cap, w)
                     self.scan_within.activated.connect(
                         lambda _i: self.set_scan_setting("within", self.scan_within.currentData() or "")
+                    )
+                    self.scan_trees_as.activated.connect(
+                        lambda _i: (
+                            self.scan_trees_as.currentData()
+                            and self.set_scan_setting("trees_as", self.scan_trees_as.currentData())
+                        )
                     )
                     self.scan_min_height.editingFinished.connect(
                         lambda: self.set_scan_setting("min_height", self.scan_min_height.value())
@@ -5610,6 +5619,13 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 self.scan_within.addItem(label, key)
             self.scan_within.setCurrentIndex(max(0, self.scan_within.findData(st["within"])))
             self.scan_within.blockSignals(False)
+            self.scan_trees_as.blockSignals(True)  # (0.105.23: every species, the one in use first)
+            self.scan_trees_as.clear()
+            for key, label in panel.scan_trees_as_choices(s.project) if open_ else []:
+                self.scan_trees_as.addItem(label, key)
+            self.scan_trees_as.setCurrentIndex(0)
+            self.scan_trees_as.setEnabled(open_)
+            self.scan_trees_as.blockSignals(False)
             for w, v in ((self.scan_min_height, st["min_height"]), (self.scan_min_confidence, st["min_confidence"])):
                 if not w.hasFocus():
                     w.blockSignals(True)

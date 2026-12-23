@@ -552,7 +552,18 @@ class PlantService:
         elif key == "Name":  # the Plant library (0.18.6): its name
             if not str(value).strip():
                 raise ValueError("A plant needs a name")
-            t.Name = str(value).strip()
+            # (0.105.23: where its standard names were only its old name, or one Ridge gave it for want of one, they
+            # go with it: a real botanical name, or LandFX's, stays)
+            from . import plantlibrary
+            from .pset_cache import cached_pset
+
+            was, new = str(t.Name or ""), str(value).strip()
+            veg = cached_pset(t, "Pset_VegetationCommon") or {}
+            follow = {k: new for k in ("BotanicalName", "LocalName")
+                      if str(veg.get(k) or "") in (was, *plantlibrary.PLACEHOLDER_NAMES) and veg.get(k)}  # fmt: skip
+            t.Name = new
+            if follow:
+                self.project._set_pset(t, "Pset_VegetationCommon", follow)
         elif key in plantlife.KEYS or key == plantlife.HABIT:  # its sizes, ages and leaf dates (0.18.6)
             plantlife.set_value(self.project, t, key, value)
         else:

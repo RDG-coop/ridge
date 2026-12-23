@@ -1615,6 +1615,7 @@ class RIDGE_PT_from_scan(_RidgeSection, bpy.types.Panel):
         if SESSION.project is not None:  # 0.33 (Fen 261206): which trees, and how scanned trees are shown
             unit = panel.unit_text(SESSION.project)
             for key, label in (("scan_within", panel.LABELS["scan_within"]),
+                               ("scan_trees_as", panel.LABELS["scan_trees_as"]),  # (0.105.23)
                                ("scan_buildings_as", panel.LABELS["scan_buildings_as"]),
                                ("scan_min_height", panel.with_unit(panel.LABELS["scan_min_height"], "L", unit)),
                                ("scan_min_confidence", panel.LABELS["scan_min_confidence"]),

@@ -93,6 +93,17 @@ def test_ridge_points_and_structures_in_qgis(session, tmp_path):  # noqa: F811
     assert fromscan.settings(s.project)["min_height"] == 10.0
     got = d.bring_in_scan("trees")
     assert got.added == 2 and got.left_out == 1 and "1 left out" in d.scan_info.text()
+    # 0.105.23 (Fen 261222: "there should just be a default that can be changed"): Trees come in as, the one in use
+    # first; another species picked is what the scan's trees come in as from then on
+    from ridge_qgis.ridge_core import plants
+
+    forest = fromscan.tree_species(s.project)
+    oak = plants.add_species(s.project, "Scan oak")
+    d.refresh_ui()
+    assert d.scan_trees_as.itemData(0) == forest.GlobalId and d.scan_trees_as.currentIndex() == 0
+    d.scan_trees_as.setCurrentIndex(d.scan_trees_as.findData(oak.GlobalId))
+    d.scan_trees_as.activated.emit(d.scan_trees_as.currentIndex())
+    assert fromscan.tree_species(s.project) == oak and d.scan_trees_as.itemData(0) == oak.GlobalId
     count = s.layer("plants").featureCount()
     d.scan_show.setCurrentIndex(d.scan_show.findData("points"))
     d.scan_show.activated.emit(d.scan_show.currentIndex())
