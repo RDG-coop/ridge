@@ -307,7 +307,9 @@ class EditsMixin:
             curve = {"Handles": grading.handles_text(hs)}  # (0.48: a Bezier's handles kept; a poly line none)
             if action == "add":
                 if kind == grading.AREA:
-                    el = grading.add_area(p, pts, float(np.mean(pts[:, 2])), name=name or "Area", sid=sid)
+                    el = grading.add_area(
+                        p, pts, float(np.mean(pts[:, 2])), name=name or "Area", sid=sid, ZMode=grading.NEW_HEIGHTS
+                    )  # (0.105.32: on the terrain by default)
                     if curve["Handles"]:
                         grading.edit(p, el, sid, **curve)
                 else:
@@ -315,7 +317,7 @@ class EditsMixin:
                         grade = grade or GradeSampler(p, sid)
                         z = grade.sample(pts[:, :2])
                         pts[:, 2] = np.where(np.isfinite(z), z, np.nanmean(z) if np.isfinite(z).any() else 0.0)
-                    el = grading.add_linear(p, pts, name=name or "Alignment", sid=sid)
+                    el = grading.add_linear(p, pts, name=name or "Alignment", sid=sid, ZMode=grading.NEW_HEIGHTS)
                     self.alignments.made_linear(el)  # (0.48: a wall?)
                     if curve["Handles"]:
                         grading.edit(p, p.model.by_guid(el.GlobalId), sid, **curve)

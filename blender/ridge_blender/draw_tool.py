@@ -349,8 +349,10 @@ def commit(ctx, into, pts, closed) -> str:
                 q.select = False
         sp = obj.data.splines.new("POLY")
         sp.points.add(len(pts) - 1)
+        from . import display
+
         for q, (x, y), z in zip(sp.points, pts, zs):
-            q.co = (x * sc, y * sc, z, 1.0)
+            q.co = (*display.bundle_local(obj, (x * sc, y * sc, z)), 1.0)  # (0.105.32: from its own origin)
             q.select = True
         sp.use_cyclic_u = into == "AREA"
         what = {"AREA": "Pad", "LINEAR": "Alignment", "WALL": "Retaining wall"}[into]

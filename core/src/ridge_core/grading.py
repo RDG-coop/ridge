@@ -46,6 +46,11 @@ CORNERS = (
     ("round", "Round"),
     ("mitred", "Mitred"),
 )  # outside corners of the sides (Fen 0.9.0)  # RDG requests 0.8.8, 0.9.0 (named)
+# 0.105.32 (Fen 261223: "Id like project to terrain to be the default height setting"): the Heights of an Area or
+# Alignment drawn in an app. (DEFAULTS below is what one already in a file is read with when it says nothing: that
+# stays Plane and Keep Z, so no file changes; and an Area drawn in QGIS with an elevation typed is still a plane at
+# it.)
+NEW_HEIGHTS = "project"
 RAIL_DEFAULT = 0.0  # a rail's own fillet radius or resample spacing: 0 none (0.9.0; -1 in 0.8.8 files: none too)
 TARGET = "Target"  # a target line (IfcAnnotation "Ridge target"): where a side is graded to
 TARGET_PSET = "Ridge_Target"

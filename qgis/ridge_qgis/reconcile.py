@@ -190,6 +190,7 @@ class ReconcileMixin:
         for f in a:
             xy, _, hs = plan(f)
             elev = value(f, "elevation")
+            typed = elev is not None
             if elev is None:  # no elevation typed: the ground's middle height along the outline
                 elev = float(np.nanmedian(grade.sample(xy))) + oh
             grading.add_area(
@@ -201,6 +202,8 @@ class ReconcileMixin:
                 Slope=float(value(f, "slope", 0.0)),
                 Direction=float(value(f, "direction", 180.0)),
                 Handles=grading.handles_text(hs),
+                # (0.105.32: on the terrain by default; with an elevation typed, a plane at it, as before)
+                ZMode="plane" if typed else grading.NEW_HEIGHTS,
             )
         for f, _ in c:
             el = by_guid(f[GUID])
@@ -239,7 +242,7 @@ class ReconcileMixin:
                 continue
             z = np.where(np.isfinite(z), z, np.nanmean(z))
             el = grading.add_linear(p, np.column_stack([xy, z]), name=value(f, "name", "Alignment"), sid=sid,
-                                    Handles=grading.handles_text(hs))  # fmt: skip
+                                    Handles=grading.handles_text(hs), ZMode=grading.NEW_HEIGHTS)  # fmt: skip
             self.alignments.made_linear(el)  # (0.48: a retaining wall if one was asked for)
         from .ridge_core import stations as _stations
 
