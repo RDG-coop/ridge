@@ -6622,8 +6622,19 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         )
         if not path:
             return
+        from .ridge_core import sources
+
         try:
             self.result("INFO", s.locate_dem(path))
+        except sources.ContentDiffers as e:  # (0.105.23: the same ground made again: offered, its grid compared)
+            words = f"{e}\n\nUse this DEM anyway? Its grid is compared with the project's first."
+            if QMessageBox.question(self, "Ridge", words) == QMessageBox.StandardButton.Yes:
+                try:
+                    self.result("INFO", s.locate_dem(path, anyway=True))
+                except (ValueError, OSError) as e2:
+                    self.result("WARNING", str(e2))
+            else:
+                self.result("WARNING", str(e))
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()

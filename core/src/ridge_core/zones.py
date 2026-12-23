@@ -380,17 +380,11 @@ RETIRED = "RETIRED"  # existing terrain set aside during a rebuild (removed on s
 
 def preflight(project):
     """Raise a clear error before anything changes if existing terrain can't be rebuilt here."""
-    from . import sources, survey
+    from . import survey
 
     # (0.105.23, Fen 261222: "RuntimeError: The source DEM was not found (or has changed)" when adding an alignment:
-    # the file it looks for, and Locate DEM…, said in words)
-    sources.require_dem(project)
-    dem = survey.locate_dem(project)
-    if dem is None:
-        raise sources.SourceMissing(
-            "The terrain can't be rebuilt: the project's DEM isn't on this computer, or has changed since the "
-            "project was made. Use Locate DEM… in Advanced (Terrain) to point Ridge at it, then Refresh"
-        )
+    # the file it looks for, and Locate DEM…, said in words; `survey.require_dem`, which knows the source files)
+    dem = survey.require_dem(project)
     if survey._delatin() is None:
         raise RuntimeError(
             "Terrain simplification (pydelatin) isn't available in this app, so the terrain can't be rebuilt "

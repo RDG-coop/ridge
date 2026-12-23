@@ -1733,17 +1733,21 @@ class HostSession(
 
         return sources.dem_status(self.project, (survey.reference(self.project) or {}).get("Date", ""))
 
-    def locate_dem(self, path) -> str:
+    def locate_dem(self, path, anyway: bool = False) -> str:
         """The person pointed at the DEM (Locate DEM…). Returns what to tell them; raises
-        ValueError in plain words if it is not the file the project was built from."""
+        ValueError in plain words if it is not the file the project was built from (`sources.ContentDiffers`: it can
+        be taken with anyway=True, 0.105.23)."""
+        from pathlib import Path
+
         from . import sources
 
         source = sources.dem_source(self.project)
         if source is None:
             raise ValueError("This project has no DEM reference")
-        sources.relocate(self.project, source, path)
+        sources.relocate(self.project, source, path, anyway=anyway)
         self.ifc_dirty = True
-        return f"DEM found: {source.name}. Refresh to rebuild anything that was waiting for it."
+        self.project.forget("stale")
+        return f"DEM found: {Path(path).name}. Refresh to rebuild anything that was waiting for it."
 
     def dem_trouble(self) -> str:
         """ "" (the DEM is found), "changed" or "missing" (`sources.trouble`)."""

@@ -6,6 +6,7 @@ import pytest
 from conftest import EPSG, ORIGIN
 
 from ridge_core import sources, survey
+from ridge_core.hostsession import HostSession
 from ridge_core.project import FORMAT_VERSION, RidgeProject
 
 
@@ -214,3 +215,26 @@ def test_a_dem_written_into_is_said_so_and_can_be_used_anyway(proj, monkeypatch)
     proj.forget()
     assert sources.trouble(proj, sources.dem_source(proj)) == ("missing", None)
     assert "isn't where the project expects it" in sources.dem_status(proj)[0]
+
+
+def test_the_same_ground_made_again_as_another_file_can_be_located(proj, tmp_path, monkeypatch):
+    """0.105.23 (Fen 261222: "deleted the old ridge points file, and reran it. So there is a new ground DEM in there
+    that should be the same. But when I try it I get this error ... Seems like this is something we need to
+    resolve"): Locate DEM… pointed at a file of another name and other content is refused in words that say it can
+    be used anyway (`ContentDiffers`); taken so, it is the project's DEM from then on, found again at once."""
+    s = HostSession()
+    s.project = proj
+    survey.locate_dem(proj).unlink()
+    again = tmp_path / "Project" / "Lidar" / "ground_again.tif"
+    again.write_bytes(b"the same ground, made again")
+    proj.forget()
+    with pytest.raises(sources.ContentDiffers, match="can be used anyway"):
+        s.locate_dem(again)
+    assert survey.locate_dem(proj) is None
+    monkeypatch.setattr(survey, "DemReader", lambda path: type("R", (), {"geotransform": (0, 1, 0, 0, 0, -1)})())
+    said = s.locate_dem(again, anyway=True)
+    proj.forget()
+    assert "ground_again.tif" in said and survey.locate_dem(proj) == again and s.ifc_dirty
+    assert sources.dem_status(proj) == ("DEM: ground_again.tif (undated)", False)
+    with pytest.raises(FileNotFoundError):
+        s.locate_dem(tmp_path / "nothing.tif", anyway=True)

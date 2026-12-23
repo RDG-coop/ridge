@@ -73,5 +73,11 @@ the look in a real window: in the pull request.
 
 ## Open
 
+- **The DEM kept with the project, and replaced on purpose.** Fen's DEM was Ridge Points' own output, deleted and
+  made again: the project was orphaned. Proposed for the next build: Collect files as the default when a project
+  is made (a copy in a Sources folder beside the IFC), and Replace DEM… in QGIS (the new survey checked against the
+  site, its difference from the ground now said, the starting terrain rebuilt and every phase regraded). Until then
+  a DEM taken "anyway" leaves the terrain in the file as the old one built it.
+
 - Whether 5 ft is wanted for the resample length after all.
 - Over hardscape, and vehicles: 0.105.24.

@@ -1394,6 +1394,7 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
     bl_label = "Locate DEM…"
     filepath: StringProperty(subtype="FILE_PATH")
     filter_glob: StringProperty(default="*.tif;*.tiff", options={"HIDDEN"})
+    anyway: bpy.props.BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
 
     @classmethod
     def poll(cls, ctx):
@@ -1404,8 +1405,22 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
         return {"RUNNING_MODAL"}
 
     def execute(self, ctx):
+        from .ridge_core import sources
+
         try:
-            return _ok(self, SESSION.locate_dem(self.filepath))
+            return _ok(self, SESSION.locate_dem(self.filepath, anyway=self.anyway))
+        except sources.ContentDiffers as e:
+            # (0.105.23, Fen 261222: the same ground made again by Ridge Points, refused: offered, with the reason)
+            path = self.filepath
+
+            def ask(pop, _ctx):
+                pop.layout.label(text="If it is the same ground (the survey made again), it can be used.")
+                op = pop.layout.operator("ridge.locate_dem", text="Use this DEM anyway", icon="CHECKMARK")
+                op.filepath, op.anyway = path, True
+
+            if not bpy.app.background and ctx.window is not None:
+                ctx.window_manager.popup_menu(ask, title="Not the file the project was built from", icon="QUESTION")
+            return _fail(self, e)
         except (ValueError, OSError) as e:
             return _fail(self, e)
 
