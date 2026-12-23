@@ -62,8 +62,9 @@ class ClearingService:
 
     def _hold(self) -> None:
         """Before a clearing changes: what the clearings clear held as it is, until Refresh (0.105.15)."""
-        from . import clearing
+        from . import clearing, pointclouds
 
+        pointclouds.set_off(self.project, self.session.clouds_off())  # (0.105.25: what is not shown is not held)
         clearing.hold(self.project)
 
     # ---- Clearing (0.31, Fen 261205)
@@ -262,15 +263,57 @@ class ClearingService:
         from . import clearing, log
 
         n = 0
+        clouds = self._clouds_now()
         for el in clearing.all_clearings(self.project):
-            if not clearing.clears(self.project, el) or not clearing.stale_in(self.project, el):
-                continue  # (0.105.17: in the list's order, each after those above it; one switched off waits)
+            if not clearing.clears(self.project, el):
+                continue  # (one switched off waits)
+            if not clearing.stale_in(self.project, el):
+                # (0.105.25: its trees are as worked out; its limit in the point clouds was left while no cloud
+                # was on, or was worked out for other settings: worked out now that one is on)
+                from .pset_cache import cached_pset
+
+                p = cached_pset(el, clearing.PSET) or {}
+                if clouds and clearing.kind_of(el) == clearing.KIND_SOLAR and p.get("WorkedFor") \
+                        and p.get("CloudFor") != clearing.asks(el):  # fmt: skip
+                    if self._cloud_limit(el):
+                        self.session.ifc_dirty = True
+                        n += 1
+                continue  # (0.105.17: in the list's order, each after those above it)
             try:
                 self.work_out_solar(el.GlobalId)
                 n += 1
             except Exception as e:  # never silently
                 log.caught(e, f"working out the trees of the solar clearing “{el.Name}”")
         return n
+
+    def _clouds_now(self) -> list:
+        """The point clouds that count now: the app's switched-off ones told to the core first (0.105.25)."""
+        from . import pointclouds
+
+        pointclouds.set_off(self.project, self.session.clouds_off())
+        return pointclouds.in_use(self.project, self.session.sid)
+
+    def _cloud_limit(self, el) -> bool:
+        """A solar clearing's limit in the point clouds and the whole trees it takes of them, worked out and kept
+        with what it was worked out for (`CloudFor`). With no cloud switched on there is nothing to work out
+        (0.105.25: it was 9 s of every Refresh on Site E, the cloud off): left, and worked out once one is on
+        (`work_out_stale`). Returns whether it was worked out."""
+        from . import clearing, log, solarclearing
+
+        if not self._clouds_now():
+            return False
+        try:
+            lim, whole = solarclearing.cloud_limit(self.project, el, self.session.sid)
+            said = {
+                "CloudLimit": lim.wkt if lim is not None else "",
+                "CloudTrees": whole.wkt if whole is not None else "",  # (0.105.18: the whole trees it takes)
+                "CloudFor": clearing.asks(el),
+            }
+            self.project.set_pset(el, "Ridge_Clearing", said)
+            return True
+        except Exception as e:  # never silently: no line, said
+            log.caught(e, "working out the limit of clearing in the point clouds")
+            return False
 
     def work_out_solar(self, guid) -> str:
         """A solar clearing's trees worked out (0.93.0, Fen 261217): the ones chosen ticked. Returns what to say."""
@@ -286,17 +329,7 @@ class ClearingService:
         ):
             res = solarclearing.work_out(self.project, el, self.session.sid)  # (its time in Copy diagnostics)
         solarclearing.keep(self.project, el, res)
-        try:  # (0.105.15) its limit in the point clouds, worked out with it
-            lim, whole = solarclearing.cloud_limit(self.project, el, self.session.sid)
-            said = {
-                "CloudLimit": lim.wkt if lim is not None else "",
-                "CloudTrees": whole.wkt if whole is not None else "",
-            }  # (0.105.18: the whole trees it takes)
-            self.project.set_pset(el, "Ridge_Clearing", said)
-        except Exception as e:  # never silently: no line, said
-            from . import log
-
-            log.caught(e, "working out the limit of clearing in the point clouds")
+        self._cloud_limit(el)  # (0.105.15) its limit in the point clouds, worked out with it
         self.session.ifc_dirty = True
         self.clearings_pending = True
         return (

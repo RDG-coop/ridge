@@ -2477,6 +2477,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.use_dem_button.setVisible(False)  # (only for a DEM that is there but changed)
                     files.addWidget(self.use_dem_button)
                     files.addWidget(
+                        self._button(panel.LABELS["replace_dem"], self.replace_dem, panel.TIPS["replace_dem"])
+                    )  # fmt: skip (0.105.25)
+                    files.addWidget(
                         self._button(
                             "Collect files",
                             self.collect_sources,
@@ -5790,6 +5793,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         n = 0
         from qgis.core import QgsProject
 
+        self._watched_layers &= set(QgsProject.instance().mapLayers())  # (those since gone)
         for lid in list(getattr(s, "layers", {}).values()) if s else ():
             lyr = QgsProject.instance().mapLayer(lid) if lid else None
             if lyr is None or lid in self._watched_layers or not hasattr(lyr, "featureAdded"):  # (vectors only)
@@ -5797,7 +5801,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             for sig in ("editingStarted", "editingStopped", "featureAdded", "featuresDeleted", "geometryChanged",
                         "attributeValueChanged", "afterRollBack", "afterCommitChanges"):  # fmt: skip
                 getattr(lyr, sig).connect(self._edits_moved)
-            lyr.willBeDeleted.connect(lambda lid=lid: self._watched_layers.discard(lid))
+            # (0.105.25: nothing is hooked to the layer's own end any more: Qt called that hook without its argument,
+            # "() missing 1 required positional argument: 'lid'", in the full run since 0.105.19. An id is never used
+            # twice, and those of layers gone are dropped at the top of this, below)
             self._watched_layers.add(lid)
             n += 1
         return n
@@ -6697,6 +6703,31 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             self.result("INFO", "Upgrade Ridge in the plugin manager, then restart QGIS")
         except Exception as e:
             self._report(e)
+
+    def replace_dem(self):
+        """Advanced (Terrain), 0.105.25: another survey of the same ground in place of the project's DEM: compared
+        with the ground now, asked, then the starting terrain rebuilt from it and every phase regraded."""
+        s = self.session
+        if not (s and s.project):
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "The DEM to replace the project's with", "", "Rasters (*.tif *.tiff);;All files (*)"
+        )
+        if not path:
+            return
+        try:
+            words = s.replace_dem_question(path)
+        except Exception as e:
+            return self._report(e)
+        if QMessageBox.question(self, "Ridge", words + "\n\nReplace the project's DEM with it?") \
+                != QMessageBox.StandardButton.Yes:  # fmt: skip
+            return None
+
+        def done(_):
+            s.load_layers()
+
+        self._run("Replacing the DEM", lambda pr: s.replace_dem(path, pr), done=done, success=lambda said: said)
+        return None
 
     def use_dem_anyway(self):
         """Advanced (Terrain), 0.105.23: the DEM is there but its content changed: use it, its grid compared."""

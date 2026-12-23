@@ -1,6 +1,7 @@
 """0.105.21 (Fen 261222, testing 0.105.20 on Site E): species added with no plants, moved from a Forest from the
 species' row, said in plain words."""
 
+import json
 from test_102_core import _scan_site, _session
 
 from ridge_core import clearing, crop, fromscan, log, plantbrowser, plants
@@ -206,3 +207,28 @@ def test_a_scanned_trees_species_is_renamed_and_chosen_like_any_other(tmp_path):
     assert fromscan.tree_species(p) == other and panel.scan_trees_as_choices(p)[0][0] == other.GlobalId
     with pytest.raises(ValueError, match="a species of the project"):
         fromscan.set_settings(p, trees_as="nothing")
+
+
+def test_a_species_row_builds_its_planted_fields_once_for_plants_that_are_alike(tmp_path, monkeypatch):
+    """0.105.25 (Fen 261222, Site E, a Forest of 2,697 scanned trees picked: "Slow: working out the panel's options
+    ... took 1.7 s" at every redraw): each tree's whole options were built to read a few planted fields. Trees that
+    are alike in what those fields read (a scanned tree's own height is no part of them) are worked out once; one
+    with a planted size of its own is still told apart, and the row says (mixed)."""
+    from ridge_core import plantbrowser
+
+    p, gp = _scan_site(tmp_path)
+    s = _session(p, gp)
+    forest = plants.add_species(p, "Row oak")
+    trees = plants.place_plants(p, forest, [(float(k), 0.0, 0.0) for k in range(6)], sid=s.sid)
+    for k, t in enumerate(trees):  # (as a scanned tree's own height: different tree by tree, no part of its fields)
+        p.set_pset(t, "Ridge_Plant", {plantbrowser.OWN: json.dumps({"MatureHeight": 30.0 + k})})
+    assert len(plantbrowser.plants_of_row(p, forest.GlobalId, s.sid)) == 6
+    calls = []
+    real = plantbrowser.plant_fields
+    monkeypatch.setattr(plantbrowser, "plant_fields", lambda *a, **k: calls.append(1) or real(*a, **k))
+    fields = {f.key: f for f, _v in s.plants.plant_options(forest.GlobalId).fields}
+    assert len(calls) == 1 and "(mixed)" not in fields[plantbrowser.RUN + "PlantedHeight"].label
+    s.plants.set_plant_option(trees[0].GlobalId, "PlantedHeight", 9.0)
+    calls.clear()
+    fields = {f.key: f for f, _v in s.plants.plant_options(forest.GlobalId).fields}
+    assert len(calls) == 2 and "(mixed)" in fields[plantbrowser.RUN + "PlantedHeight"].label

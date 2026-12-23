@@ -177,13 +177,11 @@ class PlantService:
         return t.GlobalId if t is not None else None
 
     def plant_options(self, guid):
-        from . import panel, plantbrowser
+        from . import panel, plantbrowser, plants
 
         lvl = self.plant_row_level(guid)
         if lvl == "type":  # 0.83.0 (Fen 261217): a type's row in Planting: its plants' status; its defaults in Lib
             from collections import Counter
-
-            from . import plants
 
             pid = self.session.phase_id()
             els = plantbrowser.plants_of_row(self.project, guid, self.session.sid)
@@ -201,11 +199,40 @@ class PlantService:
         else:  # 0.43: a species' row in Bio: its plants' status and its species (with the pencil to Lib › Plants)
             view = panel.species_bio_options(self.project, guid, self.session.phase_id(), self.session.sid)
             try:  # 0.87.0 (Fen 261217): how its plants were planted, set for all of them at once
-                each = []
+                # 0.105.25 (Fen 261222, Site E, a Forest of 2,697 trees picked: "Slow: working out the panel's
+                # options ... took 1.7 s" at every redraw): each plant's whole options were built to read a few
+                # planted fields of them: its species' pulldown, the office library's sizes, its wind lines, 2,697
+                # times. Only what is read is made, and the library's sizes once
+                # Plants that are alike (their species, phase, status and own values) have the same fields:
+                # worked out for one of each kind
+                from . import assemblies, phases
+                from .pset_cache import cached_pset
+
+                def alike(el, t):
+                    own = cached_pset(el, "Ridge_Plant") or {}
+                    ground = cached_pset(el, assemblies.GROUND, should_inherit=False) or {}
+                    # (of its own values only what its fields read: a scanned tree's own height and source
+                    # differ tree by tree and are no part of them)
+                    over = plantbrowser.own_values(el)
+                    mine = {**plantbrowser.plant_own(el), "PlantedSize": own.get("PlantedSize"),
+                            **{k: over[k] for k in plantbrowser.PLANTED if k in over}}  # fmt: skip
+                    return (t.GlobalId if t is not None else "", phases.phase_of(self.project, el),
+                            tuple(sorted((k, str(v)) for k, v in mine.items())),
+                            tuple(sorted((k, str(v)) for k, v in ground.items() if k != "id")),
+                            tuple(sorted(plants._events(el).items())))  # fmt: skip
+
+                each, sizes = {}, {}
                 for el in plantbrowser.plants_of_row(self.project, guid, self.session.sid):
-                    one = self._one_plant_options(el.GlobalId).fields
-                    each.append([*one, *panel.ground_fields(self.project, el)])
-                view.fields = [*view.fields, *plantbrowser.run_fields(each)]
+                    t = plants.ifcopenshell.util.element.get_type(el)
+                    key = alike(el, t)
+                    if key in each:
+                        continue
+                    kind = plants.plant_type(t)
+                    if kind not in sizes:
+                        sizes[kind] = self._library_sizes(kind)
+                    one = plantbrowser.plant_fields(self.project, el, None, sizes[kind])
+                    each[key] = [*one, *panel.ground_fields(self.project, el)]
+                view.fields = [*view.fields, *plantbrowser.run_fields(list(each.values()))]
             except Exception as e:
                 log.caught(e, "a species' planted settings")
         said = self.plant_season_said(guid)
@@ -383,15 +410,21 @@ class PlantService:
             self.session.timeline.forget_life()
         return n
 
+    def _library_sizes(self, kind) -> list:
+        """The office library's planted sizes for a type of plant (Tree, Shrub ...)."""
+        from . import plantlibrary
+
+        lib = self.session.library.plant_library(quiet=True)
+        want = plantlibrary._type_key(kind)
+        return sorted({str(r.get("Size")) for r in (lib.sizes if lib else ())
+                       if r.get("Size") and plantlibrary._type_key(r.get("Type")) == want})  # fmt: skip
+
     def _one_plant_options(self, guid):
         from . import panel, plantbrowser, plantlibrary, plants
 
         el = self.project.model.by_guid(guid)
         t = plants.ifcopenshell.util.element.get_type(el)
-        lib = self.session.library.plant_library(quiet=True)
-        sizes = sorted({str(r.get("Size")) for r in (lib.sizes if lib else ())
-                        if r.get("Size") and plantlibrary._type_key(r.get("Type")) ==
-                        plantlibrary._type_key(plants.plant_type(t))})  # fmt: skip
+        sizes = self._library_sizes(plants.plant_type(t))
         view = panel.OptionsView(length=panel.unit_text(self.project))
         view.fields = plantbrowser.plant_fields(self.project, el, self.session.phase_id(), sizes)
         if t is not None:  # 0.43: its species, with the pencil to Lib › Plants (0.105.21: above its status)

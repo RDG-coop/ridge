@@ -48,6 +48,15 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
     closed_by_hand = ""  # the file Bonsai had when the project was closed with the X (0.42: it stays closed)
     eject_note = ""  # what the emergency export at the last Save said ("" when that preference is off)
 
+    def clouds_off(self) -> set:
+        """Each cloud's eye, and every cloud while Point Clouds itself is switched off (0.105.25)."""
+        from . import switches
+        from .ridge_core import pointclouds
+
+        if self.project is not None and not switches.is_on("point_clouds"):
+            return {el.GlobalId for el in pointclouds.point_clouds(self.project)}
+        return super().clouds_off()
+
     def selected_faces(self):
         """The faces selected in the view (0.105.22, a clearing from a roof's faces): those of the mesh being edited,
         or the faces marked selected on the active mesh; local coordinates; and the Ridge building it belongs to."""

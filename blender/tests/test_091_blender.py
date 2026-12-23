@@ -60,8 +60,8 @@ def test_interface_has_a_caret_and_a_sentence_for_each(opened):  # noqa: F811
     from ridge_blender import ui
 
     for name in ("RIDGE_PT_popup_menu", "RIDGE_PT_click_options", "RIDGE_PT_readout", "RIDGE_PT_lines"):
-        cls = getattr(bpy.types, name)
-        assert cls.bl_parent_id == "RIDGE_PT_interface"
+        cls = getattr(bpy.types, ui.panel_id(name))
+        assert cls.bl_parent_id == ui.panel_id("RIDGE_PT_interface")
         assert "about" in inspect.getsource(getattr(ui, name).draw)
     assert "hud_toggle" not in inspect.getsource(ui.RIDGE_PT_interface.draw)  # (no switch)
 

@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.24 | 22 Dec 2026 (261222) | covers Ridge 0.105.24
+Regenerative Design Group | v0.105.25 | 22 Dec 2026 (261222) | covers Ridge 0.105.25
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.24, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.25, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,21 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.25** (Fen 261222). **Replace DEM** (`zones.compare_dem`, `replace_dem`, `HostSession.replace_dem`): another
+survey of the same ground is compared with the stored ground (no need of the old DEM), must cover it, then the
+reference is pointed at it, `rezone` rebuilds the starting terrain (the old set aside and put back on any failure)
+and every phase is regraded. **Point clouds that are switched off are not read** by a solar clearing
+(`pointclouds.set_off`, `in_use`; `HostSession.clouds_off`, each app adding Point Clouds' own switch): not for its
+shade (`solarclearing._clouds`), not for its limit in them (`clearingservice._cloud_limit`, kept with what it was
+worked out for, `CloudFor`, and caught up at the first Refresh with a cloud on), not for what a held clearing hides
+of them (`clearing._Held`). **Blender's panels are registered under names that carry the sections' order**
+(`ui.panel_id`, `ORDER_TAG`): Blender keeps a panel's place in the .blend by its name, so a changed order is new
+panels, laid out afresh. **A pick in the view picks its row and shows its tab** (`lists._follow_other`,
+`_show_section`); a single plant's row selects that plant. The trees' limit of clearing is the clearing and each
+cut tree's crown joined only where they are near (`clearing.limit`: a MultiPolygon where trees stand apart). A
+species' row builds its planted fields once for plants that are alike (`plantservice.plant_options`). A paving
+whose Alignment is not in the state says so (`hardscape.lost`).
 
 **0.105.24** (Fen 261222): **what follows the design state.** Lib is the same in every state; what describes the
 site and the tools for looking at it are the project's; everything else is the design, and a change in an iteration

@@ -1251,3 +1251,66 @@ def test_a_solar_clearing_reads_the_trees_of_the_design_state(flat):  # noqa: F8
     states.move(p, south, away, (x, y + 300.0, z))  # (to the north of it: no shade there)
     assert solarclearing.work_out(p, el, away).cut == []
     assert solarclearing.work_out(p, el, base).cut == [key]
+
+
+def test_a_point_cloud_switched_off_is_not_read_by_a_clearing(flat, monkeypatch):  # noqa: F811
+    """0.105.25 (Fen 261222: "with these refreshes the point cloud has been off, Ive been using the plants. So is it
+    for some reason refreshing the point cloud when its off?"). It was: a solar clearing read every cloud for its
+    shade, and worked its limit in the clouds out again (the ground under 1.5 million points, twice: 9 s of 15 on
+    Site E). A cloud that is switched off is not read at all; its limit is left and worked out at the first Refresh
+    with a cloud on, without the trees being worked out again."""
+    from test_grading import _session
+
+    from ridge_core import pointclouds
+
+    p = flat
+    _site(p)
+    s = _session(p)
+    cloud = type("C", (), {"GlobalId": "CLOUD-1", "Name": "Scan"})()
+    monkeypatch.setattr(pointclouds, "point_clouds", lambda project, sid=None: [cloud])
+    read, limits = [], []
+    monkeypatch.setattr(pointclouds, "locate", lambda project, el: read.append(el.GlobalId) or None)
+    monkeypatch.setattr(solarclearing, "cloud_limit", lambda project, el, sid: limits.append(el.GlobalId) or
+                        (shapely.box(0, 0, 1, 1), None))  # fmt: skip
+    off = {"CLOUD-1"}
+    type(s).clouds_off = lambda self: set(off)
+    try:
+        guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+        for key, value in (("Kind", "solar"), ("SunHours", 12.0)):
+            s.kept_set_option("clearing", guid, key, value)
+        assert s.clearings.work_out_stale() == 1
+        assert read == [] and limits == [] and pointclouds.in_use(p) == []
+        el = p.model.by_guid(guid)
+        cut = clearing.cuts(el)
+        off.clear()  # (the cloud switched on: its limit at the next Refresh; the trees are as they were)
+        assert s.clearings.work_out_stale() == 1 and limits == [guid] and clearing.cuts(el) == cut
+        assert s.clearings.work_out_stale() == 0 and limits == [guid]  # (worked out for these settings: once)
+        s.kept_set_option("clearing", guid, "SunHours", 10.0)
+        assert s.clearings.work_out_stale() == 1 and limits == [guid, guid] and read == ["CLOUD-1"]
+    finally:
+        del type(s).clouds_off
+
+
+def test_the_trees_limit_has_no_corridors_to_trees_standing_apart(flat):  # noqa: F811
+    """0.105.25 (Fen 261222, a picture of the orange limit running thin corridors out to single trees: "the preview
+    outline seems to be tunneling tree to tree"). The clearing and each cut tree's crown, joined only where they are
+    nearer than a crown's width: a tree close by is in the clearing's own ring; one standing apart has a ring of its
+    own, a crown round it, and nothing joins the two."""
+    import json
+
+    p = flat
+    p.set_site_latlon(42.4, -72.6)
+    el = clearing.add(p, shapely.box(0, 0, 40, 40), "Garden", phases.phases(p)[-1]["id"], types=())
+    clearing.set_kind(p, el, clearing.KIND_SOLAR)
+    r = clearing.LIMIT_CROWN_FT * 0.3048 / p.length_unit.metres
+    near, far = (40.0 + r * 1.2, 20.0), (300.0, 20.0)
+    found = [{"key": "cloud:a:1", "xy": list(near)}, {"key": "cloud:a:2", "xy": list(far)}]
+    p.set_pset(el, clearing.PSET, {"Cut": json.dumps([f["key"] for f in found]), "Found": json.dumps(found)})
+    lim = clearing.limit(p, el)
+    parts = sorted(shapely.get_parts(lim), key=lambda g: g.area)
+    assert lim.geom_type == "MultiPolygon" and len(parts) == 2
+    alone, home = parts
+    assert alone.contains(shapely.Point(far)) and alone.area == pytest.approx(np.pi * r * r, rel=0.05)
+    assert home.contains(shapely.Point(near)) and home.contains(shapely.box(0, 0, 40, 40).buffer(-0.01))
+    assert not lim.intersects(shapely.LineString([(150.0, -50.0), (150.0, 90.0)]))  # (nothing between the two)
+    assert [(k, g.geom_type) for k, _l, g in clearing.limits(p, el)] == [("trees", "MultiPolygon")]

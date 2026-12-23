@@ -302,6 +302,18 @@ def armature_of(project, ref: str, sid):
     return None
 
 
+def lost(project, el, sid) -> str:
+    """What a hardscape that follows an Alignment says when that Alignment is not in the design state shown ("" when
+    it is, or it follows none). 0.105.25 (Fen 261222, Site E: "While Alignment paving's outline ...: HardscapeError:
+    It follows L1, which isn't in this state", logged at every redraw): said once, on its own row and in its
+    settings, with what to do."""
+    follows = params(el).get("Follows")
+    if not follows or armature_of(project, follows, sid) is not None:
+        return ""
+    return (f"It follows {follows}, which isn't in this design state: nothing of it is drawn here. Choose another "
+            "Alignment under Follows, or switch its Alignment back on in Terrain Operations")  # fmt: skip
+
+
 def footprint(project, el, sid, grade=None):
     """The hardscape's outline (shapely Polygon or MultiPolygon, local): its own, or with Merge on (0.46,
     ridge_core.seams) as it meets the others."""

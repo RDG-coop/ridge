@@ -98,7 +98,7 @@ def solar_settings(el) -> dict:
     return out
 
 
-def off_ground(project, xyz, ft: float) -> np.ndarray:
+def off_ground(project, xyz, ft: float, ground=None) -> np.ndarray:
     """Which points ((n, 3) local) of a cloud stand clear of the ground under them (solarclearing.OFF_GROUND_FT):
     the ones a sun path can take. All of them where there is no terrain to say."""
     from . import states
@@ -109,7 +109,7 @@ def off_ground(project, xyz, ft: float) -> np.ndarray:
     if not len(xyz):
         return np.zeros(0, bool)
     try:
-        g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]), float)
+        g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]) if ground is None else ground, float)
     except Exception:  # noqa: BLE001
         return np.ones(len(xyz), bool)
     return ~np.isfinite(g) | (xyz[:, 2] >= g + OFF_GROUND_FT * ft)
@@ -244,7 +244,8 @@ LIMIT_CROWN_FT = 8.0  # the limit of clearing passes this far outside a cut tree
 
 
 def limit(project, el):
-    """The limit of clearing of a Solar clearing (0.105.15, Fen 261222: "could they have outlines similar to the rail
+    """(0.105.25: a Polygon, or a MultiPolygon when trees it cuts stand apart from it: a ring each.)
+    The limit of clearing of a Solar clearing (0.105.15, Fen 261222: "could they have outlines similar to the rail
     previews ... an outline on the ground at the clearing's edge and an outline where the solar banana 'daylights'
     the last bit of canopy ... maybe each tree removed is a point and the points all connect to make a polygon"):
     one line round the clearing and every tree it cuts (where each stands, a crown's width outside it), drawn tight
@@ -279,14 +280,14 @@ def limit(project, el):
     r = LIMIT_CROWN_FT * 0.3048 / project.length_unit.metres
     # 0.105.16 (Fen 261222: "the wider line doesn't seem to correspond to what trees are cut": a hull round the
     # farthest of them took in every tree between): drawn close round the clearing and each cut tree's crown
+    # 0.105.25 (Fen 261222, a picture: "the preview outline seems to be tunneling tree to tree": one line round all
+    # of it ran a corridor out to every tree standing apart, and back): the clearing and each cut tree's crown,
+    # joined only where they are nearer than a crown's width; a tree or a group standing apart has a ring of its
+    # own. So the limit can be several outlines (a MultiPolygon): what each app draws
     crowns = shapely.MultiPoint(pts).buffer(r, 8)
-    ring = shapely.segmentize(poly.exterior, 2.0 * r)
-    seen = shapely.MultiPoint([*ring.coords, *(q for g in shapely.get_parts(crowns) for q in g.exterior.coords)])
-    out = shapely.concave_hull(seen, ratio=0.2)
-    if out.geom_type != "Polygon" or out.is_empty:
-        out = seen.convex_hull
-    out = shapely.union_all([out, poly, crowns])
-    out = shapely.Polygon(out.exterior) if out.geom_type == "Polygon" else out.convex_hull
+    both = shapely.union_all([poly, crowns])
+    out = shapely.union_all([both.buffer(r, 8).buffer(-r, 8), both])
+    out = shapely.union_all([shapely.Polygon(g.exterior) for g in shapely.get_parts(out) if g.geom_type == "Polygon"])
     return None if out.is_empty or out.area <= poly.area * 1.001 else out
 
 
@@ -599,8 +600,14 @@ class _Held:
         self.kind, self.kept, self.cuts, self.solar = kind_of(el), kept(el), list(cuts(el)), solar_settings(el)
         self.bands = None
         if self.kind == KIND_SOLAR:
-            from . import solarclearing
+            from . import pointclouds, solarclearing
 
+            if not pointclouds.in_use(project):
+                # (0.105.25: its sun's path is held for hiding the point clouds' points in it: with no cloud
+                # switched on there is nothing to hide, and working it out was 4 s of every clearing change on
+                # Site E. A cloud switched on while it is held shows whole until Refresh)
+                self.bands = []
+                return
             try:
                 self.bands = solarclearing.sun_bands(project, el) + _tree_band(el)
             except Exception as e:  # noqa: BLE001 (said: its sun path clears nothing while held)
@@ -798,7 +805,8 @@ def elements(project, sid) -> list:
 
 COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight",
           "Reach", "Cut",
-          "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "Keep", "ShowTrees", "ShowBanana",
+          "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
+          "ShowBanana",
           "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff")  # fmt: skip
 
 

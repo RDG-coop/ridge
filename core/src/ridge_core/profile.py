@@ -1229,6 +1229,7 @@ PSETS = (
             _p("SunMapHow", "str", AUTHORED, "0.105.17, Solar: the map 'quick' (simple crowns) or 'exact' (meshes)"),
             _p("WorkedFor", "str", DERIVED, "0.105.15, Solar: what it asked when last worked out (a hash)"),
             _p("CloudTrees", "str", DERIVED, "0.105.18, Solar: the whole trees of a point cloud it takes (WKT)"),
+            _p("CloudFor", "str", DERIVED, "0.105.25, Solar: what its limit in the point clouds was worked out for"),
             _p("WorkedAbove", "str", DERIVED, "0.105.17, Solar: what the clearings above it cut then (a hash)"),
             _p("Keep", "str", AUTHORED, "0.105.15, Area: JSON, the plants kept although they stand inside it"),
             _p("ShowTrees", "bool", AUTHORED, "0.105.15: its options list its trees (Trees cleared)"),

@@ -255,6 +255,24 @@ def register(
     return el
 
 
+OFF = "clouds off"  # what the project remembers: the clouds not shown now (`in_use`)
+
+
+def set_off(project, guids) -> None:
+    """The point clouds that are switched off in the app now (their eye, or Point Clouds itself): what works from
+    the clouds leaves them out (`in_use`). Display state, never in the IFC: the app says it before a work-out."""
+    project.keep(OFF, frozenset(str(g) for g in guids or ()))
+
+
+def in_use(project, sid=None) -> list:
+    """The point clouds that count now (0.105.25, Fen 261222: "with these refreshes the point cloud has been off,
+    Ive been using the plants. So is it for some reason refreshing the point cloud when its off?": it was: a solar
+    clearing read every cloud for its shade and for its limit, 9 s of a 15 s Refresh on Site E): those of the state
+    that are not switched off."""
+    off = project.recall(OFF) or frozenset()
+    return [el for el in point_clouds(project, sid) if getattr(el, "GlobalId", el) not in off]
+
+
 def point_clouds(project, sid=None):
     """Point cloud survey elements, optionally only those visible in sid."""
     out = []

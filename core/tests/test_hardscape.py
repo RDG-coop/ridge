@@ -481,3 +481,29 @@ def test_paving_on_an_area_with_a_spot_inside_is_a_few_clean_facets(flat):
                                                                       abs=0.05)  # fmt: skip
     seams = hardscape.panel_lines(p, hs, states.BASE, grade)
     assert 2 <= len(seams) <= 4  # (the pyramid's creases from the spot to the corners)
+
+
+def test_a_paving_whose_alignment_is_not_in_the_state_says_so_on_its_row(flat):
+    """0.105.25 (Fen 261222, Site E: "While Alignment paving's outline, to keep context beneath it: HardscapeError:
+    It follows L1, which isn't in this state", in the log at every redraw). A paving that follows an Alignment taken
+    out of the design state shown says so on its own row and at the top of its settings, with what to do; where
+    context is kept beneath the design it covers nothing, without a word in the log."""
+    from ridge_core import beneath, log, operations, panel
+
+    p = flat
+    lin = grading.add_linear(p, [(-40.0, 0.0, 0.0), (40.0, 0.0, 4.0)], name="Path", ZMode="keep",
+                             profile=profiles.Profile("Path 6'", 6.0, 3.0, 3.0))  # fmt: skip
+    hs = hardscape.add(p, hardscape.LINEAR, "Path paving", follows=grading.tag_of(lin))
+    assert hardscape.lost(p, hs, states.BASE) == ""
+    row = next(i for i in panel.hardscape_items(p, states.BASE) if i.id == hs.GlobalId)
+    assert not row.error
+    it = states.create_state(p, "Without the path", parent=states.BASE)
+    operations.remove(p, lin, it)
+    said = hardscape.lost(p, hs, it)
+    assert said.startswith(f"It follows {grading.tag_of(lin)}, which isn't in this design state")
+    row = next(i for i in panel.hardscape_items(p, it) if i.id == hs.GlobalId)
+    assert row.error == said and panel.hardscape_options(p, it, hs.GlobalId).lines[0] == f"⚠ {said}"
+    before = len(log.recent()) if hasattr(log, "recent") else None
+    beneath.cover(p, it)  # (nothing raised, nothing said)
+    assert before is None or len(log.recent()) == before
+    assert hardscape.lost(p, hs, states.BASE) == ""

@@ -1428,6 +1428,46 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
             return _fail(self, e)
 
 
+class RIDGE_OT_replace_dem(bpy.types.Operator):
+    """Another survey of the same ground in place of the project's DEM: Ridge compares it with the ground now and says what it found, in Advanced (Terrain), before anything changes"""  # noqa: E501
+
+    bl_idname = "ridge.replace_dem"
+    bl_label = "Replace DEM…"
+    filepath: StringProperty(subtype="FILE_PATH")
+    filter_glob: StringProperty(default="*.tif;*.tiff", options={"HIDDEN"})
+    # ("": choose a file and compare it; "go": replace with the file chosen; "no": let it go)
+    step: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
+
+    @classmethod
+    def poll(cls, ctx):
+        return SESSION.project is not None
+
+    def invoke(self, ctx, event):
+        if self.step:
+            return self.execute(ctx)
+        ctx.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, ctx):
+        from . import ui
+
+        try:
+            if self.step == "no":
+                SESSION.forget_replacement_dem()
+                ui.changed()
+                return {"FINISHED"}
+            if self.step == "go":
+                said = SESSION.replace_dem(SESSION.dem_to_replace)
+                SESSION.build_view()
+                ui.changed()
+                return _ok(self, said)
+            SESSION.choose_replacement_dem(self.filepath)
+            ui.changed()
+            return _ok(self, "Compared with the ground now: see Advanced (Terrain), then Replace or Cancel")
+        except (ValueError, OSError, ImportError, RuntimeError) as e:
+            return _fail(self, e)
+
+
 class RIDGE_OT_update_plugin(bpy.types.Operator):
     """Install the newer Ridge from RDG's plugin repository with Blender's own extensions updater. Save first: restart Blender afterwards"""  # noqa: E501
 
@@ -1796,5 +1836,6 @@ CLASSES = [
     RIDGE_OT_locate_dem,
     RIDGE_OT_use_dem_anyway,
     RIDGE_OT_update_plugin,
+    RIDGE_OT_replace_dem,
     RIDGE_OT_collect_sources,
 ]

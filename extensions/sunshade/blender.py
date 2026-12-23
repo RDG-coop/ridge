@@ -17,6 +17,16 @@ import numpy as np
 from . import sun_shade_analysis as ssa
 
 PARENT = "RIDGE_PT_tools"  # Ridge's Tools panel; the steps are sub-panels of Sun Shade Analysis
+
+
+def _parent() -> str:
+    """Ridge's Tools panel as it is registered (0.105.25: its name carries the sections' order)."""
+    try:
+        from ...ui import panel_id
+
+        return panel_id(PARENT)
+    except ImportError:  # (the extension on its own, without Ridge round it)
+        return PARENT
 _ORIGINAL = {}
 
 
@@ -89,7 +99,7 @@ def register():
     _ORIGINAL["run"] = ssa.SSA_OT_run.execute
     ssa.SSA_OT_run.execute = _RunInRidge.execute
     ssa.SSA_PT_main.bl_category = "Ridge"
-    ssa.SSA_PT_main.bl_parent_id = PARENT
+    ssa.SSA_PT_main.bl_parent_id = _parent()
     ssa.SSA_PT_main.bl_options = {"DEFAULT_CLOSED"}
     for cls in ssa.classes:
         if issubclass(cls, bpy.types.Panel):

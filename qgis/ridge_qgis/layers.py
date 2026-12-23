@@ -2266,7 +2266,9 @@ class LayersMixin:
         seen = [el for el in found if self.clearings.shown(el)]
         roles = {"clearings"} | self._load_solar_banana(seen, group) | self._load_sun_maps(group)
         roles |= self._load_crowns(seen, group)
-        limits = [(el, label, lim) for el in seen for _kind, label, lim in clearing.limits(self.project, el)]
+        # (0.105.25: a limit can be several rings, where trees it cuts stand apart: a feature each)
+        limits = [(el, label, part) for el in seen for _kind, label, lim in clearing.limits(self.project, el)
+                  for part in shapely.get_parts(lim)]  # fmt: skip
         if not limits and self.layer("clearing_limits") is None:
             return roles
 

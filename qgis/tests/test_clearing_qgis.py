@@ -130,8 +130,10 @@ def test_a_solar_clearings_lines_on_the_map(session):  # noqa: F811
     linework.set_weight(s.project, "clearing_limit_cloud", "mm", 0.8)
     s.load_clearings()
     assert widths() == [1.75, 0.8]
-    assert sorted(f["label"] for f in limits.getFeatures()) == ["Limit of clearing: point cloud",
-                                                                "Limit of clearing: trees"]  # fmt: skip
+    # (0.105.25: the trees' limit is a ring round the clearing and one round each cut tree standing apart: a feature
+    # each, of the one label)
+    assert sorted({f["label"] for f in limits.getFeatures()}) == ["Limit of clearing: point cloud",
+                                                                  "Limit of clearing: trees"]  # fmt: skip
     s.kept_set_option("clearing", guid, "ShowBanana", False)
     s.load_clearings()
     assert s.layer("solar_banana").featureCount() == 0

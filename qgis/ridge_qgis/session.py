@@ -64,6 +64,17 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
 
     DRAWS_CLOUD_OPTIONS = False  # (0.42: how a cloud is drawn is set, and has its effect, in Blender only)
 
+    def clouds_off(self) -> set:
+        """Each cloud's eye, and every cloud while Point Clouds itself is switched off (0.105.25)."""
+        from qgis.core import QgsProject
+
+        from .ridge_core import pointclouds
+
+        on, _ok = QgsProject.instance().readBoolEntry("ridge", "show_point_clouds", True)
+        if self.project is not None and not on:
+            return {el.GlobalId for el in pointclouds.point_clouds(self.project)}
+        return super().clouds_off()
+
     def edits_waiting(self) -> bool:
         """Features drawn, changed or deleted in Ridge's layers that Refresh has not applied yet (0.53: Undo of
         Ridge's own steps does nothing while there are any)."""
