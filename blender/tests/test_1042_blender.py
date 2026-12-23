@@ -15,7 +15,9 @@ def test_the_firm_help_and_check_project(opened, tmp_path, monkeypatch):  # noqa
     wm.ridge_firm_Name = "Example Landscape Studio"
     wm.ridge_firm_Email = "office@example.com"
     assert firm.get()["Name"] == "Example Landscape Studio" and wm.ridge_firm_Email == "office@example.com"
-    assert bpy.types.RIDGE_PT_firm.bl_label == panel.section("firm").title
+    from ridge_blender import ui as _ui
+
+    assert getattr(bpy.types, _ui.panel_id("RIDGE_PT_firm")).bl_label == panel.section("firm").title
     opened = []
     monkeypatch.setattr(ridge_menu, "open_url", opened.append)
     for e in ("help_manual", "help_whats_new", "help_shortcuts", "help_report"):

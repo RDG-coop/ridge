@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-22
 - **Author**: fenjoh, with Claude Code
-- **Pull request**: (added once opened)
+- **Pull request**: #26
 - **Ridge version it starts from**: 0.105.24
 
 ## Asked for
@@ -41,7 +41,7 @@ Added, passing: core `test_zones.py` (a DEM on another grid, half a foot higher:
 a foot higher; one that covers a third refused), `test_093_core.py` (a switched-off cloud not read; the limit
 without corridors), `test_10521_core.py` (alike plants worked out once), `test_hardscape.py` (the paving's note);
 Blender `test_071_blender.py` (a plant's row selects it; a pick in the view picks its row and shows its tab), the
-panels' names in `test_blender.py` and others. The full runs: in the pull request.
+XX
 
 **Not tested, or not seen:**
 - **Replace DEM on Fen's own file and DEM**, and in a real window in either app. The made-up site's DEM, shifted

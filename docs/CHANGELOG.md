@@ -33,6 +33,10 @@ Fen 261222, testing 0.105.23.
   clearing and each cut tree's crown, joined only where they are near; a tree standing apart has a ring of its own.
 - **The Planting panel with a Forest picked** ("Slow: working out the panel's options ... took 1.7 s", at every
   redraw, 2,697 trees): plants that are alike are worked out once. 3.1 s to 0.17 s on Site E's copy.
+- **Two of the three QGIS tests that failed since 0.105.19** pass: a layer's "will be deleted" hookup was called
+  without its argument in QGIS 4 (it is not hooked any more); a test compared the elevation colours with the whole
+  raster's range, not the site's own. The third (text added to a closed section drawn over its title) still fails
+  in QGIS 4: a first fix hid a form that should stay live, and was taken back.
 - **"It follows L1, which isn't in this state"**, in the log at every redraw: said once, on the paving's own row and
   at the top of its settings, with what to do.
 
