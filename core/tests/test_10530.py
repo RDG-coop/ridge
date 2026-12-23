@@ -142,8 +142,8 @@ def test_a_clearing_taken_from_faces_follows_its_building(flat):  # noqa: F811
     p.set_site_latlon(42.4, -72.6)
     s = _session(p)
     b = structures.new_building(p, "Shed")
-    box = np.array([(0, 0, 0), (30, 0, 0), (30, 20, 0), (0, 20, 0), (0, 0, 12), (30, 0, 12), (30, 20, 14), (0, 20, 14)],
-                   float)  # fmt: skip
+    foot = [(0, 0), (30, 0), (30, 20), (0, 20)]
+    box = np.array([(x, y, 0) for x, y in foot] + [(x, y, 12 if y == 0 else 14) for x, y in foot], float)
     state = {"verts": box}
     real = fromscan.shapes
     fromscan.shapes = lambda project, bb, sid=None: (
