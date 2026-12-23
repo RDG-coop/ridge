@@ -270,3 +270,37 @@ def test_bring_in_all_brings_the_buildings_and_the_trees(tmp_path):
         assert "Buildings:" in s.last_result[1] and "Trees:" in s.last_result[1]  # (both said, in one line)
     finally:
         SESSION.close()
+
+
+def test_a_plus_beside_each_pulldown_at_the_top_and_a_new_iteration_is_based_on_the_base(tmp_path):
+    """Fen 261223: "At the top most menu, on the right of design states / iterations, can you add little plus mark
+    to add a new iteration right from there? Same for phases"; "By default when you make a new iteration, base
+    should always be default that its based on, not the selected iteration"."""
+    from types import SimpleNamespace
+
+    from test_blender import _Layout
+
+    from ridge_blender import ops, ui
+    from ridge_blender.ridge_core import phases, states
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        log = []
+        ui.RIDGE_PT_bar.draw(SimpleNamespace(layout=_Layout(log), bl_label="", bl_order=0), bpy.context)
+        drawn = [x[1] for x in log if x[0] == "operator"]
+        at = drawn.index("ridge.new_phase")  # (beside the phase's pulldown, then the iteration's beside its own)
+        assert drawn[at : at + 2] == ["ridge.new_phase", "ridge.new_state"]
+        base = phases.base_of(s.project, s.phase_id())
+        it = states.create_state(s.project, "Iteration 1", parent=base)
+        s.set_state(it)
+        op = SimpleNamespace(name="", parent="")
+        wm = SimpleNamespace(invoke_props_dialog=lambda o: {"RUNNING_MODAL"})
+        invoke = getattr(ops.RIDGE_OT_new_state.invoke, "__wrapped__", ops.RIDGE_OT_new_state.invoke)
+        invoke(op, SimpleNamespace(window_manager=wm), None)
+        assert op.parent == base and s.sid == it  # (the Base, though an iteration is shown)
+    finally:
+        SESSION.close()

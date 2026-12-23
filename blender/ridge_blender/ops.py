@@ -278,7 +278,14 @@ class RIDGE_OT_new_state(bpy.types.Operator):
 
     def invoke(self, ctx, event):
         self.name = f"Iteration {len(SESSION.state_list())}"
-        self.parent = SESSION.sid
+        # (0.105.39, Fen 261223: "By default when you make a new iteration, base should always be default that its
+        # based on, not the selected iteration"; another can still be chosen)
+        from .ridge_core import phases
+
+        try:
+            self.parent = phases.base_of(SESSION.project, SESSION.phase_id())
+        except Exception:  # noqa: BLE001 (a Base that is not among the choices: the state shown, as before)
+            self.parent = SESSION.sid
         return ctx.window_manager.invoke_props_dialog(self)
 
     def execute(self, ctx):

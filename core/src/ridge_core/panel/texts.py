@@ -92,6 +92,8 @@ LABELS = {
     "structure_none": "Select a building in the list first",
     "scan_choose": "Choose…",
     "scan_none": "No file chosen",
+    "top_new_phase": "Add a phase",  # 0.105.39 (Fen 261223): the + beside each pulldown at the top
+    "top_new_state": "Add an iteration",
     "scan_all": "Bring in all",  # 0.105.39 (Fen 261223)
     "scan_trees": "Bring in trees",
     "scan_buildings_bring": "Bring in buildings",
@@ -601,6 +603,9 @@ TIPS = {
     "the page in mm, in Blender times Line widths",
     "scan_file": "Ridge Points' GeoPackage for this site (<site>_points.gpkg; <site>_pcc.gpkg from before its 0.7): "
     "what it found in the scan",
+    "top_new_phase": "Add a phase (it starts from the ending terrain of the phase before it)",
+    "top_new_state": "Add an iteration: a copy of a design state to try changes in. It is based on the Base "
+    "unless you choose another",
     "scan_all": "Everything Ridge Points found, in one go: its buildings, then its trees, each as the settings above "
     "say. Brought in again, what you changed here is left as it is",
     "scan_trees": "Each tree it found (within the outline, as tall and as sure as set above) as an existing plant "

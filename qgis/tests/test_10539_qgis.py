@@ -85,3 +85,37 @@ def test_bring_in_all_brings_the_buildings_and_the_trees(session, tmp_path):  # 
     assert buildings.added == 1 and trees.added == 2
     assert len(fromscan.scanned(s.project, "tree")) == 2 and len(fromscan.scanned(s.project, "building")) == 1
     assert s.layer("buildings") is not None and s.layer("buildings").featureCount() == 1
+
+
+def test_a_plus_beside_each_pulldown_at_the_top_and_a_new_iteration_is_based_on_the_base(session, monkeypatch):  # noqa: F811
+    """Fen 261223: "At the top most menu, on the right of design states / iterations, can you add little plus mark
+    to add a new iteration right from there? Same for phases"; "By default when you make a new iteration, base
+    should always be default that its based on, not the selected iteration"."""
+    from ridge_qgis import dialogs
+    from ridge_qgis.ridge_core import phases, states
+
+    s = session
+    d = _panel(s)
+    d.refresh_ui()
+    assert d.top_new_phase.text() == "+" and d.top_new_state.text() == "+" and d.top_new_state.toolTip()
+    base = phases.base_of(s.project, s.phase_id())
+    it = states.create_state(s.project, "Iteration 1", parent=base)
+    s.set_state(it)
+    d.refresh_ui()
+    seen = {}
+
+    class Dialog:
+        def __init__(self, title, label, text, choices, parent):
+            from qgis.PyQt.QtWidgets import QComboBox, QLineEdit
+
+            self.text, self.choice = QLineEdit(text), QComboBox()
+            for value, label_ in choices:
+                self.choice.addItem(label_, value)
+
+        def exec(self):
+            seen["based_on"] = self.choice.currentData()
+            return False  # (cancelled: only what it offers first is looked at)
+
+    monkeypatch.setattr(dialogs, "NameDialog", Dialog)
+    d.top_new_state.click()
+    assert seen["based_on"] == base and s.sid == it  # (the Base, though an iteration is shown)

@@ -727,8 +727,27 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         }
         pair = QHBoxLayout()  # (0.40) Phase at the left, State at the right, in the Ridge caret
         pair.setSpacing(4)
+        # 0.105.39 (Fen 261223: "on the right of design states / iterations, can you add little plus mark to add a
+        # new iteration right from there? Same for phases")
+        from qgis.PyQt.QtWidgets import QToolButton as _Plus  # (its own name: QToolButton is taken again below)
+
+        def plus(key, slot):
+            b = _Plus()
+            b.setText("+")
+            b.setObjectName(f"ridge_{key}")
+            b.setToolTip(panel.TIPS[key])
+            b.setAutoRaise(True)
+            b.clicked.connect(lambda _=False: slot())
+            return b
+
+        self.top_new_phase, self.top_new_state = (
+            plus("top_new_phase", self.new_phase),
+            plus("top_new_state", self.new_state),
+        )
         pair.addWidget(self.phase_combo, 1)
+        pair.addWidget(self.top_new_phase)
         pair.addWidget(self.state_combo, 1)
+        pair.addWidget(self.top_new_state)
         self.top_lay.addLayout(pair)
         from qgis.PyQt.QtWidgets import QDoubleSpinBox as _Spin
 
@@ -6340,7 +6359,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
         choices = panel.state_base_choices(self.session.state_list())  # (… and [Empty]: Fen 261201)
         d = NameDialog("New iteration", "Name", f"Iteration {len(choices) - 1}", choices, self)
-        d.choice.setCurrentIndex(d.choice.findData(self.session.sid))
+        # (0.105.39, Fen 261223: based on the Base unless another is chosen; it was the iteration shown)
+        from .ridge_core import phases
+
+        base = phases.base_of(self.session.project, self.session.phase_id())
+        at = d.choice.findData(base)
+        d.choice.setCurrentIndex(at if at >= 0 else d.choice.findData(self.session.sid))
         if d.exec() and d.text.text().strip():
             self._busy(
                 self.session.new_state,
