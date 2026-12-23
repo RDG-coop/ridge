@@ -179,6 +179,19 @@ def office_plant_symbols(layer, db, names) -> bool:
     return True
 
 
+CANOPY_FILL = {"color": "120,170,90,45", "outline_color": "45,95,40", "outline_width": "0.6"}
+
+
+def style_plant_canopy(layer):
+    """The canopy's outline (0.105.26): the trees' crowns as one shape, its edge drawn a little heavier than a
+    plant's own outline."""
+    layer.renderer().setSymbol(QgsFillSymbol.createSimple(dict(CANOPY_FILL)))
+    layer.setReadOnly(True)
+
+
+style_plant_canopy.version = 1
+
+
 def style_plant_outlines(layer):
     """Each plant's plan outline (its Complex model's outline seen from above, else a circle its spread wide)."""
     layer.renderer().setSymbol(QgsFillSymbol.createSimple(dict(PLANT_FILL)))

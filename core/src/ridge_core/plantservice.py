@@ -469,6 +469,14 @@ class PlantService:
     def set_plant_labels(self, on: bool) -> None:
         self.plant_labels_on = bool(on)
 
+    # 0.105.26 (Fen 261222: "in the 2D representation in QGIS could there be a canopy outline. That would basically
+    # 'dissolve' all the trees and just show an outline where there are clearings"): the trees' crowns drawn as one
+    # shape in plan (QGIS), their own outlines left out; a view setting, not in the IFC; off at first
+    canopy_outline_on = False
+
+    def set_canopy_outline(self, on: bool) -> None:
+        self.canopy_outline_on = bool(on)
+
     def plants_of_type(self, guid) -> list:
         """The GlobalIds of a plants-list row's plants in this state (picking it in the list selects
         them: Fen 261125): a type's, a species', or the one plant's (0.23)."""

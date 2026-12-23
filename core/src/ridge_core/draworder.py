@@ -40,6 +40,7 @@ ROLES = {  # which of QGIS's layers (by their role) are of which kind; the terra
     "planting": (
         "plants",
         "plant_lines",
+        "plant_canopy",
         "plant_outlines",
         "planting_area_plants",
         "planting_areas",

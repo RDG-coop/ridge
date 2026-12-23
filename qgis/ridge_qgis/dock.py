@@ -2840,6 +2840,13 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     lab.toggled.connect(self.set_plant_labels)
                     self.plant_labels_button = lab
                     bl.addWidget(lab)
+                    can = QCheckBox(panel.LABELS["canopy_outline"])  # (0.105.26, Fen 261222)
+                    can.setObjectName("ridge_canopy_outline")
+                    can.setChecked(False)
+                    can.setToolTip(panel.TIPS["canopy_outline"])
+                    can.toggled.connect(self.set_canopy_outline)
+                    self.canopy_outline_button = can
+                    bl.addWidget(can)
                     # 0.105.22 (Fen 261222: "a universal opacity setting ... from 0 to 100"): the plant layers' own
                     from qgis.PyQt.QtWidgets import QSpinBox
 
@@ -4173,7 +4180,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             s.load_plants()
             s.load_planting_areas()
 
-    PLANT_LAYERS = ("plants", "plant_outlines", "plant_lines", "planting_area_plants")
+    PLANT_LAYERS = ("plants", "plant_outlines", "plant_lines", "plant_canopy", "planting_area_plants")
 
     def set_plant_opacity(self, value=None) -> int:
         """Planting's Opacity (0.105.22): every plant layer drawn so; kept with the QGIS project, and given again to a
@@ -4210,6 +4217,15 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if lyr is not None:
             lyr.setLabelsEnabled(bool(on))
             lyr.triggerRepaint()
+
+    def set_canopy_outline(self, on):
+        """Canopy outline (0.105.26, Fen 261222: "'dissolve' all the trees and just show an outline where there are
+        clearings"): the trees' crowns on the map as one shape, in place of each tree's own outline."""
+        s = self.session
+        if s is None or s.project is None:
+            return
+        s.plants.set_canopy_outline(on)
+        s.load_plants()
 
     def _show_layers(self, roles, on):
         s = self.session

@@ -542,3 +542,50 @@ def test_plants_are_drawn_with_the_offices_plan_symbols_sized_to_their_crowns(se
     assert s.layer("plants").renderer().type() == "singleSymbol"
     assert s.layer("plant_outlines").featureCount() == every
     plansymbols.forget()
+
+
+def test_the_canopy_outline_is_the_trees_crowns_as_one_shape(session, monkeypatch):  # noqa: F811
+    """0.105.26 (Fen 261222: "in the 2D representation in QGIS could there be a canopy outline. That would basically
+    'dissolve' all the trees and just show an outline where there are clearings ... the whole canopy would become a
+    larger polygon with clearings outside the polygon"). Planting's Canopy outline: the trees' crowns in a layer of
+    their own as one shape (two that touch one part, one standing apart another), the trees' own outlines not drawn,
+    a fern's kept; off again, as before."""
+    from ridge_qgis.ridge_core import landfx_dwg, plantlibrary, plansymbols
+
+    monkeypatch.setenv(plantlibrary.ENV, "")
+    plansymbols.forget()
+    s = session
+    x0, y0 = s.project.to_map_xy(200.0, 200.0)
+    pls = [landfx_dwg.DwgPlant("Fagus sylvatica", "FAG SYL", "Trees", "Fagus sylvatica", "European Beech", "5 gal.",
+                               "", "TREES", 25.0, x0 + dx, y0, 0.0, "LP-TREE") for dx in (0.0, 3.0, 60.0)]  # fmt: skip
+    pls.append(landfx_dwg.DwgPlant("Athyrium", "ATH FI2", "Ferns/Grasses", "Athyrium", "Lady Fern",
+                                   "1 gal.", "", "SHRUBS", 2.0, x0 + 30, y0 + 30, 0.0, "LP-SHRB"))  # fmt: skip
+    monkeypatch.setattr(landfx_dwg, "read", lambda path: (pls, {"origin": 0, "unit": 1.0}))
+    s.plants.import_landfx_dwg("plan.dwg")
+    s.load_layers()
+    d = _panel(s)
+    every = s.layer("plant_outlines").featureCount()
+    assert s.layer("plant_canopy") is not None and s.layer("plant_canopy").featureCount() == 0
+    assert not d.canopy_outline_button.isChecked()
+    d.canopy_outline_button.setChecked(True)
+    assert s.plants.canopy_outline_on
+    can = s.layer("plant_canopy")
+    assert can.featureCount() == 1
+    f = next(can.getFeatures())
+    trees = f["trees"]
+    assert trees >= 3 and s.layer("plant_outlines").featureCount() == every - trees
+    g = f.geometry()
+    parts = g.asMultiPolygon()
+    assert len(parts) >= 2  # (the two beeches that touch are one part; the one 60 away another)
+    from qgis.core import QgsGeometry, QgsPointXY
+
+    def part_at(x, y):
+        return next((k for k, p in enumerate(parts)
+                     if QgsGeometry.fromPolygonXY(p).contains(QgsPointXY(x, y))), None)  # fmt: skip
+
+    assert part_at(x0, y0) is not None and part_at(x0, y0) == part_at(x0 + 3.0, y0)
+    assert part_at(x0 + 60.0, y0) not in (None, part_at(x0, y0))
+    assert part_at(x0 + 30.0, y0 + 30.0) is None  # (the fern is no part of the canopy)
+    assert s.layer("plants").featureCount() >= 4  # (every plant's mark still there)
+    d.canopy_outline_button.setChecked(False)
+    assert s.layer("plant_canopy").featureCount() == 0 and s.layer("plant_outlines").featureCount() == every
