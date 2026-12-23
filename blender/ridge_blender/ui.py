@@ -1616,7 +1616,7 @@ class RIDGE_PT_from_scan(_RidgeSection, bpy.types.Panel):
     The buildings are listed in Structures (0.33)."""
 
     bl_label = panel.section("from_scan").title
-    bl_parent_id = "RIDGE_PT_imports_2"  # (0.105.18: General › Import, a caret of its own beside IFC's)
+    bl_parent_id = "RIDGE_PT_imports"  # (0.105.18: General › Import, a caret of its own beside IFC's)
     bl_order = 1
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1822,7 +1822,7 @@ class RIDGE_PT_tools(_Ridge, bpy.types.Panel):
             col.operator("preferences.addon_show", text="Extensions in Ridge's preferences…").module = __package__
 
 
-TOOLS_PANEL = "RIDGE_PT_tools"
+TOOLS_PANEL = "RIDGE_PT_tools"  # (its class; registered as `panel_id(TOOLS_PANEL)`)
 
 
 class RIDGE_PT_exports(_RidgeSection, bpy.types.Panel):
@@ -1831,10 +1831,6 @@ class RIDGE_PT_exports(_RidgeSection, bpy.types.Panel):
     two carets are."""
 
     bl_label = panel.section("exports").title
-    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
-    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
-    # afresh, in this order
-    bl_idname = "RIDGE_PT_exports_2"
     bl_order = panel.SECTION_KEYS.index("exports")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1872,10 +1868,6 @@ class RIDGE_PT_imports(_RidgeSection, bpy.types.Panel):
     import IFCs"): closed at first, its caret too; the last import's report under its button."""
 
     bl_label = panel.section("imports").title
-    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
-    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
-    # afresh, in this order
-    bl_idname = "RIDGE_PT_imports_2"
     bl_order = panel.SECTION_KEYS.index("imports")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1897,10 +1889,6 @@ class RIDGE_PT_advanced(_Ridge, bpy.types.Panel):
     """Advanced settings."""
 
     bl_label = panel.section("advanced").title  # the shared panel's title
-    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
-    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
-    # afresh, in this order
-    bl_idname = "RIDGE_PT_advanced_2"
     bl_order = panel.SECTION_KEYS.index("advanced")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1990,7 +1978,6 @@ SECTIONS_KEY = ("R", {"ctrl": True, "alt": True})  # Ctrl+Alt+R: free in Blender
 
 def section_panels() -> list:
     """[(title, panel id)]: the Ridge sections Blender draws, in the panel's order (General first)."""
-    # (0.105.23: a panel's registered name, which is not its class's for the three placed afresh)
     by_label = {c.bl_label: getattr(c, "bl_idname", "") or c.__name__ for c in CLASSES
                 if isinstance(c, type) and issubclass(c, bpy.types.Panel)
                 and c is not RIDGE_PT_bar}  # fmt: skip
@@ -2090,3 +2077,40 @@ CLASSES = [
     RIDGE_OT_open_section,
     RIDGE_OT_go_to_found,
 ]
+
+
+def _order_tag() -> str:
+    """A few letters that change whenever the sections' order does."""
+    import hashlib
+
+    text = repr([(tab, panel.TAB_SECTIONS.get(tab, ())) for tab, _label in panel.TABS])
+    return hashlib.sha1(text.encode()).hexdigest()[:4]
+
+
+ORDER_TAG = _order_tag()
+
+
+def panel_id(name: str) -> str:
+    """A Ridge panel's registered name in Blender, from its class's name."""
+    return f"{name}_{ORDER_TAG}"
+
+
+def _name_panels() -> None:
+    """Every panel registered under a name that carries the sections' order (0.105.25, Fen 261222, pictures: Advanced
+    above Import in General; in Views "context used to be at the top ... Now its showing randomly down ... make sure
+    theres not some issue rearranging those"). Blender keeps each panel's place in the .blend by its name, as it was
+    when the file was saved, and takes no notice of the order here afterwards: a file saved under an older Ridge
+    showed that Ridge's order for ever. With the order in the name, a changed order is new panels to Blender, laid
+    out afresh as Ridge has them. (Which carets were open is kept by name too: it starts again when the order
+    changes, and only then.)"""
+    mine = {c.__name__ for c in CLASSES if isinstance(c, type) and issubclass(c, bpy.types.Panel)}
+    for c in CLASSES:
+        if not (isinstance(c, type) and issubclass(c, bpy.types.Panel)):
+            continue
+        c.bl_idname = panel_id(c.__name__)
+        parent = c.__dict__.get("bl_parent_id", "")
+        if parent in mine:
+            c.bl_parent_id = panel_id(parent)
+
+
+_name_panels()

@@ -2409,6 +2409,12 @@ def select_in_view(ctx, key, ident) -> None:
         _select_only(ctx, [_object_for(ident, "pointcloud")])
     elif key == "plants":  # its plants (Fen 261125: picking it selects them; no "Select these plants")
         objs = _plants_of(ident)
+        if not objs:
+            # 0.105.25 (Fen 261222: "thats how Id like all lists to work. IN blender select the geometry ... Right
+            # now plants dont seem to be working that way": a species' row selected its plants, one plant's own row
+            # nothing): the plant itself
+            one = next((o for o in SESSION.plant_objects() if o.get("ridge_guid") == ident), None)
+            objs = [one] if one is not None else []
         SESSION.plants.list_selected_plants([o.get("ridge_guid") for o in objs])  # (the list never follows its own)
         _select_only(ctx, objs)
     elif key == "context":
@@ -2529,8 +2535,10 @@ def follow_view_selection() -> bool:
     if SESSION.project is None:
         return False
     obj = bpy.context.view_layer.objects.active
-    if obj is None or obj.get("ridge_kind") != "plant" or not obj.select_get():
+    if obj is None or not obj.select_get():
         return False
+    if obj.get("ridge_kind") != "plant":
+        return _follow_other(obj)
     chosen = [o.get("ridge_guid") for o in bpy.context.selected_objects if o.get("ridge_kind") == "plant"]
     guid = SESSION.plants.plant_to_follow(chosen, obj.get("ridge_guid"))  # (None: what the list itself selected)
     if not guid or current("plants") == guid:
@@ -2542,11 +2550,68 @@ def follow_view_selection() -> bool:
         ok = select("plants", guid)
     finally:
         _FROM_VIEW[0] = False
+    if ok:
+        _show_section("planting")
     for w in bpy.context.window_manager.windows if bpy.context.window_manager else ():
         for a in w.screen.areas:
             if a.type == "VIEW_3D":
                 a.tag_redraw()
     return ok
+
+
+def _show_section(key) -> None:
+    """The tab a section is in, picked, so what was picked in the view has its settings up (0.105.25, Fen 261222:
+    "Selecting a plant in the viewport in blender should open up the plants tab and go to the item in the list so
+    its settings are up. Same with buildings, etc")."""
+    from .ridge_core import panel
+
+    try:
+        wm = bpy.context.window_manager
+        tab = panel.tab_of(key)
+        if tab and getattr(wm, "ridge_tab", tab) != tab:
+            wm.ridge_tab = tab
+    except Exception as e:  # a convenience: never in the way
+        ridge_log.caught(e, f"showing the tab of {key}")
+
+
+def _view_lists() -> tuple:
+    """(an object's kind, its list, its section, where its row's id is kept on it): what a click in the view picks in
+    the panel, besides plants."""
+    from . import display, scan_view
+
+    return (
+        (scan_view.PART, "buildings", "structures", scan_view.BUILDING),
+        ("hardscape", "hardscape", "hardscape", "ridge_guid"),
+        ("retaining_wall", "hardscape", "hardscape", "ridge_row"),
+        (display.CLEARING, "clearing", "clearing", "ridge_guid"),
+        ("object", "objects", "objects", "ridge_guid"),
+        ("pointcloud", "point_clouds", "point_clouds", "ridge_guid"),
+        ("context", "context", "context", "ridge_layer"),
+    )
+
+
+def _follow_other(obj) -> bool:
+    """A building, a hardscape, a clearing, an object, a point cloud or a context layer made active in the view
+    picked in its list, its tab shown (0.105.25). Returns whether the list's pick changed."""
+    kind = obj.get("ridge_kind")
+    for want, key, section, where in _view_lists():
+        if kind != want:
+            continue
+        ident = obj.get(where)
+        if not ident:
+            return False
+        if current(key) == ident:
+            _show_section(section)
+            return False
+        _FROM_VIEW[0] = True
+        try:
+            ok = select(key, str(ident))
+        finally:
+            _FROM_VIEW[0] = False
+        if ok:
+            _show_section(section)
+        return ok
+    return False
 
 
 _BUS = object()  # the owner of Ridge's subscription to the view's active object

@@ -15,7 +15,7 @@ def test_trees_and_buildings_from_the_point_cloud_plugin(opened, tmp_path):  # n
     oe, on, oz = s.project.origin
     gp = sample(tmp_path / "site_pcc.gpkg", oe - 150, on - 150, oz)
     assert ui.RIDGE_PT_from_scan.bl_label == panel.section("from_scan").title
-    assert ui.RIDGE_PT_from_scan.bl_parent_id == "RIDGE_PT_imports_2"  # (0.105.18: General › Import)
+    assert ui.RIDGE_PT_from_scan.bl_parent_id == ui.panel_id("RIDGE_PT_imports")  # (0.105.18: General › Import)
     assert bpy.ops.ridge.scan_choose(filepath=str(gp)) == {"FINISHED"}
     fromscan.set_settings(s.project, within=fromscan.WITHIN_ALL, buildings_as="ifc")  # (0.100.0's defaults aside)
     assert bpy.context.scene.ridge_scan_file == str(gp) and "2 trees, 1 building" in s.scan.scan_lines()[0]

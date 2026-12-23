@@ -17,7 +17,7 @@ def test_the_hud_sub_panel_and_what_it_writes(opened):  # noqa: F811
     scene = bpy.context.scene
     # the sub-panel: under Interface (0.31, Fen 261205), at the bottom of General; its checkbox on its title line
     cls = ui.RIDGE_PT_readout
-    assert cls.bl_label == "HUD" and cls.bl_parent_id == "RIDGE_PT_interface"
+    assert cls.bl_label == "HUD" and cls.bl_parent_id == ui.panel_id("RIDGE_PT_interface")
     # (0.40, Fen 261209: Interface is a caret of its own in the General tab, after Working Together)
     assert not getattr(ui.RIDGE_PT_interface, "bl_parent_id", "")
     assert ui.RIDGE_PT_interface.bl_order > ui.RIDGE_PT_team.bl_order
@@ -72,7 +72,7 @@ def test_the_hud_sub_panel_and_what_it_writes(opened):  # noqa: F811
         and s.readout.readout_background[0] == pytest.approx(0.2)
     )
     # (0.91.0, Fen 261217: Click for options under its own caret, no switch: its key starts it)
-    assert ui.RIDGE_PT_click_options.bl_parent_id == "RIDGE_PT_interface"
+    assert ui.RIDGE_PT_click_options.bl_parent_id == ui.panel_id("RIDGE_PT_interface")
     assert panel.LABELS["hud"] == "Click for options"
     scene.ridge_readout_level = "typical"
     scene.ridge_readout = False

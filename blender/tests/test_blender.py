@@ -710,9 +710,9 @@ def test_native_panels_in_the_n_panel(addon):
         "RIDGE_PT_firm",  # (0.104.2)
         "RIDGE_PT_interface",
         "RIDGE_PT_tools",
-        "RIDGE_PT_exports_2",  # (0.56)
-        "RIDGE_PT_imports_2",  # (0.94.0)
-        "RIDGE_PT_advanced_2",  # (0.105.15, Fen 261222: "advanced should be at the bottom (always at the bottom)")
+        "RIDGE_PT_exports",  # (0.56)
+        "RIDGE_PT_imports",  # (0.94.0)
+        "RIDGE_PT_advanced",  # (0.105.15, Fen 261222: "advanced should be at the bottom (always at the bottom)")
         # (0.91.0, Fen 261217: the Views tab; 0.105.15: "context should go at the top"; 0.105.18, Fen 261222:
         # "place point clouds under Views at the top of the list")
         "RIDGE_PT_survey_points",
@@ -742,12 +742,14 @@ def test_native_panels_in_the_n_panel(addon):
         "RIDGE_PT_plant_species",  # (0.43: Lib › Plants)
         "RIDGE_PT_textures",  # (0.95.0: Lib › Textures)
     ]
-    panels = [getattr(bpy.types, n) for n in names]
+    # (0.105.25: each registered under a name that carries the sections' order: `ui.panel_id`)
+    panels = [getattr(bpy.types, ui.panel_id(n)) for n in names]
+    assert all(p.__name__ == n for p, n in zip(panels, names))
     assert all(p.bl_space_type == "VIEW_3D" and p.bl_category == "Ridge" for p in panels)
     assert [p.bl_order for p in panels] == sorted(p.bl_order for p in panels)
     assert [p.bl_label for p in panels] == [sec.title for sec in panel.sections_for("blender") if not sec.parent]
     # Working Together: a caret of its own in the General tab (0.40; a sub-panel of General from 0.22)
-    assert not getattr(bpy.types.RIDGE_PT_team, "bl_parent_id", "")
+    assert not getattr(ui.RIDGE_PT_team, "bl_parent_id", "")
     opened_first = {"RIDGE_PT_general", "RIDGE_PT_terrain", "RIDGE_PT_operations"}  # (as in QGIS: Fen 261122)
     for n, p in zip(names, panels):
         assert ("DEFAULT_CLOSED" not in getattr(p, "bl_options", set())) == (n in opened_first), n
@@ -1558,7 +1560,9 @@ def test_sun_shade_lives_under_tools_and_feeds_qgis(opened, tmp_path):
     from ridge_blender.session import SESSION
 
     panel = getattr(bpy.types, "SSA_PT_main", None)
-    assert panel is not None and panel.bl_parent_id == "RIDGE_PT_tools" and panel.bl_category == "Ridge"
+    from ridge_blender import ui as _ui
+
+    assert panel is not None and panel.bl_parent_id == _ui.panel_id("RIDGE_PT_tools") and panel.bl_category == "Ridge"
     # RDG request 261120: under Tools, each step a sub-caret of Sun Shade Analysis, none loose
     steps = [getattr(bpy.types, n) for n in dir(bpy.types) if n.startswith("SSA_PT_") and n != "SSA_PT_main"]
     assert len(steps) >= 8 and all(p.bl_parent_id == "SSA_PT_main" and p.bl_category == "Ridge" for p in steps)

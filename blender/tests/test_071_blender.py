@@ -306,3 +306,50 @@ def test_check_the_view_knows_a_plan_cuts(opened):  # noqa: F811
     stage.update(s, force=True)
     assert not [o for o in bpy.data.objects if o.get("ridge_kind") in (section_solid.COPY, section_solid.GHOST)]
     assert not [p for p in selfcheck.problems(s) if "nothing cutting" in p or "faint copies" in p]
+
+
+def test_a_pick_in_the_view_picks_its_row_and_a_plants_row_selects_the_plant(opened):  # noqa: F811
+    """0.105.25 (Fen 261222: "thats how Id like all lists to work. IN blender select the geometry ... Right now plants
+    dont seem to be working that way"; and "it should go the other way too. Selecting a plant in the viewport in
+    blender should open up the plants tab and go to the item in the list so its settings are up. Same with buildings,
+    etc"). A single plant's row selects that plant's object (a species' row selected its plants, one plant's own row
+    nothing). A building's part made active in the view picks the building in Structures and shows the Anthro tab; a
+    plant picked there shows Bio."""
+    from ridge_blender import lists
+    from ridge_blender.ridge_core import plants
+    from ridge_blender.ridge_core.sampling import GradeSampler
+
+    s = opened
+    wm = bpy.context.window_manager
+    guid = s.structures.new_building()
+    lists.sync()
+    lists.select("buildings", guid)
+    bpy.ops.mesh.primitive_cube_add(size=2.0 * s.scale, location=(0.0, 0.0, (s.project.origin[2] + 1.0) * s.scale))
+    assert bpy.ops.ridge.structure_add(what="SLAB") == {"FINISHED"}
+    (part,) = _parts(guid)
+    oak = plants.add_species(s.project, "Pick oak")
+    grade = GradeSampler(s.project, s.sid)
+    a = plants.place_plant(s.project, oak, 12.0, 4.0, grade)
+    b = plants.place_plant(s.project, oak, 20.0, 4.0, grade)
+    s.build_view()
+    lists.sync()
+    objs = {o.get("ridge_guid"): o for o in s.plant_objects()}
+    # the list to the view: one plant's own row selects that plant alone
+    s.plants.reveal_plant(a.GlobalId)
+    lists.sync_list("plants")
+    assert lists.select("plants", a.GlobalId)
+    assert [o.get("ridge_guid") for o in bpy.context.selected_objects] == [a.GlobalId]
+    # the view to the list: a building's part, then a plant
+    wm.ridge_tab = "general"
+    lists.select("buildings", "")
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    part.select_set(True)
+    bpy.context.view_layer.objects.active = part
+    lists.follow_view_selection()
+    assert lists.current("buildings") == guid and wm.ridge_tab == "anthro"
+    part.select_set(False)
+    objs[b.GlobalId].select_set(True)
+    bpy.context.view_layer.objects.active = objs[b.GlobalId]
+    lists.follow_view_selection()
+    assert lists.current("plants") == b.GlobalId and wm.ridge_tab == "bio"
