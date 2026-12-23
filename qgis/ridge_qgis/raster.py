@@ -22,6 +22,7 @@ from .ridge_core.merge import cache_dir, temp_path
 
 gdal.UseExceptions()
 NODATA = -9999.0
+GRID_SPARSE = 4  # points on a grid fill it: with this many times more cells than points it is no grid (grid_of)
 CHANGE = 0.01  # smaller differences are rounding (coordinates are stored to 0.001), not grading
 
 
@@ -38,7 +39,15 @@ def grid_of(points, tol=1e-4):
     rows = (y0 - points[:, 1]) / dy
     if np.abs(cols - np.round(cols)).max() > tol or np.abs(rows - np.round(rows)).max() > tol:
         return None
-    return x0, y0, dx, dy, int(round(cols.max())) + 1, int(round(rows.max())) + 1
+    ncols, nrows = int(round(cols.max())) + 1, int(round(rows.max())) + 1
+    # 0.105.33 (found opening a copy of Site E whose DEM was not on the computer: "Unable to allocate 742. GiB for
+    # an array with shape (499002, 399002)", and the project did not open in QGIS at all). The points of a TIN are
+    # kept to a thousandth, so they all lie on a grid a thousandth wide: a "grid" of two hundred billion cells with
+    # half a million of them filled. A grid is one its points fill: more cells than GRID_SPARSE times its points is
+    # no grid, and the caller draws a mesh
+    if ncols * nrows > GRID_SPARSE * len(points):
+        return None
+    return x0, y0, dx, dy, ncols, nrows
 
 
 def terrain_raster_file(project, sid: str, kind: str, progress=None) -> Path | None:
