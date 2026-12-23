@@ -702,6 +702,7 @@ def test_bonsai_copies_of_everything_ridge_manages_are_hidden(bonsai_opened):
 
 def test_native_panels_in_the_n_panel(addon):
     """RDG request (0.6.3): both apps' panels follow one description (ridge_core.panel)."""
+    from ridge_blender import ui
     from ridge_blender.ridge_core import panel
 
     names = [  # (0.40, Fen 261209: in the tabs' order: General, Geo, Bio, Anthro)
