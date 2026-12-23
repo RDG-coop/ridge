@@ -3,9 +3,19 @@
 Where Ridge stands now and what comes next. Kept current at every build by the maintainers. What changed in each
 version is in `docs/CHANGELOG.md`.
 
-## Now (22 Dec 2026)
+## Now (23 Dec 2026)
 
-- **Built: 0.105.29** (branch `build/0.105.29`): Lib › Vehicles (a passenger car, a fire apparatus, more added);
+- **Built: 0.105.30** (branch `build/0.105.30`): what Fen found testing 0.105.29 (Open on Ridge's own with Bonsai
+  installed; an icon Blender 5.3 renamed; the latitude written when a project is made and as soon as QGIS opens
+  one; a solar clearing that can't be worked out says why; an Alignment's Vehicle offered in Blender; a building of
+  added objects drawn in QGIS; the trees' limit one outward boundary); the keys Alt+X, Alt+3 and Alt+`, changed in
+  each app's own settings; the pop-up menu a plain menu in Blender, and a section picked shown alone in the panel;
+  Click for options' every setting; Built in for buildings; a clearing taken from faces follows its building; the
+  plan symbols from a file chosen. **Next:** Bezier Alignments (one going straight at Refresh, with QGIS open on the
+  same project: to be reproduced; a Blender Bezier drawn as arcs in QGIS); why Fen's first Save from QGIS did not
+  write the latitude (the merge was ruled out); the scanned buildings he did not see in QGIS (their outlines are in
+  his file); parking.
+- 0.105.29 (branch `build/0.105.29`): Lib › Vehicles (a passenger car, a fire apparatus, more added);
   a Vehicle on each Alignment, the ground it covers and where it leaves the travelled way drawn with the rail
   preview and said in its options; turnarounds (hammerhead, Y, cul-de-sac) added at the line's end. **Next:**
   parking; a vehicle's path checked against a published turning template; the limits of clearings that follow

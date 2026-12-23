@@ -544,6 +544,21 @@ def folder_setting() -> str:
     return os.environ.get(ENV) or str(_settings().get("plant_library") or "")
 
 
+def symbols_setting() -> str:
+    """The style database the office's plan symbols are read from, chosen on this computer ("": the one in the
+    office library's folder). 0.105.30 (Fen 261223: "can there be also an option to select a specific file path to
+    it?"). Kept with the folder, on each computer: a shared drive's path is another on every colleague's."""
+    return str(_settings().get("plan_symbols") or "")
+
+
+def set_symbols_setting(path) -> None:
+    file = settings_path()
+    s = _settings()
+    s["plan_symbols"] = str(path or "")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(s, indent=1))
+
+
 def set_folder_setting(folder) -> None:
     path = settings_path()
     s = _settings()

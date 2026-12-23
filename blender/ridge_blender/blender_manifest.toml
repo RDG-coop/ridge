@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "ridge"
-version = "0.105.29"
+version = "0.105.30"
 name = "Ridge"
 tagline = "Landscape design with IFC: terrain, plants and design states"
 maintainer = "Regenerative Design Group <ridge@rdg.coop>"

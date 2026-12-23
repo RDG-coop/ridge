@@ -1,0 +1,118 @@
+# 0.105.30: what Fen found testing 0.105.29; new keys; the pop-up menu; Built in; a clearing follows its building
+
+- **Date**: 2026-12-23
+- **Author**: fenjoh, with Claude Code
+- **Pull request**: (to be filled in)
+- **Ridge version it starts from**: 0.105.29
+
+## Asked for
+
+Fen, testing 0.105.29 on his Mac the morning after it was released, in his words:
+
+- "When I have a template open and then open a Ridge file into it, it makes a totally new blender file."
+- "I just started the file over and imported the ridge points buildings, but nothing comes into the layer or the
+  viewport except a flat bit on the terrain."
+- "I just added a clearing and hit refresh a few times, and it keeps saying 'not worked out yet'."
+- "The project was made fresh in QGIS, why wasnt it assigned then?"; "is there any way to force QGIS to write it
+  immediately?" (the latitude).
+- A Python error in the Planting section (its text pasted).
+- "I see vehicles in the Lib, but under an alignment, no vehicles show up as options."
+- "The new building I added, or any buildings for that matter, arent showing in QGIS?"
+- "The limits previews for clearing are very strange for tree, and arent showing for points"; then: "I imagine it
+  as a kindof outward boundary, like every last point where the banana hits a tree and then goes off into the sky
+  connected like connect the dots so its more of a boundary than a tree by tree or tree cluster by tree cluster
+  detail."
+- "CTRL+SHIFT+R isnt quite ergonomic ... Alt X for Refresh, Alt 3 for pop up menu, and Alt ~ for the info menu ...
+  noted around the doc in the help etc and changable in the settings."
+- "I kinda like the way it does it in QGIS re the actual pop up selector, where its just a clean menu and you get
+  the sub menu. Can you do this in Blender? ... once you click the second tier, ideally this would just show that
+  second tier menu as the only carrot open in the NPanel, no need for a pop up"; "same thing with the search bar
+  ... if the search results can be left aligned instead of center."
+- "For info mode, Id always like to see all the options."
+- "For buildings, there needs to be a phase created pulldown. Right now a building created in proposed phase,
+  shows up in existing too."
+- "When I move a building that a clearing was added to its face, the clearing doesnt move with the building. Can
+  this be parametric, so the clearing moves with the building? Stays stuck to those faces, even if they move or
+  are changed in shape?"
+- "RE office plan symbols, where do I set them in Lib? ... can there be also an option to select a specific file
+  path to it? Maybe a pulldown in the Lib asking if its in the office folder or custom?"
+- "Please build everything else first, and do the Beziers as a second build."
+
+## Done
+
+See `docs/CHANGELOG.md`, 0.105.30. Files:
+
+- Core: `project.py` (`work_out_latlon`, `keep_latlon`), `intake/newproject.py`, `merge.py` (`_said_saved`),
+  `clearing.py` (the limit; `set_from_faces`, `follow_faces`, `faces_of`), `clearingservice.py`
+  (`follow_buildings`, `could_not`, `face_notes`), `solarclearing.py` (`cannot`, the lines), `hostsession.py`,
+  `fromscan.py` (`built_in`, `set_built_in`, `standing`, `_parts_outline`, `_said_parts`), `structureservice.py`,
+  `hud.py` (`whole`), `hudservice.py`, `plansymbols.py`, `plantlibrary.py`, `libraryservice.py`, `plantservice.py`,
+  `helpdocs.py`, `profile.py`, `panel/__init__.py`, `panel/layout.py`, `panel/texts.py`.
+- Blender: `__init__.py` (the keys, the preferences), `ops.py` (Open), `ui.py` (`RIDGE_PT_focus`, `show_alone`,
+  the search), `ridge_menu.py` (`RIDGE_MT_tabs`), `props.py`, `lists.py` (the icon, the menus, the symbols' file),
+  `list_ops.py`, `hud_view.py`.
+- QGIS: `plugin.py`, `ridge_menu.py` (`keys`), `dock.py`, `session.py` (the latitude at once), `layers.py`.
+- `AGENTS.md` (the map), `docs/ARCHITECTURE.md`.
+
+## Decisions
+
+- **Open** is Ridge's own in Blender whatever is installed. It had gone through Bonsai when Bonsai was installed
+  since before 0.55 and was missed when 0.55 made Ridge always standalone: `_auto_attach` and Reconnect were
+  changed then, the Open button was not.
+- **The keys**: Alt+X, Alt+3, Alt+`. Blender 5.3's own default keymap file was read: none of the three is used in
+  it (Alt+Z, Alt+C, Alt+A, Alt+S, Alt+D, Alt+Q, Alt+W are). QGIS, Windows and the Mac were judged from memory. In
+  QGIS the three are actions registered with QGIS, so its Keyboard Shortcuts change and keep them; the buttons
+  have no key of their own (two things on one key fire neither).
+- **Sections by the mouse** keeps its entry in the Ridge menu's Help and loses its key. I had told Fen I would take
+  it out unless he wanted it kept; taking it out touches the menu's contents and three suites' tests, so it is left
+  as an entry, and its picks now open the section in the panel like the others. Fen's to overrule.
+- **A section shown alone**: Blender has no call that opens a panel's caret (and none that brings the sidebar's
+  Ridge tab forward when another tab is in front). So the section picked is drawn by a panel of its own under the
+  tabs, with the section's own draw, and every other section is left out until All sections or a tab is clicked.
+  Turned down: leaving the pop-up panel and only widening it (what Fen first asked, then withdrew).
+- **Click for options** shows everything: in Blender the panel's own rows; in QGIS every field and line (its box
+  draws fields, not the lists inside a row).
+- **Built in** is a property of its own (`Ridge_Building.BuiltIn`), not a new kind of event: none means from the
+  start, so every file already made reads as before.
+- **A clearing follows its building by the building's points**, kept when the faces are taken, not by naming
+  faces: a mesh has no lasting names for them. Each corner goes where the point it was is now. Other points than
+  then (faces added or removed): by the building's middle, said. Turned down: fitting one rigid move to the whole
+  building (it would not follow a roof pulled out).
+- **The trees' limit** is a hull: straight from one outermost tree to the next. This is its third form (a hull,
+  0.105.15; drawn close round each crown, 0.105.16; a ring to each tree apart, 0.105.25), in Fen's words each
+  time. A concave one was tried at 0.4 and 0.7 and ran in to single trees inside.
+- **The latitude at once**: QGIS writes it into a file that has none as soon as it is opened, which makes opening
+  such a file a change to save. A file that has it is not changed by being opened. Blender still cannot work it
+  out (no pyproj there, and the project's coordinate system is only its EPSG number).
+- **The plan symbols' file** is kept on each computer, with the office library's folder, never in the project.
+- Proposed for `docs/DECISIONS.md`: recorded there by this build.
+
+## Tested
+
+(The full runs are filled in below once run.)
+
+Added: core `test_10530.py` (the latitude worked out and kept; a Save said; a clearing that can't be worked out
+says why; Built in; a building of added objects; a clearing follows its building moved, turned, reshaped and with
+other points), `test_093_core.py` (the limit one boundary), `test_plansymbols.py` (the file chosen); Blender
+`test_10530_blender.py` (Open with the Bonsai stand-in installed; a row with a setting of its own drawn; every icon
+written out exists; the Vehicle's menu; a section shown alone, the menu, the search; the keys); QGIS
+`test_091_qgis.py` (the keys), `test_stations.py` (the latitude at once).
+
+**Not tested, or not seen:**
+
+- Why Fen's first Save from QGIS did not put the latitude in his file. His file then had none; a later one did.
+  The merge was ruled out (the latitude saved from one session and other changes from a second, in both orders, on
+  copies of his file: kept each time). Neither app's log said whether the Save had run: now they do.
+- The scanned buildings Fen did not see in QGIS: their outlines are in his file (about 290 and 1,220 sq ft) and
+  the code draws them. Not reproduced.
+- The Bezier Alignment that goes straight at Refresh: not reproduced in three tries (an untracked test file holds
+  them). His logs show QGIS open on the same project. The next build.
+- The keys in a real QGIS, on Windows and on a Mac (Option+X, Option+3, Option+`): whether QGIS on a Mac fires an
+  Option key at all is not known.
+- A Mac.
+
+## Open
+
+- Bezier Alignments (above); a Blender Bezier drawn as arcs in QGIS.
+- Whether Sections by the mouse goes altogether.
+- Parking; a vehicle's path against a published turning template.

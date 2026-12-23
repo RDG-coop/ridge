@@ -8,6 +8,7 @@ from .ridge_core import log as ridge_log
 
 REFRESH_KEY = "Alt+X"  # Refresh's key (0.105.30); the same as ridge_core.panel.REFRESH_KEY
 
+
 class RidgePlugin:
     """The QGIS plugin: the Ridge panel, toolbar button and Refresh shortcut."""
 

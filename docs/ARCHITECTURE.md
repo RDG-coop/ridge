@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.29 | 22 Dec 2026 (261222) | covers Ridge 0.105.29
+Regenerative Design Group | v0.105.30 | 23 Dec 2026 (261223) | covers Ridge 0.105.30
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.29, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.30, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1723,6 +1723,26 @@ leaves the way and near which station, which turns are tighter than it steers (t
 steps against `min_front_radius`), and for the fire apparatus a dead end over 150 ft. **Add a turnaround**
 (`vehicles.turnaround`, `HostSession.add_turnaround`) puts Appendix D's hammerhead, Y or cul-de-sac at the line's
 end as a hardscape Area of its own. Display and a note only: nothing is graded from a vehicle.
+
+**0.105.30** (Fen 261223). **Open, keys, the section shown alone** (Blender). The panel's Open is
+`RIDGE_OT_open_project`, which opens on Ridge's own whatever is installed. Ridge's three keys are one list
+(`ridge_blender.ridge_keys`: Refresh, the pop-up menu, Click for options, each as `ridge_core.panel` words it),
+bound at register and drawn in the add-on's preferences, where Blender keeps a changed one; in QGIS each is an
+action registered with QGIS (`plugin.py`, `ridge_menu.keys`), changed in its Keyboard Shortcuts. The pop-up menu
+is `RIDGE_MT_tabs`, a menu of the tabs' menus. Blender has no call that opens a panel's caret, so a section picked
+(from the menu, from the search: `ui.show_alone`) is drawn alone by `RIDGE_PT_focus`, under the tabs: the
+section's own draw, with its panel's values (`ui._As`), and the sections inside it as carets; every other section
+is left out by its poll (`ui.focused_away`) until All sections, or a tab, is clicked. **Built in**
+(`fromscan.built_in`, `standing`): a building's phase, `Ridge_Building.BuiltIn`; `standing` is what every reader
+asks (what is drawn, the sun's shade, the wind, the snow, the point clouds), so they all follow. **A clearing
+follows its building** (`clearing.set_from_faces`, `follow_faces`; `clearingservice.follow_buildings`, at Refresh
+before the solar clearings are worked out): it keeps its faces' corners and every point of the building as drawn
+(`Faces`, `FaceRef`); each corner goes where the point it was is now, so a move, a turn or a reshaping point by
+point is followed exactly; other points than then, it goes as far as the building's middle and says so. **The
+latitude** (`RidgeProject.work_out_latlon`, `keep_latlon`, where pyproj is: a new project, QGIS): written when a
+project is made, and by QGIS into a file that has none as soon as it is opened; every Save says itself in the
+diagnostics (`merge._said_saved`). **The plan symbols' source** (`libraryservice.symbols_source`): a file chosen
+on this computer (`plantlibrary.symbols_setting`), else the office library's folder.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

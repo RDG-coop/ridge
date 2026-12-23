@@ -322,7 +322,7 @@ class PlantService:
         except Exception as e:
             log.caught(e, "a species' ground treatment")
         try:  # (0.105.27) its own choice of the office's plan symbols, when the office library has them
-            got = panel.office_symbol_field(self.project.model.by_guid(guid), self.session.library.library_folder())
+            got = panel.office_symbol_field(self.project.model.by_guid(guid), self.session.library.symbols_source())
             if got is not None:
                 view.fields = [*view.fields, got]
         except Exception as e:

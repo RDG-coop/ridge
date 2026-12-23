@@ -3150,6 +3150,14 @@ FIELDS["OfficeLibrary"] = (
     Field("LibraryFolder", "Folder", "str", "The office plant library's folder on the shared drive (its four "
           "tables: Species, As Planted Sizes, Growth Rates, Height and Width Reference). Chosen once on this "
           "computer, for both apps", buttons=(("library_choose", "…"),)),
+    # 0.105.30 (Fen 261223: "an option to select a specific file path to it? Maybe a pulldown in the Lib asking if
+    # its in the office folder or custom")
+    Field("SymbolsFrom", "Plan symbols from", "choice", "Where the office's plan symbols for plants (QGIS) are "
+          "read from: the style database in the office library's folder (or its Styles folder), or a file chosen "
+          "on this computer",
+          choices=(("office", "The office library's folder"), ("file", "A file I choose"))),
+    Field("SymbolsFile", "File", "str", "The QGIS style database (.db) the plan symbols are read from. Chosen once "
+          "on this computer, for both apps", buttons=(("symbols_choose", "…"),)),
 )  # fmt: skip
 FIELDS["PlantDefaults"] = (DEFAULTS_TYPE,)
 

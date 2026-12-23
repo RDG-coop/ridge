@@ -252,6 +252,7 @@ LABELS = {
     "office_library": "Office plant library",  # 0.23 (Fen 261203): RDG's, on the shared drive
     "plant_filter": "Find plants",
     "library_choose": "…",
+    "symbols_choose": "…",
     "plant_models": "Models",
     "grade_vertices": "Stations at every vertex",
     "grade_new_vertices": "Add stations to new vertices",
@@ -768,6 +769,7 @@ TIPS = {
     "plant_filter": "Which plants the list shows: words of a name or code, a type, and all of them or only those "
     "set by hand, needing information, selected, or new in this phase",
     "library_choose": "Choose the office plant library's folder",
+    "symbols_choose": "Choose the QGIS style database (.db) with the office's plan symbols",
     "plants_live": "On: plants and Planting Areas are redrawn as you change them. Off: they wait for Refresh "
     "(quick: no terrain is rebuilt). The same for both sections",
     "area_inside": "Shape the Area's base further with spot elevations and break lines inside it: each one's height "

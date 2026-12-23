@@ -1330,7 +1330,8 @@ def _office_action(op, ctx):
     from .ops import _ok
 
     a = op.action
-    if a in ("library_choose", "library_schedule", "library_landfx_tables", "library_export", "library_import"):
+    if a in ("library_choose", "library_schedule", "library_landfx_tables", "library_export", "library_import",
+             "symbols_choose"):  # fmt: skip
         return bpy.ops.ridge.office_library_file("INVOKE_DEFAULT", action=a)
     if a == "library_save":
         msg = SESSION.library.save_species_to_library()
@@ -1367,6 +1368,8 @@ class RIDGE_OT_office_library_file(bpy.types.Operator):
     def invoke(self, ctx, event):
         from .ridge_core import plantlibrary
 
+        if self.action == "symbols_choose":  # (0.105.30: a QGIS style database)
+            self.filter_glob = "*.db"
         if self.action == "library_export":
             self.filepath = plantlibrary.TABLES.get(self.which or "species", "Species.csv")
         ctx.window_manager.fileselect_add(self)
@@ -1386,6 +1389,8 @@ class RIDGE_OT_office_library_file(bpy.types.Operator):
         try:
             if self.action == "library_choose":
                 msg = SESSION.library.set_library_folder(path)
+            elif self.action == "symbols_choose":
+                msg = SESSION.library.set_symbols_file(path)
             elif self.action == "library_schedule":
                 msg = SESSION.library.import_plant_schedule(path)
             elif self.action == "library_landfx_tables":

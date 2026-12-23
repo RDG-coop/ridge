@@ -54,7 +54,10 @@ def _find(folder) -> tuple:
         return _FOUND[key]
     found = (None, [])
     base = Path(key) if key else None
-    if base is not None and base.is_dir():
+    if base is not None and base.is_file():  # (0.105.30: a file chosen: that one, wherever it is)
+        rows = _read(base)
+        found = (base, rows) if rows else (None, [])
+    elif base is not None and base.is_dir():
         for d in (base, base / "Styles"):
             for db in sorted(d.glob("*.db")) if d.is_dir() else ():
                 rows = _read(db)
@@ -69,6 +72,22 @@ def _find(folder) -> tuple:
 
 def forget() -> None:
     _FOUND.clear()
+
+
+def said(source, chosen: bool) -> str:
+    """Where the office's plan symbols come from, in a line of the panel (0.105.30: it showed nothing when no
+    database was found, and Fen could not tell where to put one): the file and how many, or where it was looked
+    for."""
+    db, rows = _find(source)
+    if db is not None:
+        n = len(names(source))
+        return f"Plan symbols: {db.name}, {n} for plants" + ("" if n else " (none tagged Tree, Shrub or Plant)")
+    if chosen:
+        return "Plan symbols: the file chosen is not a QGIS style database with symbols in it (a .db)"
+    if not source:
+        return "Plan symbols: none (no office library folder yet, and no file chosen)"
+    return ("Plan symbols: no style database (a .db) in the office library's folder or its Styles folder; put one "
+            "there, or choose its file")  # fmt: skip
 
 
 def names(folder) -> list:

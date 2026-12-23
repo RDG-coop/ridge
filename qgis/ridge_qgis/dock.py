@@ -4086,6 +4086,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                                                             s.library.library_folder())  # fmt: skip
             if path:
                 self._office_do(lambda: s.library.set_library_folder(path))
+        elif action == "symbols_choose":  # (0.105.30: the office's plan symbols from a file chosen here)
+            path = path or QFileDialog.getOpenFileName(self, "The style database with the office's plan symbols",
+                                                       s.library.symbols_file() or s.library.library_folder(),
+                                                       "QGIS style databases (*.db)")[0]  # fmt: skip
+            if path:
+                self._office_do(lambda: s.library.set_symbols_file(path))
         elif action == "library_schedule":
             path = path or QFileDialog.getOpenFileName(self, "LandFX Plant Schedule", "",
                                                        "Spreadsheets (*.xls *.xlsx *.csv)")[0]  # fmt: skip
