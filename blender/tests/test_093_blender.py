@@ -382,3 +382,23 @@ def test_planting_opacity_makes_every_plant_see_through(opened):  # noqa: F811
     assert abs(group.nodes["Opacity"].outputs[0].default_value - 1.0) < 1e-6 and abs(mat.diffuse_color[3] - 1) < 1e-6
     assert all(abs(o.color[3] - 1.0) < 1e-6 for o in s.plant_objects())
     s.plant_objects()[0].data.materials.clear()
+
+
+def test_bonsais_own_drawing_of_the_project_is_switched_off(opened):  # noqa: F811
+    """0.105.23 (Fen 261222: "there appear to be two sets of the same building in Blender, one on the terrain as it
+    should be, and one way under the terrain"): the lower set was Bonsai's own drawing of the same IFC (measured on
+    Site E's copy: a scanned building's walls and roof at 14 to 26 m above Blender's zero, Ridge's on the terrain).
+    Where Ridge opens on its own a file Bonsai has loaded, Bonsai's IfcProject collection is left out of the view;
+    nothing is removed, and Ridge's own collections are untouched."""
+    import ridge_blender
+
+    col = bpy.data.collections.new("IfcProject/Some project")
+    bpy.context.scene.collection.children.link(col)
+    layers = bpy.context.view_layer.layer_collection.children
+    was = {lc.name: lc.exclude for lc in layers if lc.name != col.name}
+    assert not layers[col.name].exclude
+    assert ridge_blender.bonsai_copy_aside() == 1 and layers[col.name].exclude
+    assert ridge_blender.bonsai_copy_aside() == 0  # (already)
+    assert {lc.name: lc.exclude for lc in layers if lc.name != col.name} == was
+    assert bpy.data.collections.get(col.name) is col
+    bpy.data.collections.remove(col)

@@ -2416,7 +2416,9 @@ def select_in_view(ctx, key, ident) -> None:
     elif key == "buildings":
         # 0.105.15 (Fen 261222: "Under structures, selecting a building in the list doesn't select it in the viewport
         # and layers - needs to"): every part of it, as its Select its objects button does
-        _select_building(ctx, ident)
+        said = _select_building(ctx, ident)
+        if said.startswith("None"):  # (0.105.23: never silently nothing: why it could not be selected)
+            _note(f"{said}: is Structures switched on, and the building's eye open?")
     elif key == "clearing":  # (0.100.0) its outline, ready for Tab
         from . import display
 
