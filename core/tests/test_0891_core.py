@@ -37,7 +37,7 @@ def test_every_button_under_a_rows_settings_has_a_hover_text():
     src = Path(panel.__file__).parent
     acts = set()
     for path in src.glob("*.py"):
-        for m in re.finditer(r"buttons\.append\(\(\s*\"([a-z_]+)\"", path.read_text()):
+        for m in re.finditer(r"buttons\.append\(\(\s*\"([a-z_]+)\"", path.read_text(encoding="utf-8")):
             acts.add(m.group(1))
     acts |= {"landfx_import", "landfx_export", "perf_stop", "library_export", "library_import", "library_open",
              "library_save", "library_schedule", "library_landfx_tables"}  # fmt: skip

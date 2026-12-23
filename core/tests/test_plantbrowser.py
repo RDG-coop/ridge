@@ -256,7 +256,10 @@ def test_the_office_library_through_the_session(site, tmp_path):
     assert "3 species added" in said
     out = tmp_path / "species.csv"
     s.library.export_library_table("species", out)
-    out.write_text(out.read_text().replace("Acer rubrum,,,Tree,", "Acer rubrum,Red maple,,Tree,55"))
+    out.write_text(
+        out.read_text(encoding="utf-8").replace("Acer rubrum,,,Tree,", "Acer rubrum,Red maple,,Tree,55"),
+        encoding="utf-8",
+    )
     assert "filled" in s.library.import_library_table("species", out)
     assert plantlife.value(s.project, t["maple"], "MatureHeight")[0] == pytest.approx(55 * plantlife._ft(s.project))
     # the library changes later: offered, not taken on its own

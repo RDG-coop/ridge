@@ -185,7 +185,7 @@ def test_buildingsmarts_normative_rules_pass(full):
     r = subprocess.run([py, str(tool), str(path), "--rules", os.environ["RIDGE_GHERKIN_RULES"], "--json", str(out)],
                        capture_output=True, text=True, timeout=1800)  # fmt: skip
     assert out.exists(), r.stdout[-2000:] + r.stderr[-2000:]
-    found = json.loads(out.read_text())
+    found = json.loads(out.read_text(encoding="utf-8"))
     errors = [o for o in found if o["severity"] == "ERROR" and not (KNOWN and o["feature"].startswith(KNOWN))]
     assert not errors, "\n".join(f"{o['feature']}: #{o.get('instance_id')} {o.get('expected')}" for o in errors[:10])
 
@@ -276,17 +276,17 @@ def test_a_plugin_is_updated_from_its_zip_or_the_folder_it_was_opened_into(tmp_p
     # Blender's, opened into a folder: its files at the zip's root, wherever in the folder one was picked
     b = downloads / "ridge_blender-0.56.4"
     (b / "ridge_core").mkdir(parents=True)
-    (b / "blender_manifest.toml").write_text('version = "0.56.4"')
-    (b / "__init__.py").write_text("")
-    (b / "ridge_core" / "panel.py").write_text("")
+    (b / "blender_manifest.toml").write_text('version = "0.56.4"', encoding="utf-8")
+    (b / "__init__.py").write_text("", encoding="utf-8")
+    (b / "ridge_core" / "panel.py").write_text("", encoding="utf-8")
     for chosen in (b, b / "blender_manifest.toml"):
         names = set(zipfile.ZipFile(pluginzip.as_zip(str(chosen), "blender_manifest.toml")).namelist())
         assert names == {"blender_manifest.toml", "__init__.py", "ridge_core/panel.py"}, names
     # QGIS's, opened into a folder holding ridge_qgis/: its files under ridge_qgis/
     q = downloads / "ridge_qgis-0.56.4" / "ridge_qgis"
     q.mkdir(parents=True)
-    (q / "metadata.txt").write_text("version=0.56.4")
-    (q / "dock.py").write_text("")
+    (q / "metadata.txt").write_text("version=0.56.4", encoding="utf-8")
+    (q / "dock.py").write_text("", encoding="utf-8")
     for chosen in (q.parent, q, q / "metadata.txt"):
         names = set(zipfile.ZipFile(pluginzip.as_zip(str(chosen), "metadata.txt", top="ridge_qgis")).namelist())
         assert names == {"ridge_qgis/metadata.txt", "ridge_qgis/dock.py"}, (chosen, names)

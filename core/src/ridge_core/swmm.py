@@ -212,7 +212,7 @@ def run(ponds: list, p_in: float, folder: Path, kind: str = DEFAULT_DISTRIBUTION
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "ridge_ponds.inp"
-    path.write_text(inp(ponds, p_in, kind, title))
+    path.write_text(inp(ponds, p_in, kind, title), encoding="utf-8")
     if not ponds:
         return Result([], path, ["No pond with a low spot to model"])
     try:

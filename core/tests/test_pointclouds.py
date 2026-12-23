@@ -90,7 +90,7 @@ def test_plain_laz_streams_with_budget(proj, tmp_path):
     with laspy.open(SCAN) as src:
         hdr = laspy.LasHeader(point_format=src.header.point_format, version=src.header.version)
         hdr.scales, hdr.offsets = src.header.scales, src.header.offsets
-    with laspy.open(SCAN) as src, laspy.open(plain, mode="w", header=hdr) as dst:
+    with laspy.open(SCAN) as src, laspy.open(plain, mode="w", header=hdr, encoding="utf-8") as dst:
         for i, chunk in enumerate(src.chunk_iterator(1_000_000)):
             dst.write_points(chunk)
             if i == 2:

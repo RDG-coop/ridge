@@ -511,7 +511,7 @@ class BackgroundTerrain:
             win = hashlib.sha1(str(self.ref.get("Window")).encode()).hexdigest()[:8]
             path = self.cache_dir / f"background-errors-{str(self.ref.get('SHA256', ''))[:16]}-{win}.json"
             try:
-                self._errors = {int(k): float(v) for k, v in json.loads(path.read_text()).items()}
+                self._errors = {int(k): float(v) for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
                 return self._errors
             except (OSError, ValueError):
                 pass
@@ -538,7 +538,7 @@ class BackgroundTerrain:
         if path is not None:
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(out))
+                path.write_text(json.dumps(out), encoding="utf-8")
             except OSError:
                 pass
         return out

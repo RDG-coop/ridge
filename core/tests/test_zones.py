@@ -618,10 +618,10 @@ def test_the_dem_is_replaced_by_another_survey_of_the_same_ground(tmp_path):
         zs = src.read(1, window=small)
         meta_small = {**src.meta, "width": int(small.width), "height": int(small.height)}
     again = tmp_path / "ground_again.tif"
-    with rasterio.open(again, "w", **meta) as dst:
+    with rasterio.open(again, "w", **meta, encoding="utf-8") as dst:
         dst.write(z, 1)
     part = tmp_path / "ground_part.tif"
-    with rasterio.open(part, "w", **meta_small) as dst:
+    with rasterio.open(part, "w", **meta_small, encoding="utf-8") as dst:
         dst.write(zs, 1)
     c = zones.compare_dem(p, again)
     assert c["covers"] > 0.99 and c["n"] > 1000 and c["mean"] == pytest.approx(0.5, abs=0.15)

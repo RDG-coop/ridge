@@ -562,7 +562,7 @@ def _write_conflicts(project, aside: Path, found: list, theirs: Path, base_max=N
     for k, c in enumerate(found):
         c.update(id=f"{aside.name}/{k}", other=other, resolved="")
     (aside / "conflicts.json").write_text(json.dumps({"when": _now_iso(), "other": other, "base_max": base_max,
-                                                      "conflicts": found}, indent=1))  # fmt: skip
+                                                      "conflicts": found}, indent=1), encoding="utf-8")  # fmt: skip
     if t is not None:
         t.note("conflict", f"{len(found)} kept as {other} had them; yours set aside", folder=aside.name)
 
@@ -692,7 +692,7 @@ def conflicts(project) -> list[dict]:
     out = []
     for f in sorted(d.glob("*/conflicts.json"), reverse=True) if d.is_dir() else []:
         try:
-            data = json.loads(f.read_text())
+            data = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         for c in data.get("conflicts", []):
@@ -709,7 +709,7 @@ def settle(project, cid: str, use_mine: bool) -> str:
     folder_name, _, k = cid.partition("/")
     d = team_mod.folder(project.path, team_mod.CONFLICTS, make=False) / folder_name
     f = d / "conflicts.json"
-    data = json.loads(f.read_text())
+    data = json.loads(f.read_text(encoding="utf-8"))
     c = data["conflicts"][int(k)]
     if use_mine:
         check_writable(project)
@@ -730,7 +730,7 @@ def settle(project, cid: str, use_mine: bool) -> str:
             copy_entities(project.model, mine, [int(c["entity"])], shared_below=data.get("base_max"))
         project.forget()
     c["resolved"] = "mine" if use_mine else "theirs"
-    f.write_text(json.dumps(data, indent=1))
+    f.write_text(json.dumps(data, indent=1), encoding="utf-8")
     t = getattr(project, "team", None)
     said = f"{c['name']}: {'yours' if use_mine else 'theirs'} kept"
     if t is not None:

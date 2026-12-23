@@ -82,7 +82,7 @@ def constraints_file() -> Path | None:
     if not have:
         return None
     f = deps_dir().parent / "ridge_deps_constraints.txt"
-    f.write_text("".join(f"{n}=={v}\n" for n, v in sorted(have.items())))
+    f.write_text("".join(f"{n}=={v}\n" for n, v in sorted(have.items())), encoding="utf-8")
     return f
 
 
@@ -146,7 +146,7 @@ def install(log=print) -> bool:
     pins = constraints_file()
     if pins is not None:  # (QGIS's own numpy and shapely, never a newer copy: issue #28)
         args[4:4] = ["--constraint", str(pins)]
-        log("Keeping QGIS's own " + ", ".join(pins.read_text().split()))
+        log("Keeping QGIS's own " + ", ".join(pins.read_text(encoding="utf-8").split()))
     py = find_python()
     if py is not None:
         log(f"Installing with {py} into {target}")

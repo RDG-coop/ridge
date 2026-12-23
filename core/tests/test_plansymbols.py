@@ -135,7 +135,7 @@ def test_the_plan_symbols_are_read_from_a_file_chosen_or_the_library_folder(flat
     assert any(x.startswith("Plan symbols: RDG styles.db") for x in s.library.library_view().lines)
     # a file that is no style database: said
     bad = tmp_path / "not.db"
-    bad.write_text("no")
+    bad.write_text("no", encoding="utf-8")
     assert "not a QGIS style database" in s.library.set_symbols_file(str(bad))
     # the office folder again
     s.library.set_library_option("SymbolsFrom", "office")

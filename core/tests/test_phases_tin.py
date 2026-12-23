@@ -622,15 +622,18 @@ def test_analysis_report_pages(proj, tmp_path):
     r = analysis.run(p, states.BASE, d, SurveyGrid(p), against="start")
     rep = AnalysisReport(r, p)
     files = rep.write_svgs(tmp_path)
-    assert len(files) >= 3 and all(f.read_text().startswith("<svg") for f in files)
-    summary = files[0].read_text()
+    assert len(files) >= 3 and all(f.read_text(encoding="utf-8").startswith("<svg") for f in files)
+    summary = files[0].read_text(encoding="utf-8")
     h = p.origin[2]
     assert f"{20 + h:g}–{21 + h:g}" in summary and "Grid cut" in summary and "Key plan" in summary
-    assert "Sta 0+10" in files[1].read_text()
+    assert "Sta 0+10" in files[1].read_text(encoding="utf-8")
     # Fen 261202: each band's and section's cut and fill just after its heading, not at the far right
     import re as _re
 
-    for page, word in ((files[-1].read_text(), "cut "), (files[1].read_text(), "cut ")):
+    for page, word in (
+        (files[-1].read_text(encoding="utf-8"), "cut "),
+        (files[1].read_text(encoding="utf-8"), "cut "),
+    ):
         heads = _re.findall(r'<text x="([0-9.]+)" y="([0-9.]+)"[^>]*font-weight="bold">([^<]+)</text>', page)
         nums = _re.findall(r'<text x="([0-9.]+)" y="([0-9.]+)"[^>]*text-anchor="start"[^>]*>' + word, page)
         assert nums
@@ -644,15 +647,15 @@ def test_analysis_report_pages(proj, tmp_path):
 
     # sections are numbered 1 to n, the same on the key plan and the section pages, station beside
     n = len(r.section_list)
-    assert n == 9 and "Section 2  ·  Sta 0+10" in files[1].read_text()
-    assert f"sections 1–8 of {n}" in files[1].read_text()
+    assert n == 9 and "Section 2  ·  Sta 0+10" in files[1].read_text(encoding="utf-8")
+    assert f"sections 1–8 of {n}" in files[1].read_text(encoding="utf-8")
     for number in range(1, n + 1):
         assert re.search(rf'font-weight="bold">{number}</text>', summary), number
     # contours of the ending terrain on the key plan and on every band plan
     levels = rep.contours()
     assert len(levels) >= 3 and all(abs(z - round(z)) < 1e-6 for z in levels)  # every 1 ft band
     assert summary.count(f'stroke="{report.PROPOSED}"') >= 3
-    bands = files[-1].read_text()
+    bands = files[-1].read_text(encoding="utf-8")
     assert "ending terrain solid" in bands and bands.count(f'stroke="{report.PROPOSED}"') >= 3
     # both terrains' contours (RDG 261120): ending solid, the reference dotted where they differ
     before = rep.contours(reference=True)
@@ -687,7 +690,7 @@ def test_analysis_report_pages(proj, tmp_path):
     assert bx == pytest.approx(title_x) and 0 <= by - title_y <= 12
     room_w, room_h = report.W - report.MARGIN - bx, report.H - report.MARGIN - by
     assert bw == pytest.approx(room_w, abs=1) or bh == pytest.approx(room_h, abs=1)
-    csv = rep.write_csv(tmp_path / "f.csv").read_text().splitlines()
+    csv = rep.write_csv(tmp_path / "f.csv").read_text(encoding="utf-8").splitlines()
     assert csv[0].startswith("band,cut_yd³") and len(csv) == len(r.bands) + 1
     assert station(1230) == "12+30" and station(5) == "0+05"
 
@@ -946,7 +949,7 @@ def test_report_plans_show_the_context_and_the_terrain_out_to_their_frames(proj,
     s.project, s.sid = p, states.BASE
     files = s.analysis_report(d.guid, tmp_path / "out") if hasattr(s, "analysis_report") else None
     if files:
-        assert report.CONTEXT_INK in files[0].read_text()
+        assert report.CONTEXT_INK in files[0].read_text(encoding="utf-8")
 
 
 def test_survey_contours_come_back_out_where_they_went_in(proj):

@@ -26,7 +26,7 @@ def test_an_error_in_ridges_code_is_kept_with_its_traceback(tmp_path):
         assert len(shown) == 1  # (the app's own hook still shows it)
         assert "QToolButton" in log.errors()[0] and "Traceback" in log.errors()[0]
         assert any("Python error: RuntimeError" in line for line in log.recent())
-        assert "boom" in (tmp_path / "diag.txt").read_text()
+        assert "boom" in (tmp_path / "diag.txt").read_text(encoding="utf-8")
         # an error in someone else's code is the app's alone
         n = len(log.errors())
         try:

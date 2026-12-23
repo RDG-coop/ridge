@@ -56,7 +56,8 @@ def test_the_layer_table_reads_the_offices_sheet(tmp_path):
         "Pen (color number),Notes\n"
         "Trees,lp tree/big,No,Yes,Planting,0.5,Dashed,3,mine\n"
         "Shrubs,LP-SHRB,Yes,No,Planting,0.13,Wavy,999,\n"
-        "Unicorns,X-UNI,Yes,Yes,,,,,\n"
+        "Unicorns,X-UNI,Yes,Yes,,,,,\n",
+        encoding="utf-8",
     )
     rows, notes = cadexport.rows_from_csv(f)
     by = {r.key: r for r in rows}
@@ -122,10 +123,10 @@ def test_the_dxf_is_written_with_layers_heights_and_is_refreshed(s):
     kept = json.loads(cached_pset(p.ifc_project, "Ridge_CadExport")["Paths"])
     assert list(kept.values()) == [out.name] and s.dxf.cad_export_path() == out
     assert res.summary() in s.dxf.cad_export_status()
-    stamp = out.read_text()
+    stamp = out.read_text(encoding="utf-8")
     plants.place_plant(p, oak, 15.0, 6.0, GradeSampler(p), fid=2)
     again = s.dxf.cad_export()
-    assert again.path == out and out.read_text() != stamp
+    assert again.path == out and out.read_text(encoding="utf-8") != stamp
     assert sum(e["type"] == "CIRCLE" for e in _by_layer(cadexport.read_dxf(out))["LP-TREE-N"]) == 2
 
 

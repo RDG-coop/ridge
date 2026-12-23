@@ -1404,7 +1404,7 @@ def pdal_pipeline(project, pid, src, out, workdir, cloud_guid="") -> list | None
     def written(name, features):
         gj = Path(workdir) / f"clearings_{k}_{name}.geojson"
         gj.write_text(json.dumps({"type": "FeatureCollection", "crs": {"type": "name", "properties": {"name": crs}},
-                                  "features": features}))  # fmt: skip
+                                  "features": features}), encoding="utf-8")  # fmt: skip
         return str(gj)
 
     stages, gone = [str(src)], []

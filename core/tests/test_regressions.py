@@ -410,4 +410,4 @@ def test_the_organizer_is_not_in_ridge():
     assert importlib.util.find_spec("ridge_core.processing_library") is None
     assert not hasattr(panel, "library_items") and "scripts" not in panel.LABELS
     assert not (root / "organizer").exists()
-    assert "organizer" not in (root / "tools" / "build.py").read_text().lower()
+    assert "organizer" not in (root / "tools" / "build.py").read_text(encoding="utf-8").lower()

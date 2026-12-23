@@ -33,7 +33,7 @@ def test_a_texture_is_downloaded_once(tmp_path):
     assert m["color"].read_bytes().startswith(b"\xff\xd8")
     n = len(calls)
     assert textures.fetch("lawn", tmp_path, get=_fake_polyhaven(calls)) == m and len(calls) == n  # (once)
-    meta = json.loads((textures.path_of("lawn", tmp_path) / "meta.json").read_text())
+    meta = json.loads((textures.path_of("lawn", tmp_path) / "meta.json").read_text(encoding="utf-8"))
     assert meta["licence"] == "CC0" and meta["source"] == "polyhaven" and meta["id"] == "leafy_grass"
     with pytest.raises(textures.TextureError):
         textures.entry("nothing")

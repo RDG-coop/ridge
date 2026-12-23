@@ -46,7 +46,7 @@ def test_a_newer_version_is_said_and_the_listing_is_read_once_a_day(here):
     assert updates.said("blender", "0.105.30", background=False, fetch=fetch, now=t0 + 7300) == ""  # (up to date)
     updates.said("blender", "0.105.24", background=False, fetch=fetch, now=t0 + updates.EVERY + 1)
     assert len(asked) == 2
-    assert json.loads((here / "updates.json").read_text())["blender"]["latest"] == "0.105.30"
+    assert json.loads((here / "updates.json").read_text(encoding="utf-8"))["blender"]["latest"] == "0.105.30"
 
 
 def test_no_network_says_nothing_and_switched_off_asks_nothing(here):

@@ -15,7 +15,7 @@ def bl_info_version():
     import os
     import re
 
-    text = open(os.path.join(os.path.dirname(__file__), "blender_manifest.toml")).read()
+    text = open(os.path.join(os.path.dirname(__file__), "blender_manifest.toml"), encoding="utf-8").read()
     m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M)
     return m.group(1) if m else "?"
 

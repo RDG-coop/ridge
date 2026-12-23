@@ -33,7 +33,7 @@ def merged_tin(project, view: dict):
 def write_2dm(path: Path, points, triangles):
     """Write a TIN as a 2DM mesh file (MDAL)."""
     n = len(points)
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
         f.write("MESH2D\n")
         nd = np.column_stack([np.arange(1, n + 1), points])
         np.savetxt(f, nd, fmt="ND %d %.4f %.4f %.4f")

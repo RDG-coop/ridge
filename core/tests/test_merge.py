@@ -130,9 +130,9 @@ def test_a_person_not_seen_lately_no_longer_has_it_open(saved, monkeypatch):
     monkeypatch.setattr(team, "my_name", lambda: "Alex")
     a = merge.open_project(saved)
     f = a.team._file
-    d = json.loads(f.read_text())
+    d = json.loads(f.read_text(encoding="utf-8"))
     d["seen"] = "2026-01-01T00:00:00+00:00"
-    f.write_text(json.dumps(d))
+    f.write_text(json.dumps(d), encoding="utf-8")
     monkeypatch.setattr(team, "my_name", lambda: "Fen")
     assert not merge.open_project(saved).read_only
     (saved.parent / "site (1).ifc").write_bytes(saved.read_bytes())
@@ -193,7 +193,7 @@ def test_save_keeps_the_same_file_for_a_cloud_drive(tmp_path):
     done = cache_dir(path) / "Site.ifc.saving"
     p.model.write(str(done))
     note = cache_dir(path) / "Site.ifc.saving.json"
-    note.write_text(json.dumps({"target": str(path), "copy": str(done), "hash": file_hash(done)}))
+    note.write_text(json.dumps({"target": str(path), "copy": str(done), "hash": file_hash(done)}), encoding="utf-8")
     data = done.read_bytes()
     with open(path, "r+b") as f:
         f.write(data[: len(data) // 2])
@@ -295,19 +295,19 @@ def test_the_cache_is_kept_tidy(tmp_path, monkeypatch):
     monkeypatch.setenv("RIDGE_CACHE_DIR", str(tmp_path / "cache"))
     live, gone, mine = tmp_path / "Live.ifc", tmp_path / "Gone.ifc", tmp_path / "Mine.ifc"
     for f in (live, gone, mine):
-        f.write_text("ifc")
+        f.write_text("ifc", encoding="utf-8")
     folders = {f.name: merge.cache_dir(f) for f in (live, gone, mine)}
-    assert (folders["Live.ifc"] / merge.PROJECT_NOTE).read_text() == str(live.resolve())
+    assert (folders["Live.ifc"] / merge.PROJECT_NOTE).read_text(encoding="utf-8") == str(live.resolve())
     for d in folders.values():
         (d / "backups").mkdir()
-        (d / "backups" / "20260101-x.ifc").write_text("backup")
-        (d / "x.finished.abc.2dm").write_text("mesh" * 100)
-        (d / "background-k-1.npz").write_text("bg")
-        (d / "x.ifc.s1.base").write_text("snapshot")
-        (d / "x.ifc.s1.recovery.ifc").write_text("recovery")
+        (d / "backups" / "20260101-x.ifc").write_text("backup", encoding="utf-8")
+        (d / "x.finished.abc.2dm").write_text("mesh" * 100, encoding="utf-8")
+        (d / "background-k-1.npz").write_text("bg", encoding="utf-8")
+        (d / "x.ifc.s1.base").write_text("snapshot", encoding="utf-8")
+        (d / "x.ifc.s1.recovery.ifc").write_text("recovery", encoding="utf-8")
     old = tmp_path / "cache" / "Old-0000000000"  # a folder from before 0.25: no note of its file
     old.mkdir()
-    (old / "y.2dm").write_text("mesh")
+    (old / "y.2dm").write_text("mesh", encoding="utf-8")
     gone.unlink()
     now = time.time()
 

@@ -73,7 +73,7 @@ def author() -> str:
     if got:
         return got
     try:
-        return str(json.loads(team._settings_file().read_text()).get("name") or "").strip()
+        return str(json.loads(team._settings_file().read_text(encoding="utf-8")).get("name") or "").strip()
     except (OSError, ValueError):
         return ""
 

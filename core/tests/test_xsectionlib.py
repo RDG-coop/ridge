@@ -37,7 +37,7 @@ def test_a_cross_section_saved_to_and_brought_from_the_office(proj, tmp_path, mo
     v = s.xsections.xsection_options("Path 8")
     assert "Only in this project" in v.lines and [a for a, _l in v.buttons] == ["xsection_push"]
     assert "added in the office library" in s.xsections.xsection_action("Path 8", "xsection_push")
-    data = json.loads((tmp_path / "Office" / xsectionlib.FILE).read_text())
+    data = json.loads((tmp_path / "Office" / xsectionlib.FILE).read_text(encoding="utf-8"))
     assert data["Path 8"]["unit"] == p.length_unit.name and json.loads(data["Path 8"]["recipe"])["base_width"] == 8.0
     lib = s.xsections.xsection_library()
     assert xsectionlib.status(p, "Path 8", lib) == xsectionlib.OFFICE

@@ -121,7 +121,7 @@ def maps(key: str, base: Path | None = None) -> dict | None:
     if not meta.is_file():
         return None
     try:
-        m = json.loads(meta.read_text())
+        m = json.loads(meta.read_text(encoding="utf-8"))
     except ValueError:
         return None
     out = {k: d / v for k, v in m.get("maps", {}).items() if (d / v).is_file()}
@@ -204,7 +204,7 @@ def fetch(key: str, base: Path | None = None, get=None) -> dict:
     if "color" not in meta["maps"]:
         raise TextureError(f"{e.label}: no color map came with it")
     meta.update({"source": e.source, "id": e.ident, "licence": "CC0", "resolution": RESOLUTION})
-    (d / "meta.json").write_text(json.dumps(meta, indent=1))
+    (d / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     return maps(key, base)
 
 

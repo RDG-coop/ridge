@@ -88,7 +88,7 @@ def test_the_office_library_and_where_an_assembly_stands(proj, tmp_path):
     walk = asm.create(p, asm.HARDSCAPE, "Concrete walk", [("Concrete", 4.0), ("Gravel base", 4.0)])
     assert asm.status(p, walk, lib) == asm.LOCAL  # an edit stays in the project until it is pushed
     assert "added in the office library" in asm.push(p, walk, lib)
-    assert (tmp_path / "Office" / asm.FILE).read_text().splitlines()[0] == ",".join(asm.COLUMNS)
+    assert (tmp_path / "Office" / asm.FILE).read_text(encoding="utf-8").splitlines()[0] == ",".join(asm.COLUMNS)
     assert asm.status(p, walk, lib) == asm.OFFICE and asm.Library(tmp_path / "Office").names() == ["Concrete walk"]
     asm.set_layers(p, walk, [("Concrete", 5.0), ("Gravel base", 4.0)])
     assert asm.status(p, walk, lib) == asm.CHANGED
