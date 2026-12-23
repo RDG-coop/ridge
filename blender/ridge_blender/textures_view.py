@@ -209,6 +209,23 @@ def _finish(nt, colour, rough, normal, height, size_bu):
     return bsdf
 
 
+def pictures_here(mat) -> bool:
+    """Whether every picture a material of Ridge's reads is a file on this computer (0.105.37, Fen 261223: "the
+    ridge textures should still work right?", of a .blend made on a colleague's computer): the .blend keeps each
+    picture's whole path where it was made, in another person's library folder. A material whose pictures are not
+    here is made again from this computer's copy of the texture (downloaded if it is not there yet)."""
+    import os
+
+    nt = getattr(mat, "node_tree", None)
+    for node in nt.nodes if nt is not None else ():
+        img = getattr(node, "image", None)
+        if img is None or img.packed_file is not None or img.source != "FILE":
+            continue
+        if not os.path.isfile(bpy.path.abspath(img.filepath)):
+            return False
+    return True
+
+
 def material(session, key: str):
     """One texture's material (made once per texture and size), or None when it isn't there."""
     m = ensure(key)
@@ -219,7 +236,8 @@ def material(session, key: str):
     name = f"{PREFIX}{key}"
     mat = bpy.data.materials.get(name)
     if (mat is not None and abs(float(mat.get("ridge_size", 0.0)) - size) < 1e-6
-            and bool(mat.get("ridge_vary", False)) == vary and mat.get("ridge_tex_v") == TEX_V):  # fmt: skip
+            and bool(mat.get("ridge_vary", False)) == vary and mat.get("ridge_tex_v") == TEX_V
+            and pictures_here(mat)):  # fmt: skip
         return mat
     if mat is None:
         mat = bpy.data.materials.new(name)
@@ -265,7 +283,7 @@ def season(session):
     vary = _vary(session)
     sig = repr([(k, round(m["size_m"], 3)) for k, m in have]) + f"{session.scale:.6f}{vary}v{TEX_V}"
     mat = bpy.data.materials.get(SEASON_MAT)
-    if mat is None or mat.get("ridge_sig") != sig:
+    if mat is None or mat.get("ridge_sig") != sig or not pictures_here(mat):
         if mat is None:
             mat = bpy.data.materials.new(SEASON_MAT)
         mat.use_nodes = True

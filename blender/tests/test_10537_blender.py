@@ -71,3 +71,28 @@ def test_a_clearing_of_a_later_phase_is_not_drawn_in_an_earlier_one(opened):  # 
     s.set_phase(later)
     s.build_view()
     assert drawn()
+
+
+def test_a_texture_whose_pictures_are_on_another_computer_is_made_again_from_this_ones(opened, tmp_path, monkeypatch):  # noqa: F811
+    """Fen 261223: "the ridge textures should still work right?" A .blend made on a colleague's computer keeps
+    each texture's pictures by their whole path there: on this computer they are not files, and the ground would
+    be drawn without them. The material is made again from this computer's copy of the texture."""
+    from test_095_blender import _library
+
+    from ridge_blender import textures_view
+
+    _library(tmp_path, monkeypatch)
+    s = opened
+    bpy.context.scene.ridge_terrain_texture = "material"
+    mat = bpy.data.materials["Ridge Texture lawn"]
+    imgs = [n.image for n in mat.node_tree.nodes if getattr(n, "image", None) is not None]
+    assert imgs and textures_view.pictures_here(mat)
+    here = imgs[0].filepath
+    for img in imgs:  # (as her computer left them)
+        img.filepath = "H:\\Shared drives\\Team\\Office library\\Textures\\lawn\\" + bpy.path.basename(img.filepath)
+    assert not textures_view.pictures_here(mat)
+    again = textures_view.material(s, "lawn")
+    assert again.name == "Ridge Texture lawn" and textures_view.pictures_here(again)
+    paths = {n.image.filepath for n in again.node_tree.nodes if getattr(n, "image", None) is not None}
+    assert here in paths
+    bpy.context.scene.ridge_terrain_texture = "NONE"

@@ -26,9 +26,16 @@ What an audit of every path Ridge keeps found:
   folders under the folders above (a shared drive is under a different root on every computer). A .blend saved by
   an older Ridge is found the last two ways. Blender's panel also shows only the file's name, and has a "Find it
   from this Blender file's folder" button when the project is not where it was.
+- **Ridge's textures in a .blend made on another computer** (Fen: "the ridge textures should still work
+  right?"): the IFC keeps only which texture is used where, and each computer has its own copy of the pictures
+  (the office library's Textures folder, or Ridge's own), downloaded on first use. But a .blend kept the ready
+  material with its pictures' whole paths on the computer that made it, and Ridge reused that material: pink on
+  another computer. Now a texture's material whose pictures are not files here is made again from this
+  computer's copy.
 - **Not changed, and worth knowing:** the Ridge Points file, the office library and the cache are each
-  computer's own settings, not the project's: each person points Ridge at them once. Textures and plant models a
-  .blend uses from outside Ridge Files are Blender's own paths (File › External Data › Make Paths Relative).
+  computer's own settings, not the project's: each person points Ridge at them once. Materials, pictures and
+  models of the person's own that a .blend uses from outside Ridge Files are Blender's own paths (File › External
+  Data › Make Paths Relative).
 - **A clearing of a later phase is not drawn in an earlier one** (its outline, limits, banana, crowns, sun map),
   in both apps. It stays in the list, with a line saying why.
 - **A hang leaves a trace:** the diagnostics file now gets "Started: …" before a Refresh, each operation and each

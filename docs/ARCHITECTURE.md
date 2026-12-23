@@ -1831,7 +1831,8 @@ keep the path from the file itself (`ridge_path_rel`, kept at open and at every 
 `session.remember_from_blend`; `ridge/project_rel`), and when the whole path is not there `util.find_moved` looks
 from the file's folder: that relative path, the IFC's name beside it, then the IFC's last folders under each
 folder above (a shared drive has another root on every computer). `util.file_name` reads a Windows path's name on
-a Mac. **A clearing's phase** (`clearingservice.in_phase`, part of `shown`): one whose phase is not the phase
+a Mac. **A texture's material** (`textures_view.pictures_here`): reused only while every picture it reads is a file on
+this computer; else made again from this computer's copy of the texture. **A clearing's phase** (`clearingservice.in_phase`, part of `shown`): one whose phase is not the phase
 shown or one that phase builds on (`phases.start_chain`) is not drawn in either app; its row stays and says so.
 **`log.started`**: "Started: …" written to the rolling file (only the file) before a Refresh, each operation
 (`regrade`) and each pass begins.

@@ -24,6 +24,8 @@ should be stored in the IFC, Ridge Files, etc and relative paths should find the
   before every save, `__init__._on_save_pre`); `ui.py` (the file's name; "Find it from this Blender file's
   folder").
 - QGIS: `project_events._project_path`; `layers.py` keeps `ridge/project_rel`.
+- Blender `textures_view.pictures_here`: a texture's material (one look, and the by-season one) is made again
+  when the pictures it reads are not files on this computer.
 - `clearingservice.in_phase`, part of `shown`; QGIS `layers.load_clearings`; a line in the clearing's options.
 - `log.started`; called in `hostsession.core_refresh` and `regrade` (each operation, each pass).
 - Documents: CTried on a copy of her project with its DEM (kept outside the
