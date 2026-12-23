@@ -845,6 +845,10 @@ def regrade(project: RidgeProject, phase: str | None = None, upstream: str | Non
             if any(operations.enabled(project, op, sid) for op in operations.operations(project, sid)):
                 raise
             report[sid] = {"written": 0, "kept": 0, "removed": 0, "skipped": True}
+            # 0.105.24 (Fen 261222: "my file keeps saying refresh is needed, but when I refresh is says nothing needs
+            # refreshed"): left as it is, and so dealt with: without this its phase stayed "out of date" at every
+            # Refresh for as long as the DEM was away, and each Refresh truthfully said nothing changed
+            stored[sid] = sig
             continue
         report[sid] = _regrade_state(project, sid, existing, size, progress=part)
         stored[sid] = _inputs_signature(project, sid, start_sig)

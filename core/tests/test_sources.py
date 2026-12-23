@@ -214,3 +214,20 @@ def test_a_dem_written_into_is_said_so_and_can_be_used_anyway(proj, monkeypatch)
     proj.forget()
     assert sources.trouble(proj, sources.dem_source(proj)) == ("missing", None)
     assert "isn't where the project expects it" in sources.dem_status(proj)[0]
+
+
+def test_a_phase_left_alone_for_want_of_the_dem_is_not_out_of_date_for_ever(proj):
+    """0.105.24 (Fen 261222: "my file keeps saying refresh is needed, but when I refresh is says nothing needs
+    refreshed"; Site E: its DEM not on that computer, its Existing phase with no terrain operation). A state with no
+    operation switched on has nothing to rebuild and is left as it is when the DEM is away (0.105.16); it was never
+    noted as dealt with, so its phase stayed out of date and every Refresh said nothing changed. After a Refresh no
+    phase is out of date."""
+    from ridge_core import regrade
+
+    survey.locate_dem(proj).unlink()
+    proj.forget()
+    assert regrade.stale(proj), "the project starts with nothing refreshed"
+    report = regrade.regrade(proj)
+    assert report and all(r["skipped"] for r in report.values())
+    assert regrade.stale(proj) == []
+    assert all(r["skipped"] for r in regrade.regrade(proj).values()) and regrade.stale(proj) == []
