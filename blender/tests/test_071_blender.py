@@ -353,3 +353,48 @@ def test_a_pick_in_the_view_picks_its_row_and_a_plants_row_selects_the_plant(ope
     bpy.context.view_layer.objects.active = objs[b.GlobalId]
     lists.follow_view_selection()
     assert lists.current("plants") == b.GlobalId and wm.ridge_tab == "bio"
+
+
+def test_contours_are_not_drawn_inside_what_the_draw_order_puts_over_them(opened):  # noqa: F811
+    """0.105.26 (Fen 261222: "a draw order list for major elements where the order matters ... buildings would be at
+    the top with nothing over them. Right now contours come through buildings and its very confusing"). With
+    Structures over Contours (Ridge's own order) a contour is left out where it lies inside a building's outline;
+    with Contours moved over Structures in Interface › Draw order it is drawn there again."""
+    import shapely
+    from ridge_blender import display, ui
+    from ridge_blender.ridge_core import draworder
+
+    s = opened
+    guid = s.structures.new_building()
+    from ridge_blender import lists
+
+    lists.sync()
+    lists.select("buildings", guid)
+    oz, sc = s.project.origin[2], s.scale
+    z0 = float(s.grade().sample(np.array([[0.0, 0.0]]))[0])
+    bpy.ops.mesh.primitive_cube_add(size=30.0 * sc, location=(0.0, 0.0, (oz + z0 + 15.0) * sc))
+    assert bpy.ops.ridge.structure_add(what="WALL") == {"FINISHED"}
+    cover, key = display._contours_hidden_under(s)
+    assert cover is not None and key and cover.contains(shapely.Point(0.0, 0.0)) and cover.area > 500.0
+
+    def inside():
+        n = 0
+        for o in bpy.data.objects:
+            if o.get("ridge_kind") != "contours":
+                continue
+            co = np.array([v.co[:] for v in o.data.vertices]) / sc
+            if len(co):
+                n += int(shapely.contains_xy(shapely.box(-13, -13, 13, 13), co[:, 0], co[:, 1]).sum())
+        return n
+
+    s.build_view()
+    assert inside() == 0
+    assert [k for k, _l in s.draw_order_rows()][0] == "structures"
+    for _ in range(3):  # (Contours up over Plants, Objects and Structures)
+        assert bpy.ops.ridge.draw_order_move(kind="contours", up=True) == {"FINISHED"}
+    assert draworder.order(s.project)[-1] == "contours" and display._contours_hidden_under(s) == (None, "")
+    assert inside() > 0
+    assert hasattr(bpy.types, ui.panel_id("RIDGE_PT_draw_order"))
+    for _ in range(3):
+        bpy.ops.ridge.draw_order_move(kind="contours", up=False)
+    assert draworder.order(s.project) == list(draworder.DEFAULT)

@@ -5,7 +5,14 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.25** (branch `build/0.105.25`): Replace DEM…; a switched-off point cloud not read by clearings
+- **Built: 0.105.26** (branch `build/0.105.26`): General › Interface › Draw order (QGIS's layers in it; in Blender
+  a contour not drawn inside a building over it); the office's plan symbols for trees and shrubs in QGIS, sized to
+  each crown, from the office's style database in the office library's folder; Canopy outline in QGIS (the trees'
+  crowns as one shape); a new project's DEM kept beside it from its first save. **Next (0.105.27):** the rest of
+  the design-state list; QGIS Rasters under Context; a scanned tree's own hull for its shade; a species' own choice
+  of office symbol in the panel (the setting is there, `OfficeSymbol`; no field yet); then Over hardscape
+  clearings and vehicles.
+- 0.105.25 (branch `build/0.105.25`): Replace DEM…; a switched-off point cloud not read by clearings
   (Site E's copy: the clearings' part of a Refresh 15 s to 1.4 s with Point Clouds off);
   Blender's panels in Ridge's order whatever the .blend remembers; a pick in the view picks its row, a plant's row
   selects it; the trees' limit without corridors; the Planting panel quick with a Forest picked; a paving whose

@@ -4,6 +4,31 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.26: the draw order; the office's plan symbols and a canopy outline in QGIS; a new project's DEM kept
+Fen 261222.
+
+- **"Maybe under general there could be a draw order list for major elements where the order matters. Like for
+  example, terrain would be at the bottom, then hardscape, then contours lines, then plants and objects over the
+  contours and buildings would be at the top with nothing over them. Right now contours come through buildings and
+  its very confusing"**: **General › Interface › Draw order**, in both apps: Terrain, Hardscape, Contours,
+  Planting, Objects, Structures from the bottom up, each moved with its arrows; kept in the project. QGIS puts its
+  layers in that order. In Blender, where what is nearer is in front anyway, it decides the lines that lie on the
+  ground: a contour is not drawn inside a building that is over it (move Contours above Structures and it is
+  again). Context layers ticked "Always show above" (0.105.23) stay over everything, as the exceptions.
+- **"Our firm has a styles database, and in the attached there are a lot of great parametric tree styles. Ideally
+  in QGIS, Id love for the way trees and plants are made visibile to use these ... these should be able to be
+  scaled so their diameter is set by the correct diameter of the tree"**: with the office's style database (a .db,
+  as QGIS's Style Manager saves it) in the office library's folder, or its Styles folder, QGIS draws each tree and
+  shrub with the office's symbol for its kind (Deciduous-07, Evergreen-03, Shrub-02), as wide as its crown on the
+  timeline's date, Ridge's status mark (a plus, a circle, an x) over it. Kinds with no default (forbs, grasses) and
+  projects with no database are drawn as before. The database is the office's and is not in Ridge.
+- **"In the 2D representation in QGIS could there be a canopy outline. That would basically 'dissolve' all the
+  trees and just show an outline where there are clearings?"**: **Canopy outline**, a checkbox in Planting (QGIS):
+  the trees' crowns as one shape in a layer of its own, the gaps and clearings open in it; the trees' own outlines
+  are not drawn while it is on (their marks at the trunks are; shrubs and smaller plants keep theirs).
+- **"You'll be saving the dem used in the Ridge Files folder from now on right?"**: a new project's DEM is copied
+  into Ridge Files › Sources before its first save (0.105.24 did it at the next Save).
+
 ## 0.105.25: Replace DEM; a switched-off point cloud not read; panels in Ridge's order; picking both ways
 Fen 261222, testing 0.105.23.
 

@@ -462,3 +462,130 @@ def test_undo_and_redo_of_ridges_last_change_in_qgis(session):  # noqa: F811
     d.undo_btn.click()
     QApplication.processEvents()
     assert file() != settled
+
+
+def test_plants_are_drawn_with_the_offices_plan_symbols_sized_to_their_crowns(session, monkeypatch, tmp_path):  # noqa: F811
+    """0.105.26 (Fen 261222: "Our firm has a styles database, and in the attached there are a lot of great
+    parametric tree styles. Ideally in QGIS, Id love for the way trees and plants are made visibile to use these ...
+    these should be able to be scaled so their diameter is set by the correct diameter of the tree"). With a style
+    database in the office library's folder a tree is drawn with the office's symbol for its kind, as wide as its
+    crown in map units (its inner parts in proportion), Ridge's status mark over it, and Ridge's own outline is not
+    drawn under it; a plant of a kind with no default keeps Ridge's symbol; with no database, all as before."""
+    from qgis.core import Qgis, QgsMarkerSymbol, QgsSimpleMarkerSymbolLayer, QgsStyle
+
+    from ridge_qgis import styles
+    from ridge_qgis.ridge_core import landfx_dwg, plansymbols, plantlibrary
+
+    lib = tmp_path / "Office library"
+    lib.mkdir()
+    monkeypatch.setenv(plantlibrary.ENV, str(lib))
+    plansymbols.forget()
+    s = session
+    x0, y0 = s.project.to_map_xy(0.0, 0.0)
+    pls = [landfx_dwg.DwgPlant("Fagus sylvatica", "FAG SYL", "Trees", "Fagus sylvatica", "European Beech", "5 gal.",
+                               "", "TREES", 25.0, x0 + dx, y0, 0.0, "LP-TREE") for dx in (0.0, 30.0)]  # fmt: skip
+    pls.append(landfx_dwg.DwgPlant("Athyrium", "ATH FI2", "Ferns/Grasses", "Athyrium", "Lady Fern",
+                                   "1 gal.", "", "SHRUBS", 2.0, x0 + 5, y0 + 5, 0.0, "LP-SHRB"))  # fmt: skip
+    monkeypatch.setattr(landfx_dwg, "read", lambda path: (pls, {"origin": 0, "unit": 1.0}))
+    s.plants.import_landfx_dwg("plan.dwg")
+    s.load_layers()
+    lyr, outlines = s.layer("plants"), s.layer("plant_outlines")
+    every = outlines.featureCount()
+    assert lyr.renderer().type() == "singleSymbol" and every >= 3
+    assert {f["office_symbol"] for f in lyr.getFeatures()} == {""}
+
+    # the office's database, as QGIS's Style Manager saves one: a symbol of two parts (20 and 5 across), tagged
+    style = QgsStyle()
+    assert style.createDatabase(str(lib / "Office styles.db")) and style.load(str(lib / "Office styles.db"))
+    for name in ("Deciduous-07", "Evergreen-03"):
+        sym = QgsMarkerSymbol([QgsSimpleMarkerSymbolLayer.create({"name": "circle", "size": "20"}),
+                               QgsSimpleMarkerSymbolLayer.create({"name": "circle", "size": "5"})])  # fmt: skip
+        assert style.addSymbol(name, sym, True) and style.tagSymbol(QgsStyle.StyleEntity.SymbolEntity, name, ["Tree"])
+    plansymbols.forget()
+    assert plansymbols.names(lib) == ["Deciduous-07", "Evergreen-03"]
+    s.load_plants()
+    lyr, outlines = s.layer("plants"), s.layer("plant_outlines")
+    got = {f["species"]: (f["office_symbol"], f["canopy"]) for f in lyr.getFeatures()}
+    assert (
+        got["Fagus sylvatica"][0] == "Deciduous-07" and got["Fagus sylvatica"][1] >= 5.0
+    )  # (its crown on the timeline's date)
+    assert got["Athyrium"][0] == ""  # (a fern: no default for its kind)
+    office = sum(1 for f in lyr.getFeatures() if f["office_symbol"])
+    assert office >= 2 and outlines.featureCount() == every - office  # (their outline is the office's symbol now)
+    r = lyr.renderer()
+    assert r.type() == "categorizedSymbol" and r.classAttribute() == "office_symbol"
+    cats = r.categories()  # (kept: a symbol read from a list already let go crashes QGIS's Python)
+    values = [c.value() for c in cats]
+    assert values[-1] == "" and "Deciduous-07" in values and set(values) <= {"Deciduous-07", "Evergreen-03", ""}
+    sym = cats[values.index("Deciduous-07")].symbol().clone()
+    assert sym.symbolLayerCount() == 3  # (its two parts, and Ridge's status mark over them)
+    sizes = [sym.symbolLayer(i).dataDefinedProperties().property(styles.symbol_property("Size")).expressionString()
+             for i in range(2)]  # fmt: skip
+    assert sizes == ['1.000000 * coalesce("canopy", 0)', '0.250000 * coalesce("canopy", 0)']
+    assert all(sym.symbolLayer(i).sizeUnit() == Qgis.RenderUnit.MapUnits for i in range(3))
+    tag = lyr.customProperty(styles.OFFICE_TAG)
+    s.load_plants()  # (again: nothing restyled)
+    assert s.layer("plants").customProperty(styles.OFFICE_TAG) == tag
+    assert not styles.office_plant_symbols(s.layer("plants"), str(lib / "Office styles.db"), values[:-1])
+
+    # a species set to Ridge's own symbol: as before
+    from ridge_qgis.ridge_core import plants
+
+    t = plants.species_types(s.project)["Fagus sylvatica"]
+    plansymbols.set_own(s.project, t, plansymbols.NONE)
+    s.load_plants()
+    assert {f["office_symbol"] for f in s.layer("plants").getFeatures() if f["species"] == "Fagus sylvatica"} == {""}
+    assert s.layer("plant_outlines").featureCount() > every - office
+    monkeypatch.setenv(plantlibrary.ENV, str(tmp_path / "No library"))  # (no database: all as before)
+    plansymbols.forget()
+    s.load_plants()
+    assert s.layer("plants").renderer().type() == "singleSymbol"
+    assert s.layer("plant_outlines").featureCount() == every
+    plansymbols.forget()
+
+
+def test_the_canopy_outline_is_the_trees_crowns_as_one_shape(session, monkeypatch):  # noqa: F811
+    """0.105.26 (Fen 261222: "in the 2D representation in QGIS could there be a canopy outline. That would basically
+    'dissolve' all the trees and just show an outline where there are clearings ... the whole canopy would become a
+    larger polygon with clearings outside the polygon"). Planting's Canopy outline: the trees' crowns in a layer of
+    their own as one shape (two that touch one part, one standing apart another), the trees' own outlines not drawn,
+    a fern's kept; off again, as before."""
+    from ridge_qgis.ridge_core import landfx_dwg, plantlibrary, plansymbols
+
+    monkeypatch.setenv(plantlibrary.ENV, "")
+    plansymbols.forget()
+    s = session
+    x0, y0 = s.project.to_map_xy(200.0, 200.0)
+    pls = [landfx_dwg.DwgPlant("Fagus sylvatica", "FAG SYL", "Trees", "Fagus sylvatica", "European Beech", "5 gal.",
+                               "", "TREES", 25.0, x0 + dx, y0, 0.0, "LP-TREE") for dx in (0.0, 3.0, 60.0)]  # fmt: skip
+    pls.append(landfx_dwg.DwgPlant("Athyrium", "ATH FI2", "Ferns/Grasses", "Athyrium", "Lady Fern",
+                                   "1 gal.", "", "SHRUBS", 2.0, x0 + 30, y0 + 30, 0.0, "LP-SHRB"))  # fmt: skip
+    monkeypatch.setattr(landfx_dwg, "read", lambda path: (pls, {"origin": 0, "unit": 1.0}))
+    s.plants.import_landfx_dwg("plan.dwg")
+    s.load_layers()
+    d = _panel(s)
+    every = s.layer("plant_outlines").featureCount()
+    assert s.layer("plant_canopy") is not None and s.layer("plant_canopy").featureCount() == 0
+    assert not d.canopy_outline_button.isChecked()
+    d.canopy_outline_button.setChecked(True)
+    assert s.plants.canopy_outline_on
+    can = s.layer("plant_canopy")
+    assert can.featureCount() == 1
+    f = next(can.getFeatures())
+    trees = f["trees"]
+    assert trees >= 3 and s.layer("plant_outlines").featureCount() == every - trees
+    g = f.geometry()
+    parts = g.asMultiPolygon()
+    assert len(parts) >= 2  # (the two beeches that touch are one part; the one 60 away another)
+    from qgis.core import QgsGeometry, QgsPointXY
+
+    def part_at(x, y):
+        return next((k for k, p in enumerate(parts)
+                     if QgsGeometry.fromPolygonXY(p).contains(QgsPointXY(x, y))), None)  # fmt: skip
+
+    assert part_at(x0, y0) is not None and part_at(x0, y0) == part_at(x0 + 3.0, y0)
+    assert part_at(x0 + 60.0, y0) not in (None, part_at(x0, y0))
+    assert part_at(x0 + 30.0, y0 + 30.0) is None  # (the fern is no part of the canopy)
+    assert s.layer("plants").featureCount() >= 4  # (every plant's mark still there)
+    d.canopy_outline_button.setChecked(False)
+    assert s.layer("plant_canopy").featureCount() == 0 and s.layer("plant_outlines").featureCount() == every

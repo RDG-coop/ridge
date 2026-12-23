@@ -1428,6 +1428,30 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
             return _fail(self, e)
 
 
+class RIDGE_OT_draw_order_move(bpy.types.Operator):
+    """Move this up or down the draw order: the top of the list is drawn over everything below it"""
+
+    bl_idname = "ridge.draw_order_move"
+    bl_label = "Move in the draw order"
+    kind: StringProperty()
+    up: bpy.props.BoolProperty(default=True)
+
+    @classmethod
+    def poll(cls, ctx):
+        return SESSION.project is not None
+
+    def execute(self, ctx):
+        from . import ui
+
+        try:
+            if SESSION.move_draw_order(self.kind, self.up):
+                SESSION.build_view()  # (what hides the contours follows the order)
+            ui.changed()
+            return {"FINISHED"}
+        except (ValueError, KeyError) as e:
+            return _fail(self, e)
+
+
 class RIDGE_OT_replace_dem(bpy.types.Operator):
     """Another survey of the same ground in place of the project's DEM: Ridge compares it with the ground now and says what it found, in Advanced (Terrain), before anything changes"""  # noqa: E501
 
@@ -1837,5 +1861,6 @@ CLASSES = [
     RIDGE_OT_use_dem_anyway,
     RIDGE_OT_update_plugin,
     RIDGE_OT_replace_dem,
+    RIDGE_OT_draw_order_move,
     RIDGE_OT_collect_sources,
 ]

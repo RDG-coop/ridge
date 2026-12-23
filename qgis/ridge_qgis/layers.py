@@ -354,6 +354,7 @@ class LayersMixin:
         "terrain:existing",
         "plant_lines",  # 0.104.1: the plants' plan symbols as shapes, under their marks and everything of Planting
         "plant_outlines",
+        "plant_canopy",  # (0.105.26)
     )
     RANK = {role: n for n, role in enumerate(ORDER)}
     # Inside a terrain analysis's group: the labels and band edges over the bands (Fen 261201)
@@ -587,9 +588,23 @@ class LayersMixin:
         # draws over it, wherever it sits in the panel
         paving = [lyr for lyr in rest if role_of(lyr) in self.PAVING]
         rest = [lyr for lyr in rest if lyr not in paving]
+        # 0.105.26 (Fen 261222: "a draw order list for major elements ... Right now contours come through buildings
+        # and its very confusing"): the major elements in the project's draw order (`draworder`), the top first: the
+        # contours no longer over everything; the terrain's own layers (and what is kept beneath the design, just
+        # over them) where Terrain is in the list; whatever is of no kind over all of them, as before
+        from .ridge_core import draworder
+
+        contours = [lyr for lyr in lines if role_of(lyr) in draworder.ROLES["contours"]]
+        lines = [lyr for lyr in lines if lyr not in contours]
         at = next((k for k, lyr in enumerate(rest) if role_of(lyr).startswith("terrain:")), len(rest))
-        order = mask + above + lines + rest[:at] + paving + under + rest[at:]
-        if not lines and not under and not paving and not above:
+        of = {"terrain": under + rest[at:], "hardscape": paving, "contours": contours}
+        upper = rest[:at]
+        for kind in ("planting", "objects", "structures"):
+            of[kind] = [lyr for lyr in upper if draworder.kind_of_role(role_of(lyr)) == kind]
+        other = [lyr for lyr in upper if not any(lyr in of[k] for k in ("planting", "objects", "structures"))]
+        ranked = [lyr for kind in reversed(draworder.order(self.project)) for lyr in of[kind]]
+        order = mask + above + lines + other + ranked
+        if not lines and not under and not paving and not above and not contours:
             return
         if not root.hasCustomLayerOrder() or [x.id() for x in root.customLayerOrder()] != [x.id() for x in order]:
             root.setCustomLayerOrder(order)
@@ -616,6 +631,7 @@ class LayersMixin:
             "plants",
             "plant_outlines",
             "plant_lines",
+            "plant_canopy",
             "terrain:finished",
             "terrain:existing",
         }
@@ -996,7 +1012,15 @@ class LayersMixin:
             # Plant outlines and Plant lines, not text read again at every draw: ten times quicker to draw); how
             # wide the outline is, for the middle mark's size
             make_field("canopy", "float"),
+            # (0.105.26, Fen 261222: the office's own plan symbols: the one this plant is drawn with, "" Ridge's)
+            make_field("office_symbol", "str"),
         ]
+        from .ridge_core import plansymbols
+
+        office = self.library.library_folder() if getattr(self, "library", None) is not None else ""
+        office_db = plansymbols.database(office)
+        office_of, office_used = {}, set()
+        canopy_on, crowns = bool(self.plants.canopy_outline_on), []  # (0.105.26: the trees' crowns as one shape)
         symbol_fields = [make_field(GUID, "str"), make_field("status", "str")]
         shapes = {}  # {GlobalId: (status, outline, lines)} on the map, as the plants' features are worked out
         pid = self.phase_id()
@@ -1078,12 +1102,23 @@ class LayersMixin:
                 lines = shapely.affinity.scale(lines, kk, kk, origin=(0, 0)) if lines is not None else None
                 outline = to_map(poly, x, y) if poly is not None and not poly.is_empty else None
                 drawn = to_map(lines, x, y) if lines is not None and not lines.is_empty else None
-                shapes[el.GlobalId] = (status, outline, drawn)
                 canopy = float(outline.bounds[2] - outline.bounds[0]) if outline is not None else 0.0
+                if key not in office_of:
+                    office_of[key] = plansymbols.symbol_for(p, t, office) if office_db is not None else ""
+                mine = office_of[key]
+                if canopy_on and outline is not None and t is not None and plants.plant_type(t) == "Tree":
+                    crowns.append(outline)  # (a part of the canopy: neither its own outline nor a symbol)
+                    outline = drawn = None
+                    mine = ""
+                elif mine:  # (the office's symbol is its outline: Ridge's own is not drawn under it)
+                    outline = drawn = None
+                    office_used.add(mine)
+                shapes[el.GlobalId] = (status, outline, drawn)
                 f = QgsFeature(lyr.fields())
                 f.setGeometry(geom_from_wkb(shapely.to_wkb(shapely.Point(*p.to_map_xy(x, y)))))
                 f.setAttributes([el.GlobalId, t.Name if t else "", round(z + oh, 2), float(spread),
-                                 plants.plant_type(t) if t else "", status, round(canopy, 3)])  # fmt: skip
+                                 plants.plant_type(t) if t else "", status, round(canopy, 3),
+                                 mine])  # fmt: skip
                 out.append(f)
             return out
 
@@ -1110,6 +1145,17 @@ class LayersMixin:
                     out.append(f)
             return out
 
+        def canopy_feats(lyr):
+            worked_out()
+            if not crowns:
+                return []
+            whole = shapely.union_all([c if c.is_valid else c.buffer(0) for c in crowns])
+            parts = [g for g in getattr(whole, "geoms", [whole]) if g.geom_type == "Polygon" and not g.is_empty]
+            f = QgsFeature(lyr.fields())
+            f.setGeometry(geom_from_wkb(shapely.to_wkb(shapely.MultiPolygon(parts))))
+            f.setAttributes([len(crowns), round(float(whole.area), 1)])
+            return [f]
+
         def line_feats(lyr):
             out = []
             for guid, (status, _outline, drawn) in worked_out().items():
@@ -1126,6 +1172,16 @@ class LayersMixin:
                           outline_feats, styles.style_plant_outlines, group)  # fmt: skip
         self._sync_vector("plant_lines", "MultiLineString", Names.layer("plant_lines"), symbol_fields, line_feats,
                           styles.style_plant_lines, group)  # fmt: skip
+        self._sync_vector("plant_canopy", "MultiPolygon", Names.layer("plant_canopy"),
+                          [make_field("trees", "int"), make_field("area", "float")], canopy_feats,
+                          styles.style_plant_canopy, group)  # fmt: skip
+        if lyr is not None:
+            try:  # (0.105.26) the office's plan symbols, sized to each crown; none: Ridge's own again
+                if not office_used:
+                    worked_out()  # (the layer kept as it was: which symbols its plants use, worked out here)
+                styles.office_plant_symbols(lyr, str(office_db) if office_db is not None else None, office_used)
+            except Exception as e:  # never silently: Ridge's own symbols stay
+                ridge_log.caught(e, "drawing the plants with the office's plan symbols")
         if lyr is not None:  # Plant Labels (Fen 261125)
             lyr.setLabelsEnabled(bool(self.plants.plant_labels_on))
 
@@ -2435,6 +2491,7 @@ class LayersMixin:
         "solar_sun",  # (0.105.17: its hours-of-sun map)
         "solar_crowns",
         "clearing_limits",
+        "plant_canopy",  # (0.105.26: the trees' crowns as one shape, never an edit)
     )
 
     def _remember(self, role, lyr):

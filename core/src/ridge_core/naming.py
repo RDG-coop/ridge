@@ -53,6 +53,7 @@ class Names:
         "profiles": "Profiles",  # display only (0.10.0): each Linear's designed line by station, in 3D
         "plants": "Plants",
         "plant_outlines": "Plant outlines",  # display only (0.104.1): each plant's plan outline, as a shape
+        "plant_canopy": "Canopy outline",  # display only (0.105.26): the trees' crowns as one shape (QGIS)
         "plant_lines": "Plant lines",  # display only (0.104.1): its plan symbol's branches or spokes
         "planting_areas": "Planting areas",  # display only (0.14): each area's outline
         "planting_area_plants": "Planting area plants",  # display only (0.14): their plants, as points

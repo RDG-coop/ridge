@@ -569,3 +569,20 @@ def test_context_is_drawn_beneath_the_design_unless_unticked(session):  # noqa: 
     assert top.index(f"context:{name}") < min(mine)
     d.lists["context"].provider.set_option(name, "AlwaysAbove", False)
     assert [lyr.customProperty("ridge/role") or "" for lyr in root.customLayerOrder()] == order
+    # 0.105.26 (Fen 261222: "a draw order list for major elements ... terrain would be at the bottom, then hardscape,
+    # then contours lines, then plants and objects over the contours and buildings would be at the top"): the layers
+    # are in the project's draw order; Contours moved up in Interface › Draw order go over the plants
+    from ridge_qgis.ridge_core import draworder
+
+    def place(role_start):
+        now = [lyr.customProperty("ridge/role") or "" for lyr in root.customLayerOrder()]
+        return [k for k, r in enumerate(now) if r.startswith(role_start)]
+
+    cont, plants_at, paving = place("contours:"), place("plants"), place("hardscape")
+    assert cont and plants_at and max(plants_at) < min(cont)  # (plants drawn over the contours: listed before them)
+    assert not paving or max(cont) < min(paving)  # (and the contours over the hardscape)
+    assert d.findChild(type(d.draw_order_box), "ridge_draw_order_contours") is not None
+    d.move_draw_order("contours", True)
+    assert draworder.over(s.project, "contours", "planting") and max(place("contours:")) < min(place("plants"))
+    d.move_draw_order("contours", False)
+    assert draworder.order(s.project) == list(draworder.DEFAULT)

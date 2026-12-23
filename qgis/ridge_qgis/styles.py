@@ -113,7 +113,10 @@ def style_plants(layer):
     colours = " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in STATUS_MARK_COLOURS.items())
     stroke = f"CASE \"status\" {colours} ELSE '40,80,35' END"
     mark.setDataDefinedProperty(symbol_property("StrokeColor"), QgsProperty.fromExpression(stroke))
-    layer.renderer().setSymbol(QgsMarkerSymbol([mark]))
+    from qgis.core import QgsSingleSymbolRenderer
+
+    # (a renderer of its own: the layer may be drawn by the office's symbols, by category, 0.105.26)
+    layer.setRenderer(QgsSingleSymbolRenderer(QgsMarkerSymbol([mark])))
     _label(layer, "\"species\" || '\\n' || format_number(\"elevation\", 1) || '\\''")
 
 
@@ -121,7 +124,73 @@ def style_plants(layer):
 # marks half as big (Fen 261125)
 # 0.29: the middle mark sized from the canopy
 # 0.104.1: the outline and lines in their own layers, the mark sized from the canopy field
-style_plants.version = 7
+# 0.105.26: a renderer of its own (the layer may have been drawn by the office's symbols)
+style_plants.version = 8
+
+
+OFFICE_TAG = "ridge/office_symbols"  # on the Plants layer: the office's symbols it is drawn with (their key)
+
+
+def office_plant_symbols(layer, db, names) -> bool:
+    """The Plants layer drawn with the office's own plan symbols (0.105.26, Fen 261222: "Our firm has a styles
+    database ... a lot of great parametric tree styles ... these should be able to be scaled so their diameter is
+    set by the correct diameter of the tree"): each plant whose `office_symbol` names one is drawn with it, sized in
+    map units to its crown (the symbol's largest part as wide as the crown, its other parts in proportion), Ridge's
+    status mark over it; a plant with none is drawn as before. db: the office's style database (None: none); names:
+    the symbols the plants use. Done again only when either changes. Returns whether the layer was restyled."""
+    import os
+
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsRendererCategory, QgsStyle
+
+    names = sorted(set(names or ()))
+    key = f"{db}:{os.path.getmtime(db):.0f}:{','.join(names)}" if db and names and os.path.exists(db) else ""
+    if (layer.customProperty(OFFICE_TAG) or "") == key and (key or StyleBook.is_current(layer, style_plants)):
+        return False
+    StyleBook.apply(layer, style_plants)  # (Ridge's own: what a plant with no office symbol is drawn with)
+    if key:
+        style = QgsStyle()
+        if not style.load(str(db)):
+            ridge_log.note(f"The office's style database could not be read: {db}")
+            key = ""
+        else:
+            plain = layer.renderer().symbol()
+            cats = []
+            for name in names:
+                sym = style.symbol(name)
+                if sym is None or sym.symbolLayerCount() == 0:
+                    continue
+                parts = [sym.symbolLayer(i) for i in range(sym.symbolLayerCount())]
+                big = max((float(p.size()) for p in parts if hasattr(p, "size")), default=0.0) or 1.0
+                for p in parts:
+                    if not hasattr(p, "setSizeUnit"):
+                        continue
+                    p.setSizeUnit(Qgis.RenderUnit.MapUnits)
+                    share = float(p.size()) / big
+                    size = QgsProperty.fromExpression(f'{share:.6f} * coalesce("canopy", 0)')
+                    p.setDataDefinedProperty(symbol_property("Size"), size)
+                sym.appendSymbolLayer(plain.symbolLayer(0).clone())  # (its status: a plus, a circle, an x)
+                cats.append(QgsRendererCategory(name, sym, name))
+            if cats:
+                cats.append(QgsRendererCategory("", plain.clone(), "Ridge's own symbol"))
+                layer.setRenderer(QgsCategorizedSymbolRenderer("office_symbol", cats))
+            else:
+                key = ""
+    layer.setCustomProperty(OFFICE_TAG, key)
+    layer.triggerRepaint()
+    return True
+
+
+CANOPY_FILL = {"color": "120,170,90,45", "outline_color": "45,95,40", "outline_width": "0.6"}
+
+
+def style_plant_canopy(layer):
+    """The canopy's outline (0.105.26): the trees' crowns as one shape, its edge drawn a little heavier than a
+    plant's own outline."""
+    layer.renderer().setSymbol(QgsFillSymbol.createSimple(dict(CANOPY_FILL)))
+    layer.setReadOnly(True)
+
+
+style_plant_canopy.version = 1
 
 
 def style_plant_outlines(layer):

@@ -1770,6 +1770,32 @@ class RIDGE_PT_lines(_RidgeSection, bpy.types.Panel):
             lists.info_line(col, panel.TIPS["line_weights"])
 
 
+class RIDGE_PT_draw_order(_RidgeSection, bpy.types.Panel):
+    """Draw order (0.105.26, Fen 261222: "a draw order list for major elements where the order matters"): the top of
+    the list over everything below it; each row moved up or down."""
+
+    bl_label = panel.section("draw_order").title
+    bl_parent_id = "RIDGE_PT_interface"
+    bl_order = 4
+    bl_options = {"DEFAULT_CLOSED"}
+
+    def draw(self, ctx):
+        col = self.layout.column(align=True)
+        lists.info_line(col, panel.about("about:draw_order"))
+        rows = SESSION.draw_order_rows() if SESSION.project is not None else []
+        for k, (key, label) in enumerate(rows):
+            row = col.row(align=True)
+            row.label(text=label)
+            up = row.row(align=True)
+            up.enabled = k > 0
+            op = up.operator("ridge.draw_order_move", text="", icon="TRIA_UP")
+            op.kind, op.up = key, True
+            down = row.row(align=True)
+            down.enabled = k < len(rows) - 1
+            op = down.operator("ridge.draw_order_move", text="", icon="TRIA_DOWN")
+            op.kind, op.up = key, False
+
+
 class RIDGE_PT_readout(_RidgeSection, bpy.types.Panel):
     """HUD (0.28, Fen 261205): a checkbox with a caret, under Interface (0.31); on, the volumes and carbon
     of the selected object and the whole project are written in the bottom left of the view."""
@@ -2045,6 +2071,7 @@ CLASSES = [
     RIDGE_PT_popup_menu,
     RIDGE_PT_click_options,
     RIDGE_PT_readout,
+    RIDGE_PT_draw_order,
     RIDGE_PT_lines,
     RIDGE_PT_clearing,
     RIDGE_PT_terrain,

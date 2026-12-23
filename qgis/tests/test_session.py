@@ -308,6 +308,16 @@ def test_create_through_panel_background_task(site_layers, qgis_app, tmp_path):
     assert not d._busy_now
     assert s.layer("plants").featureCount() == 5
     assert any("terrain:" in line for line in d.logbuf)  # worker log reached the panel safely
+    # 0.105.26 (Fen 261222: "you'll be saving the dem used in the Ridge Files folder from now on right?"): a new
+    # project's DEM is beside it from its first file on, the project pointed at the copy, the original where it was
+    from pathlib import Path
+
+    from ridge_qgis.ridge_core import sources
+
+    kept = sources.find(s.project, sources.dem_source(s.project))
+    assert kept is not None and Path(kept).parent.name == "Sources" and tmp_path in Path(kept).parents
+    assert Path(kept).name == Path(dem.source()).name and Path(dem.source()).exists()
+    assert Path(kept).resolve() != Path(dem.source()).resolve()
     s.close()
 
 
@@ -3009,7 +3019,7 @@ def test_closing_qgis_project_during_a_save_waits_for_it_0_9_1(session):
 # existing layers with the old one (0.9.0: the eye didn't hide Areas; 0.9.1: the daylight line
 # vanished from the rail preview). If this fails: bump the style's version, then update its line.
 STYLES = {
-    "style_plants": (7, "f633e2177a"), "style_plant_outlines": (1, "a1a93ba1ac"), "style_plant_lines": (1, "fcb282344d"), "style_areas": (2, "cf95b62490"), "style_linears": (4, "172b66d877"),
+    "style_plants": (8, "2b62dd7edb"), "style_plant_canopy": (1, "4adf41a489"), "style_plant_outlines": (1, "a1a93ba1ac"), "style_plant_lines": (1, "fcb282344d"), "style_areas": (2, "cf95b62490"), "style_linears": (4, "172b66d877"),
     "style_targets": (1, "19f5ad18be"), "style_rail_preview": (8, "5404c7cad5"),
     "style_stations": (2, "52bbfd49f5"), "style_station_labels": (4, "56416984d6"),
     "style_profiles": (2, "1685e19a73"), "style_hardscape": (1, "ff36b47595"),

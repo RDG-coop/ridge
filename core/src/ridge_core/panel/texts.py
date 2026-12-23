@@ -226,6 +226,7 @@ LABELS = {
     "vertex_labels": "Vertex Labels",  # 0.33.4 (Fen 261207): each vertex's elevation and slopes, in purple
     "vertices": "Vertices",  # 0.33.4: a Linear's vertices, under its stations
     "vertex_even": "Straight grade between them",
+    "canopy_outline": "Canopy outline",  # 0.105.26 (QGIS): the trees' crowns as one shape
     "plant_labels": "Show plant labels",  # Fen 261125/261201: the plants' labels on and off, above the list
     "plant_opacity": "Opacity",  # 0.105.22 (Fen 261222: "a universal opacity setting ... from 0 to 100")
     "plants_live": "Update as you change them",  # Fen 261130: in Planting's and Planting Areas' Advanced
@@ -440,6 +441,8 @@ PLANT_STATUS_TIP = (
 )
 
 TIPS = {
+    "draw_order_up": "Draw this over the one above it in the list",
+    "draw_order_down": "Draw this under the one below it in the list",
     "replace_dem": "Another survey of the same ground in place of the project's DEM (a newer one, or the same one "
     "made again on another grid): Ridge says what it covers and how far its heights are from the ground now, then "
     "rebuilds the starting terrain from it and regrades every phase. The design is not changed. Locate DEM… is for "
@@ -726,6 +729,8 @@ TIPS = {
     "side, in purple (off: its number and station, in gray)",
     "vertex_even": "Every vertex between From and To set on one straight grade, by distance (From and To stay)",
     "plant_labels": "Show or hide the plants' labels (their names) on the plan or in the view",
+    "canopy_outline": "Draw the trees' crowns on the plan as one shape: the edge of the canopy, with the clearings "
+    "and gaps open inside it, in place of each tree's own outline (shrubs and smaller plants keep theirs)",
     "plant_opacity": "Every plant (the Plantings' and the Planting Areas') drawn this opaque: 100 % as they are, "
     "less to see through them. Only how they are drawn: nothing is written to the file",
     "timeline": "The plants on a date: their size by their age (planted at their Planted size in the phase they are "

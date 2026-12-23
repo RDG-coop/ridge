@@ -24,8 +24,10 @@ def test_the_hud_sub_section_and_what_it_writes(session):  # noqa: F811
 
     assert not d.sections["general"].isAncestorOf(d.sections["interface"]) and panel.tab_of("readout") == "general"
     inner = d.sections["interface"].layout()  # (0.33: Lines after it, the last)
-    assert inner.itemAt(inner.count() - 1).widget() is d.sections["lines"]
-    assert inner.itemAt(inner.count() - 2).widget() is box
+    # (0.105.26: Draw order after Lines, the last)
+    assert inner.itemAt(inner.count() - 1).widget() is d.sections["draw_order"]
+    assert inner.itemAt(inner.count() - 2).widget() is d.sections["lines"]
+    assert inner.itemAt(inner.count() - 3).widget() is box
     assert box.findChild(QCheckBox, "ridge_readout_selected").isChecked()
     assert box.findChild(QComboBox, "ridge_readout_level").currentData() == "typical"
     assert "Carbon Conscience Dataset by Sasaki" in box.findChild(type(d.team_label), "ridge_readout_source").text()

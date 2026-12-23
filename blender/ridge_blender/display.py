@@ -1650,6 +1650,8 @@ def _contour_objects(
     minor_all = not bool(getattr(bpy.context.scene, "ridge_contours_major", True))
     src = "dem" if grid is not None and grid.available else "ifc"
     over = _hardscape_lift(session)  # (0.58.0: over hardscape, above its top)
+    hidden, hidden_key = _contours_hidden_under(session)  # (0.105.26: the draw order: under buildings, by default)
+    extra_key = f"{extra_key}:{hidden_key}"
     keep, keep_key = _designed(session, tiles)  # (0.70.0: natural ground smoothed, the design never)
     # (0.77.0: the contour offset and the mesh the ground starts from)
     mesh = grid.mesh if src == "dem" else ""
@@ -1679,6 +1681,13 @@ def _contour_objects(
         big = is_major(lev, major)
         pick = big if row == "major" else (np.ones(len(big), bool) if minor_all else ~big)
         part = np.asarray(seg, float)[pick] + (0.0, 0.0, zoff - session.project.origin[2])
+        if hidden is not None and len(part):
+            import shapely
+
+            # 0.105.26 (Fen 261222: "Right now contours come through buildings and its very confusing"): a contour
+            # is not drawn where it lies inside what the draw order puts over the contours (a building's outline)
+            mid = part[:, :, :2].mean(axis=1)
+            part = part[~shapely.contains_xy(hidden, mid[:, 0], mid[:, 1])]
         if over[1] != "[]" and len(part):
             # 0.58.0 (Fen 261213: "Ideally contours would show above hardscape"): where a contour runs under
             # hardscape it is drawn just above the hardscape's top
@@ -1689,6 +1698,49 @@ def _contour_objects(
                               tag={"ridge_view_key": key, "ridge_kind": "contours", CONTOUR_CLASS: row})  # fmt: skip
         out.append(obj)
     return out
+
+
+_HIDES: dict = {}  # what hides the contours, remembered while nothing is written (`_contours_hidden_under`)
+
+
+def _contours_hidden_under(session):
+    """(the ground covered by what the draw order puts over the contours, its key): the buildings' outlines while
+    Structures is over Contours (Ridge's own order); (None, "") when nothing covers them. A hardscape over the
+    contours is not here: the contours are lifted onto it (0.58.0)."""
+    import hashlib
+
+    import shapely
+
+    from .ridge_core import draworder, fromscan, phases, pset_cache, structures
+
+    p = session.project
+    if p is None or not draworder.over(p, "structures", "contours"):
+        return None, ""
+    at = (id(p.model), pset_cache.writes(p.model), session.sid)
+    if _HIDES.get("at") != at:
+        parts = []
+        pid = phases.phase_of_state(p, session.sid)
+        for b in structures.buildings(p, session.sid):
+            if structures.hidden(b) or not fromscan.standing(p, b, pid):
+                continue
+            try:
+                g = fromscan.footprint(p, b, session.sid)
+            except Exception as e:  # (one that can't be worked out hides nothing; said)
+                ridge_log.caught(e, f"{b.Name}'s outline, to hide the contours under it")
+                continue
+            if g is None or g.is_empty:  # (a building made here has no walls' lines: the ground under its parts)
+                under = [shapely.MultiPoint(np.asarray(sh["verts"], float)[:, :2]).convex_hull
+                         for sh in fromscan.shapes(p, b, session.sid) if sh["kind"] != "opening"]  # fmt: skip
+                g = shapely.union_all(under) if under else None
+            if g is not None and not g.is_empty and g.area > 0:
+                parts.append(g)
+        cover = shapely.union_all(parts) if parts else None
+        if cover is not None:
+            shapely.prepare(cover)
+        key = hashlib.sha1(cover.wkb).hexdigest()[:8] if cover is not None else ""
+        _HIDES.clear()
+        _HIDES.update(at=at, cover=cover, key=key)
+    return _HIDES["cover"], _HIDES["key"]
 
 
 def _designed(session, tiles):

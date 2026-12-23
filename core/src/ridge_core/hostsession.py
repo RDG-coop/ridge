@@ -100,6 +100,22 @@ class PhaseOpsMixin:
             pass
         return frozenset(out)
 
+    def draw_order_rows(self) -> list:
+        """[(key, label)] of the draw order, the top first (0.105.26: `draworder`)."""
+        from . import draworder
+
+        return draworder.rows(self.project) if self.project is not None else []
+
+    def move_draw_order(self, kind, up: bool) -> bool:
+        """A kind moved up the list (drawn over the one above it) or down. Returns whether it moved; the app draws
+        again."""
+        from . import draworder
+
+        moved = draworder.move(self.project, str(kind), +1 if up else -1)
+        if moved:
+            self.ifc_dirty = True
+        return moved
+
     def clouds_off(self) -> set:
         """The point clouds switched off now: each one's eye; the apps add Point Clouds' own switch (0.105.25).
         What works from the clouds (a solar clearing's shade and limit) leaves them out."""

@@ -5,6 +5,7 @@ from __future__ import annotations
 import collections
 import os
 import platform
+from functools import partial
 
 from qgis.core import Qgis, QgsApplication, QgsMessageLog, QgsProject
 from qgis.PyQt.QtCore import QFileSystemWatcher, QSettings, Qt, QThread, QTimer, pyqtSignal
@@ -2839,6 +2840,13 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     lab.toggled.connect(self.set_plant_labels)
                     self.plant_labels_button = lab
                     bl.addWidget(lab)
+                    can = QCheckBox(panel.LABELS["canopy_outline"])  # (0.105.26, Fen 261222)
+                    can.setObjectName("ridge_canopy_outline")
+                    can.setChecked(False)
+                    can.setToolTip(panel.TIPS["canopy_outline"])
+                    can.toggled.connect(self.set_canopy_outline)
+                    self.canopy_outline_button = can
+                    bl.addWidget(can)
                     # 0.105.22 (Fen 261222: "a universal opacity setting ... from 0 to 100"): the plant layers' own
                     from qgis.PyQt.QtWidgets import QSpinBox
 
@@ -3092,6 +3100,11 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     chk.setChecked(updates.enabled())
                     chk.toggled.connect(lambda on: (updates.set_enabled(bool(on)), self.show_update()))
                     bl.addWidget(chk)
+                elif row == "slot:draw_order":  # 0.105.26 (Fen 261222): the major elements' draw order
+                    self.draw_order_box = QWidget()
+                    self.draw_order_box.setObjectName("ridge_draw_order")
+                    QVBoxLayout(self.draw_order_box).setContentsMargins(0, 0, 0, 0)
+                    bl.addWidget(self.draw_order_box)
                 elif row == "slot:settings":
                     bl.addWidget(self.settings_box)
                 elif row in ("slot:line_style", "slot:section_cut_plants", "slot:section_fill_plants"):
@@ -4167,7 +4180,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             s.load_plants()
             s.load_planting_areas()
 
-    PLANT_LAYERS = ("plants", "plant_outlines", "plant_lines", "planting_area_plants")
+    PLANT_LAYERS = ("plants", "plant_outlines", "plant_lines", "plant_canopy", "planting_area_plants")
 
     def set_plant_opacity(self, value=None) -> int:
         """Planting's Opacity (0.105.22): every plant layer drawn so; kept with the QGIS project, and given again to a
@@ -4204,6 +4217,15 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if lyr is not None:
             lyr.setLabelsEnabled(bool(on))
             lyr.triggerRepaint()
+
+    def set_canopy_outline(self, on):
+        """Canopy outline (0.105.26, Fen 261222: "'dissolve' all the trees and just show an outline where there are
+        clearings"): the trees' crowns on the map as one shape, in place of each tree's own outline."""
+        s = self.session
+        if s is None or s.project is None:
+            return
+        s.plants.set_canopy_outline(on)
+        s.load_plants()
 
     def _show_layers(self, roles, on):
         s = self.session
@@ -5044,6 +5066,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             self.area_combo.setCurrentIndex(max(0, self.area_combo.findData(current)))
         self._show_precision()
         self.show_update()  # (0.105.24)
+        self.show_draw_order()  # (0.105.26)
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
         offered = s.dem_offer()  # (0.105.24: the file chosen with Locate DEM…, its content different)
@@ -6671,6 +6694,49 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()
+
+    def show_draw_order(self):
+        """Interface › Draw order (0.105.26): a row a kind, the top first, each with its up and down."""
+        from qgis.PyQt.QtWidgets import QToolButton
+
+        from .ridge_core import panel
+
+        box = getattr(self, "draw_order_box", None)
+        s = self.session
+        if box is None:
+            return
+        lay = box.layout()
+        while lay.count():
+            w = lay.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
+        rows = s.draw_order_rows() if s and s.project else []
+        for k, (key, label) in enumerate(rows):
+            line = QWidget()
+            line.setObjectName(f"ridge_draw_order_{key}")
+            hl = QHBoxLayout(line)
+            hl.setContentsMargins(0, 0, 0, 0)
+            hl.addWidget(QLabel(label), 1)
+            for up, text, tip in ((True, "▲", "draw_order_up"), (False, "▼", "draw_order_down")):
+                b = QToolButton()
+                b.setText(text)
+                b.setToolTip(panel.TIPS[tip])
+                b.setEnabled(k > 0 if up else k < len(rows) - 1)
+                b.clicked.connect(partial(self.move_draw_order, key, up))
+                hl.addWidget(b)
+            lay.addWidget(line)
+
+    def move_draw_order(self, kind, up, *_a):
+        s = self.session
+        if not (s and s.project):
+            return
+        try:
+            if s.move_draw_order(kind, up):
+                s.lines_on_top()  # (the layers in the new order)
+        except Exception as e:
+            return self._report(e)
+        self.show_draw_order()
+        return None
 
     def _dem_name(self) -> str:
         """The DEM's file name as the project has it, for the file picker's title (0.105.24)."""
