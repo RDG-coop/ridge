@@ -244,6 +244,7 @@ class Brought:
     kept: list = field(default_factory=list)  # (name, why): changed here since, so left alone
     missing: list = field(default_factory=list)  # names the new run no longer has (left in place)
     to_check: int = 0
+    unstacked: int = 0  # (0.105.35) trees found standing on one spot, put back where the scan has them
     skipped: list = field(default_factory=list)  # (id, why)
     left: dict = field(default_factory=dict)  # why -> how many: not brought in, as asked (0.33)
     notes: list = field(default_factory=list)  # anything else to say (0.100.0)
@@ -262,6 +263,8 @@ class Brought:
             out.append(f"{self.left_out} left out, as asked: " + ", ".join(f"{n} {w}" for w, n in self.left.items()))
         if self.to_check:
             out.append(f"{self.to_check} marked “check this” (the scan was less sure of them)")
+        if self.unstacked:
+            out.append(f"{self.unstacked} that stood on one spot put back where the scan has them")
         by_why: dict = {}  # (0.102.0: each reason its own line; Site D's said "changed here" of ones only left out)
         for n, w in self.kept:
             by_why.setdefault(w, []).append(n)
@@ -434,6 +437,20 @@ def _tree_now(project, el) -> str:
     x, y, _z = states.position(project, el, states.BASE)
     t = ifcopenshell.util.element.get_type(el)
     return _hash(round(float(x), 2), round(float(y), 2), t.GlobalId if t else "", plantbrowser.own_values(el))
+
+
+def _stacked(project, have: dict) -> set:
+    """The scanned trees that stand on one spot with another (0.105.35, Fen 261223: "some kind of like weird
+    layered plant ... all the plant sizes are overlaid"; 648 of 693 trees on the project's origin: Blender had read
+    trees a section trimmed as moved). Two trees on one spot is never where a person put them: bringing in again
+    puts each back where the scan has it, and says how many. {tree id}."""
+    from . import states
+
+    at = {}
+    for tid, el in have.items():
+        x, y, _z = states.position(project, el, states.BASE)
+        at.setdefault((round(float(x), 2), round(float(y), 2)), []).append(tid)
+    return {tid for group in at.values() if len(group) > 1 for tid in group}
 
 
 class _At:
@@ -743,6 +760,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
         for r, (x, y), z in zip(ok_rows, xy, zs, strict=True):
             new_at.append((r, float(x), float(y), float(z)))
     ground = {str(r.get("tree_id")): z for r, _x, _y, z in new_at}
+    stacked = _stacked(project, have)
     pending = []
     total = max(len(rows), 1)
     for n, r in enumerate(rows):
@@ -784,6 +802,11 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
         el = have.get(tid)
         if el is not None:
             p = cached_pset(el, PSET) or {}
+            if tid in stacked:  # (0.105.35: never a person's move; back where the scan has it, the rest as it is)
+                states.move(project, el, states.BASE, (x, y, z))
+                project.set_pset(el, PSET, {"Fingerprint": _tree_now(project, el)})
+                out.unstacked += 1
+                continue
             if p.get("Fingerprint") != _tree_now(project, el):
                 out.kept.append((el.Name or f"Tree {tid}", CHANGED_KEPT))
                 continue

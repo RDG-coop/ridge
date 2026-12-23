@@ -15,6 +15,13 @@ from qgis.PyQt.QtCore import QSettings, Qt, QTimer
 from qgis.PyQt.QtWidgets import QApplication, QFileDialog, QMessageBox, QPushButton
 
 
+def saved_at(t) -> str:
+    """The time as the panel says it ("9:05 am"), the same on every system."""
+    import time
+
+    return time.strftime("%I:%M %p", t).lstrip("0").lower()
+
+
 class ProjectEventsMixin:
     """Follows QGIS project events for the panel (mixed into RidgeDock)."""
 
@@ -153,7 +160,9 @@ class ProjectEventsMixin:
         if not (s and s.project) or s.ifc_dirty or prj.isDirty() or not prj.fileName():
             return
         try:
-            self.result("INFO", f"IFC and QGIS project saved {time.strftime('%-I:%M %p').lower()}")
+            # (0.105.35: "%-I", the hour without its zero, is Linux's and the Mac's: on Windows it is "Invalid format
+            # string", and the line was never said there)
+            self.result("INFO", f"IFC and QGIS project saved {saved_at(time.localtime())}")
         except Exception as e:  # never in the way of a save
             from .ridge_core import log as ridge_log
 

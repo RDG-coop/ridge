@@ -143,8 +143,10 @@ class EditsMixin:
                     # a plant's turn and size are Ridge's own doing (its turn to the eye as a Billboard,
                     # its own turn and size, its growth on the timeline: 0.25): only where it stands counts
                     # (0.81.0: where its model stands, Apply Location or not)
+                    # (0.105.35: one switched off in the viewport, as a cut or the work area does to what stands
+                    # outside it, cannot have been moved by hand: never read as moved)
                     x, y = plant_where(obj)
-                    if abs(x - st["matrix"][3]) > 1e-5 or abs(y - st["matrix"][7]) > 1e-5:
+                    if not obj.hide_viewport and (abs(x - st["matrix"][3]) > 1e-5 or abs(y - st["matrix"][7]) > 1e-5):
                         out["moved"].append(obj)
                 elif any(abs(a - b) > 1e-5 for a, b in zip(mat, st["matrix"])):
                     out["moved"].append(obj)
@@ -499,12 +501,21 @@ def plant_where(obj) -> tuple[float, float]:
     in the sky"), the middle of its model's footprint. Its height is always the ground's."""
     from mathutils import Vector
 
-    m = obj.matrix_world
+    # 0.105.35 (Fen 261223, a colleague's project: 648 of 693 trees written onto the project's origin): its place
+    # is read from its own settings and its own mesh, never from what Blender shows of it. `bound_box` is the
+    # shape after its modifiers: a tree the section's cut trims had its middle off its origin and was read as
+    # moved, and one switched off has no shape and no world matrix worked out at all. A plant that shares its
+    # species' model (every one Ridge draws) cannot have had Apply Location: that makes its mesh its own
+    m = obj.matrix_basis if obj.parent is None else obj.matrix_world
     loc = m.translation
-    try:
-        box = [m @ Vector(c) for c in obj.bound_box]
-    except Exception:  # noqa: BLE001 (no geometry: its origin)
+    data = getattr(obj, "data", None)
+    if data is None or getattr(data, "users", 2) > 1 or not hasattr(data, "vertices") or not len(data.vertices):
         return float(loc.x), float(loc.y)
+    co = np.empty(len(data.vertices) * 3, dtype=np.float32)
+    data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    lo, hi = co.min(axis=0), co.max(axis=0)
+    box = [m @ Vector((x, y, z)) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])]
     xs, ys = [b.x for b in box], [b.y for b in box]
     cx, cy = (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0
     half = max(max(xs) - min(xs), max(ys) - min(ys)) / 2.0

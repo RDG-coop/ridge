@@ -61,16 +61,21 @@ def test_a_linked_building_moved_and_turned_in_the_view_is_kept(opened, tmp_path
     # G: 5 east, 2 up; R: 90° about the origin
     m = Matrix.Rotation(np.pi / 2, 4, "Z")
     m.translation = (5.0 * sc, 0.0, 2.0 * sc)
-    for o in parts:
-        o.matrix_world = m
+    for o in parts:  # (0.105.35: each part's origin is under the model, so the move is put on top of where it is)
+        o.matrix_world = m @ o.matrix_world
     assert s.pending_edits().get("buildings moved") == 1
     assert bpy.ops.ridge.refresh() == {"FINISHED"}
     p = linked.params(b)
-    assert p["Rotation"] == pytest.approx(90.0) and p["ShiftZ"] == pytest.approx(2.0)
+    assert p["Rotation"] == pytest.approx(90.0, abs=1e-3) and p["ShiftZ"] == pytest.approx(2.0, abs=1e-3)
     after = np.vstack([q["verts"] for q in fromscan.shapes(s.project, b)])
     want = np.column_stack([-before[:, 1] + 5.0, before[:, 0], before[:, 2] + 2.0])
     assert np.abs(after - want).max() < 1e-3  # (where it was put)
-    assert all(np.allclose(np.array(o.matrix_world), np.eye(4)) for o in _parts(guid))  # (drawn there itself)
+    # drawn there itself; 0.105.35 (Fen 261223: "when you select them all, their origin is still at the 0,0,0"):
+    # every part's origin is one point under the model, at its foot, not the world's zero
+    at = {tuple(round(v, 3) for v in o.matrix_world.translation) for o in _parts(guid)}
+    lo, hi = after.min(axis=0) * sc, after.max(axis=0) * sc
+    assert len(at) == 1 and np.allclose(next(iter(at))[:2], ((lo + hi) / 2)[:2], atol=0.01 * sc + 1e-3)
+    assert all(np.allclose(np.array(o.matrix_world)[:3, :3], np.eye(3), atol=1e-6) for o in _parts(guid))
     assert not s.pending_edits()
     # Label structures: its name over it
     bpy.context.scene.ridge_structure_labels = True

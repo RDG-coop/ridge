@@ -125,8 +125,10 @@ def show(session) -> int:
         # maybe just for IFC imports"): a linked model's parts all have one origin, under the model's middle at its
         # foot (it was the world's zero): with them all selected the gizmo is on the building, and it turns about
         # its own middle. How far it was moved is read from there (`moved`)
-        every = (np.vstack([np.asarray(q["verts"], float) for q in parts]) + (0.0, 0.0, oz)) * scale
-        whole = np.r_[(every[:, :2].min(axis=0) + every[:, :2].max(axis=0)) / 2, every[:, 2].min()]
+        whole = np.zeros(3)
+        if parts:  # (a building with nothing in it yet, or all its layers hidden: nothing to draw)
+            every = (np.vstack([np.asarray(q["verts"], float) for q in parts]) + (0.0, 0.0, oz)) * scale
+            whole = np.r_[(every[:, :2].min(axis=0) + every[:, :2].max(axis=0)) / 2, every[:, 2].min()]
         for p in parts:
             world = (np.asarray(p["verts"], float) + (0.0, 0.0, oz)) * scale
             # 0.105.24 (Fen 261222: "When I select it theres no outline or gadgets ... have their origins stay with
@@ -144,7 +146,8 @@ def show(session) -> int:
             if fresh:  # (only when drawn anew: one the person moved and Refresh has not taken stays where it is)
                 obj.matrix_world = Matrix.Translation(tuple(float(x) for x in at))
                 obj[SHAPE] = _shape_key(obj) if own else ""
-                obj[AT] = [float(x) for x in at]  # (where Ridge put its origin: `moved` measures from it)
+                # (where Ridge put its origin, as Blender holds it: `moved` measures from it)
+                obj[AT] = [float(x) for x in obj.matrix_world.translation]
             if p["kind"] != "opening":
                 session.building_parts[p["guid"]] = b.GlobalId
             objs[p["guid"]] = obj
@@ -204,6 +207,8 @@ def _draw_joined(session, b, parts, bcol, have, oz, scale) -> int:
     holes = [p for p in parts if p["kind"] == "opening"]
     name = b.Name or "Building"
     made = 0
+    if not parts:
+        return 0
     every = (np.vstack([np.asarray(p["verts"], float) for p in body or parts]) + (0.0, 0.0, oz)) * scale
     at = np.r_[(every[:, :2].min(axis=0) + every[:, :2].max(axis=0)) / 2, every[:, 2].min()]
     for which, group in (("body", body), ("openings", holes)):
@@ -235,7 +240,7 @@ def _draw_joined(session, b, parts, bcol, have, oz, scale) -> int:
                                      COLOURS["wall"], ident, old)  # fmt: skip
         if fresh:  # (0.105.35: its origin under its middle, at its foot; it was the world's zero)
             obj.matrix_world = Matrix.Translation(tuple(float(x) for x in at))
-            obj[AT] = [float(x) for x in at]
+            obj[AT] = [float(x) for x in obj.matrix_world.translation]  # (as Blender holds it)
         obj[BUILDING] = b.GlobalId
         obj["ridge_part"] = JOINED if which == "body" else "opening"
         obj["ridge_parts"] = ",".join(p["guid"] for p in group)  # (its parts in the IFC: Add selected to building)

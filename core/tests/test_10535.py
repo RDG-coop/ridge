@@ -124,3 +124,33 @@ def test_a_light_building_has_no_part_to_take_out(flat, monkeypatch):  # noqa: F
     b = structures.new_building(p, "Barn (scan)")
     monkeypatch.setattr(fromscan, "is_light", lambda bb: bb == b)
     assert "Make IFC" in s.structures.remove_parts(b.GlobalId, ["anything"]) and not s.ifc_dirty
+
+
+def test_trees_stacked_on_one_spot_are_put_back_when_brought_in_again(tmp_path):
+    """Fen 261223 (a colleague's project): "some kind of like weird layered plant, almost looks like all the plant
+    sizes are overlaid": most of the scanned trees stood on the project's origin. Bringing in again puts those
+    back where the scan has them; a tree a person moved alone stays where they put it."""
+    from test_fromscan import E0, H0, N0
+
+    from ridge_core import fromscan, plants, states
+    from ridge_core.fromscan_sample import sample
+    from ridge_core.project import RidgeProject
+    from ridge_core.units import US_SURVEY_FOOT
+
+    p = RidgeProject.create("Scan", 6590, E0, N0, H0, tile_size=100.0, unit=US_SURVEY_FOOT)
+    p.path = tmp_path / "site.ifc"
+    run = fromscan.open_run(sample(tmp_path / "site_points.gpkg", E0, N0, H0, version=5))
+    assert fromscan.bring_in_trees(p, run).added == 3
+    trees = plants.plants(p)
+    was = {e.GlobalId: tuple(states.position(p, e, states.BASE)[:2]) for e in trees}
+    alone, *rest = trees
+    states.move(p, alone, states.BASE, (was[alone.GlobalId][0] + 7.0, was[alone.GlobalId][1], 0.0))  # (by a person)
+    for e in rest:
+        states.move(p, e, states.BASE, (0.0, 0.0, 0.0))  # (the fault)
+    got = fromscan.bring_in_trees(p, run)
+    assert got.unstacked == 2 and "2 that stood on one spot put back where the scan has them" in " ".join(got.said())
+    for e in rest:
+        assert tuple(states.position(p, e, states.BASE)[:2]) == pytest.approx(was[e.GlobalId], abs=1e-6)
+    assert states.position(p, alone, states.BASE)[0] == pytest.approx(was[alone.GlobalId][0] + 7.0)
+    again = fromscan.bring_in_trees(p, run)
+    assert again.unstacked == 0 and again.updated == 2  # (once; they are the scan's again)
