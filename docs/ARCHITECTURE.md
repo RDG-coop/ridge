@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.28 | 22 Dec 2026 (261222) | covers Ridge 0.105.28
+Regenerative Design Group | v0.105.29 | 22 Dec 2026 (261222) | covers Ridge 0.105.29
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.28, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.29, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,21 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.29** (Fen 261222). **Vehicles** (`vehicles.py`; Ridge_Project.Vehicles; Lib › Vehicles, the eighteenth
+standard list, `listkinds.Vehicles`). A vehicle is six lengths: its length, width, wheelbase and front overhang,
+and its tightest turn as the radius its inside rear sweeps and the radius its outside front corner sweeps. Two
+come with Ridge: AASHTO's passenger car P, and a fire apparatus as the fire codes ask of an access road (IFC
+Appendix D, NFPA 1: 28 ft inside, 48 ft outside, its wheelbase and overhang worked out from those). An open
+Alignment has a **Vehicle** (`Ridge_Vehicle` on it: not one of its grading settings, so setting it regrades
+nothing). With the rail preview on, `railservice.vehicle_lines` drives it along the graded line (`vehicles.sweep`:
+the front axle on the line, the rear axle pulled after it a wheelbase behind, the body a rectangle on the two) and
+adds two rails: **VehiclePath**, the edge of the ground its body covers, and **VehicleOver**, where that is off
+the Alignment's own base (its travelled way). What it found is a line in the Alignment's options: how far it
+leaves the way and near which station, which turns are tighter than it steers (the line's radius over a few
+steps against `min_front_radius`), and for the fire apparatus a dead end over 150 ft. **Add a turnaround**
+(`vehicles.turnaround`, `HostSession.add_turnaround`) puts Appendix D's hammerhead, Y or cul-de-sac at the line's
+end as a hardscape Area of its own. Display and a note only: nothing is graded from a vehicle.
 
 **0.105.28** (Fen 261222). **QGIS Rasters** (`ctxrasters.py`; Ridge_Project.ContextRasters; Context › QGIS
 Rasters): a raster layer of the QGIS project is never read by Ridge. QGIS renders it as it is styled there, over

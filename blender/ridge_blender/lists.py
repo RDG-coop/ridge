@@ -57,6 +57,7 @@ LISTS = (
     "wind_studies",  # 0.103.0 (Fen 261220): Geo › Wind, the standard list
     "seasons",  # 0.95.0 (Fen 261218): Bio › Seasons (snow), the standard list
     "textures",  # 0.95.0 (Fen 261218): Lib › Textures, the standard list
+    "vehicles",  # 0.105.29 (Fen 261222): Lib › Vehicles, the standard list
     "work_areas",  # 0.44 (Fen 261210): work areas, one used at a time
     "materials",  # 0.44 (Fen 261210): Lib › Materials
     "soils",  # soil units and test pits (0.27)

@@ -324,6 +324,7 @@ LIST_TOOLS = {
     "work_areas": {"add": "Add a work area: from what is selected, drawn, or the property boundary", "open": None},
     "plans": {"add": "Add a plan: drawn, from the work area, or from what is selected", "open": None},
     "textures": {"add": None, "open": None},  # 0.95.0: Ridge's catalogue
+    "vehicles": {"add": "Add a vehicle (a copy of the passenger car, to change)", "open": None},  # 0.105.29
     "ponds": {"add": "Add a pond: drawn round it, or from what is selected", "open": None},  # 0.95.0
     "wind_studies": {"add": "Add a study: summer, winter or the whole year", "open": None},  # 0.103.0
     "seasons": {"add": "Add a pile area for the cleared snow: drawn, or from what is selected", "open": None},
@@ -589,6 +590,7 @@ LIST_HEADERS = {
     "work_areas": "Area",
     "plans": "Cut at",
     "textures": "Downloaded",
+    "vehicles": "",
     "ponds": "Water at",  # 0.95.0: its level, once worked out
     "wind_studies": "Season",  # 0.103.0
     "seasons": "Shown",
@@ -2172,6 +2174,64 @@ def _cleared_fields(el, rows) -> list:
 
 
 # 0.105.17 (Fen 261222: "turn their process on and off ... like terrain operations"): a clearing's switch, by state
+# 0.105.29 (Fen 261222: "normal car or personal truck, and then a fire truck ... where do you propose to put this
+# vehicle": Lib › Vehicles, and a Vehicle on each Alignment, shown with the rail preview)
+FIELDS["AlignmentVehicle"] = (
+    Field("Vehicle", "Vehicle", "choice", "The vehicle this Alignment is checked for (Lib › Vehicles): with the rail "
+          "preview on, the ground its body covers driven along the line is drawn, and where it leaves the travelled "
+          "way or the line turns tighter than it steers is said. Nothing is graded from it",
+          choices=(("", "None"),)),
+    Field("Turnaround", "Add a turnaround", "choice", "A turnaround at the end of the line, as the fire codes draw "
+          "them (International Fire Code, Appendix D): added as a hardscape Area of its own, to move and reshape. A "
+          "dead end over 150 ft needs one",
+          choices=(("", "Choose one to add…"),)),
+)  # fmt: skip
+FIELDS["Vehicle"] = (
+    Field("length", "Length", "float", "The vehicle's whole length, bumper to bumper", min=0.1, max=1000.0,
+          step=1.0, decimals=1, unit="L"),
+    Field("width", "Width", "float", "The width of its body, mirrors left out", min=0.1, max=100.0, step=0.5,
+          decimals=1, unit="L"),
+    Field("wheelbase", "Wheelbase", "float", "Front axle to rear axle", min=0.1, max=1000.0, step=1.0, decimals=1,
+          unit="L"),
+    Field("front", "Front overhang", "float", "How far its body reaches ahead of its front axle", min=0.01,
+          max=100.0, step=0.5, decimals=1, unit="L"),
+    Field("inside", "Inside radius", "float", "The tightest turn it makes: the radius its inside rear sweeps. A fire "
+          "apparatus's is the local fire official's (commonly 28 ft)", min=0.1, max=1000.0, step=1.0, decimals=1,
+          unit="L"),
+    Field("outside", "Outside radius", "float", "The tightest turn it makes: the radius its outside front corner "
+          "sweeps (a fire apparatus's commonly 48 ft)", min=0.1, max=1000.0, step=1.0, decimals=1, unit="L"),
+)  # fmt: skip
+
+
+def vehicle_options(project, ident) -> OptionsView | None:
+    """Lib › Vehicles: one vehicle's lengths, and what its tightest turn comes to."""
+    from .. import vehicles
+
+    v = vehicles.get(project, ident)
+    if v is None:
+        return None
+    view = OptionsView(length=unit_text(project))
+    view.fields = [(f, v[f.key]) for f in FIELDS["Vehicle"]]
+    u = unit_text(project)
+    view.lines = [f"The middle of its front axle turns no tighter than {vehicles.min_front_radius(v):.0f} {u}",
+                  "Set on an Alignment (its options, Vehicle) and shown with the rail preview"]  # fmt: skip
+    return view
+
+
+def alignment_vehicle_fields(project, el) -> list:
+    """The Vehicle of an Alignment, and (when it has one) Add a turnaround: [(field, value)]."""
+    from .. import vehicles
+
+    vehicle_f, turn_f = FIELDS["AlignmentVehicle"]
+    every = tuple((v["id"], v["name"]) for v in vehicles.vehicles(project))
+    mine = vehicles.of(el)
+    choices = (("", "None"), *every) + (() if not mine or mine in dict(every) else ((mine, "(removed from Lib)"),))
+    out = [(replace(vehicle_f, choices=choices), mine)]
+    if mine:
+        out.append((replace(turn_f, choices=(("", "Choose one to add…"), *vehicles.TURNAROUNDS)), ""))
+    return out
+
+
 FIELDS["ClearingBuffer"] = (
     Field("HardscapeBuffer", "Buffer", "float", "Experimental. This clearing follows a hardscape: its outline is the "
           "hardscape's and this much more on every side, made again at every Refresh",

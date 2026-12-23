@@ -5,7 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (22 Dec 2026)
 
-- **Built: 0.105.28** (branch `build/0.105.28`): Context › QGIS Rasters (a QGIS raster layer's picture kept in
+- **Built: 0.105.29** (branch `build/0.105.29`): Lib › Vehicles (a passenger car, a fire apparatus, more added);
+  a Vehicle on each Alignment, the ground it covers and where it leaves the travelled way drawn with the rail
+  preview and said in its options; turnarounds (hammerhead, Y, cul-de-sac) added at the line's end. **Next:**
+  parking; a vehicle's path checked against a published turning template; the limits of clearings that follow
+  hardscape, merged; wind results marked stale by design state; QGIS Rasters as a standard list.
+- 0.105.28 (branch `build/0.105.28`): Context › QGIS Rasters (a QGIS raster layer's picture kept in
   Ridge Files and draped on the terrain in Blender); Over hardscape clearings, experimental (a clearing a
   hardscape, following it with its Buffer); a hold of the clearings can no longer be read by another project.
   **Next:** vehicles (Lib › Vehicles, a Vehicle on each Alignment shown with the rail preview, turnarounds);

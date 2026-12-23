@@ -627,6 +627,56 @@ class WindStudies(KeptList):
 
 
 @register
+class Vehicles(KeptList):
+    """Lib › Vehicles (0.105.29, Fen 261222): the vehicles Alignments are checked for. Ridge's two (a passenger
+    car, a fire apparatus) are there from the start; + adds one to change; the bin takes one off (the Alignments
+    that had it have none)."""
+
+    key = "vehicles"
+    adds = ("vehicle_new",)
+
+    def items(self, s):
+        from . import vehicles
+        from .panel import Item
+
+        return [Item(v["id"], v["name"]) for v in vehicles.vehicles(s.project)]
+
+    def options(self, s, ident):
+        from . import panel
+
+        return panel.vehicle_options(s.project, ident)
+
+    def set_option(self, s, ident, key, value):
+        from . import vehicles
+
+        vehicles.set_value(s.project, ident, key, value)
+        s.ifc_dirty = True
+
+    def rename(self, s, ident, name):
+        from . import vehicles
+
+        changed = vehicles.rename(s.project, ident, name)
+        s.ifc_dirty = s.ifc_dirty or changed
+        return changed
+
+    def remove(self, s, ident):
+        from . import vehicles
+
+        said = vehicles.remove(s.project, ident)
+        s.ifc_dirty = True
+        return said
+
+    def add(self, s, how, geom=None, name=""):
+        from . import vehicles
+
+        if how not in self.adds:
+            raise KeyError(how)
+        ident = vehicles.add(s.project, name)
+        s.ifc_dirty = True
+        return ident
+
+
+@register
 class Clearings(KeptList):
     """Clearing (0.31, Fen 261205; the standard list 0.105.9, the outside review's R4): areas whose plants are taken
     out from a phase on, and Solar Clearing's trees cut for the sun (0.93.0). Its + takes an outline each app draws

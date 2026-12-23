@@ -438,3 +438,47 @@ def test_a_qgis_raster_is_draped_on_the_ground(opened, tmp_path):  # noqa: F811
     assert bpy.ops.ridge.raster(ident=ident, what="eye") == {"FINISHED"} and ident in raster_view._objects()
     assert bpy.ops.ridge.raster(ident=ident, what="remove") == {"FINISHED"}
     assert s.raster_rows() == [] and raster_view._objects() == {} and path.exists()
+
+
+def test_an_alignments_vehicle_is_drawn_with_the_rail_preview(opened):  # noqa: F811
+    """0.105.29 (Fen 261222: "a Vehicle setting on each Alignment shown with the rail preview"; Lib › Vehicles). Lib's
+    list has Ridge's two vehicles and takes a new one; an Alignment given a vehicle has the ground it covers drawn
+    as one more rail of the preview, drawn again when the vehicle changes, empty again without one."""
+    from ridge_blender import lists
+    from ridge_blender.ridge_core import grading, vehicles
+
+    s = opened
+    p = s.project
+    lists.sync()
+    assert [i.name for i in s.kept_items("vehicles")][:2] == [v["name"] for v in vehicles.defaults()]
+    new = s.kept_add("vehicles", "vehicle_new")
+    assert len(s.kept_items("vehicles")) == 3 and s.kept_options("vehicles", new).fields[0][0].key == "length"
+    s.kept_list("vehicles").remove(s, new)
+    from ridge_blender.ridge_core import profiles
+
+    # (the fixture has no open Alignment: a drive, with one corner)
+    el = grading.add_linear(p, [(-60.0, -40.0, 0.0), (20.0, -40.0, 0.0), (20.0, 40.0, 0.0)], sid=s.sid, Fillet=30.0,
+                            profile=profiles.Profile("Drive", 12.0, 12.0, 3.0, 3.0))  # fmt: skip
+    assert s._takes_vehicle(el)
+    was = s.rails.rail_preview_scope
+    s.rails.set_rail_preview("precise")
+    s.rails.set_rail_preview_scope("all")  # (every operation shown: the list's own pick is the rows selected)
+
+    def points(rail):
+        o = next((o for o in bpy.data.objects if o.get("ridge_kind") == "rail_preview" and o.get("ridge_rail") == rail),
+                 None)  # fmt: skip
+        return 0 if o is None else sum(len(sp.points) for sp in o.data.splines)
+
+    s.build_view()
+    assert points("BaseEdge") > 0 and points("VehiclePath") == 0
+    key = s.rails.rail_preview_key()
+    assert s.set_operation_option(el.GlobalId, "Vehicle", "car") == el.GlobalId
+    assert s.rails.rail_preview_key() != key  # (drawn again: its vehicle's path is part of what is shown)
+    s.build_view()
+    assert points("VehiclePath") > 20
+    said = s.rails.rail_preview()[el.GlobalId]["vehicle"]
+    assert said.startswith("Passenger car") and said in s.operation_options(el.GlobalId).lines
+    s.set_operation_option(el.GlobalId, "Vehicle", "")
+    s.build_view()
+    assert points("VehiclePath") == 0
+    s.rails.set_rail_preview_scope(was)

@@ -539,11 +539,59 @@ class PhaseOpsMixin:
 
         if self._operation(guid) is None:
             return None
-        return panel.operation_options(self.project, self.sid, guid)
+        v = panel.operation_options(self.project, self.sid, guid)
+        el = self._operation(guid)
+        if self._takes_vehicle(el):  # (0.105.29: the vehicle it is checked for, shown with the rail preview)
+            from . import vehicles
+
+            v.fields = [*v.fields, *panel.alignment_vehicle_fields(self.project, el)]
+            if vehicles.of(el):
+                hit = (getattr(self.rails, "_rail_cache", None) or {}).get(el.GlobalId)
+                said = hit[1].get("vehicle") if hit else None
+                v.lines = [*v.lines, said or "Its vehicle's path is worked out and drawn with the rail preview"]
+        return v
+
+    def _takes_vehicle(self, el) -> bool:
+        """An open Alignment that grades a way (not an Area, not a retaining wall)."""
+        from . import grading, wallop
+
+        try:
+            return grading.kind_of(el) == grading.LINEAR and not wallop.is_wall(el)
+        except Exception:  # noqa: BLE001 (an operation of another kind)
+            return False
+
+    def add_turnaround(self, guid, kind) -> str:
+        """A turnaround at the end of an Alignment (IFC Appendix D), as a hardscape Area of its own in this design
+        state. Returns the new hardscape's GlobalId."""
+        import numpy as np
+
+        from . import grading, hardscape, vehicles
+
+        el = self._operation(guid)
+        pts = np.asarray(grading.params(el)["points"], float)[:, :2]
+        if len(pts) < 2:
+            raise ValueError("The Alignment has no line yet")
+        ft = 0.3048 / self.project.length_unit.metres
+        shape = vehicles.turnaround(str(kind), pts[-1], pts[-1] - pts[-2], ft)
+        ring = np.asarray(shape.exterior.coords, float)[:-1]
+        name = f"{grading.tag_of(el)} {dict(vehicles.TURNAROUNDS)[str(kind)].split(' (')[0].lower()} turnaround"
+        new = hardscape.add(self.project, hardscape.AREA, name, coords=[tuple(c) for c in ring], sid=self.sid)
+        self.ifc_dirty = True
+        return new.GlobalId
 
     def set_operation_option(self, guid, key, value):
         from . import panel
 
+        if key == "Vehicle":  # (0.105.29: display and a note: nothing is graded from it, so no regrade)
+            from . import vehicles
+
+            vehicles.set_of(self.project, self._operation(guid), value)
+            self.ifc_dirty = True
+            return guid
+        if key == "Turnaround":
+            if value:
+                self.add_turnaround(guid, value)
+            return guid
         self.ifc_dirty = True
         el = panel.set_operation_option(self.project, self.sid, guid, key, value)
         if el.GlobalId != guid and guid in self.rails.rail_preview_pick:  # an iteration's own copy: previewed

@@ -303,6 +303,8 @@ def style_rail_preview(layer):
         ("BaseEdge", look("BaseEdge")),
         ("DaylightLine", look("DaylightLine")),
         ("OverallLimit", look("OverallLimit")),  # 0.45: every operation's limit of grading merged
+        ("VehiclePath", look("VehiclePath")),  # 0.105.29: the ground its vehicle's body covers
+        ("VehicleOver", look("VehicleOver")),  # where that is off the travelled way
         ("SideEnd", {"color": "200,40,40", "width": "0.3", "line_style": "dot"}),
         ("SectionPoint", {"color": "40,110,200", "width": "0.4", "line_style": "dash"}),  # a crown's edges …
         ("SoilCrossing", {"color": "46,140,56", "width": "0.6", "line_style": "dot"}),  # 0.27: a horizon passed
@@ -313,7 +315,9 @@ def style_rail_preview(layer):
     layer.setRenderer(QgsCategorizedSymbolRenderer("rail", cats))
 
 
-style_rail_preview.version = 8  # 0.10.0 SectionPoint; 0.27 soil; 0.43.1 colours; 0.44 solid; 0.45 overall; 0.56.5
+style_rail_preview.version = (
+    9  # 0.10.0 SectionPoint; 0.27 soil; 0.43.1 colours; 0.44 solid; 0.45 overall; 0.56.5; 0.105.29 a vehicle's path
+)
 
 
 def style_stations(layer):

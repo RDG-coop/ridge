@@ -2775,6 +2775,8 @@ RAIL_COLOURS = {  # (0.43.1, Fen 261210: base rails red, daylight orange, the fi
     "BaseEdge": (0.85, 0.08, 0.08, 1.0),  # red
     "DaylightLine": (0.93, 0.55, 0.10, 1.0),  # orange
     "OverallLimit": (0.75, 0.38, 0.05, 1.0),  # 0.45: every limit of grading merged
+    "VehiclePath": (0.05, 0.50, 0.55, 1.0),  # teal (0.105.29): the ground its vehicle's body covers
+    "VehicleOver": (0.85, 0.10, 0.60, 1.0),  # magenta: where that is off the travelled way
     "SideEnd": (0.45, 0.10, 0.45, 1.0),  # purple: where a side stops short
     "SectionPoint": (0.16, 0.43, 0.78, 1.0),  # blue: a cross-section's inner points (a crown's edges …)
     "SoilCrossing": (0.18, 0.55, 0.22, 1.0),  # green (0.56.5): where a side slope passes a horizon's bottom or rock

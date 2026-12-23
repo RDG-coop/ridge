@@ -2793,6 +2793,10 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.lists["seasons"] = RidgeList(_Kept(self, "seasons"), checks=False, move=False,
                                                       key="seasons")  # fmt: skip
                     bl.addWidget(self.lists["seasons"])
+                elif row == "vehicles":  # 0.105.29 (Fen 261222): Lib › Vehicles, the standard list
+                    self.lists["vehicles"] = RidgeList(_Kept(self, "vehicles"), checks=False, move=False,
+                                                       key="vehicles")  # fmt: skip
+                    bl.addWidget(self.lists["vehicles"])
                 elif row == "textures":  # 0.95.0 (Fen 261218): Lib › Textures, the standard list
                     self.lists["textures"] = RidgeList(_Ponds(self, "textures"), checks=False, move=False,
                                                        key="textures")  # fmt: skip

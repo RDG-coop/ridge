@@ -742,6 +742,7 @@ def test_native_panels_in_the_n_panel(addon):
         "RIDGE_PT_materials",  # (0.44: Lib › Materials)
         "RIDGE_PT_plant_species",  # (0.43: Lib › Plants)
         "RIDGE_PT_textures",  # (0.95.0: Lib › Textures)
+        "RIDGE_PT_vehicles",  # (0.105.29: Lib › Vehicles)
     ]
     # (0.105.25: each registered under a name that carries the sections' order: `ui.panel_id`)
     panels = [getattr(bpy.types, ui.panel_id(n)) for n in names]

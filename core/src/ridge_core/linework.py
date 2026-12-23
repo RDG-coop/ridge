@@ -84,6 +84,10 @@ KINDS = {
         Kind(
             "rail_overall", "Rail preview: overall limit of grading", (0.75, 0.38, 0.05), 1.0, 3.5, (4.0, 1.5), False
         ),
+        # 0.105.29 (Fen 261222: a Vehicle on each Alignment "shown with the rail preview"): the ground its body
+        # covers, and where that is off the travelled way
+        Kind("rail_vehicle", "Rail preview: a vehicle's path", (0.05, 0.50, 0.55), 0.5, 2.0, (3.0, 1.5), False),
+        Kind("rail_vehicle_over", "Rail preview: a vehicle off the way", (0.85, 0.10, 0.60), 0.9, 3.5, None, False),
         Kind("alignment", "Alignment line", (0.0, 0.0, 0.0), 0.7, 2.5, None, False),
         Kind(
             "alignment_graded", "Alignment as graded (corners rounded)", (0.0, 0.0, 0.0), 0.4, 1.6, (0.6, 0.9), False
@@ -97,6 +101,8 @@ RAIL_KINDS = {
     "BaseEdge": "rail_base",
     "DaylightLine": "rail_daylight",
     "OverallLimit": "rail_overall",
+    "VehiclePath": "rail_vehicle",  # (0.105.29)
+    "VehicleOver": "rail_vehicle_over",
 }  # (0.43.1; 0.44 the Armature left out)
 
 
