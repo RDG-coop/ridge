@@ -3443,7 +3443,9 @@ def test_the_terrain_coloured_by_its_elevation(session):  # noqa: F811
     d = _panel(s)
     layers = [lyr for lyr in (s.layer(r) for r in d.TERRAIN_ROLES) if lyr is not None]
     assert layers and not d.elevation_box.isVisibleTo(d)
-    low, high = styles.elevation_range(layers)
+    # (0.105.26: the range the colours use: the site's own, within its extent (0.81.0), not the whole raster's. This
+    # test compared with the whole raster's and has failed in QGIS 4 since 0.105.19, where the cells can be read)
+    low, high = styles.elevation_range(layers, d._site_extent()) or styles.elevation_range(layers)
     assert high > low
     d.elevation_btn.setChecked(True)
     assert s.elevation.elevation_on and all(lyr.customProperty("ridge_elevation") for lyr in layers)
