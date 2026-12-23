@@ -502,6 +502,12 @@ class RIDGE_OT_focus_clear(bpy.types.Operator):
     bl_label = "All sections"
     bl_options = {"INTERNAL"}
 
+    @classmethod
+    def poll(cls, ctx):
+        # (0.105.40, Fen 261223: "Could hitting 'Esc' do the same as the All Section button?": Esc is bound to this,
+        # and is Blender's own again whenever no section is shown alone)
+        return bool(getattr(ctx.window_manager, "ridge_focus", ""))
+
     def execute(self, ctx):
         ctx.window_manager.ridge_focus = ""
         ctx.window_manager.ridge_focus_sub = ""

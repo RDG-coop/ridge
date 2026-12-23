@@ -111,8 +111,40 @@ def _z_changed(self, ctx):
         ridge_log.caught(e, "the HUD's height")
 
 
+def _popup():
+    """The small panel by the cursor."""
+    bpy.ops.wm.call_panel(name="RIDGE_PT_hud", keep_open=True)
+
+
+# the panel section that holds each kind of thing a click picks
+SECTION_OF = {"plants": "planting", "operations": "operations", "stations": "operations", "hardscape": "hardscape",
+              "planting_areas": "planting_areas"}  # fmt: skip
+
+
+def _alone(ctx, target) -> bool:
+    """The clicked thing's section shown alone in the Ridge panel, the thing picked in its list (0.105.40, Fen
+    261223, of the search's way of showing one section: "when you use the 'click for options' mode could it also do
+    the same thing?"). False: no section for it here, and the popup by the cursor is shown as before."""
+    from . import ui
+    from .ridge_core import panel
+
+    try:
+        top = panel.section(SECTION_OF[target.key])
+        while top.parent:
+            top = panel.section(top.parent)
+        pid = dict(ui.section_panels()).get(top.title)
+        if not pid:
+            return False
+        ui.show_alone(ctx if getattr(ctx, "window_manager", None) else bpy.context, panel.tab_of(top.key), pid)
+        return bool(bpy.context.window_manager.ridge_focus)
+    except Exception as e:  # never silently; the popup is still there
+        ridge_log.caught(e, "showing what was clicked alone in the panel")
+        return False
+
+
 def show(ctx, target, mouse=None):
-    """The popup for target, at the cursor."""
+    """What was clicked: its section alone in the Ridge panel (0.105.40); a vertex's height, and anything with no
+    section, in the popup at the cursor."""
     STATE["target"] = target
     if target is None:
         return False
@@ -124,8 +156,10 @@ def show(ctx, target, mouse=None):
             STATE["syncing"] = False
     else:
         _pick_in_lists(target)
+        if _alone(ctx, target):
+            return True
     try:
-        bpy.ops.wm.call_panel(name="RIDGE_PT_hud", keep_open=True)
+        _popup()
     except RuntimeError as e:  # (no window to show it in: headless)
         ridge_log.caught(e, "the HUD popup")
         return False

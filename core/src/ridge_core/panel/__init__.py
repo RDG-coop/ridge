@@ -19,6 +19,7 @@ from ..naming import NAME_LENGTH, Names  # layer names are shared with both apps
 from ..objectkinds import object_kinds
 from ..pset_cache import cached_pset
 from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; every name, as panel.X)
+    ALL_SECTIONS_KEY,
     ANALYSIS_SWITCHES,
     BAR_LEFT,
     BAR_RIGHT,

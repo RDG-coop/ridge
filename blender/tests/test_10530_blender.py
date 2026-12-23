@@ -195,12 +195,15 @@ def test_ridges_keys_are_the_panels_and_can_be_changed(addon):  # noqa: F811
     assert (panel.REFRESH_KEY, panel.TABS_KEY, panel.HUD_KEY) == ("Alt+X", "Alt+3", "Alt+`")
     assert ridge_blender.blender_key("Alt+`") == ("ACCENT_GRAVE", {"alt": True})
     assert ridge_blender.blender_key("Ctrl+Shift+E") == ("E", {"ctrl": True, "shift": True})
-    km = bpy.context.window_manager.keyconfigs.addon.keymaps.get("3D View")
+    kms = bpy.context.window_manager.keyconfigs.addon.keymaps
+    km = kms.get("3D View")
     for _what, idname, text, menu in ridge_blender.ridge_keys():
+        km = kms.get(ridge_blender.KEYMAP_OF.get(idname, "3D View"))  # (0.105.40: Esc, over the panel too)
         key, mods = ridge_blender.blender_key(text)
         hit = [k for k in km.keymap_items if k.idname == idname and (not menu or k.properties.name == menu)]
         assert len(hit) == 1, (idname, text)
         assert hit[0].type == key and bool(hit[0].alt) == bool(mods.get("alt")) and not hit[0].ctrl
+    km = kms.get("3D View")
     assert not [k for k in km.keymap_items if k.idname == "wm.call_menu_pie"]  # (the pie is gone)
     assert "draw_keys" in inspect.getsource(ridge_blender.RidgePreferences.draw)
     assert all(k in panel.TIPS["refresh"] + panel.LABELS["tabs_pie"] + panel.TIPS["hud"]

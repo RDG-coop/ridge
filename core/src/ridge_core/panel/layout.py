@@ -635,6 +635,7 @@ SECTIONS_KEY = ""  # Ridge's sections by the mouse, numbered: no key since 0.105
 # Click for options (0.91.0, Fen 261217: "Ctrl Shift H available? Or Ctrl Shift T would be better"; until 0.91
 # Ctrl+Alt+H, a switch): the key starts it; right click, Esc or any other key ends it
 HUD_KEY = "Alt+`"  # (Ctrl+Shift+T until 0.105.30; the key under Esc)
+ALL_SECTIONS_KEY = "Esc"  # (0.105.40: every section again, while one is shown alone)
 STATE_TOOLS = ("new_state", "promote", "delete_state")  # icons to the right of the State dropdown
 # A new iteration based on nothing of its phase (Fen 261201: "[Empty] in brackets so its clear its not
 # a state"): the last choice of "Based on"
