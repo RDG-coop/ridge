@@ -689,7 +689,10 @@ class RIDGE_PT_general(_Ridge, bpy.types.Panel):
                 _status_line(col, ctx)
             elif key in ("phases", "states"):  # 0.45 (Fen 261210): lists; the pulldowns stay above the tabs
                 # 0.56 (Fen 261212: "carrot menus so they can be minimized"): each a caret, open at first
-                header, body = self.layout.panel(f"ridge_general_{key}", default_closed=False)
+                # 0.105.31 (Fen 261223: "Can the phases and design states carrot menus also both be closed by
+                # default when you open the general panel?"): closed at first. (Blender keeps a caret's state by
+                # its name, so they have new names: one left open under the old name would stay open.)
+                header, body = self.layout.panel(f"ridge_general_{key}_caret", default_closed=True)
                 header.label(text=panel.GENERAL_CARETS[key])
                 if body is not None:
                     lists.draw(body.column(align=True), ctx, key, add_operator=f"ridge.new_{key[:-1]}", rows=4)

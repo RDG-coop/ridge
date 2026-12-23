@@ -107,11 +107,11 @@ def test_exports_has_its_own_caret_above_advanced_and_the_lists_have_carets(open
     log = []
     ui.RIDGE_PT_advanced.draw(SimpleNamespace(layout=Carets(log)), bpy.context)
     assert not {"ridge.ar_usdz", "ridge.ar_ifc", "ridge.cad_export"} & {x[1] for x in log if x[0] == "operator"}
-    # General: Phases and Design states each under a caret, open at first
+    # General: Phases and Design states each under a caret, closed at first (0.105.31; open until then)
     log = []
     ui.RIDGE_PT_general.draw(SimpleNamespace(layout=Carets(log)), bpy.context)
     assert [x for x in log if x[0] == "panel"] == [
-        ("panel", "ridge_general_phases", False), ("panel", "ridge_general_states", False)]  # fmt: skip
+        ("panel", "ridge_general_phases_caret", True), ("panel", "ridge_general_states_caret", True)]  # fmt: skip
     assert not {"ridge.cad_export"} & {x[1] for x in log if x[0] == "operator"}
 
 

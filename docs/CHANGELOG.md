@@ -16,6 +16,11 @@ Fen 261223.
   whatever the lower one does. Every solar clearing worked out before is worked out again, once, at the next
   Refresh.
 
+- **"When terrain operations are toggled off, the alignment is still visible. Shouldnt be"** (Blender): its curve
+  was hidden; the thick line Ridge draws over the view for an Alignment, its dotted graded line and its id were not
+  (they looked at the eye, not at the section's switch). All three go with the switch.
+- **"Can the phases and design states carrot menus also both be closed by default when you open the general
+  panel?"**: closed at first in both apps (they were open). Each app still remembers how you leave them.
 - **"Re the bezier in Blender, how would this be handled in QGIS, as I know QGIS doesnt have bezier? Can it be made
   into arcs which QGIS does handle?"**: a Bezier Area or Alignment from Blender was drawn in QGIS straight between
   its points, so the map showed a line that was not where the ground is graded. It is drawn as **a few arcs within

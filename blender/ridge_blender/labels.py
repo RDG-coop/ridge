@@ -18,7 +18,9 @@ def linear_lines() -> list:
     """[(n, 3) world points] of each Alignment's line, as its curve object draws it (headless: tested)."""
     out = []
     for obj in bpy.data.objects:
-        if obj.get(KIND) != "linears" or obj.type != "CURVE" or obj.hide_get():
+        # (0.105.31, Fen 261223: "when terrain operations are toggled off, the alignment is still visible": the
+        # section's switch hides the object in the viewport, which the eye's own test does not see)
+        if obj.get(KIND) != "linears" or obj.type != "CURVE" or obj.hide_get() or obj.hide_viewport:
             continue
         mw = np.array(obj.matrix_world)
         for sp in obj.data.splines:
@@ -94,7 +96,10 @@ def _draw_lines():
         rgba, w, _d = _look("alignment")  # 0.43.1 (Fen 261210): the Alignment's line in black
         groups = [(linear_lines(), w, rgba)]
         g_rgba, g_w, g_dash = _look("alignment_graded")  # 0.44: as graded (corners rounded), dotted black
-        groups.append((_dashed(list(getattr(SESSION, "graded_lines", None) or []), g_dash), g_w, g_rgba))
+        from . import switches
+
+        graded = list(getattr(SESSION, "graded_lines", None) or []) if switches.is_on("operations") else []
+        groups.append((_dashed(graded, g_dash), g_w, g_rgba))  # (0.105.31: none with Terrain Operations off)
         for rail, lines in rail_preview_lines(by_rail=True).items():  # each rail its own colour, weight, dots
             kind = linework.RAIL_KINDS.get(rail)
             if kind is None:
@@ -142,6 +147,8 @@ def label_points() -> list:
     for obj in bpy.data.objects:
         role = obj.get(KIND)
         if role not in ("areas", "linears", "targets") or obj.type != "CURVE":
+            continue
+        if obj.hide_viewport or obj.hide_get():  # (0.105.31: no id of a line that is switched off or hidden)
             continue
         tags = list(obj.get("ridge_tags", []))
         mw = np.array(obj.matrix_world)

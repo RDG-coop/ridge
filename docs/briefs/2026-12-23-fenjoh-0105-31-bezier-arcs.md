@@ -16,6 +16,9 @@ And while this build was running: "One important thing for the next build ... Wh
 then turn it off, it appears that the trees cleared by the hardscape then become invisible to the sun clearing, and
 therefore arent cleared. Can you roll this into the build thats going now?"
 
+Then: "when terrain operations are toggled off, the alignment is still visible. Shouldnt be"; "Can the phases and
+design states carrot menus also both be closed by default when you open the general panel?"
+
 ## Done
 
 See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_arcs`, `to_parts(fit=)`, `put_back`,
@@ -24,6 +27,9 @@ See `docs/CHANGELOG.md`, 0.105.31. Files: `core/src/ridge_core/arcs.py` (`fit_ar
 The first of the two asks, the Alignment going straight at Refresh, is **not fixed: it was not found.**
 
 The clearing: `clearing.py` (`_counted`, used by `removals` and `removals_all`), `solarclearing.py` (`RULE` 4).
+
+The switch: Blender `labels.py` (`linear_lines`, `label_points`, `_draw_lines`). The carets: Blender `ui.py`, QGIS
+`dock.py`.
 
 ## Decisions
 
@@ -40,6 +46,8 @@ The clearing: `clearing.py` (`_counted`, used by `removals` and `removals_all`),
 - While a solar clearing is worked out, every clearing after it in the list is left out of what takes plants
   away, the Area ones too. Only the solar ones were, which is how a lower Area clearing took its trees first. The
   point clouds' part (which points an Area clearing hides) is left as it was: Fen's case is the plants.
+- General's two carets have new names (Blender) and a new settings group (QGIS), because each app keeps a
+  caret's state by name: one left open under the old name would have stayed open.
 - `RULE` raised to 4, so a solar clearing worked out before is worked out again once: its kept trees were chosen
   under the old order.
 - Proposed for `docs/DECISIONS.md`: recorded there by this build.
@@ -55,6 +63,10 @@ file); Blender `test_bezier_alignment_blender.py` (the four tries there).
 Also core `test_10531.py`: a tree in a solar clearing's sun and inside an Area clearing below it in the list is
 the solar clearing's own cut, and stays cut when the lower one is switched off. It fails with the old order (run
 once that way: the solar clearing cut nothing).
+
+Blender `test_10531_blender.py`: Terrain Operations off, nothing of an Alignment is seen or drawn over the view,
+through a Refresh and a redraw, and all of it is back when on. The carets: `test_056_blender.py`,
+`test_stations.py` (QGIS).
 
 The full runs are filled in below.
 

@@ -42,7 +42,7 @@ SECTIONS = (
             # 0.45 (Fen 261210: "Phases and Design states should now be lists ... which can be reordered, and have a
             # check mark that only allows one"): the pulldowns stay in the Ridge caret above the tabs
             # (0.56, Fen 261212: "can phases and design states under General have carrot menus so they can be
-            # minimized?": each under a caret of its own, open at first: GENERAL_CARETS)
+            # minimized?": each under a caret of its own, closed at first (0.105.31; open until then): GENERAL_CARETS)
             "phases",
             "states",
         ),
