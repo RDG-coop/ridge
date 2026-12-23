@@ -1619,9 +1619,40 @@ def demolish(project, b, pid) -> None:
 
 
 def standing(project, b, pid) -> bool:
+    """Whether a building stands in phase pid: built by then (0.105.30) and not demolished before it."""
     from . import plants
 
-    return plants.status_in(project, b, pid, pset=BUILDING_PSET) != plants.GONE
+    if plants.status_in(project, b, pid, pset=BUILDING_PSET) == plants.GONE:
+        return False
+    return not _before(project, pid, built_in(project, b))
+
+
+def _before(project, pid, other) -> bool:
+    """Whether phase pid comes before phase other in the project's order (False for a phase not there)."""
+    from . import phases
+
+    order = [p["id"] for p in phases.phases(project)]
+    return bool(other) and pid in order and other in order and order.index(pid) < order.index(other)
+
+
+def built_in(project, b) -> str:
+    """The phase a building is built in ("": it stands from the first phase on, as every building did until
+    0.105.30; Fen 261223: "a building created in proposed phase shows up in existing too")."""
+    from . import phases
+
+    pid = str((cached_pset(b, BUILDING_PSET) or {}).get("BuiltIn") or "")
+    order = [p["id"] for p in phases.phases(project)]
+    return pid if pid in order and order.index(pid) > 0 else ""  # (the first phase: from the start)
+
+
+def set_built_in(project, b, pid: str) -> None:
+    """Built in phase pid ("" or the first phase: it stands from the start). Never after the phase that demolishes
+    it: refused, in words."""
+    pid = str(pid or "")
+    gone = demolished_in(project, b)
+    if pid and gone and _before(project, gone, pid):
+        raise ValueError("It is demolished before that phase: change Demolished in first")
+    project.set_pset(b, BUILDING_PSET, {"BuiltIn": pid or None})
 
 
 def _wall_length(el) -> float | None:
@@ -1670,8 +1701,26 @@ def footprint(project, b, sid=None):
     if rings:
         return max(rings, key=lambda q: q.area)
     if len(pts) < 3:
-        return None
+        # 0.105.30 (Fen 261223: "the new building I added ... arent showing in QGIS": a concept volume, a mesh added
+        # to a building made here, has no wall to take an outline from): what its parts cover, seen from above
+        return _parts_outline(project, b, sid)
     return shapely.MultiPoint(pts).convex_hull
+
+
+def _parts_outline(project, b, sid=None):
+    """The ground a building's parts cover, from their own shapes (each part's hull, joined): the outline of a
+    building with no walls. None when it has no part with a shape."""
+    hulls = []
+    for s in shapes(project, b, sid):
+        if s["kind"] == "opening" or not len(s["verts"]):
+            continue
+        h = shapely.MultiPoint(np.asarray(s["verts"], float)[:, :2]).convex_hull
+        if h.geom_type == "Polygon" and h.area > 0:
+            hulls.append(h)
+    if not hulls:
+        return None
+    got = shapely.union_all(hulls)
+    return got if got.geom_type == "Polygon" else got.convex_hull
 
 
 def demolished_in(project, b) -> str:
@@ -1682,8 +1731,11 @@ def demolished_in(project, b) -> str:
 
 
 def set_demolished(project, b, pid: str) -> None:
-    """Demolished in phase pid, or kept ("")."""
+    """Demolished in phase pid, or kept (""). Never before the phase it is built in (0.105.30): refused, in words."""
     import json
+
+    if pid and _before(project, str(pid), built_in(project, b)):
+        raise ValueError("It is built after that phase: change Built in first")
 
     project.set_pset(b, BUILDING_PSET, {"Events": json.dumps({pid: "Remove"} if pid else {}, sort_keys=True)})
 
@@ -1794,6 +1846,19 @@ def _geom_mesh(project, el, kind) -> list:
     return [{"guid": el.GlobalId, "name": el.Name or kind, "kind": kind, "verts": v, "faces": f}] if f else []
 
 
+def _said_parts(parts, n) -> str:
+    """What a building that is not Light holds, in words. 0.105.30 (Fen's concept volume read "0 walls, 0 roof
+    faces, 0 windows, 0 doors", as if it were empty): a building of other parts only says those."""
+    other = len({p["guid"] for p in parts if p["kind"] == "other"})
+    walls = (f"{n['wall']} walls, {n['roof']} roof faces"
+             + (f", {n['step']} steps between roof levels" if n["step"] else "")
+             + f", {n['window']} windows, {n['door']} doors")  # fmt: skip
+    if not other:
+        return "Nothing in it yet: Add selected to building puts the selected objects in it" if not parts else walls
+    objects = f"{other} object{'' if other == 1 else 's'} added to it (a volume: no walls or roof of its own)"
+    return objects if not any(n.values()) else f"{walls}; {objects}"
+
+
 def building_lines(project, b) -> list[str]:
     """What a building is, said: its walls, roof faces, windows and doors; what to check."""
     v = cached_pset(b, PSET) or {}
@@ -1815,10 +1880,7 @@ def building_lines(project, b) -> list[str]:
         []
         if is_light(b)
         else [
-            f"{n['wall']} walls, {n['roof']} roof faces"
-            + (f", {n['step']} steps between roof levels" if n["step"] else "")
-            + f", {n['window']} windows, {n['door']} doors"
-            + (f"; {fp.area:,.0f} sq {u} outside" if fp is not None else "")
+            _said_parts(parts, n) + (f"; {fp.area:,.0f} sq {u} outside" if fp is not None else "")
         ]
     )
     if v.get("FootprintFrom"):

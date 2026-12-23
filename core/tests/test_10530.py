@@ -64,3 +64,63 @@ def test_a_solar_clearing_that_cant_be_worked_out_says_why(flat):  # noqa: F811
     assert "No limit in the point clouds: no point cloud is switched on in this project" in solarclearing.lines(p, el)
     s.drop_caches()
     assert not solarclearing._CANT
+
+
+def test_a_building_is_not_there_before_the_phase_that_builds_it(flat):  # noqa: F811
+    """ "For buildings, there needs to be a phase created pulldown. Right now a building created in proposed phase,
+    shows up in existing too": Built in, beside Demolished in. One made here is built in the phase shown; before it
+    the building does not stand (what both apps draw, the sun's shade, the wind and the rest ask `standing`)."""
+    from test_grading import _session
+
+    from ridge_core import fromscan, panel, phases, structures
+
+    p = flat
+    s = _session(p)
+    first, last = (ph["id"] for ph in (phases.phases(p)[0], phases.phases(p)[-1]))
+    assert first != last
+    old = structures.new_building(p, "Barn")  # (as a scan's: no phase said: from the start)
+    assert fromscan.built_in(p, old) == "" and fromscan.standing(p, old, first)
+    s.sid = next(st["id"] for st in s.state_list() if phases.phase_of_state(p, st["id"]) == last)
+    new = p.model.by_guid(s.structures.new_building("Studio"))
+    assert fromscan.built_in(p, new) == last
+    assert not fromscan.standing(p, new, first) and fromscan.standing(p, new, last)
+    assert [b.Name for b, _parts in s.structures.buildings_to_draw()] == ["Barn", "Studio"]
+    v = s.structures.building_options(new.GlobalId)
+    assert [f.key for f, _v in v.fields] == ["BuildingBuilt", "BuildingDemolished"] and v.fields[0][1] == last
+    assert v.fields[0][0].choices[0][0] == panel.EXISTING_BUILDING
+    row = next(it for it in s.structures.building_items() if it.id == new.GlobalId)
+    assert row.info == phases.phases(p)[-1]["name"]
+    with pytest.raises(ValueError, match="built after"):
+        s.structures.set_building_option(new.GlobalId, "BuildingDemolished", first)
+    s.structures.set_building_option(new.GlobalId, "BuildingBuilt", panel.EXISTING_BUILDING)
+    assert fromscan.built_in(p, new) == "" and fromscan.standing(p, new, first)
+    s.structures.set_building_option(new.GlobalId, "BuildingDemolished", first)
+    with pytest.raises(ValueError, match="demolished before"):
+        s.structures.set_building_option(new.GlobalId, "BuildingBuilt", last)
+    assert fromscan.standing(p, new, first) and not fromscan.standing(p, new, last)  # (demolished in the first)
+    assert [b.Name for b, _parts in s.structures.buildings_to_draw()] == ["Barn"]
+
+
+def test_a_building_of_added_objects_has_an_outline_and_says_what_it_holds(flat):  # noqa: F811
+    """ "The new building I added ... arent showing in QGIS": a concept volume (a mesh added to a building made
+    here) has no wall, and the outline both apps and QGIS's layer use is taken from walls: none. Its outline is what
+    its parts cover; and its line no longer reads "0 walls, 0 roof faces, 0 windows, 0 doors"."""
+    import shapely
+
+    from ridge_core import fromscan, structures
+
+    p = flat
+    b = structures.new_building(p, "Concept")
+    assert fromscan.footprint(p, b) is None
+    assert fromscan.building_lines(p, b)[0].startswith("Nothing in it yet")
+    box = [(0, 0, 0), (30, 0, 0), (30, 20, 0), (0, 20, 0), (0, 0, 12), (30, 0, 12), (30, 20, 12), (0, 20, 12)]
+    part = {"guid": "x", "name": "Cube", "kind": "other", "verts": box, "faces": [[0, 1, 2, 3]]}
+    real = fromscan.shapes
+    fromscan.shapes = lambda project, bb, sid=None: [part] if bb == b else real(project, bb, sid)
+    try:
+        fp = fromscan.footprint(p, b)
+        assert fp.equals(shapely.box(0, 0, 30, 20))
+        [line] = fromscan.building_lines(p, b)[:1]
+        assert line.startswith("1 object added to it (a volume") and "600 sq" in line and "0 walls" not in line
+    finally:
+        fromscan.shapes = real

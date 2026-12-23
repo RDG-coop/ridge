@@ -2499,6 +2499,7 @@ CHOICE_MENUS = (
     _choice_menu("hardscape", "ToStation", "To station"),
     _choice_menu("clearing", "ClearingPhase", "Phase"),  # (0.31: the project's phases)
     _choice_menu("buildings", "BuildingDemolished", "Demolished in"),  # (0.32: the project's phases)
+    _choice_menu("buildings", "BuildingBuilt", "Built in"),  # (0.105.30)
     _choice_menu("area_mix", "plant", "Plant"),
     _choice_menu("forest_mix", "plant", "Species"),
     _choice_menu("plants", "Species", "Species"),  # (0.105.23)

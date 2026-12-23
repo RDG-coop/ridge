@@ -2815,6 +2815,7 @@ LIST_CHOICES = {
     ("plants", "Species"): "RIDGE_MT_choice_plants_Species",
     ("clearing", "ClearingPhase"): "RIDGE_MT_choice_clearing_ClearingPhase",  # (0.31: the project's phases)
     ("buildings", "BuildingDemolished"): "RIDGE_MT_choice_buildings_BuildingDemolished",  # (0.32: the phases)
+    ("buildings", "BuildingBuilt"): "RIDGE_MT_choice_buildings_BuildingBuilt",  # (0.105.30: the phases)
     ("plants", "GroundTreatment"): "RIDGE_MT_choice_plants_GroundTreatment",  # (0.29: the planting bed)
     ("plant_defaults", "GroundTreatment"): "RIDGE_MT_choice_plant_defaults_GroundTreatment",
     ("sections", "against"): "RIDGE_MT_choice_sections_against",  # a section's Cut/Fill (0.29)
