@@ -68,7 +68,8 @@ class StructureService:
         if not guid:
             raise ValueError(panel.LABELS["structure_none"])
         b = self.project.model.by_guid(guid)
-        out = [structures.make_part(self.project, b, what, name, v, f).GlobalId for name, v, f in shapes]
+        sid = self.session.sid  # (0.105.24: in an iteration, there only)
+        out = [structures.make_part(self.project, b, what, name, v, f, sid).GlobalId for name, v, f in shapes]
         if out:
             self.session.ifc_dirty = True
         return out
@@ -166,5 +167,6 @@ class StructureService:
         from . import fromscan, structures
 
         pid = phases.phase_of_state(self.project, self.session.sid)
-        return [(b, fromscan.shapes(self.project, b)) for b in structures.buildings(self.project)
+        sid = self.session.sid  # (0.105.24: its parts as this design state has them)
+        return [(b, fromscan.shapes(self.project, b, sid)) for b in structures.buildings(self.project)
                 if fromscan.standing(self.project, b, pid) and not structures.hidden(b)]  # fmt: skip

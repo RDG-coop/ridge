@@ -392,13 +392,22 @@ def project_row(project, t) -> dict:
     return row
 
 
+# Names Ridge itself gave a species it made, where a botanical name goes (0.105.23): none of them is one
+PLACEHOLDER_NAMES = ("Unknown tree", "Forest (Ridge Points)", "Tree")
+
+
 def species_name(t) -> str:
     """A plant kind's botanical name: LandFX's (Ridge_PlantType), the standard one (Pset_VegetationCommon),
-    else its name."""
+    else its name. 0.105.23 (Fen 261222: "when a tree was set to 'unknown' from the Ridge Points import, that name
+    is fixed, when I change it in the settings below it doesnt change"): a name Ridge put there itself for want of a
+    botanical one (`PLACEHOLDER_NAMES`) is none: the species' own Name is what is shown."""
 
     v = cached_pset(t, "Ridge_PlantType") or {}
     veg = cached_pset(t, "Pset_VegetationCommon") or {}
-    return str(v.get("Botanical") or veg.get("BotanicalName") or t.Name or "").strip()
+    standard = str(veg.get("BotanicalName") or "").strip()
+    if standard in PLACEHOLDER_NAMES:
+        standard = ""
+    return str(v.get("Botanical") or standard or t.Name or "").strip()
 
 
 def needs(project, t) -> list[str]:

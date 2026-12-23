@@ -53,6 +53,12 @@ def test_plant_visualization_and_the_defaults_are_in_lib_plants(session):  # noq
     d.lists["plant_species"].refresh()
     d.lists["plant_species"].provider.picked([t.GlobalId])
     assert d.library_form is not None  # (Plant Visualization: the species picked in Lib)
+    # 0.105.23 (Fen 261222: "the name and type should be at the top of the options under the list, and not inside
+    # 'plant visualization'"): a form of their own above the caret, with those two; neither in the caret's form
+    top = d.library_top_form
+    assert top is not None and top.parentWidget() is not d.library_form.parentWidget()
+    assert set(top.widgets) == {"Name", "RidgeType"}
+    assert not {"Name", "RidgeType"} & set(d.library_form.widgets) and d.library_form.widgets
 
 
 def test_a_species_is_added_with_plus_in_lib_plants(session):  # noqa: F811

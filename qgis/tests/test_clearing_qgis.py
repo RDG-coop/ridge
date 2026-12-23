@@ -109,7 +109,7 @@ def test_a_solar_clearings_lines_on_the_map(session):  # noqa: F811
     # 0.105.20 (Fen 261222): each month's line its color, summer to winter, as Blender's; its labels' size
     months = {f["label"]: f["colour"] for f in banana.getFeatures() if f["kind"] == "month"}
     assert months["Jun"] == "#FFD126" and len(set(months.values())) == 6
-    s.kept_set_option("clearing", guid, "LabelSize", 2.0)
+    s.kept_set_option("clearing", guid, "LabelSize", 200)
     s.load_clearings()
     assert {f["size"] for f in s.layer("solar_banana").getFeatures()} == {2.0}
     from qgis.core import Qgis, QgsPalLayerSettings

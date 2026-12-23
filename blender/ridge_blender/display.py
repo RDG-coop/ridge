@@ -459,6 +459,13 @@ class DisplayMixin:
             solar_view.build_crowns(self)
         except Exception as e:  # never silently
             ridge_log.caught(e, "drawing the solar banana")
+        try:  # (0.105.23) the Clearing section's switch as the file has it for this design state
+            from . import switches
+
+            if switches.is_on("clearing") != self.clearings.all_on():
+                setattr(bpy.context.scene, switches.prop("clearing"), self.clearings.all_on())
+        except Exception as e:  # never silently
+            ridge_log.caught(e, "the Clearing section's switch")
         try:  # (0.105.22) Planting's Opacity, on plants drawn again too
             from . import plant_opacity
 
@@ -2680,9 +2687,13 @@ def _context_objects(project, sid, scale, only=None, session=None):
         dash = tuple(st.dash) if st is not None and st.dash else ()
         tag = {"ridge_kind": "context", "ridge_layer": name}
         old = next((o for o in bpy.data.objects if o.get(KIND) == "context" and o.get("ridge_layer") == name), None)
+        role = f"context:{name}"
         obj = linestyle.lines(session, name, "context", None, polylines=lines, rgba=rgba, weight=weight,
-                              ground=ground, dash=dash, tag=tag, old=old)  # fmt: skip
+                              ground=ground, dash=dash, tag=tag, old=old, wide=True,
+                              every=beneath.resample(project, role))  # fmt: skip
         if obj is not None:
+            # (0.105.23, Fen 261222: "always show above ... it would show through all the trees")
+            obj.show_in_front = beneath.above(project, role)
             out.append(obj)
     return out
 

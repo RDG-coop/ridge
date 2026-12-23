@@ -255,9 +255,10 @@ class PlantingService:
         free = [s for s in plants.species_types(self.project).values()
                 if s.GlobalId not in have and s != t and not plants.is_forest(s)]  # fmt: skip
         if not free:
-            raise ValueError(
-                "Every species of the project is in this mix already: add a species with + in Lib › Plants first"
-            )
+            # (0.105.23, Fen 261222: "Im still getting that same error when I try to add a species to the forest
+            # list"; "you had to make it first as a new species": with none left to add, + makes one, a tree with no
+            # plants of its own, and adds it: named and given its look in its own row)
+            free = [self.project.model.by_guid(self.session.plants.add_new_species(None))]
         free.sort(key=lambda s: (plants.plant_type(s) != "Tree", s.Name or ""))
         share = sum(float(s) for _g, s in pairs) / len(pairs) if pairs else 100.0
         pairs.append([free[0].GlobalId, round(share, 1) or 10.0])

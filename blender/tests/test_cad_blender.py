@@ -139,7 +139,11 @@ def test_context_lines_in_their_qgis_colour_width_and_dashes(opened):  # noqa: F
     # its options: Blender's own look
     lists.select("context", name)
     v = lists.options("context", name)
-    assert [f.key for f, _v in v.fields] == ["KeepBelow", "LineLook", "LineColour", "LineWidth", "LineDash"]
+    assert [f.key for f, _v in v.fields] == ["KeepBelow", "AlwaysAbove", "LineLook", "LineColour", "LineWidth",
+                                             "LineDash", "DrapeEvery"]  # fmt: skip
+    # (0.105.23: Blender has a control for every one of them: Beneath the design had none)
+    opts = bpy.context.window_manager.ridge_options_context
+    assert all(hasattr(opts, lists.prop_name(f)) for f, _v in v.fields)
     lists.set_option("context", name, "LineLook", "own")
     lists.set_option("context", name, "LineDash", "solid")
     [obj] = lists._context_objects(name)
@@ -162,6 +166,28 @@ def test_a_layers_look_redraws_only_that_layer(opened, monkeypatch):  # noqa: F8
     assert not calls
     [obj] = lists._context_objects(name)
     assert tuple(round(c, 3) for c in obj.color)[:3] == (1.0, 0.0, 1.0)
+    # 0.105.23 (Fen 261222: "a toggle to 'always show above' ... it would show through all the trees"; "a resample
+    # length"; and a 5 mm wide boundary that showed only in bits): shown in front when asked; its points as far
+    # apart as asked; a wide line on the highest ground across its width, never under the ground it is laid on
+    import numpy as np
+
+    from ridge_blender.ridge_core import linework
+    from ridge_blender.ridge_core.sampling import GradeSampler
+
+    assert not obj.show_in_front
+    lists.set_option("context", name, "AlwaysAbove", True)
+    [obj] = lists._context_objects(name)
+    assert obj.show_in_front and not calls
+    few = len(obj.data.vertices)
+    lists.set_option("context", name, "DrapeEvery", 0.5)
+    [obj] = lists._context_objects(name)
+    assert len(obj.data.vertices) > few
+    lists.set_option("context", name, "LineWidth", 5.0)
+    [obj] = lists._context_objects(name)
+    co = np.array([v.co[:] for v in obj.data.vertices]) / s.scale
+    ground = np.asarray(GradeSampler(s.project, s.sid).sample(co[:, :2]), float) + s.project.origin[2]
+    ok = np.isfinite(ground)
+    assert ok.sum() > 10 and (co[ok, 2] >= ground[ok] + linework.lift(s.project) - 1e-3).all()
 
 
 def test_a_new_iteration_can_start_empty(opened):  # noqa: F811

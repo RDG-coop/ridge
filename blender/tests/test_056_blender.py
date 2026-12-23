@@ -87,7 +87,7 @@ def test_exports_has_its_own_caret_above_advanced_and_the_lists_have_carets(open
     assert ui.RIDGE_PT_exports.bl_label == "Exports" and "DEFAULT_CLOSED" in ui.RIDGE_PT_exports.bl_options
     # (0.105.18: Import's own Ridge Points is described between Import and Advanced; it is drawn inside Import)
     assert ui.RIDGE_PT_exports.bl_order == ui.RIDGE_PT_advanced.bl_order - 3
-    assert hasattr(bpy.types, "RIDGE_PT_exports")
+    assert hasattr(bpy.types, "RIDGE_PT_exports_2")
 
     class Carets(_Layout):  # (which carets are asked for, and whether closed at first)
         def _call(self, name, *a, **k):

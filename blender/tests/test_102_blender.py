@@ -62,6 +62,35 @@ def test_a_forests_mix_shows_when_the_forest_is_picked_in_either_list(opened):  
     assert [(r.ident, r.info) for r in rows] == [("0", "100%")]
     shares = {f.key: v for f, v in s.planting.forest_mix_options(woods.GlobalId, 0).fields}
     assert shares["share"] == 100.0 and shares["plant"] == maple.GlobalId
+    # (0.105.23, Fen 261222: "there is no setting below ... to change their relative percentages": Blender had no
+    # control for the share; it has one, filled with the row's share)
+    # (0.105.23: a species' Name and Type are drawn just under the list, the rest inside Plant Visualization)
+    from test_blender import _Layout
+
+    from ridge_blender import ui
+    from ridge_blender.ridge_core import panel
+
+    assert lists.current("plant_library") == woods.GlobalId  # (the species picked in Lib › Plants)
+
+    class Props(_Layout):  # (the stand-in layout, noting which properties are drawn)
+        def _call(self, name, *a, **k):
+            out = super()._call(name, *a, **k)
+            if name == "prop":
+                self.log.append(("prop", a[1]))
+            return Props(self.log) if isinstance(out, _Layout) else out
+
+    top, rest = [], []
+    lists._draw_options(Props(top), bpy.context, "plant_library", keys=panel.SPECIES_TOP)
+    lists._draw_options(Props(rest), bpy.context, "plant_library", skip=panel.SPECIES_TOP)
+    view = lists.options("plant_library", woods.GlobalId)
+    name = {f.key: lists.prop_name(f) for f, _v in view.fields}
+    props = lambda log: [x[1] for x in log if x[0] == "prop"]  # noqa: E731
+    assert props(top) == [name["Name"], name["RidgeType"]] and ui._picked_species() == woods
+    assert not {name["Name"], name["RidgeType"]} & set(props(rest)) and len(props(rest)) >= 1
+    lists.select("forest_mix", "0")
+    opts = bpy.context.window_manager.ridge_options_forest_mix
+    share = next(f for f, _v in s.planting.forest_mix_options(woods.GlobalId, 0).fields if f.key == "share")
+    assert hasattr(opts, lists.prop_name(share)) and getattr(opts, lists.prop_name(share)) == 100.0
     lists.sync_list("plants")
     heading = next(it.ident for it in bpy.context.window_manager.ridge_list_plants if it.ident == "type:Forest")
     assert lists.select("plants", heading) and lists.current("plant_library") == woods.GlobalId
@@ -131,6 +160,18 @@ def test_bring_in_again_remove_and_let_go(opened, tmp_path):  # noqa: F811
     gone = {e.GlobalId for e in fromscan.scanned(s.project, "tree")}
     assert bpy.ops.ridge.scan_again() == {"FINISHED"}  # (updated, none added)
     assert len(fromscan.scanned(s.project, "tree")) == trees
+    # 0.105.23 (Fen 261222: "there should just be a default that can be changed"): Trees come in as, the one in use
+    # first; another species picked there is what the scan's trees come in as from then on
+    from ridge_blender import props
+    from ridge_blender.ridge_core import plants
+
+    forest = fromscan.tree_species(s.project)
+    oak = plants.add_species(s.project, "Scan oak")
+    items = props._scan_trees_as_items(sc, None)
+    assert items[0][0] == forest.GlobalId and sc.ridge_scan_trees_as == forest.GlobalId
+    sc.ridge_scan_trees_as = oak.GlobalId
+    assert fromscan.tree_species(s.project) == oak and sc.ridge_scan_trees_as == oak.GlobalId
+    sc.ridge_scan_trees_as = forest.GlobalId
     assert bpy.ops.ridge.scan_remove("EXEC_DEFAULT", keep_changed=False) == {"FINISHED"}
     assert not fromscan.scanned(s.project, "tree") and not fromscan.scanned(s.project, "building")
     assert not gone & {o.get("ridge_guid") for o in s.plant_objects()}

@@ -79,6 +79,14 @@ class ClearingService:
         if not guid:
             return None
         v = panel.clearing_options(self.project, guid)
+        from . import clearing
+
+        el = self.project.model.by_guid(guid)
+        if clearing.kind_of(el) == clearing.KIND_SOLAR:  # (0.105.23: the map's legend and numbers, in its caret)
+            hours = next((m["hours"] for e, m in self.sun_maps() if e.GlobalId == guid), None)
+            notes = panel.sun_map_notes(clearing.solar_settings(el)["SunHours"], hours)
+            at = max(k for k, (f, _v) in enumerate(v.fields) if f.group == panel.SUN_MAP_GROUP) + 1
+            v.fields[at:at] = notes
         said = (getattr(self.session.habitat, "_habitat_effects", None) or {}).get((guid, self.session.sid))
         if said:  # (0.47: worked out when asked, with its button)
             v.lines += said
@@ -106,6 +114,25 @@ class ClearingService:
         self.session.ifc_dirty = True
         self.clearings_pending = True
         self._preview(el)
+
+    def all_on(self) -> bool:
+        from . import clearing
+
+        return self.project is None or clearing.all_on(self.project, self.session.sid)
+
+    def set_all_on(self, on: bool) -> bool:
+        """The Clearing section's own switch (0.105.23): off, no clearing clears in this design state from the next
+        Refresh (its trees back, its point clouds whole); on, each that is itself on clears again. Returns whether
+        it changed."""
+        self._hold()
+        from . import clearing
+
+        if clearing.all_on(self.project, self.session.sid) == bool(on):
+            return False
+        clearing.set_all_on(self.project, bool(on), self.session.sid)
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        return True
 
     def use_faces(self, guid, faces, building="") -> None:
         """A solar clearing taken from faces (0.105.22, Fen 261222: "select the individual Blender face of a building
@@ -138,7 +165,9 @@ class ClearingService:
             clearing.set_placed(self.project, el, str(value))
         elif key == "Elevation":
             clearing.set_elevation(self.project, el, float(value))
-        elif key in ("BananaSummer", "BananaWinter", "LabelSize"):  # (0.105.20: how the banana looks)
+        elif key == "LabelSize":  # (0.105.23: typed as a percentage, 100 the size of other labels)
+            clearing.set_banana_style(self.project, el, key, float(value) / 100.0)
+        elif key in ("BananaSummer", "BananaWinter"):  # (0.105.20: how the banana looks)
             clearing.set_banana_style(self.project, el, key, value)
         elif key in (
             "ShowTreeLimit",  # (0.105.21: each limit its own checkbox)
@@ -234,7 +263,7 @@ class ClearingService:
 
         n = 0
         for el in clearing.all_clearings(self.project):
-            if not clearing.enabled(self.project, el) or not clearing.stale_in(self.project, el):
+            if not clearing.clears(self.project, el) or not clearing.stale_in(self.project, el):
                 continue  # (0.105.17: in the list's order, each after those above it; one switched off waits)
             try:
                 self.work_out_solar(el.GlobalId)

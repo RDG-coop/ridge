@@ -208,7 +208,8 @@ def test_a_plant_has_its_own_planted_size_and_date(site):
     one = els[0].GlobalId
     view = s.plants.plant_options(one)
     keys = [f.key for f, _v in view.fields]
-    assert keys[:7] == [  # (0.105.21, Fen 261222: its species above its status)
+    assert keys[:8] == [  # (0.105.21, Fen 261222: its species above its status; 0.105.23: Type above them)
+        "PlantIn",
         "Species",
         "PlantStatus",
         "PlantedSize",
@@ -219,7 +220,7 @@ def test_a_plant_has_its_own_planted_size_and_date(site):
     ]  # (0.81.0: its age too)
     assert keys[-2:] == ["GroundTreatment", "GroundRadius"]  # (0.26: the ground treated round it)
     assert "MatureHeight" not in keys  # (0.83.0: its species' values in Lib › Plants, unless set for it)
-    assert "2 in. cal." in view.fields[2][0].tip
+    assert "2 in. cal." in view.fields[3][0].tip
     s.plants.set_plant_option(one, "PlantedSize", "2 in. cal.")
     v = dict((f.key, v) for f, v in s.plants.plant_options(one).fields)
     ft = plantlife._ft(s.project)

@@ -382,9 +382,9 @@ def preflight(project):
     """Raise a clear error before anything changes if existing terrain can't be rebuilt here."""
     from . import survey
 
-    dem = survey.locate_dem(project)
-    if dem is None:
-        raise RuntimeError("The source DEM was not found (or has changed), so the terrain can't be rebuilt")
+    # (0.105.23, Fen 261222: "RuntimeError: The source DEM was not found (or has changed)" when adding an alignment:
+    # the file it looks for, and Locate DEM…, said in words; `survey.require_dem`, which knows the source files)
+    dem = survey.require_dem(project)
     if survey._delatin() is None:
         raise RuntimeError(
             "Terrain simplification (pydelatin) isn't available in this app, so the terrain can't be rebuilt "

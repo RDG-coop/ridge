@@ -191,11 +191,30 @@ def _auto_attach():
                 SESSION.open_standalone(path)
                 said = ("Bonsai has this file loaded too; Ridge opened it on its own and saves it itself. Work in "
                         "Ridge's panel, not Bonsai's")  # fmt: skip
+                if bonsai_copy_aside():
+                    said += (
+                        ". Bonsai's own drawing of it is switched off in the Outliner (it draws the buildings a "
+                        "second time, at another height): tick its IfcProject collection there to see it"
+                    )
                 ridge_log.note(said)
                 SESSION.last_result = ("INFO", said, time.time())
     except Exception as e:  # never silently
         ridge_log.caught(e, "opening the project Bonsai has loaded")
     return 2.0
+
+
+def bonsai_copy_aside() -> int:
+    """Bonsai's own drawing of the project switched off in the view (0.105.23, Fen 261222: "there appear to be two
+    sets of the same building in Blender, one on the terrain as it should be, and one way under the terrain floating
+    in the middle of nowhere"): Bonsai draws the IFC's own elements (a scanned building's walls and roof) at the
+    heights the file gives them from its origin, in meters; Ridge draws them on the terrain. Its IfcProject collection
+    is left out of the view layer, nothing removed: ticked again in the Outliner it shows. Returns how many."""
+    n = 0
+    for lc in bpy.context.view_layer.layer_collection.children:
+        if lc.collection.name.startswith("IfcProject/") and not lc.exclude:
+            lc.exclude = True
+            n += 1
+    return n
 
 
 _EXT_PROBLEMS: dict = {}

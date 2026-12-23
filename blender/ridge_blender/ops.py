@@ -73,6 +73,19 @@ def _fail(op, e):
         _remember_result("ERROR", f"Merge conflict: {n} change(s) also edited elsewhere. Nothing saved.")
     else:
         traceback.print_exc()
+        from .ridge_core.sources import SourceMissing
+
+        if isinstance(e, SourceMissing) and not bpy.app.background and bpy.context.window is not None:
+            # (0.105.23, Fen 261222: "its not clear where I reconnect it": the way to mend it, with the message)
+            def mend(self, ctx):
+                if SESSION.project is not None and SESSION.dem_trouble() == "changed":
+                    self.layout.operator("ridge.use_dem_anyway", icon="CHECKMARK")
+                self.layout.operator("ridge.locate_dem", icon="FILEBROWSER")
+
+            try:
+                bpy.context.window_manager.popup_menu(mend, title="Ridge: the project's DEM", icon="ERROR")
+            except Exception as ridge_error:
+                ridge_log.caught(ridge_error, "ops._fail popup")
         # (0.105.21, Fen 261222: "ValueError: Every species ..."): what Ridge says to the person, its words alone;
         # a fault in the code keeps its kind, so it is seen to be one
         said = ridge_log.said(e)
@@ -1381,6 +1394,7 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
     bl_label = "Locate DEM…"
     filepath: StringProperty(subtype="FILE_PATH")
     filter_glob: StringProperty(default="*.tif;*.tiff", options={"HIDDEN"})
+    anyway: bpy.props.BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
 
     @classmethod
     def poll(cls, ctx):
@@ -1391,8 +1405,42 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
         return {"RUNNING_MODAL"}
 
     def execute(self, ctx):
+        from .ridge_core import sources
+
         try:
-            return _ok(self, SESSION.locate_dem(self.filepath))
+            return _ok(self, SESSION.locate_dem(self.filepath, anyway=self.anyway))
+        except sources.ContentDiffers as e:
+            # (0.105.23, Fen 261222: the same ground made again by Ridge Points, refused: offered, with the reason)
+            path = self.filepath
+
+            def ask(pop, _ctx):
+                pop.layout.label(text="If it is the same ground (the survey made again), it can be used.")
+                op = pop.layout.operator("ridge.locate_dem", text="Use this DEM anyway", icon="CHECKMARK")
+                op.filepath, op.anyway = path, True
+
+            if not bpy.app.background and ctx.window is not None:
+                ctx.window_manager.popup_menu(ask, title="Not the file the project was built from", icon="QUESTION")
+            return _fail(self, e)
+        except (ValueError, OSError) as e:
+            return _fail(self, e)
+
+
+class RIDGE_OT_use_dem_anyway(bpy.types.Operator):
+    """Use the DEM that is where the project expects it, though its content is not what the project was built from (another program may have written into it). Its grid is compared where it can be read"""  # noqa: E501
+
+    bl_idname = "ridge.use_dem_anyway"
+    bl_label = "Use this DEM anyway"
+
+    @classmethod
+    def poll(cls, ctx):
+        return SESSION.project is not None
+
+    def invoke(self, ctx, event):
+        return ctx.window_manager.invoke_confirm(self, event)
+
+    def execute(self, ctx):
+        try:
+            return _ok(self, SESSION.use_dem_anyway())
         except (ValueError, OSError) as e:
             return _fail(self, e)
 
@@ -1716,5 +1764,6 @@ CLASSES = [
     RIDGE_OT_recover_work,
     RIDGE_OT_discard_recovery,
     RIDGE_OT_locate_dem,
+    RIDGE_OT_use_dem_anyway,
     RIDGE_OT_collect_sources,
 ]

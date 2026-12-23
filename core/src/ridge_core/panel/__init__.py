@@ -62,6 +62,7 @@ from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; eve
     state_base_choices,
     tab_of,
     tab_sections,
+    top_title,
     units_line,
 )
 from .texts import LABELS, PLANT_STATUS_TIP, TIPS  # noqa: F401 (the words)
@@ -847,8 +848,16 @@ def field_unit(f, length: str = "ft") -> str:
 
 
 def field_label(f, length: str = "ft") -> str:
-    """A field's label with its unit (both apps draw this)."""
+    """A field's label with its unit (both apps draw this). A checkbox named "Row: Box" (0.105.23) is in a row of
+    checkboxes: the row's label is "Row"; its own name, beside its box, is `box_text`."""
+    if f.type == "bool" and ": " in f.label:
+        return f.label.split(": ", 1)[0]
     return with_unit(f.label, f.unit or UNITS.get(f.key, ""), length)
+
+
+def box_text(f) -> str:
+    """The name drawn beside a checkbox that shares its row with others ("Limits: Trees" -> "Trees"); "" otherwise."""
+    return f.label.split(": ", 1)[1] if f.type == "bool" and ": " in f.label else ""
 
 
 ADVANCED_TIN = "Advanced (TIN)"  # RDG request (0.6.7): everything but Simplify lines goes here
@@ -2016,6 +2025,35 @@ _MONTH_CHOICES = tuple((str(i + 1), m) for i, m in enumerate(
      "December")))  # fmt: skip
 CLEARED_GROUP = "Trees cleared"
 CLEARING_ADVANCED = "Advanced (Clearing)"  # (0.105.20)
+# 0.105.23 (Fen 261222: "have a carrot menu at the bottom with its legend and what the colors mean, and important
+# settings"): the hours-of-sun map's settings, its legend and its numbers, under one caret
+SUN_MAP_GROUP = "Hours of sun map"
+
+
+def sun_map_notes(wanted: float, hours=None) -> list:
+    """The Hours of sun map caret's lines: its legend, and (a map made: its hours) the least, the average and the
+    most over it and the share of it with the hours wanted. [(Field, text)]."""
+    from .. import solarclearing
+
+    names = ("dark blue", "light blue", "yellow", "red")
+    lo, parts = 0.0, []
+    for (below, _rgb), name in zip(solarclearing.SUN_CLASSES, names, strict=True):
+        parts.append(f"{lo:g} h and more: {name}" if below > 24 else f"{'under' if lo == 0 else f'{lo:g} to'} "
+                     f"{below:g} h: {name}")  # fmt: skip
+        lo = below
+    out = [(Field("sun_map_legend", "", "note", "", group=SUN_MAP_GROUP),
+            "Hours of direct sun a day. " + "; ".join(parts).capitalize())]  # fmt: skip
+    if hours is not None and len(hours):
+        import numpy as np
+
+        h = np.asarray(hours, float)
+        share = float((h >= wanted - 1e-9).mean()) * 100.0
+        out.append((Field("sun_map_numbers", "", "note", "", group=SUN_MAP_GROUP),
+                    f"Least {h.min():.1f} h, average {h.mean():.1f} h, most {h.max():.1f} h a day; {share:.0f}% "
+                    f"of it has {wanted:g} h or more"))  # fmt: skip
+    return out
+
+
 FIELDS["Clearing"] = (
     Field("ClearingPhase", "Phase", "choice", "The phase it is cleared in: what it clears is gone from then on"),
     # 0.93.0 (Fen 261217): Solar Clearing, the trees cut to let the sun in
@@ -2049,10 +2087,11 @@ FIELDS["Clearing"] = (
           min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar"),
     # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
     # just above the solar banana checkbox")
-    Field("ShowTreeLimit", "Trees' limit", "bool", "The line round the trees it cuts (orange), drawn or not",
-          depends="Kind=solar"),
-    Field("ShowCloudLimit", "Point cloud's limit", "bool", "The line round the points it takes out of the point "
-          "clouds (blue), drawn or not", depends="Kind=solar", beside="ShowTreeLimit"),
+    # (0.105.23, Fen 261222: "the 'trees limit' toggles have no actual information": one row, each box named)
+    Field("ShowTreeLimit", "Limits: Trees", "bool", "The limit of clearing round the trees it cuts (orange), drawn "
+          "or not", depends="Kind=solar"),
+    Field("ShowCloudLimit", "Limits: Point cloud", "bool", "The limit of clearing round the points it takes out of "
+          "the point clouds (blue), drawn or not", depends="Kind=solar", beside="ShowTreeLimit"),
     # 0.105.15 (Fen 261222: "a toggle called 'show solar banana'")
     Field("ShowBanana", "Show solar banana", "bool", "The part of the sky the sun crosses in those months, seen "
           "from the clearing. Blender: the sun's whole path down to the clearing as a see-through shape, from every "
@@ -2064,27 +2103,29 @@ FIELDS["Clearing"] = (
           "property line are left (and listed). Off: every tree in the sun's path is cut, whoever's it is",
           depends="Kind=solar"),
     # 0.105.17 (Fen 261222: "Hours-of-sun heat map ... by day, or cumulative over the period, or option for both?")
-    Field("SunMap", "Hours of sun map", "choice", "The hours of direct sun a day drawn over the clearing, in four "
+    Field("SunMap", "Shown", "choice", "The hours of direct sun a day drawn over the clearing, in four "
           "colors (under 4 h dark blue, 4 to 6 light blue, 6 to 8 yellow, 8 and more red): on average over its "
           "months, or in the month the season's slider is in. Made from its last work-out: quick, the trees as "
           "simple crowns", choices=(("", "Off"), ("period", "Over its months"), ("month", "In the season's month")),
-          depends="Kind=solar"),
+          depends="Kind=solar", group=SUN_MAP_GROUP),
     Field("SunMapOver", "Map over", "choice", "The clearing, or the whole site: the property's outline (else the "
           "project area), for this clearing's months and time of day. The whole site takes a little longer the "
           "first time (its text says how fine it is)",
-          choices=(("", "The clearing"), ("site", "The whole site (the property)")), depends="Kind=solar"),
+          choices=(("", "The clearing"), ("site", "The whole site (the property)")), depends="Kind=solar",
+          group=SUN_MAP_GROUP),
     Field("SunMapHow", "Map made", "choice", "Quick: from its last work-out, the trees as simple crowns that let a "
           "little sun through; both apps. Exact: Blender follows each ray through the view as it is drawn (every "
           "tree's and building's own mesh, nothing let through, what is hidden not counted), so it shows the view "
           "as it is now; QGIS shows the quick one",
           choices=(("quick", "Quick (simple crowns)"), ("exact", "Exact (the view's meshes; Blender)")),
-          depends="Kind=solar"),
+          depends="Kind=solar", group=SUN_MAP_GROUP),
     Field("ShowCrowns", "Show trees as the sun sees them", "bool", "Each tree in the sun's way drawn as the simple "
           "crown the work-out uses (an egg from three tenths of its height to its top, as wide as its spread): red "
           "the ones cut, green the ones kept. To check sizes and places against the trees themselves",
           depends="Kind=solar"),
     Field("SunMapCut", "Map shows", "choice", "The map with the trees it cuts gone, or as the clearing is now",
-          choices=(("after", "With the trees cut"), ("before", "As it is now")), depends="Kind=solar"),
+          choices=(("after", "With the trees cut"), ("before", "As it is now")), depends="Kind=solar",
+          group=SUN_MAP_GROUP),
     Field("TreeHeight", "Tree height", "float", "QGIS's flat solar banana: its month and hour lines are "
           "where a tree this tall stands to be in the sun's way (0: the banana's own reach)",
           min=0.0, max=10000.0, step=10.0, decimals=0, unit="L", depends="Kind=solar"),
@@ -2098,9 +2139,9 @@ FIELDS["Clearing"] = (
           group=CLEARING_ADVANCED),
     Field("BananaWinter", "Winter color", "color", "The solar banana's color at the winter solstice",
           depends="Kind=solar", group=CLEARING_ADVANCED),
-    Field("LabelSize", "Label size", "float", "The solar banana's month and hour labels, as many times the size of "
-          "the other labels (0.5 to 4)", min=0.5, max=4.0, step=0.25, decimals=2, unit="x", depends="Kind=solar",
-          group=CLEARING_ADVANCED),
+    Field("LabelSize", "Label size", "float", "The solar banana's month and hour labels, as a percentage of the "
+          "size of the other labels: 100 the same, 300 three times as large (25 to 1000)", min=25.0, max=1000.0,
+          step=25.0, decimals=0, unit="%", depends="Kind=solar", group=CLEARING_ADVANCED),
     # 0.105.15 (Fen 261222: "show the trees cleared under a caret ... a toggle under the caret at the top which
     # shows the trees, and then you can select which to keep there"), both kinds
     Field("ShowTrees", "List the trees", "bool", "Each tree it clears as a button: press one to keep that tree, "
@@ -2210,6 +2251,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "SunMapOver": clearing.sun_map_over(el),
     }
     s["BananaSummer"], s["BananaWinter"] = s.pop("Summer"), s.pop("Winter")
+    s["LabelSize"] = round(float(s["LabelSize"]) * 100.0)  # (0.105.23: shown as a percentage)
     v.fields += [(f, str(s[f.key]) if f.type == "choice" else s[f.key]) for f in fields]
     v.lines = solarclearing.lines(project, el)
     if clearing.placed(el) == "faces":  # (0.105.22: the faces given by the button, in Blender)
@@ -2760,6 +2802,21 @@ def without_group(view, group):
     return replace(view, fields=[(f, v) for f, v in view.fields if f.group != group])
 
 
+# 0.105.23 (Fen 261222: "the name and type should be at the top of the options under the list, and not inside 'plant
+# visualization'"): a species' Name and Type, drawn just under the list in both apps; the rest in Plant Visualization
+SPECIES_TOP = ("Name", "RidgeType")
+
+
+def only_keys(view, keys):
+    """view with only the fields of these keys, in their order there (nothing else of the item's)."""
+    return OptionsView(fields=[(f, v) for f, v in view.fields if f.key in keys], length=view.length)
+
+
+def without_keys(view, keys):
+    """view with the fields of these keys left out (drawn elsewhere)."""
+    return replace(view, fields=[(f, v) for f, v in view.fields if f.key not in keys])
+
+
 def only_group(view, group):
     """view with only group's fields (its section drawn on its own), nothing else of the item's."""
     return OptionsView(fields=[(replace(f, group=""), v) for f, v in view.fields if f.group == group],
@@ -3106,13 +3163,29 @@ KEEP_BELOW = Field("KeepBelow", "Beneath the design", "bool", "Drawn under Ridge
                    "hardscape, so the design is never covered by it (0.45; display only)")  # fmt: skip
 
 
+# 0.105.23 (Fen 261222): shown through everything; how often its lines get a point on the ground
+ALWAYS_ABOVE = Field("AlwaysAbove", "Always show above", "bool", "Drawn over everything, the trees and the ground "
+                     "too, so it is never hidden (a property boundary under trees). Off: what stands in front of "
+                     "it hides it. Display only")  # fmt: skip
+RESAMPLE = Field("DrapeEvery", "Resample length", "float", "How often its lines get a point where Blender lays "
+                 "them on the ground: shorter follows the ground more closely, longer is lighter to draw. 2 ft at "
+                 "first", 0.1, 500.0, 1.0, 2, unit="L")  # fmt: skip
+# (KEEP_BELOW with them: it was in no group, so Blender, which makes a control for each field listed here, never
+# drew "Beneath the design" on a context layer or a linked drawing)
+FIELDS["ContextShow"] = (KEEP_BELOW, ALWAYS_ABOVE, RESAMPLE)
+
+
 def context_options(project, name, host="") -> OptionsView:
-    """A context layer's options (0.19): how Blender draws its lines; 0.45: kept beneath the design."""
+    """A context layer's options (0.19): how Blender draws its lines; 0.45: kept beneath the design; 0.105.23:
+    always shown above, and its resample length under Dashes."""
     from .. import beneath
 
+    role = f"context:{name}"
     v = OptionsView(length=unit_text(project))
-    v.fields = [(KEEP_BELOW, beneath.below(project, f"context:{name}"))] + list(
-        _line_fields(project, f"context:{name}")
+    v.fields = (
+        [(KEEP_BELOW, beneath.below(project, role)), (ALWAYS_ABOVE, beneath.above(project, role))]
+        + list(_line_fields(project, role))
+        + [(RESAMPLE, round(beneath.resample(project, role), 2))]
     )
     return v
 
@@ -3274,6 +3347,9 @@ FOREST_MIX_FIELDS = (
         unit="%",
     ),
 )
+# (0.105.23, Fen 261222: "When I select a tree under the lib > plants > forest, there is no setting below to select
+# its percentage": its share was never drawn in Blender, which makes a control only for the fields listed here)
+FIELDS["ForestMix"] = FOREST_MIX_FIELDS
 
 
 def forest_mix_items(project, t) -> list[Item]:
@@ -3345,6 +3421,17 @@ def plant_status_field():
 
 
 FIELDS["PlantStatus"] = (plant_status_field(),)
+
+
+# 0.105.23 (Fen 261222: "when I select an individual tree under the forest, it still doesnt give me the type option to
+# change it to a tree (so that its not longer in the forest, in that case it should keep its species that was assigned
+# to it in the forest) ... a pulldown for 'type' above the status")
+FIELDS["PlantIn"] = (
+    Field("PlantIn", "Type", "choice", "In a Forest: one of its mix, drawn as a species of it. Tree: a plant of a "
+          "species of its own. A Forest's tree made a Tree keeps the species it was drawn as; a tree made Forest "
+          "joins the project's Forest. With several plants picked, all of them",
+          choices=(("forest", "Forest (one of its mix)"), ("own", "Its own species"))),
+)  # fmt: skip
 
 
 def species_field(project, t, every=False) -> Field:
@@ -5030,6 +5117,20 @@ def soil_carbon_view(project) -> dict:
         out["lines"].append(f"Soil carbon couldn't be worked out: {e}")
     out["lines"] += [f"Source: {soilcarbon.SOURCE}.", *soilcarbon.CAVEATS]
     return out
+
+
+def scan_trees_as_choices(project) -> list:
+    """[(species id, its name and type)] for Trees come in as (0.105.23): the one in use first."""
+    from .. import fromscan, plants
+    from ..plantlibrary import species_name
+
+    now = fromscan.tree_species(project, make=False)
+    out = []
+    for t in sorted(plants.species_types(project).values(), key=lambda t: (species_name(t) or t.Name or "").lower()):
+        kind = "Forest" if plants.is_forest(t) else plants.plant_type(t)
+        out.append((t.GlobalId, f"{species_name(t) or t.Name} ({kind})"))
+    out.sort(key=lambda c: now is None or c[0] != now.GlobalId)
+    return out or [("", "A Forest made for them")]
 
 
 def scan_within_choices(project) -> list:

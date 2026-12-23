@@ -415,6 +415,16 @@ TAB_TIPS = {
 # The Ridge caret above the tabs (never part of a tab; in QGIS it stays open when a section opens): the icons and
 # the status words; Phase and State side by side; the Timeline's Year and Section Views' switch.
 TOP_TITLE = "Ridge"
+
+
+def top_title() -> str:
+    """The top caret's title in both apps (0.105.24, Fen 261222: "see where Ridge is titled at the absolute top?
+    Could you add the version number after that, so I can always see what version is running?")."""
+    from .. import __version__
+
+    return f"{TOP_TITLE} {__version__}"
+
+
 # (0.91.0: the search, Fen 261217; 0.96.0: the season beside the Year, Section, Work Area and Plan on their own row)
 TOP_ROWS = ("toolbar", "phase_state", "year_season", "switches", "search")
 
@@ -587,6 +597,8 @@ FIELD_ICONS = {
     "profile_edit": {"qgis": "/symbologyEdit.svg", "blender": "GREASEPENCIL"},
     "lib_assembly": {"qgis": "/symbologyEdit.svg", "blender": "GREASEPENCIL"},  # (0.40: to the Lib tab)
     "lib_material": {"qgis": "/symbologyEdit.svg", "blender": "GREASEPENCIL"},  # (0.44)
+    # (0.105.23: a tree's Species is drawn in Blender, with its pencil to Lib › Plants)
+    "lib_species": {"qgis": "/symbologyEdit.svg", "blender": "GREASEPENCIL"},
 }
 
 

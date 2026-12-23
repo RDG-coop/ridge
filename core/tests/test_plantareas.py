@@ -323,6 +323,7 @@ def test_clearings_are_a_standard_list(flat):
     assert listkinds.get("clearing") is not None and listkinds.get("clearing").adds == (
         "clearing_draw",
         "clearing_outline",
+        "clearing_from_faces",  # (0.105.23: a roof's faces, selected in Blender)
     )
     assert "clearing_outline" in panel.LABELS and "clearing_outline" in panel.TIPS
     with pytest.raises(ValueError, match="takes an outline"):

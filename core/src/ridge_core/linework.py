@@ -168,10 +168,27 @@ def densify(pts, every: float) -> np.ndarray:
     return np.vstack([out, pts[-1:]])
 
 
-def drape(project, lines, ground, every: float | None = None) -> list:
+def _across(d, half: float) -> tuple:
+    """The points half a line's width to each side of it ((n, 2) each), square to the way it runs there."""
+    xy = d[:, :2]
+    way = np.gradient(xy, axis=0) if len(xy) > 2 else np.repeat(xy[-1:] - xy[:1], len(xy), axis=0)
+    n = np.linalg.norm(way, axis=1, keepdims=True)
+    way = np.divide(way, n, out=np.zeros_like(way), where=n > 1e-12)
+    side = np.column_stack([-way[:, 1], way[:, 0]]) * half
+    return xy + side, xy - side
+
+
+def drape(project, lines, ground, every: float | None = None, half: float = 0.0) -> list:
     """Lines in plan (local, each (n, 2 or 3)) set on the ground: made dense, each point at the ground's height
     there (ground(xy) -> z, NaN off it) plus the lift. A point off the ground keeps its own height if it has
-    one, else its neighbors'. Returns [(m, 3)] local."""
+    one, else its neighbors'. Returns [(m, 3)] local.
+
+    half (0.105.23, Fen 261222, a property boundary drawn 5 mm wide in red showing only in bits: "it comes out
+    really odd"): half the width the line is drawn with. A wide line is a flat ribbon; on a slope the ground beside
+    its middle is higher than under it, and that half of it was under the ground. Each point is set on the highest
+    of the ground under its middle and under its two edges, and lifted by half its width more: seen in a real window
+    on Site E, set on the ground alone it still dipped under every rise between its points, and seen from the side
+    (it is drawn facing the eye) its lower half stood in the ground."""
     if every is None:
         every = DRAPE_FT * 0.3048 / project.length_unit.metres
     up = lift(project)
@@ -183,6 +200,10 @@ def drape(project, lines, ground, every: float | None = None) -> list:
         own_z = p.shape[1] >= 3
         d = densify(p if own_z else np.column_stack([p, np.full(len(p), np.nan)]), every)
         z = np.asarray(ground(d[:, :2]), float)
+        if half > 0:
+            for side in _across(d, float(half)):
+                zs = np.asarray(ground(side), float)
+                z = np.where(np.isfinite(zs) & (~np.isfinite(z) | (zs > z)), zs, z)
         miss = ~np.isfinite(z)
         if miss.any():
             z[miss] = d[miss, 2]
@@ -192,7 +213,7 @@ def drape(project, lines, ground, every: float | None = None) -> list:
             if miss.any():
                 idx = np.arange(len(z))
                 z[miss] = np.interp(idx[miss], idx[~miss], z[~miss])
-        out.append(np.column_stack([d[:, :2], z + up]))
+        out.append(np.column_stack([d[:, :2], z + up + max(float(half), 0.0)]))
     return out
 
 

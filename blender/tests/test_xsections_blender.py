@@ -1,6 +1,14 @@
 """The Cross-sections list and its retaining walls in Blender (0.34, Fen 261207)."""
 
 import bpy
+
+
+def panel_top():
+    from ridge_blender.ridge_core import panel
+
+    return panel.top_title()
+
+
 import numpy as np
 import pytest
 from test_blender import addon, opened  # noqa: F401 (the fixtures)
@@ -336,7 +344,7 @@ def test_the_ridge_caret_and_the_tabs_in_blender(opened, monkeypatch):  # noqa: 
                           active_object=None, view_layer=bpy.context.view_layer)  # fmt: skip
     assert [label for _k, label in panel.TABS] == ["General", "Views", "Geo", "Bio", "Anthro", "Lib"]  # (0.91.0)
     assert ui.CLASSES.index(ui.RIDGE_PT_bar) < ui.CLASSES.index(ui.RIDGE_PT_general)
-    assert ui.RIDGE_PT_bar.bl_label == "Ridge" and not hasattr(ui, "RIDGE_PT_tabs")
+    assert ui.RIDGE_PT_bar.bl_label == panel_top() and not hasattr(ui, "RIDGE_PT_tabs")
     log = []
     ui.RIDGE_PT_bar.draw(SimpleNamespace(layout=_Layout(log)), ctx)
     props = [x[1] for x in log if x[0] == "prop"]

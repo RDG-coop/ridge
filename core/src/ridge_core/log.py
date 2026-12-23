@@ -153,7 +153,7 @@ def said(e) -> bool:
     "ValueError: Every species of the project is in this mix already" shown as an error): a ValueError, or one of
     Ridge Core's own kinds of it (ClearingError, CropError ...). Shown as its words alone; anything else is a fault
     in the code and keeps its kind and its traceback."""
-    if type(e) is ValueError:
+    if type(e) is ValueError or getattr(type(e), "said", False):  # (0.105.23: and those marked so: SourceMissing)
         return True
     return isinstance(e, ValueError) and type(e).__module__.split(".")[-2:-1] == [__name__.split(".")[-2]]
 

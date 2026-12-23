@@ -232,7 +232,7 @@ class RIDGE_PT_bar(_Ridge, bpy.types.Panel):
     absolute top ... when minimized it just says Ridge"): the icons and the IFC's saved status in a few words (the
     bar of 0.18); Phase and State side by side; the Timeline's Year and Section Views' switch."""
 
-    bl_label = panel.TOP_TITLE
+    bl_label = panel.top_title()  # (0.105.24: "Ridge 0.105.24", the version always in sight)
     bl_order = 0  # (registered before General, which shares the order)
     bl_options = set()
 
@@ -659,8 +659,9 @@ def _terrain_advanced(layout, ctx):
     text, dem_missing = memo(("dem_status", id(SESSION.project)), SESSION.dem_status)  # the same words as in QGIS
     lists.info_line(col, text, icon="ERROR" if dem_missing else "MESH_GRID")
     row = col.row(align=True)
-    if dem_missing:
-        row.operator("ridge.locate_dem", icon="FILEBROWSER")
+    if dem_missing and memo(("dem_trouble", id(SESSION.project)), SESSION.dem_trouble) == "changed":
+        row.operator("ridge.use_dem_anyway", icon="CHECKMARK")  # (0.105.23: there, but written into)
+    row.operator("ridge.locate_dem", icon="FILEBROWSER")  # (0.105.23: always there, not only when it is missing)
     row.operator("ridge.collect_sources", icon="PACKAGE")
     lists.info_line(col, memo(("zones", id(SESSION.project)), lambda: zones.summary(SESSION.project)))
     prefs = _prefs()
@@ -824,6 +825,10 @@ class RIDGE_PT_plant_species(_RidgeSection, bpy.types.Panel):
         col.prop(ctx.window_manager, "ridge_species_changed_only")
         # (0.83.0: Type ▸ Species, each type its defaults; 0.105.21: + adds a species)
         lists.draw(col, ctx, "plant_species", move=False, add_operator="ridge.add_species")
+        # (0.105.23, Fen 261222: "the name and type should be at the top of the options under the list, and not
+        # inside 'plant visualization'")
+        if _picked_species() is not None:
+            lists._draw_options(self.layout, ctx, "plant_library", keys=panel.SPECIES_TOP)
         # 0.81.0 (Fen 261217: "Plant visualization should be under the plants in Lib"; the model library and
         # the defaults "under an advanced tab")
         _plant_library(self.layout, ctx)
@@ -1215,8 +1220,12 @@ class RIDGE_PT_planting(_RidgeSection, bpy.types.Panel):
         sc = ctx.scene
         if sc.ridge_plant_level == "BY_DISTANCE":  # each distance and what shows (0.22, Fen 261203)
             # (0.25, Fen 261204: "could those options be under a closed carrot by default?")
-            header, body = top.panel("ridge_plant_by_distance", default_closed=True)
-            header.label(text=panel.LABELS["plant_by_distance"])
+            # (0.105.23, Fen 261222: "the by distance carrot is offset to the left, can it go in a row under the
+            # inputs?": its caret in the inputs' own column, its rows under it)
+            row = lists.split_row(top, "")
+            row.prop(sc, "ridge_plant_by_distance_open", text=panel.LABELS["plant_by_distance"], emboss=False,
+                     icon="DOWNARROW_HLT" if sc.ridge_plant_by_distance_open else "RIGHTARROW")  # fmt: skip
+            body = top if sc.ridge_plant_by_distance_open else None
             if body is not None:
                 row = lists.split_row(body, "Close by within")
                 row.prop(sc, "ridge_lod_near", text="")
@@ -1353,6 +1362,17 @@ def _timeline(layout, ctx):
     _marks(sub, smarks, to_day)
 
 
+def _picked_species():
+    """The species picked in Lib › Plants (its IfcTypeObject), or None (nothing picked, or a type's row)."""
+    ident = lists.current("plant_library")
+    if not ident or SESSION.project is None:
+        return None
+    try:
+        return SESSION.project.model.by_guid(ident)
+    except (RuntimeError, TypeError):
+        return None
+
+
 def _plant_library(layout, ctx):
     """Plant Visualization (Fen 261130; in Lib › Plants under the species since 0.81.0): the picked species'
     name, type and plan symbol, its models (with leaves, without, dead) just under them, and a picture of its
@@ -1387,7 +1407,7 @@ def _plant_library(layout, ctx):
     if t is None:
         lists.info_line(body.column(), "Pick a species in the list above")
         return
-    lists._draw_options(body, ctx, "plant_library")
+    lists._draw_options(body, ctx, "plant_library", skip=panel.SPECIES_TOP)  # (0.105.23: those above the caret)
     from . import plant_looks, plant_models
     from .ridge_core import plantmodels, plants
 
@@ -1449,7 +1469,6 @@ class RIDGE_PT_clearing(_RidgeSection, bpy.types.Panel):
     def draw(self, ctx):
         col = self.layout.column()
         lists.draw(col, ctx, "clearing", add_operator="ridge.add_clearing", move=True)  # (0.105.17: their order)
-        lists.info_line(col, "Add: + draws its outline corner by corner, or takes the selected shape")
 
 
 class RIDGE_PT_habitat(_RidgeSection, bpy.types.Panel):
@@ -1579,7 +1598,7 @@ class RIDGE_PT_from_scan(_RidgeSection, bpy.types.Panel):
     The buildings are listed in Structures (0.33)."""
 
     bl_label = panel.section("from_scan").title
-    bl_parent_id = "RIDGE_PT_imports"  # (0.105.18: General › Import, a caret of its own beside IFC's)
+    bl_parent_id = "RIDGE_PT_imports_2"  # (0.105.18: General › Import, a caret of its own beside IFC's)
     bl_order = 1
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1596,6 +1615,7 @@ class RIDGE_PT_from_scan(_RidgeSection, bpy.types.Panel):
         if SESSION.project is not None:  # 0.33 (Fen 261206): which trees, and how scanned trees are shown
             unit = panel.unit_text(SESSION.project)
             for key, label in (("scan_within", panel.LABELS["scan_within"]),
+                               ("scan_trees_as", panel.LABELS["scan_trees_as"]),  # (0.105.23)
                                ("scan_buildings_as", panel.LABELS["scan_buildings_as"]),
                                ("scan_min_height", panel.with_unit(panel.LABELS["scan_min_height"], "L", unit)),
                                ("scan_min_confidence", panel.LABELS["scan_min_confidence"]),
@@ -1793,6 +1813,10 @@ class RIDGE_PT_exports(_RidgeSection, bpy.types.Panel):
     two carets are."""
 
     bl_label = panel.section("exports").title
+    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
+    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
+    # afresh, in this order
+    bl_idname = "RIDGE_PT_exports_2"
     bl_order = panel.SECTION_KEYS.index("exports")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1830,6 +1854,10 @@ class RIDGE_PT_imports(_RidgeSection, bpy.types.Panel):
     import IFCs"): closed at first, its caret too; the last import's report under its button."""
 
     bl_label = panel.section("imports").title
+    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
+    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
+    # afresh, in this order
+    bl_idname = "RIDGE_PT_imports_2"
     bl_order = panel.SECTION_KEYS.index("imports")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1851,6 +1879,10 @@ class RIDGE_PT_advanced(_Ridge, bpy.types.Panel):
     """Advanced settings."""
 
     bl_label = panel.section("advanced").title  # the shared panel's title
+    # 0.105.24 (Fen 261222, a picture: Advanced above Import and Exports): Blender keeps each panel's place by its
+    # name in the .blend, as it was when the file was saved, whatever its order here; under a new name it is placed
+    # afresh, in this order
+    bl_idname = "RIDGE_PT_advanced_2"
     bl_order = panel.SECTION_KEYS.index("advanced")
     bl_options = {"DEFAULT_CLOSED"}
 
@@ -1939,7 +1971,8 @@ SECTIONS_KEY = ("R", {"ctrl": True, "alt": True})  # Ctrl+Alt+R: free in Blender
 
 def section_panels() -> list:
     """[(title, panel id)]: the Ridge sections Blender draws, in the panel's order (General first)."""
-    by_label = {c.bl_label: c.__name__ for c in CLASSES
+    # (0.105.23: a panel's registered name, which is not its class's for the three placed afresh)
+    by_label = {c.bl_label: getattr(c, "bl_idname", "") or c.__name__ for c in CLASSES
                 if isinstance(c, type) and issubclass(c, bpy.types.Panel)
                 and c is not RIDGE_PT_bar}  # fmt: skip
     secs = [s for s in panel.SECTIONS if "blender" in s.apps and s.title in by_label]

@@ -2416,7 +2416,9 @@ def select_in_view(ctx, key, ident) -> None:
     elif key == "buildings":
         # 0.105.15 (Fen 261222: "Under structures, selecting a building in the list doesn't select it in the viewport
         # and layers - needs to"): every part of it, as its Select its objects button does
-        _select_building(ctx, ident)
+        said = _select_building(ctx, ident)
+        if said.startswith("None"):  # (0.105.23: never silently nothing: why it could not be selected)
+            _note(f"{said}: is Structures switched on, and the building's eye open?")
     elif key == "clearing":  # (0.100.0) its outline, ready for Tab
         from . import display
 
@@ -2743,6 +2745,8 @@ def prop_name(f) -> str:
 # a field whose choices change, by the list or form it is drawn in (the same field in two places)
 LIST_CHOICES = {
     ("forest_mix", "plant"): "RIDGE_MT_choice_forest_mix_plant",  # (0.102.0) a Forest's species
+    # (0.105.23, Fen 261222: a tree's Species was never drawn in Blender: it had no control)
+    ("plants", "Species"): "RIDGE_MT_choice_plants_Species",
     ("clearing", "ClearingPhase"): "RIDGE_MT_choice_clearing_ClearingPhase",  # (0.31: the project's phases)
     ("buildings", "BuildingDemolished"): "RIDGE_MT_choice_buildings_BuildingDemolished",  # (0.32: the phases)
     ("plants", "GroundTreatment"): "RIDGE_MT_choice_plants_GroundTreatment",  # (0.29: the planting bed)
@@ -3169,7 +3173,7 @@ def _draw_sublists(host, ctx, view) -> None:
             draw(body, ctx, "vertices", move=False, remove=False, rows=5)
 
 
-def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None):
+def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None, keys=None, skip=()):
     """The selected item's options, below its list (basic: the HUD's, nothing Advanced: 0.16). subs_in: the layout
     its Stations and Vertices are drawn in, after everything else (0.35: the rest is inside the list's caret,
     layout, which is None while that caret is closed)."""
@@ -3202,6 +3206,10 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None):
         from .ridge_core import hud
 
         view = hud.basic(view)
+    if keys:  # (0.105.23: only these fields, e.g. a species' Name and Type just under its list)
+        view = panel.only_keys(view, keys)
+    elif skip:
+        view = panel.without_keys(view, skip)
     if only:
         view = panel.only_group(view, only)
     elif key == "analyses":  # (its Balance settings: a sub-section of their own, 0.22)
@@ -3254,11 +3262,11 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None):
                 continue
             if besides.get(f.key) and hasattr(opts, prop_name(f)):
                 row = split_row(col, panel.field_label(f, length))
-                row.prop(opts, prop_name(f), text="")
+                row.prop(opts, prop_name(f), text=panel.box_text(f))  # (0.105.23: a row of named checkboxes)
                 for g in besides[f.key]:
                     # (0.42: its unit in the box, it has no label of its own; only when its own condition holds)
                     if hasattr(opts, prop_name(g)) and panel.depends_met(g, shown):
-                        row.prop(opts, prop_name(g), text=panel.field_unit(g, length))
+                        row.prop(opts, prop_name(g), text=panel.box_text(g) or panel.field_unit(g, length))
                 continue
             if f.heading:  # a heading inside the section ("Rails")
                 col.separator()

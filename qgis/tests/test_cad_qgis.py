@@ -123,7 +123,7 @@ def test_blender_line_look_of_a_context_layer(session):  # noqa: F811
     v = prov.options(name)
     keys = [f.key for f, _v in v.fields]
     assert (
-        keys == ["KeepBelow", "LineLook", "LineColour", "LineWidth", "LineDash"]  # (0.45: Beneath the design first)
+        keys == ["KeepBelow", "AlwaysAbove", "LineLook", "LineColour", "LineWidth", "LineDash", "DrapeEvery"]
         and dict((f.key, val) for f, val in v.fields)["LineLook"] == "qgis"
     )
     prov.set_option(name, "LineLook", "own")
@@ -561,3 +561,11 @@ def test_context_is_drawn_beneath_the_design_unless_unticked(session):  # noqa: 
     order2 = [lyr.customProperty("ridge/role") or "" for lyr in root.customLayerOrder()]
     assert order2 != order
     d.lists["context"].provider.set_option(name, "KeepBelow", True)
+    # 0.105.23 (Fen 261222: "a toggle to 'always show above' ... it would always draw at the top of the order"):
+    # over Ridge's own layers, whatever Beneath the design says; unticked, under them again
+    d.lists["context"].provider.set_option(name, "AlwaysAbove", True)
+    top = [lyr.customProperty("ridge/role") or "" for lyr in root.customLayerOrder()]
+    mine = [k for k, r in enumerate(top) if r in ("plants", "hardscape", "areas", "linears")]
+    assert top.index(f"context:{name}") < min(mine)
+    d.lists["context"].provider.set_option(name, "AlwaysAbove", False)
+    assert [lyr.customProperty("ridge/role") or "" for lyr in root.customLayerOrder()] == order

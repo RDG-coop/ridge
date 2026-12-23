@@ -975,7 +975,7 @@ class _Context(_Provider):
             self.s.set_context_option(i, key, value)
         except Exception as e:
             return self.dock._report(e)
-        if key == "KeepBelow":  # (0.45: the layer order again)
+        if key in ("KeepBelow", "AlwaysAbove"):  # (0.45, 0.105.23: the layer order again)
             self.s.lines_on_top()
         self.dock.refresh_ui()
         return None

@@ -4,6 +4,86 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.23: The banana a clean skin; clearing switched as a whole; planting and context fixes; a DEM said plainly
+Fen 261222, testing 0.105.22 on Site E.
+
+**Clearing**
+- **"It should have the boundary on the ground, and the arc of the banana at the outside, and loft between the two
+  boundaries ... Right now the geometry is oddly formed and crossing itself. And still has those weird fins"**: the
+  banana is a tight skin round its dome (the sun's path, the reach out from the clearing's middle; the arcs and hour
+  lines lie on it) and the clearing's own outline on the ground. It cannot cross itself or stand fins. It is a picture:
+  an outline with a notch is wrapped as though it had none; what is cut is still worked out ray by ray from the
+  outline itself.
+- **"Get rid of those two info items at the bottom"**: the "Wanted: ..." and "Add: + draws ..." lines are gone.
+- **Label size** is a percentage (100: the size of other labels; 25 to 1000), never refused (100 typed was refused and
+  the field went back at Refresh). The banana's labels are the size of the operations' names at least, and no
+  smaller for zooming out (they were a few pixels).
+- **"The 'trees limit' toggles have no actual information"**: one row, **Limits: ☑ Trees ☑ Point cloud**.
+- **The hours-of-sun map** lies on the ground (each square was level at its middle's height: on a slope half of each
+  was under the ground, in stripes). Its settings are under their own caret, **Hours of sun map**, with what each
+  color means and, once a map is made, the least, average and most hours and the share with the hours wanted.
+- **"Refreshing when the tree clearing is on seems to take a very long time"**: on Site E's copy (no point cloud here)
+  a Refresh after a clearing change went from 12.3 s to about 7 s: the ground under the sun's path is worked out from
+  the outline's corners (it was 432 joins of outlines), and the sun's bands are made once. The Refresh's timings have
+  a line of their own, "Working out the clearings". The rest of the 35 s seen is not measured here (see the brief).
+- **"The main check box next to its panel carrot should shut off or start up the entire process below it"**: the
+  Clearing section's checkbox switches all clearing off or on in this design state, at the next Refresh (the trees
+  back, the point clouds whole); each clearing keeps its own switch and settings.
+- **+ › From selected faces** (Blender): a solar clearing on a roof's selected faces in one step.
+
+**Planting**
+- **"When I select an individual tree in the forest, it doesnt go to the same tree in the Planting list"**: it does.
+- **Type** (Forest, or Its own species) above Species and Status on one tree; out of a Forest it keeps the species the
+  Forest drew it as. A tree's **Species** pulldown is drawn in Blender (it had no control there).
+- **"Im still getting that same error when I try to add a species to the forest list"**: with no species left to add,
+  the mix's + makes one. A mix row's **Share (%)** is drawn in Blender (it had no control either).
+- **"The name and type should be at the top of the options, outside the visualize carrot menu"**: they are, in both
+  apps.
+- **"That name is fixed, when I change it in the settings below it doesnt change ... there should just be a default
+  that can be changed"**: a species whose botanical name was only one Ridge gave it ("Unknown tree") shows its own
+  Name, in files renamed before too; **Trees come in as** (Ridge Points) is any species of the project, by default a
+  Forest made for them, renamed freely.
+- **Plants show › By distance**: its caret is in the inputs' column.
+
+**Context**
+- **"When I try to make the property boundary a specific style in Blender it comes out really odd"**: a line drawn
+  wide is a flat ribbon, and along a slope its uphill half was under the ground. It is set on the highest ground
+  across its width.
+- **Always show above** (off at first): the layer drawn over everything, the trees too. **Resample length**, under
+  Dashes: how often its lines get a point on the ground (2 ft, as every line has had; see the brief on the 5 ft asked).
+- **Beneath the design** is drawn in Blender (it had no control there since 0.45).
+
+**The DEM**
+- **"The source DEM was not found (or has changed) ... nothing should have happened to the DEM. And its not clear
+  where I reconnect it"**: said in words, and which of the two it is: not on this computer, or there with content
+  other than what the project was built from. **Locate DEM…** is always in Geo › Terrain › Advanced (Terrain), and
+  offered with the message itself in Blender; **Use this DEM anyway** takes a file whose content differs, its grid
+  compared with the project's where it can be read.
+- **"Deleted the old ridge points file, and reran it. So there is a new ground DEM in there that should be the
+  same. But when I try it I get this error"**: Locate DEM… pointed at a file whose content differs (another name
+  too) asks whether to use it anyway, instead of only refusing.
+
+**Buildings**
+- **"I made a cube, and then added it to a 'structure' ... When I select it theres no outline or gadgets ... when I
+  hit refresh, it totally reset the buildings location and scale, undid all the work I did"**: a part of a building
+  made here has its origin under its own middle, at its foot (it was the world's zero, far from it), so its gizmo is
+  on it; moved, turned, scaled or reshaped point by point, it is written to the IFC as it was left at the next
+  Refresh. Ridge had only ever read a whole building's move, never a part's shape.
+- **"In that new iteration, move that cube. When I then switch back to base, the cube stays where it was in the
+  iteration"**: a part made or reshaped in an iteration changes there only; Base keeps it as it was.
+- **"There appear to be two sets of the same building in Blender"**: the lower set was Bonsai's own drawing of the
+  same file. Where Ridge opens on its own a file Bonsai has loaded, Bonsai's IfcProject collection is switched off in
+  the Outliner (nothing removed).
+- A building picked in Structures that can't be selected says why.
+
+**The panel**
+- **"See where Ridge is titled at the absolute top? Could you add the version number after that"**: "Ridge 0.105.23",
+  in both apps.
+- **General: Advanced last.** Blender keeps each panel's place in the .blend as it was when saved; Exports, Import
+  and Advanced are under new names, so they are placed afresh in Ridge's order.
+
+Not in this build: Over hardscape (a clearing that follows the hardscape with a buffer), moved to 0.105.24.
+
 ## 0.105.22: A clearing on a roof's faces or floating; Planting's Opacity
 Fen 261222, asked for while 0.105.20 and 0.105.21 were being tested and built.
 

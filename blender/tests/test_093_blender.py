@@ -113,9 +113,15 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     assert set(used.tolist()) == set(range(6))
     june = next(m for m in mats if m.name.endswith("#FFD126"))  # (the summer color)
     assert june.diffuse_color[0] > 0.9 and mats[0] is not june
-    lists.set_option("clearing", guid, "LabelSize", 2.0)  # (0.105.20: "an input that makes the labels bigger")
+    lists.set_option("clearing", guid, "LabelSize", 200.0)  # (0.105.20: "an input that makes the labels bigger")
     assert {size for _t, _at, size in solar_view.labels_to_draw()} == {2.0}
-    lists.set_option("clearing", guid, "LabelSize", 1.0)
+    # (0.105.23: readable however far out the view is: the operations' names' size at least)
+    from types import SimpleNamespace
+
+    from ridge_blender import labels
+
+    assert labels.banana_label_base(SimpleNamespace(view_distance=5000.0)) >= labels.OP_SIZE * labels.ui_scale()
+    lists.set_option("clearing", guid, "LabelSize", 100.0)
     # 0.105.20 (Fen 261222: "In sections, work areas, etc coudl the banana mesh be cut too? Right now the lines do"):
     # a section cuts it as it cuts the snow: its original switched off, a copy sliced; no outline drawn round its cut
     from ridge_blender import section_solid, stage
@@ -172,6 +178,15 @@ def test_the_hours_of_sun_map_is_drawn_and_follows_the_season(opened):  # noqa: 
     (obj,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
     assert len(obj.data.polygons) > 20 and obj.hide_select and solar_view.SUN_ATTR in obj.data.color_attributes
     assert solar_view.SUN_MAP not in view.ELEMENT_KINDS
+    # 0.105.23 (Fen 261222, a picture of it in stripes: "it looks a bit strange"): every corner on the ground, half a
+    # foot above it, so squares that meet are at one height there and none dips under a slope
+    from ridge_blender.ridge_core.sampling import GradeSampler
+
+    co = np.array([v.co[:] for v in obj.data.vertices]) / s.scale
+    ground = np.asarray(GradeSampler(s.project, s.sid).sample(co[:, :2]), float) + s.project.origin[2]
+    ok = np.isfinite(ground)
+    ft = 0.3048 / s.project.length_unit.metres
+    assert ok.sum() > 20 and np.allclose(co[ok, 2] - ground[ok], 0.5 * ft, atol=1e-3)
     data = obj.data.name
     s.build_view()
     (again,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.SUN_MAP]
@@ -318,6 +333,18 @@ def test_a_clearing_taken_from_a_roofs_selected_faces(opened):  # noqa: F811
     assert min(zs) > 11.9 and max(zs) < 17.1  # (on the roof, not on the ground)
     (banana,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
     assert min(v.co.z / sc - oz for v in banana.data.vertices) > 11.9
+    # 0.105.23 (Fen 261222: "To do the face of a building, would I just select the face in blender?"): + › From
+    # selected faces, in one step: a solar clearing on them, picked in the list, its outline on the roof
+    bpy.context.view_layer.objects.active = roof
+    before = {e.GlobalId for e in clearing.all_clearings(s.project)}
+    assert bpy.ops.ridge.add_clearing(how="clearing_from_faces") == {"FINISHED"}
+    (new,) = [e for e in clearing.all_clearings(s.project) if e.GlobalId not in before]
+    assert clearing.kind_of(new) == "solar" and clearing.placed(new) == "faces"
+    assert clearing.outline(new).equals(shapely.box(0, 0, 20, 10)) and clearing.on_building(new) == "SOME-BUILDING"
+    assert lists.current("clearing") == new.GlobalId
+    (line,) = [o for o in bpy.data.objects
+               if o.get("ridge_kind") == display.CLEARING and o.get("ridge_guid") == new.GlobalId]  # fmt: skip
+    assert min(v.co.z / sc - oz for v in line.data.vertices) > 11.9
     bpy.data.objects.remove(roof)
     s.clearings.remove_clearing(guid)
     s.build_view()
@@ -355,3 +382,23 @@ def test_planting_opacity_makes_every_plant_see_through(opened):  # noqa: F811
     assert abs(group.nodes["Opacity"].outputs[0].default_value - 1.0) < 1e-6 and abs(mat.diffuse_color[3] - 1) < 1e-6
     assert all(abs(o.color[3] - 1.0) < 1e-6 for o in s.plant_objects())
     s.plant_objects()[0].data.materials.clear()
+
+
+def test_bonsais_own_drawing_of_the_project_is_switched_off(opened):  # noqa: F811
+    """0.105.23 (Fen 261222: "there appear to be two sets of the same building in Blender, one on the terrain as it
+    should be, and one way under the terrain"): the lower set was Bonsai's own drawing of the same IFC (measured on
+    Site E's copy: a scanned building's walls and roof at 14 to 26 m above Blender's zero, Ridge's on the terrain).
+    Where Ridge opens on its own a file Bonsai has loaded, Bonsai's IfcProject collection is left out of the view;
+    nothing is removed, and Ridge's own collections are untouched."""
+    import ridge_blender
+
+    col = bpy.data.collections.new("IfcProject/Some project")
+    bpy.context.scene.collection.children.link(col)
+    layers = bpy.context.view_layer.layer_collection.children
+    was = {lc.name: lc.exclude for lc in layers if lc.name != col.name}
+    assert not layers[col.name].exclude
+    assert ridge_blender.bonsai_copy_aside() == 1 and layers[col.name].exclude
+    assert ridge_blender.bonsai_copy_aside() == 0  # (already)
+    assert {lc.name: lc.exclude for lc in layers if lc.name != col.name} == was
+    assert bpy.data.collections.get(col.name) is col
+    bpy.data.collections.remove(col)

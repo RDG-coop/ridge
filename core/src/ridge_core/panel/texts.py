@@ -40,6 +40,7 @@ LABELS = {
     "soil_pit_selected": "Test pit at the selected point",
     "clearing_outline": "Over the selected shape",  # 0.105.9 (the standard list's +)
     "clearing_draw": "Draw its outline",  # 0.105.15
+    "clearing_from_faces": "From selected faces",  # 0.105.23 (Blender: a roof's faces, in one step)
     "work_area_property": "From the property boundary",  # 0.44 (Fen 261210): the + of the Work Area list
     "work_area_set_new": "From what is selected",
     "sections_on": "Sections",  # (0.71.0: renamed) 0.33 (Fen 261206): the section tools as a whole, on or off
@@ -50,6 +51,7 @@ LABELS = {
     "from_scan": "From Ridge Points",  # 0.32 (Fen 261206); renamed 0.33
     "scan_file": "File",
     "scan_within": "Bring in within",  # 0.33 (Fen 261206); 0.100.0: trees and buildings
+    "scan_trees_as": "Trees come in as",  # 0.105.23 (Fen 261222: "a default that can be changed")
     "scan_within_all": "All of the scan",
     "scan_within_project": "The project area",  # 0.100.0 (Fen 261220: "the main project DEM area")
     "scan_within_ground": "All the ground Ridge uses",
@@ -498,6 +500,9 @@ TIPS = {
     "horizons there",
     "clearing_draw": "Draw the clearing's outline, corner by corner (any shape): double-click, right-click or "
     "Enter to finish. Reshape it after: QGIS, its layer's own editing (Refresh applies it); Blender, Tab on it",
+    "clearing_from_faces": "A solar clearing on the faces selected in Blender's view (one or more of a roof's, in "
+    "Edit Mode or with its faces selected): its outline and its slope are theirs, and their building is not counted "
+    "as its shade. QGIS has no faces to pick",
     "clearing_outline": "A clearing over an outline: Blender, the selected closed shape; QGIS, the selected polygon "
     "in any layer. The plant types it clears, and its phase, are in its options",
     "work_area_draw": "Draw the work area's outline: QGIS, click its corners on the map (double-click to finish); "
@@ -571,6 +576,9 @@ TIPS = {
     "and doors; brought in again, a building you have not changed is redrawn and one you have is left as it is. "
     "They are listed in Structures",
     "scan_buildings": "The buildings brought in from the scan; select one to see it and to have a phase demolish it",
+    "scan_trees_as": "The species the scan's trees are brought in as: by default a Forest made for them (its mix in "
+    "Lib › Plants); any species of the project can be chosen, and renamed like any other. Trees already brought in "
+    "stay as they are",
     "scan_within": "Only the trees and buildings inside it are brought in: all the ground Ridge uses (the "
     "surroundings too; the default), the project area (the main DEM's ground), all of the scan, or a context "
     "layer's outline (the property, say). What is left out is said",

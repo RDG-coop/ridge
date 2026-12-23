@@ -612,7 +612,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                                       [by_key[k] for k in panel.BAR_RIGHT])  # fmt: skip
         # 0.40 (Fen 261209): the Ridge caret at the very top, above the tabs: the bar; Phase and State side by
         # side; the Timeline's Year and Section Views' switch. Never part of the accordion (it stays open).
-        top = self.top_box = QgsCollapsibleGroupBox(panel.TOP_TITLE)
+        top = self.top_box = QgsCollapsibleGroupBox(panel.top_title())
         top.setObjectName("ridge_top")
         self.top_lay = QVBoxLayout(top)
         self.top_lay.setSpacing(3)
@@ -1864,6 +1864,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if s is None or s.project is None:
             return
         self._tell_sections_off()
+        if key == "clearing":  # (0.105.23: off, no clearing clears from the next Refresh)
+            try:
+                if s.clearings.set_all_on(bool(on)):
+                    self.result("INFO", "Clearing switched " + ("on" if on else "off") + ": Refresh to apply")
+            except Exception as e:  # never silently
+                self._report(e)
         try:
             if key == "operations":
                 self._operations_switched(bool(on))
@@ -2448,8 +2454,16 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.locate_dem_button = self._button(
                         "Locate DEM…", self.locate_dem, "Point Ridge at the DEM when it has moved on this computer"
                     )
-                    self.locate_dem_button.setVisible(False)  # shown only while the DEM can't be found
-                    files.addWidget(self.locate_dem_button)
+                    files.addWidget(self.locate_dem_button)  # (0.105.23: always there)
+                    self.use_dem_button = self._button(
+                        "Use this DEM anyway",
+                        self.use_dem_anyway,
+                        "Use the DEM that is where the project expects "
+                        "it, though its content is not what the project was built from (another program may have "
+                        "written into it). Its grid is compared first",
+                    )
+                    self.use_dem_button.setVisible(False)  # (only for a DEM that is there but changed)
+                    files.addWidget(self.use_dem_button)
                     files.addWidget(
                         self._button(
                             "Collect files",
@@ -2533,6 +2547,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.scan_min_confidence.setObjectName("ridge_scan_min_confidence")
                     self.scan_min_confidence.setRange(0.0, 1.0)
                     self.scan_min_confidence.setSingleStep(0.05)
+                    self.scan_trees_as = QComboBox()  # 0.105.23 (Fen 261222: "a default that can be changed")
+                    self.scan_trees_as.setObjectName("ridge_scan_trees_as")
                     self.scan_buildings_as = QComboBox()  # 0.100.0 (Fen 261220)
                     self.scan_buildings_as.setObjectName("ridge_scan_buildings_as")
                     for key, label in panel.SCAN_BUILDINGS_AS:
@@ -2543,6 +2559,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                         self.scan_show.addItem(panel.LABELS[label], key)
                     widgets = {
                         "scan_within": self.scan_within,
+                        "scan_trees_as": self.scan_trees_as,
                         "scan_buildings_as": self.scan_buildings_as,
                         "scan_min_height": self.scan_min_height,
                         "scan_min_confidence": self.scan_min_confidence,
@@ -2555,6 +2572,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                         form.addRow(cap, w)
                     self.scan_within.activated.connect(
                         lambda _i: self.set_scan_setting("within", self.scan_within.currentData() or "")
+                    )
+                    self.scan_trees_as.activated.connect(
+                        lambda _i: (
+                            self.scan_trees_as.currentData()
+                            and self.set_scan_setting("trees_as", self.scan_trees_as.currentData())
+                        )
                     )
                     self.scan_min_height.editingFinished.connect(
                         lambda: self.set_scan_setting("min_height", self.scan_min_height.value())
@@ -2836,6 +2859,11 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 elif row == "plant_library":  # the picked plant's name and type (0.18.6, Fen 261130)
                     from qgis.gui import QgsCollapsibleGroupBox
 
+                    # (0.105.23, Fen 261222: "the name and type should be at the top of the options under the list,
+                    # and not inside 'plant visualization'": a form of their own above its caret)
+                    self.library_top_layout = QVBoxLayout()
+                    self.library_top_form = None
+                    bl.addLayout(self.library_top_layout)
                     lib = QgsCollapsibleGroupBox(panel.LABELS["plant_library"])
                     lib.setToolTip(panel.TIPS["plant_library"])
                     lib.setCollapsed(True)
@@ -3883,6 +3911,18 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             if str(key).startswith("Ground"):
                 self.show_ground_rings()
 
+        top_lay = getattr(self, "library_top_layout", None)
+        if top_lay is not None:  # (0.105.23: its Name and Type, above the caret)
+            if self.library_top_form is not None:
+                top_lay.removeWidget(self.library_top_form)
+                self.library_top_form.deleteLater()
+                self.library_top_form = None
+            top = panel.only_keys(view, panel.SPECIES_TOP)
+            if top.fields:
+                self.library_top_form = options_form(top, set_value)
+                self.library_top_form.setObjectName("ridge_species_top")
+                top_lay.addWidget(self.library_top_form)
+            view = panel.without_keys(view, panel.SPECIES_TOP)
         w = options_form(view, set_value)
         if getattr(view, "sublist", "") == "forest_mix" and guid:  # 0.102.0 (Fen 261220): a Forest's mix, a list
             from qgis.PyQt.QtWidgets import QPushButton
@@ -4978,7 +5018,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_precision()
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
-        self.locate_dem_button.setVisible(dem_missing)
+        self.use_dem_button.setVisible(dem_missing and s.dem_trouble() == "changed")  # (0.105.23)
 
     def _accordion(self, key, collapsed):
         """Opening one section closes the others of its tab. 0.58.0 (Fen 261213, a screenshot: "sometimes when a
@@ -5579,6 +5619,13 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 self.scan_within.addItem(label, key)
             self.scan_within.setCurrentIndex(max(0, self.scan_within.findData(st["within"])))
             self.scan_within.blockSignals(False)
+            self.scan_trees_as.blockSignals(True)  # (0.105.23: every species, the one in use first)
+            self.scan_trees_as.clear()
+            for key, label in panel.scan_trees_as_choices(s.project) if open_ else []:
+                self.scan_trees_as.addItem(label, key)
+            self.scan_trees_as.setCurrentIndex(0)
+            self.scan_trees_as.setEnabled(open_)
+            self.scan_trees_as.blockSignals(False)
             for w, v in ((self.scan_min_height, st["min_height"]), (self.scan_min_confidence, st["min_confidence"])):
                 if not w.hasFocus():
                     w.blockSignals(True)
@@ -6575,8 +6622,30 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         )
         if not path:
             return
+        from .ridge_core import sources
+
         try:
             self.result("INFO", s.locate_dem(path))
+        except sources.ContentDiffers as e:  # (0.105.23: the same ground made again: offered, its grid compared)
+            words = f"{e}\n\nUse this DEM anyway? Its grid is compared with the project's first."
+            if QMessageBox.question(self, "Ridge", words) == QMessageBox.StandardButton.Yes:
+                try:
+                    self.result("INFO", s.locate_dem(path, anyway=True))
+                except (ValueError, OSError) as e2:
+                    self.result("WARNING", str(e2))
+            else:
+                self.result("WARNING", str(e))
+        except (ValueError, OSError) as e:
+            self.result("WARNING", str(e))
+        self.refresh_ui()
+
+    def use_dem_anyway(self):
+        """Advanced (Terrain), 0.105.23: the DEM is there but its content changed: use it, its grid compared."""
+        s = self.session
+        if not (s and s.project):
+            return
+        try:
+            self.result("INFO", s.use_dem_anyway())
         except (ValueError, OSError) as e:
             self.result("WARNING", str(e))
         self.refresh_ui()

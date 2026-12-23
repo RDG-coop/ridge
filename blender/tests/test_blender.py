@@ -710,9 +710,9 @@ def test_native_panels_in_the_n_panel(addon):
         "RIDGE_PT_firm",  # (0.104.2)
         "RIDGE_PT_interface",
         "RIDGE_PT_tools",
-        "RIDGE_PT_exports",  # (0.56)
-        "RIDGE_PT_imports",  # (0.94.0)
-        "RIDGE_PT_advanced",  # (0.105.15, Fen 261222: "advanced should be at the bottom (always at the bottom)")
+        "RIDGE_PT_exports_2",  # (0.56)
+        "RIDGE_PT_imports_2",  # (0.94.0)
+        "RIDGE_PT_advanced_2",  # (0.105.15, Fen 261222: "advanced should be at the bottom (always at the bottom)")
         # (0.91.0, Fen 261217: the Views tab; 0.105.15: "context should go at the top"; 0.105.18, Fen 261222:
         # "place point clouds under Views at the top of the list")
         "RIDGE_PT_survey_points",

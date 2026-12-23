@@ -254,16 +254,79 @@ def save_as(project, path) -> Path:
     return path
 
 
-def relocate(project, source: Source, path) -> Path:
+def trouble(project, source: Source) -> tuple:
+    """Why a source file can't be used here (0.105.23, Fen 261222: "nothing should have happened to the DEM. And its
+    not clear where I reconnect it"): ("", path) found; ("changed", path) a file of its name is where the project
+    expects it but its content is not what the project was built from (another program wrote into it, or it is
+    another file); ("missing", None) no file of its name is there."""
+    if find(project, source) is not None:
+        return "", find(project, source)
+    ref, folder = source.ref, _folder(project)
+    places = []
+    if folder is not None and ref.get("RelativePath"):
+        places.append(Path(os.path.normpath(folder / ref["RelativePath"])))
+    if folder is not None and source.name:
+        places.append(folder / source.name)
+    if _memory(project).get(source.key):
+        places.append(Path(_memory(project)[source.key]))
+    there = next((p for p in places if p.is_file()), None)
+    return ("changed", there) if there is not None else ("missing", None)
+
+
+def accept_changed(project, source: Source, path) -> str:
+    """Use a file whose content differs from what the project was built from (the person's own choice): for a DEM,
+    only when its grid is the one the project expects (its size and its place), where that can be read here; its
+    fingerprint is then taken anew. Returns what to say. Raises ValueError, in words, when the grid differs."""
+    from . import survey
+
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} is not a file")
+    checked = "its grid could not be read here, so it was not compared"
+    if source.key == "dem":
+        try:
+            try:
+                reader = survey.DemReader(path)
+            except ImportError:
+                raise
+            except Exception as e:  # noqa: BLE001 (whatever the reader says of a file it can't open)
+                raise ValueError(f"{path.name} can't be read as a DEM here ({e}). Choose the original file") from e
+            want = json.loads(source.ref.get("GeoTransform") or "null")
+            if want and not all(abs(a - b) < 1e-6 for a, b in zip(reader.geotransform, want, strict=False)):
+                raise ValueError(
+                    f"{path.name} is not laid out as the DEM this project was built from (its corner or its cell "
+                    "size differs): it is another survey. Choose the original file"
+                )
+            checked = "its grid is the one the project expects"
+        except ImportError:  # (no GDAL or rasterio here, as in Blender)
+            pass
+    project.set_pset(source.owner, source.pset, {"SHA256": survey.sha256(path)})
+    _point_at(project, source, path)
+    return f"{path.name} is the project's {source.label} from now on ({checked}). Refresh to rebuild the terrain"
+
+
+class ContentDiffers(ValueError):
+    """The file pointed at is not the one the project was built from (its content differs): the person may take it
+    anyway (`relocate(anyway=True)`)."""
+
+
+def relocate(project, source: Source, path, anyway: bool = False) -> Path:
     """The person pointed at the file (Locate…). Refused, in plain words, if it isn't the same
-    content the project was built from: a different DEM would silently change the terrain."""
+    content the project was built from: a different DEM would silently change the terrain. anyway (0.105.23, Fen
+    261222: Ridge Points run again made the same ground as a new file, under another name, and Locate DEM refused
+    it: "Seems like this is something we need to resolve"): taken on the person's word (`accept_changed`: a DEM's
+    grid compared with the project's where it can be read)."""
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"{path} is not a file")
     if not source.check(path):
-        raise ValueError(
-            f"{path.name} is not the file this project refers to as its {source.label} (its content is "
-            "different). Choose the original file."
+        if anyway:
+            accept_changed(project, source, path)
+            return path
+        raise ContentDiffers(
+            f"{path.name} is not the file this project was built from as its {source.label} (its content is "
+            "different: another file, or the same survey made again). If it is the same ground, it can be used "
+            "anyway."
         )
     _point_at(project, source, path)
     return path
@@ -305,8 +368,15 @@ def dem_status(project, date: str = "") -> tuple[str, bool]:
     if source is None:
         return "This project has no DEM reference.", False
     line = f"DEM: {source.name} ({date or 'undated'})"
-    if find(project, source) is not None:
+    why, _path = trouble(project, source)
+    if not why:
         return line, False
+    if why == "changed":  # (0.105.23: which of the two it is, said)
+        return (
+            line + " is there, but its content is not what this project was built from (another program may have "
+            "written into it). Terrain can't be rebuilt until it is settled: Use this DEM anyway, or Locate DEM… "
+            "to point Ridge at the original."
+        ), True
     return (
         line + " isn't where the project expects it on this computer and wasn't found in the project folder. "
         "Terrain can't be rebuilt until it is: use Locate DEM… to point Ridge at the file."
@@ -315,6 +385,8 @@ def dem_status(project, date: str = "") -> tuple[str, bool]:
 
 class SourceMissing(RuntimeError):
     """A source file the work needs isn't on this computer (the message says what to do)."""
+
+    said = True  # (0.105.23: shown as its words, `log.said`)
 
 
 def require_dem(project) -> None:
@@ -329,10 +401,18 @@ def require_dem(project) -> None:
     source = dem_source(project)
     if source is None or find(project, source) is not None:
         return
+    if trouble(project, source)[0] == "changed":  # (0.105.23)
+        raise SourceMissing(
+            f"The terrain can't be rebuilt: the project's DEM ({source.name}) is there, but its content is not what "
+            "this project was built from (another program may have written into it, or it is another file). Nothing "
+            "was changed. In Geo › Terrain › Advanced (Terrain): Use this DEM anyway, or Locate DEM… to point Ridge "
+            "at the original; then Refresh."
+        )
     raise SourceMissing(
         f"The terrain can't be rebuilt: the project's DEM ({source.name}) isn't where the project expects it "
         "on this computer and wasn't found in the project folder (or it is a different file with the same "
-        "name). Nothing was changed. Use Locate DEM… in Advanced (Terrain) to point Ridge at it, then Refresh."
+        "name). Nothing was changed. Use Locate DEM… in Geo › Terrain › Advanced (Terrain) to point Ridge at it, "
+        "then Refresh."
     )
 
 

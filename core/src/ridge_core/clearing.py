@@ -145,7 +145,7 @@ def above(project, el) -> str:
     for e, _poly, pid, kinds in _read(project):
         if e.GlobalId == el.GlobalId:
             break
-        if enabled(project, e):
+        if clears(project, e):
             said.append((e.GlobalId, pid, kinds, sorted(cuts(e)) if kind_of(e) == KIND_SOLAR else outline(e).wkt,
                          sorted(kept(e))))  # fmt: skip
     return hashlib.sha1(repr(said).encode()).hexdigest()[:12] if said else ""
@@ -458,7 +458,7 @@ def set_from_faces(project, el, faces, building: str = "") -> None:
     _CACHE.clear()
 
 
-LABEL_SIZES = (0.5, 4.0)  # the banana's labels: from half to four times the size of other labels
+LABEL_SIZES = (0.25, 10.0)  # the banana's labels: from a quarter to ten times the size of other labels
 
 
 def banana_style(el) -> dict:
@@ -495,9 +495,9 @@ def set_banana_style(project, el, key: str, value) -> None:
             raise ClearingError("A color is #RRGGBB")
         project.set_pset(el, PSET, {key: v})
     elif key == "LabelSize":
-        v = float(value)
-        if not LABEL_SIZES[0] <= v <= LABEL_SIZES[1]:
-            raise ClearingError(f"The labels' size is {LABEL_SIZES[0]:g} to {LABEL_SIZES[1]:g} times the others'")
+        # (0.105.23, Fen 261222: 100 typed, refused, and "when I refresh, the label size resets": a size out of range
+        # is brought to the nearest allowed, never refused)
+        v = min(max(float(value), LABEL_SIZES[0]), LABEL_SIZES[1])
         project.set_pset(el, PSET, {key: v})
     else:
         raise ClearingError(f"No banana setting {key!r}")
@@ -620,7 +620,7 @@ def hold(project) -> bool:
     if key in _HELD:
         return False
     _HELD[key] = [(_Held(project, el), poly, pid, kinds) for el, poly, pid, kinds in _read(project)
-                  if enabled(project, el)]  # fmt: skip
+                  if clears(project, el)]  # fmt: skip
     return True
 
 
@@ -656,7 +656,7 @@ def _applied(project) -> list:
     got = _HELD.get(id(project.model))
     if got is not None:
         return got
-    return [r for r in _read(project) if enabled(project, r[0])]  # (0.105.17: one switched off clears nothing)
+    return [r for r in _read(project) if clears(project, r[0])]  # (0.105.17: one switched off clears nothing)
 
 
 def _bands(project, el) -> list:
@@ -730,6 +730,33 @@ def _set_value(project, el, sid, key, value) -> None:
     else:
         states.set_override_value(project, el, sid, key, value)
     _CACHE.clear()
+
+
+def all_on(project, sid=None) -> bool:
+    """Whether clearing is on at all in a design state (0.105.23, Fen 261222: "when I toggle the clearing off in the
+    main panel, and refresh, the clearing stays cleared. The main check box next to its panel carrot should shut off
+    or start up the entire process below it"): off, no clearing clears anything there, whatever its own switch."""
+    off = (cached_pset(project.ifc_project, "Ridge_Project") or {}).get("ClearingsOff")
+    try:
+        return (sid or state_of(project)) not in json.loads(off or "[]")
+    except ValueError:
+        return True
+
+
+def set_all_on(project, on: bool, sid=None) -> None:
+    sid = sid or state_of(project)
+    try:
+        off = set(json.loads((cached_pset(project.ifc_project, "Ridge_Project") or {}).get("ClearingsOff") or "[]"))
+    except ValueError:
+        off = set()
+    off = off - {sid} if on else off | {sid}
+    project._set_pset(project.ifc_project, "Ridge_Project", {"ClearingsOff": json.dumps(sorted(off))})
+    _CACHE.clear()
+
+
+def clears(project, el, sid=None) -> bool:
+    """Whether a clearing clears in a design state: clearing is on there, and so is it."""
+    return all_on(project, sid) and enabled(project, el, sid)
 
 
 def enabled(project, el, sid=None) -> bool:

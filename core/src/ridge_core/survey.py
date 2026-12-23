@@ -977,6 +977,21 @@ def locate_dem(project, verify=True):
     return sources.find(project, source) if source is not None else None
 
 
+def require_dem(project):
+    """The DEM's path, or a refusal in words (`sources.SourceMissing`: which file, whether it is away or changed,
+    and Locate DEM…) when the terrain can't be rebuilt from it here (0.105.23)."""
+    from . import sources
+
+    sources.require_dem(project)
+    dem = locate_dem(project)
+    if dem is None:
+        raise sources.SourceMissing(
+            "The terrain can't be rebuilt: the project's DEM isn't on this computer, or has changed since the "
+            "project was made. Use Locate DEM… in Advanced (Terrain) to point Ridge at it, then Refresh"
+        )
+    return dem
+
+
 class SurveyGrid:
     """Full-resolution existing terrain per tile, read from the DEM. If the DEM
     is missing or changed, falls back to the IFC tiles (within tolerance)."""

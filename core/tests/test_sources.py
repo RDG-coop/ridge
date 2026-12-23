@@ -6,6 +6,7 @@ import pytest
 from conftest import EPSG, ORIGIN
 
 from ridge_core import sources, survey
+from ridge_core.hostsession import HostSession
 from ridge_core.project import FORMAT_VERSION, RidgeProject
 
 
@@ -165,3 +166,75 @@ def test_a_rebuild_is_refused_when_the_dem_is_missing_and_nothing_changes(proj):
     proj.set_pset(proj.ifc_project, "Ridge_Survey", {"FileName": None, "RelativePath": None, "SHA256": None})
     proj.forget()
     assert regrade.regrade(proj, "proposed")[states.BASE] is not None
+
+
+def test_a_missing_dem_at_a_terrain_rebuild_is_said_in_words(proj):
+    """0.105.23 (Fen 261222, adding an alignment in Blender: "RuntimeError: The source DEM was not found (or has
+    changed), so the terrain can't be rebuilt"): the zones' own check said that, as an error of the code. It says the
+    file and what to do, as the regrade does, and is shown as its words."""
+    from ridge_core import log, zones
+
+    survey.locate_dem(proj).unlink()
+    proj.forget()
+    with pytest.raises(sources.SourceMissing, match="Locate DEM") as got:
+        zones.preflight(proj)
+    assert log.said(got.value) and "RuntimeError" not in str(got.value)
+
+
+def test_a_dem_written_into_is_said_so_and_can_be_used_anyway(proj, monkeypatch):
+    """0.105.23 (Fen 261222: "Got this error again ... Its weird nothing should have happened to the DEM. And its not
+    clear where I reconnect it"): a DEM that is where the project expects it, with content other than what the project
+    was built from (a program wrote statistics into it), is said to be there and changed, not "not found"; Use this
+    DEM anyway takes it, when its grid is the project's, and the terrain can be rebuilt. A missing one is said missing."""
+    from ridge_core import zones
+
+    dem = survey.locate_dem(proj)
+    source = sources.dem_source(proj)
+    assert sources.trouble(proj, source)[0] == ""
+    with open(dem, "ab") as f:  # (written into: the same grid, another fingerprint)
+        f.write(b"\0" * 16)
+    proj.forget()
+    assert sources.trouble(proj, sources.dem_source(proj)) == ("changed", dem)
+    text, missing = sources.dem_status(proj)
+    assert missing and "is there, but its content" in text and "Use this DEM anyway" in text
+    with pytest.raises(sources.SourceMissing, match="Use this DEM anyway"):
+        zones.preflight(proj)
+    with pytest.raises(ValueError, match="can't be read as a DEM"):  # (this test's file is no raster)
+        sources.accept_changed(proj, sources.dem_source(proj), dem)
+    grid = [(0, 1, 0, 0, 0, -1)]
+    monkeypatch.setattr(survey, "DemReader", lambda path: type("R", (), {"geotransform": grid[0]})())
+    grid[0] = (50, 1, 0, 0, 0, -1)  # (another survey's corner: refused)
+    with pytest.raises(ValueError, match="another survey"):
+        sources.accept_changed(proj, sources.dem_source(proj), dem)
+    grid[0] = (0, 1, 0, 0, 0, -1)
+    said = sources.accept_changed(proj, sources.dem_source(proj), dem)
+    proj.forget()
+    assert "from now on" in said and survey.locate_dem(proj) == dem
+    zones.preflight(proj)  # (nothing to say)
+    dem.unlink()
+    proj.forget()
+    assert sources.trouble(proj, sources.dem_source(proj)) == ("missing", None)
+    assert "isn't where the project expects it" in sources.dem_status(proj)[0]
+
+
+def test_the_same_ground_made_again_as_another_file_can_be_located(proj, tmp_path, monkeypatch):
+    """0.105.23 (Fen 261222: "deleted the old ridge points file, and reran it. So there is a new ground DEM in there
+    that should be the same. But when I try it I get this error ... Seems like this is something we need to
+    resolve"): Locate DEM… pointed at a file of another name and other content is refused in words that say it can
+    be used anyway (`ContentDiffers`); taken so, it is the project's DEM from then on, found again at once."""
+    s = HostSession()
+    s.project = proj
+    survey.locate_dem(proj).unlink()
+    again = tmp_path / "Project" / "Lidar" / "ground_again.tif"
+    again.write_bytes(b"the same ground, made again")
+    proj.forget()
+    with pytest.raises(sources.ContentDiffers, match="can be used anyway"):
+        s.locate_dem(again)
+    assert survey.locate_dem(proj) is None
+    monkeypatch.setattr(survey, "DemReader", lambda path: type("R", (), {"geotransform": (0, 1, 0, 0, 0, -1)})())
+    said = s.locate_dem(again, anyway=True)
+    proj.forget()
+    assert "ground_again.tif" in said and survey.locate_dem(proj) == again and s.ifc_dirty
+    assert sources.dem_status(proj) == ("DEM: ground_again.tif (undated)", False)
+    with pytest.raises(FileNotFoundError):
+        s.locate_dem(tmp_path / "nothing.tif", anyway=True)

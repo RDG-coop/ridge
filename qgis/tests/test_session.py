@@ -1326,7 +1326,7 @@ def test_the_ridge_caret_and_the_tabs_in_qgis(session):
     d.show()
     QApplication.processEvents()
     assert [d.tabs.tabText(i) for i in range(d.tabs.count())] == ["General", "Views", "Geo", "Bio", "Anthro", "Lib"]
-    assert d.top_box.title() == "Ridge" and "ridge_top" == d.top_box.objectName()
+    assert d.top_box.title() == panel.top_title() and "ridge_top" == d.top_box.objectName()
     for w in (d.toolbar_widget, d.phase_combo, d.state_combo, d.top_year, d.top_section, d.top_work_area):
         assert d.top_box.isAncestorOf(w)
     assert not d.sections["general"].isAncestorOf(d.phase_combo)

@@ -201,6 +201,12 @@ def label_size(base: float = STATION_SIZE, rv3d=None) -> float:
     return base * size * ui_scale() * zoom_factor(dist, zoom)
 
 
+def banana_label_base(rv3d=None) -> float:
+    """A solar banana's labels' size in pixels before its clearing's Label size: the operations' names' size, never
+    smaller for zooming out."""
+    return max(label_size(OP_SIZE, rv3d), OP_SIZE * ui_scale())
+
+
 def ui_scale() -> float:
     """Blender's Resolution Scale (Preferences > Interface), which its own text follows."""
     return max(float(getattr(bpy.context.preferences.system, "ui_scale", 1.0) or 1.0), 0.5)
@@ -372,7 +378,9 @@ def _draw_banana_labels(region, rv3d):
     if not points:
         return
     font = 0
-    base = label_size(STATION_SIZE, rv3d)
+    # (0.105.23, Fen 261222: "label size doesnt seem to make the labels visible": they were the stations' small size,
+    # shrunk again when zoomed out as a banana always is seen: a few pixels. The operations' size, never shrunk)
+    base = banana_label_base(rv3d)
     blf.color(font, 1.0, 0.72, 0.1, 1.0)
     blf.enable(font, blf.SHADOW)
     blf.shadow(font, 3, 0.0, 0.0, 0.0, 0.8)

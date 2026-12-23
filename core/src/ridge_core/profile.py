@@ -57,6 +57,7 @@ PSETS = (
         "What Ridge needs to know about the file itself.",
         (
             _p("RidgeVersion", "str", DERIVED, "The Ridge version that last wrote the file"),
+            _p("ClearingsOff", "str", AUTHORED, "0.105.23: JSON, the design states in which no clearing clears"),
             _p("FormatVersion", "int", DERIVED, "The Ridge file format (see project.FORMAT_VERSION)"),
             _p("EPSG", "int", AUTHORED, "EPSG code of the project CRS (also on the IfcProjectedCRS)"),
             _p(
@@ -237,7 +238,11 @@ PSETS = (
         "Ridge_ContextBelow",
         ("IfcProject",),
         "Context layers and linked drawings drawn beneath the design (0.45, ridge_core.beneath): display only.",
-        (_p("NotBelow", "str", AUTHORED, "JSON: the layers ('context:<name>', 'cad:<guid>') NOT kept beneath"),),
+        (
+            _p("NotBelow", "str", AUTHORED, "JSON: the layers ('context:<name>', 'cad:<guid>') NOT kept beneath"),
+            _p("Above", "str", AUTHORED, "0.105.23: JSON, the layers always shown above everything"),
+            _p("Resample", "str", AUTHORED, "0.105.23: JSON {layer: how often its lines get a point on the ground}"),
+        ),
     ),
     Pset(
         "Ridge_WorkAreas",
@@ -1110,6 +1115,7 @@ PSETS = (
                 "the default), '@ground' (all the ground Ridge uses), '@all', or a context layer's name",
             ),
             _p("BuildingsAs", "id", AUTHORED, "0.100.0: 'light' (walls and roof, each one mesh) or 'ifc' (full IFC)"),
+            _p("TreesAs", "str", AUTHORED, "0.105.23: the GlobalId of the species scanned trees come in as"),
             _p("TreesMinHeight", "float", AUTHORED, "The least height of a tree brought in (project units)"),
             _p("TreesMinConfidence", "float", AUTHORED, "The least confidence of a tree brought in, 0 to 1"),
             _p(

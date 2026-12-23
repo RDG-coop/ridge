@@ -245,6 +245,23 @@ def exact_hours(session, el, points) -> np.ndarray:
     return hours
 
 
+def _on_ground(session, el, xy, fallback) -> np.ndarray:
+    """The height of each corner of a map's squares (0.105.23, Fen 261222, a picture: "it looks a bit strange": each
+    square was level at its middle's height, so on a slope half of every square was under the ground, in stripes):
+    the ground's own height there (a clearing off the ground: its plane's), a little above it; squares that meet
+    share their corners' heights, so the map is one carpet."""
+    from .ridge_core import clearing
+    from .ridge_core.sampling import GradeSampler
+
+    ft = 0.3048 / session.project.length_unit.metres
+    plane = clearing.plane_of(el)
+    if plane is not None:
+        z = xy[:, 0] * plane[0] + xy[:, 1] * plane[1] + plane[2]
+    else:
+        z = np.asarray(GradeSampler(session.project, session.sid).sample(xy), float)
+    return np.where(np.isfinite(z), z + 0.5 * ft, fallback)
+
+
 def build_sun_maps(session) -> int:
     """Each solar clearing's hours-of-sun map that is asked for (0.105.17, Fen 261222: "Hours-of-sun heat map on the
     ground ... quick and almost realtime"): a square a point, in the color of its hours (solarclearing.sun_colours),
@@ -275,6 +292,7 @@ def build_sun_maps(session) -> int:
         if obj is None or obj.get("ridge_view_key") != key:
             corners = np.array([[-half, -half], [half, -half], [half, half], [-half, half]])
             verts = np.concatenate([np.column_stack([p[:, 0] + dx, p[:, 1] + dy, p[:, 2]]) for dx, dy in corners])
+            verts[:, 2] = _on_ground(session, el, verts[:, :2], np.tile(p[:, 2], 4))
             k = np.arange(len(p))
             faces = np.stack([k, k + len(p), k + 2 * len(p), k + 3 * len(p)], axis=1)
             verts = (verts + (0.0, 0.0, project.origin[2])) * session.scale
