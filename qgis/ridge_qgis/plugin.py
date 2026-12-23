@@ -6,6 +6,7 @@ from qgis.PyQt.QtGui import QAction, QKeySequence
 
 from .ridge_core import log as ridge_log
 
+REFRESH_KEY = "Alt+X"  # Refresh's key (0.105.30); the same as ridge_core.panel.REFRESH_KEY
 
 class RidgePlugin:
     """The QGIS plugin: the Ridge panel, toolbar button and Refresh shortcut."""
@@ -44,9 +45,9 @@ class RidgePlugin:
         # 0.105.30 (Fen 261223: "Alt X for Refresh ... changable in the settings"): Alt+X (Option+X on a Mac), the
         # left hand's; it was Control+Shift+E. Registered with QGIS, so Settings > Keyboard Shortcuts (search
         # "Ridge") changes it and QGIS keeps the change
-        from .ridge_core import panel
-
-        seq = panel.REFRESH_KEY
+        # (the plugin loads before its dependencies are installed: the panel's texts, which name the same key,
+        # need IfcOpenShell; qgis/tests/test_091_qgis.py holds the two to be one)
+        seq = REFRESH_KEY
         upd = QAction("Ridge: Refresh", self.iface.mainWindow())
         upd.setShortcut(QKeySequence(seq))
         upd.triggered.connect(lambda: self.dock.session and self.dock.refresh_project())

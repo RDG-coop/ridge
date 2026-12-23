@@ -65,7 +65,9 @@ def test_a_click_picks_a_plant_a_linear_its_vertex_and_changes_them():
     assert np.isclose(grading.params(el)["points"][1][2], 305.5 - p.origin[2])
     op = s.hud.hud_target(lin.GlobalId)
     names = [f.key for f, _ in s.hud.hud_options(op).fields]
-    assert "ZMode" in names and not any(hud.is_advanced(f) for f, _ in s.hud.hud_options(op).fields)
+    # (0.105.30, Fen 261223: "For info mode, Id always like to see all the options": Advanced too)
+    full = [f.key for f, _ in s.operation_options(op.ident).fields]
+    assert "ZMode" in names and names == full and any(hud.is_advanced(f) for f, _ in s.hud.hud_options(op).fields)
 
 
 def test_a_planting_area_and_profile_vertices_say_where_heights_come_from():

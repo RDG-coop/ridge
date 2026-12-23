@@ -68,7 +68,23 @@ def test_click_for_options_any_key_ends_it_and_interface_says_what_each_does(ses
     assert canvas.mapTool() is tool  # (a modifier alone: still on)
     tool.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier))
     assert canvas.mapTool() is not tool and not d.hud_btn.isChecked()
-    assert d.hud_btn.shortcut().toString() in ("Ctrl+Shift+T", "Meta+Shift+T")
+    # 0.105.30 (Fen 261223: "Alt 3 for pop up menu, and Alt ~ for the info menu ... changable in the settings"): each
+    # an action registered with QGIS, whose Keyboard Shortcuts change it; the buttons have no key of their own (two
+    # things on one key fire neither)
+    from qgis.PyQt.QtGui import QKeySequence
+
+    from ridge_qgis import ridge_menu
+
+    assert [(n, k) for n, k, _call in ridge_menu.keys(d)] == [
+        ("Ridge: pop-up menu", "Alt+3"), ("Ridge: Click for options", "Alt+`")]  # fmt: skip
+    assert all(not QKeySequence(k).isEmpty() for _n, k, _c in ridge_menu.keys(d)) and panel.REFRESH_KEY == "Alt+X"
+    assert d.hud_btn.shortcut().isEmpty() and d.refresh_btn.shortcut().isEmpty()
+    from ridge_qgis import plugin
+
+    assert plugin.REFRESH_KEY == panel.REFRESH_KEY  # (said twice: the plugin loads before the panel can)
+    ridge_menu.keys(d)[1][2]()  # (its key: Click for options switched on)
+    assert d.hud_btn.isChecked()
+    d.hud_btn.click()
     texts = {w.objectName(): w.text() for w in d.findChildren(QLabel) if w.objectName().startswith("ridge_about_")}
     for key in ("popup_menu", "click_options", "readout", "lines"):
         assert texts.get(f"ridge_about_{key}") == panel.about(f"about:{key}"), key

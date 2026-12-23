@@ -145,10 +145,19 @@ def install(dock):
         iface.registerMainWindowAction(a, key)
         return a
 
-    act = keyed("Ridge: pop-up menu", panel.TABS_KEY, lambda: tabs_by_mouse(dock))
-    dock.click_action = keyed("Ridge: Click for options", panel.HUD_KEY, lambda: dock.hud_btn.click())
+    (pop, click) = (keyed(*k) for k in keys(dock))
+    act, dock.click_action = pop, click
     dock.tabs_action = act
     return menu
+
+
+def keys(dock) -> list:
+    """The keys Ridge sets here beside Refresh's (plugin.py): [(the action's name in QGIS's Keyboard Shortcuts, its
+    key, what it does)] (0.105.30)."""
+    return [
+        ("Ridge: pop-up menu", panel.TABS_KEY, lambda: tabs_by_mouse(dock)),
+        ("Ridge: Click for options", panel.HUD_KEY, lambda: dock.hud_btn.click()),
+    ]
 
 
 def remove(dock):
