@@ -568,7 +568,7 @@ def cloud_limit(project, el, sid):
     b = shapely.union_all([g for _lo, _hi, g in bands]).bounds
     lo, hi = project.to_map_xy(b[0], b[1]), project.to_map_xy(b[2], b[3])
     gone, trees = [], []
-    for cloud in pointclouds.point_clouds(project, sid):
+    for cloud in pointclouds.in_use(project, sid):  # (0.105.25: one switched off is not read)
         path = pointclouds.locate(project, cloud)
         if path is None:
             continue
@@ -583,7 +583,15 @@ def cloud_limit(project, el, sid):
             continue
         cls = np.asarray(cls) if cls is not None and len(cls) == len(xyz) else np.zeros(len(xyz), int)
         hit = np.zeros(len(xyz), bool)
-        up = clearing.off_ground(project, xyz, _ft(project))
+        # (0.105.25: the ground under its points looked up once: it was looked up twice, 2.4 s each on Site E)
+        try:
+            from . import states
+            from .sampling import GradeSampler
+
+            under = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]), float)
+        except Exception:  # noqa: BLE001 (each then looks it up itself, as before)
+            under = None
+        up = clearing.off_ground(project, xyz, _ft(project), ground=under)
         for z0, z1, band in bands:
             m = up & (cls != clearing.GROUND) & (xyz[:, 2] >= z0) & (xyz[:, 2] < z1)
             if m.any():
@@ -591,7 +599,7 @@ def cloud_limit(project, el, sid):
                 hit[idx[shapely.contains_xy(band, xyz[idx, 0], xyz[idx, 1])]] = True
         gone.append(xyz[hit, :2])
         try:  # (0.105.18) the whole of each tree whose top is hit, not only the part of it in the sun's way
-            whole = whole_trees(project, xyz, cls != clearing.GROUND, hit, _ft(project))
+            whole = whole_trees(project, xyz, cls != clearing.GROUND, hit, _ft(project), ground=under)
         except Exception as e:  # noqa: BLE001 (said: only what is in the sun's way goes)
             log.caught(e, "the whole trees in a point cloud whose tops are in the sun's way")
             whole = None
@@ -612,7 +620,7 @@ TREE_RISE_FT = 1.5  # going out from a tree's top the canopy may rise this much 
 TREE_REACH = 0.5  # a crown reaches no further from its top than this share of its height (and 10 ft at least)
 
 
-def whole_trees(project, xyz, above, hit, ft):
+def whole_trees(project, xyz, above, hit, ft, ground=None):
     """The ground under the whole of every tree of a point cloud whose top stands in the sun's way (0.105.18, Fen
     261222: "if the wider one is so wide and the trees out there have tops within that, why isn't it clearing those
     trees too? Any tree where the top interferes with the sun should be cut"): only the points in the sun's way
@@ -628,7 +636,7 @@ def whole_trees(project, xyz, above, hit, ft):
 
     if not hit.any():
         return None
-    g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]), float)
+    g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]) if ground is None else ground, float)
     h = np.where(np.isfinite(g), xyz[:, 2] - g, np.nan)
     ok = above & np.isfinite(h) & (h >= OFF_GROUND_FT * ft)
     if not (ok & hit).any():
@@ -1306,7 +1314,8 @@ def _clouds(project, sid, area, grid, trees, keys_of_plants, notes):
     b = area.bounds
     lo = project.to_map_xy(b[0], b[1])
     hi = project.to_map_xy(b[2], b[3])
-    for el in pointclouds.point_clouds(project, sid):
+    for el in pointclouds.in_use(project, sid):  # (0.105.25: one switched off casts no shade here: its trees are
+        # the plants, or it is not wanted)
         path = pointclouds.locate(project, el)
         if path is None:
             continue

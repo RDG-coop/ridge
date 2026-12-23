@@ -100,6 +100,16 @@ class PhaseOpsMixin:
             pass
         return frozenset(out)
 
+    def clouds_off(self) -> set:
+        """The point clouds switched off now: each one's eye; the apps add Point Clouds' own switch (0.105.25).
+        What works from the clouds (a solar clearing's shade and limit) leaves them out."""
+        from . import pointclouds
+
+        if self.project is None:
+            return set()
+        ids = [getattr(el, "GlobalId", el) for el in pointclouds.point_clouds(self.project, None)]
+        return {g for g in ids if self.item_hidden("point_clouds", g)}
+
     def item_hidden(self, key, ident) -> bool:
         return f"{key}:{ident}" in self.view_hidden()
 

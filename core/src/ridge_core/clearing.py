@@ -98,7 +98,7 @@ def solar_settings(el) -> dict:
     return out
 
 
-def off_ground(project, xyz, ft: float) -> np.ndarray:
+def off_ground(project, xyz, ft: float, ground=None) -> np.ndarray:
     """Which points ((n, 3) local) of a cloud stand clear of the ground under them (solarclearing.OFF_GROUND_FT):
     the ones a sun path can take. All of them where there is no terrain to say."""
     from . import states
@@ -109,7 +109,7 @@ def off_ground(project, xyz, ft: float) -> np.ndarray:
     if not len(xyz):
         return np.zeros(0, bool)
     try:
-        g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]), float)
+        g = np.asarray(GradeSampler(project, states.BASE).sample(xyz[:, :2]) if ground is None else ground, float)
     except Exception:  # noqa: BLE001
         return np.ones(len(xyz), bool)
     return ~np.isfinite(g) | (xyz[:, 2] >= g + OFF_GROUND_FT * ft)
@@ -599,8 +599,14 @@ class _Held:
         self.kind, self.kept, self.cuts, self.solar = kind_of(el), kept(el), list(cuts(el)), solar_settings(el)
         self.bands = None
         if self.kind == KIND_SOLAR:
-            from . import solarclearing
+            from . import pointclouds, solarclearing
 
+            if not pointclouds.in_use(project):
+                # (0.105.25: its sun's path is held for hiding the point clouds' points in it: with no cloud
+                # switched on there is nothing to hide, and working it out was 4 s of every clearing change on
+                # Site E. A cloud switched on while it is held shows whole until Refresh)
+                self.bands = []
+                return
             try:
                 self.bands = solarclearing.sun_bands(project, el) + _tree_band(el)
             except Exception as e:  # noqa: BLE001 (said: its sun path clears nothing while held)
@@ -798,7 +804,8 @@ def elements(project, sid) -> list:
 
 COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight",
           "Reach", "Cut",
-          "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "Keep", "ShowTrees", "ShowBanana",
+          "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
+          "ShowBanana",
           "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff")  # fmt: skip
 
 
