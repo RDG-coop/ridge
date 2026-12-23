@@ -116,20 +116,15 @@ def _popup():
     bpy.ops.wm.call_panel(name="RIDGE_PT_hud", keep_open=True)
 
 
-# the panel section that holds each kind of thing a click picks
-SECTION_OF = {"plants": "planting", "operations": "operations", "stations": "operations", "hardscape": "hardscape",
-              "planting_areas": "planting_areas"}  # fmt: skip
-
-
 def _alone(ctx, target) -> bool:
     """The clicked thing's section shown alone in the Ridge panel, the thing picked in its list (0.105.40, Fen
     261223, of the search's way of showing one section: "when you use the 'click for options' mode could it also do
     the same thing?"). False: no section for it here, and the popup by the cursor is shown as before."""
     from . import ui
-    from .ridge_core import panel
+    from .ridge_core import hud, panel
 
     try:
-        top = panel.section(SECTION_OF[target.key])
+        top = panel.section(hud.SECTION_OF[target.key])
         while top.parent:
             top = panel.section(top.parent)
         pid = dict(ui.section_panels()).get(top.title)

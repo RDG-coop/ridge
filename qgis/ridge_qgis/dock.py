@@ -293,7 +293,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             [s for s in panel.sections_for("qgis") if not s.parent and s.key in self.sections], 1
         ):
             act = menu.addAction(f"&{n}  {sec.title}" if n < 10 else f"{n}  {sec.title}")
-            act.triggered.connect(lambda _on=False, k=sec.key: self.open_section(k))
+            act.triggered.connect(lambda _on=False, k=sec.key: self.show_alone(k))
         self._sections_menu = menu
         if at is not False:
             menu.popup(at or QCursor.pos())
@@ -327,7 +327,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         top = sec
         while top.parent:
             top = panel.section(top.parent)
-        self.open_section(top.key)
+        self.show_alone(top.key)  # (0.105.40: alone in the panel, as Blender shows it)
         if top.key != sec.key and sec.key in self.sections:
             self.sections[sec.key].setCollapsed(False)
         box = self.sections.get(sec.key)
@@ -357,6 +357,62 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         before = w.styleSheet()
         w.setStyleSheet(before + "; background-color: rgba(255, 200, 0, 90);")
         QTimer.singleShot(1500, lambda: w.setStyleSheet(before))
+
+    def show_alone(self, key):
+        """The panel on this section's tab with this section alone, open (0.105.40, Fen 261223, of Blender's way: "it
+        shows only that panel in the NPanel, with the 'all sections' button ... would it be possible to use that same
+        feature in QGIS?"): what the search, the pop-up menu and a click for options go to. All sections, Esc, or a
+        click on a tab shows the rest again. Returns whether there is such a section here."""
+        if key not in self.sections:
+            return False
+        self._alone = key
+        self.open_section(key)
+        self._show_alone()
+        return True
+
+    def show_all_sections(self):
+        """Every section of the tab again."""
+        if getattr(self, "_alone", None) is None:
+            return
+        self._alone = None
+        self.show_tab()
+
+    def _show_alone(self):
+        """The sections of the tab shown as `_alone` says, and the All sections button with them."""
+        from .ridge_core import panel
+
+        alone = getattr(self, "_alone", None)
+        if alone is not None and panel.tab_of(alone) != self.tab():
+            alone = self._alone = None  # (another tab was picked: all of its sections)
+        tab = self.tab()
+        for k, box in getattr(self, "sections", {}).items():
+            if not panel.section(k).parent:
+                box.setVisible(panel.tab_of(k) == tab and alone in (None, k))
+        for w in (getattr(self, "all_btn", None), getattr(self, "all_key", None)):
+            if w is not None:
+                (w.setVisible if hasattr(w, "setVisible") else w.setEnabled)(alone is not None)
+
+    def show_alone_for(self, target) -> bool:
+        """What a click for options picked: picked in its list, its section alone in the panel (0.105.40, Fen
+        261223: "in QGIS the click for options mode does a pop up, would prefer it do what blender does, isolated
+        it in the side panel"). False: it has no section or list here (a station, a vertex), and the small box by
+        the cursor is shown as before."""
+        from qgis.PyQt import sip
+
+        from .ridge_core import hud
+
+        key = hud.SECTION_OF.get(target.key)
+        lst = self.lists.get(target.key)
+        if target.key == "stations" or key is None or lst is None or sip.isdeleted(lst):
+            return False
+        if not self.show_alone(key):
+            return False
+        try:
+            lst.refresh()
+            lst.select_id(target.ident)
+        except Exception as e:  # never silently: the section is shown, the row said
+            self._report(e)
+        return True
 
     def open_section(self, key):
         """Show the panel with this section open (the others closed), scrolled to it."""
@@ -630,6 +686,23 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self.back_btn.setObjectName("ridge_lib_back")
         self.back_btn.setVisible(False)
         lay.addWidget(self.back_btn)
+        # All sections: back from one section shown alone (0.105.40); a click on any tab does the same, and Esc
+        self._alone = None
+        self.all_btn = self._button(panel.LABELS["all_sections"], self.show_all_sections, panel.TIPS["all_sections"])
+        self.all_btn.setObjectName("ridge_all_sections")
+        self.all_btn.setVisible(False)
+        lay.addWidget(self.all_btn)
+        self.tabs.tabBarClicked.connect(lambda _n: self.show_all_sections())
+        try:
+            from qgis.PyQt.QtGui import QShortcut as _Key  # Qt 6
+        except ImportError:
+            from qgis.PyQt.QtWidgets import QShortcut as _Key
+        from qgis.PyQt.QtGui import QKeySequence as _Seq
+
+        self.all_key = _Key(_Seq(Qt.Key.Key_Escape), self)
+        self.all_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.all_key.activated.connect(self.show_all_sections)
+        self.all_key.setEnabled(False)  # (only while a section is shown alone: Esc is QGIS's own otherwise)
         from . import panel_qt as _pq
 
         _pq.LIB_HOOK[0] = self.go_lib
@@ -2041,6 +2114,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 box.setVisible(panel.tab_of(k) == tab)
                 if panel.tab_of(k) == tab:
                     _settle_box(box)
+        self._show_alone()  # (0.105.40: one section alone, when the search or a click went to it)
         if getattr(self, "back_btn", None) is not None:
             self._show_back()
 

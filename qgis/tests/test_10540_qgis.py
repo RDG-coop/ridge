@@ -1,0 +1,73 @@
+"""0.105.40 in QGIS (Fen 261223): one section shown alone in the side panel, as Blender shows it: after the search,
+the pop-up menu and a click for options; All sections, Esc or a click on a tab shows the rest again."""
+
+from test_session import _panel, session, site_layers  # noqa: F401 (the fixtures)
+
+
+def _shown(d):
+    """The top sections not hidden (a section is hidden by the panel, whether or not its window is on screen)."""
+    from ridge_qgis.ridge_core import panel
+
+    return sorted(k for k, b in d.sections.items() if not panel.section(k).parent and not b.isHidden())
+
+
+def test_the_search_and_the_pop_up_menu_show_one_section_alone(session):  # noqa: F811
+    """Fen 261223: "I love this thing you did in blender ... shows only that panel in the NPanel, with the 'all
+    sections' button ... Right now this doesnt do this in QGIS, would it be possible to use that same feature in
+    QGIS?" """
+    from ridge_qgis import ridge_menu
+    from ridge_qgis.ridge_core import panel
+
+    d = _panel(session)
+    d.show_tab("geo")
+    every = _shown(d)
+    assert len(every) > 2 and d.all_btn.isHidden() and not d.all_key.isEnabled()
+    d.search("smoothing")
+    d.go_to_found(0)  # (the search: Terrain alone, open)
+    assert d.tab() == "geo" and _shown(d) == ["terrain"] and not d.sections["terrain"].isCollapsed()
+    assert not d.all_btn.isHidden() and d.all_btn.text() == panel.LABELS["all_sections"] and d.all_key.isEnabled()
+    d.all_btn.click()  # (All sections: the rest again; Esc is its own key only while one is alone)
+    assert _shown(d) == every and d.all_btn.isHidden() and not d.all_key.isEnabled()
+    # the pop-up menu: a section of another tab, alone there
+    m = ridge_menu.tabs_by_mouse(d, at=False)
+    views = [a.menu() for a in m.actions() if a.menu() is not None][1]
+    next(a for a in views.actions() if a.text() == "Work Area").trigger()
+    assert d.tab() == "views" and _shown(d) == ["work_area"] and not d.all_btn.isHidden()
+    d.all_key.activated.emit()  # (Esc)
+    assert len(_shown(d)) > 1 and d.all_btn.isHidden()
+    # a click on a tab (the same one too) shows all of it; another tab is shown whole
+    d.show_alone("work_area")
+    d.tabs.tabBarClicked.emit(d.tabs.currentIndex())
+    assert len(_shown(d)) > 1
+    d.show_alone("work_area")
+    d.show_tab("geo")
+    assert _shown(d) == every and d.all_btn.isHidden()
+
+
+def test_click_for_options_shows_the_things_section_alone_in_the_panel(session):  # noqa: F811
+    """Fen 261223: "in QGIS the click for options mode does a pop up, would prefer it do what blender does,
+    isolated it in the side panel." What is clicked is picked in its list, its section alone; no box by the cursor.
+    A station keeps its small box."""
+    import numpy as np
+
+    from ridge_qgis import hud_qt
+    from ridge_qgis.ridge_core import grading, hardscape
+
+    s = session
+    d = _panel(s)
+    lin = grading.add_linear(s.project, np.array([[-40.0, -40.0, 1.0], [0.0, -40.0, 2.0], [0.0, 0.0, 3.0]]), "Swale",
+                             ZMode="keep")  # fmt: skip
+    hid = s.hardscape.add_hardscape(
+        hardscape.AREA, "Patio", coords=[(0.0, 0.0), (20.0, 0.0), (20.0, 10.0), (0.0, 10.0)]
+    )
+    d.refresh_ui()
+    box = hud_qt.HudBox(d)
+    for ident, key, section, tab in ((lin.GlobalId, "operations", "operations", "geo"),
+                                     (hid, "hardscape", "hardscape", "anthro")):  # fmt: skip
+        target = s.hud.hud_target(ident)
+        assert target.key == key and d.show_alone_for(target)
+        assert d.tab() == tab and _shown(d) == [section] and not d.sections[section].isCollapsed()
+        assert d.lists[key].current_id() == ident and box.isHidden()
+    station = s.hud.hud_station_target(lin.GlobalId, "0") if hasattr(s.hud, "hud_station_target") else None
+    if station is not None:
+        assert not d.show_alone_for(station)  # (its own small box, as before)

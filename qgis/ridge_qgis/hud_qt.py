@@ -221,6 +221,9 @@ class HudTool(QgsMapTool):
         if target is None:
             self.box.hide()
             return None
+        if self.dock.show_alone_for(target):  # (0.105.40: its section alone in the side panel, no box)
+            self.box.hide()
+            return target
         self.box.show_for(target, global_pos)
         return target
 

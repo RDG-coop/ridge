@@ -14,6 +14,7 @@ LABELS = {
     "soils_show_all": "Show soils",  # 0.40: Soils' switch inside its own section (QGIS)
     "lib_assembly": "Edit…",  # 0.40: the pencil beside an Assembly pulldown: to the Lib tab, that one selected
     "lib_back": "Back",  # 0.40: from the Lib tab to where the pencil was
+    "all_sections": "All sections",  # (0.105.40: QGIS too; a section shown alone)
     "top_year": "Year",  # 0.40: the Timeline's years, in the Ridge caret
     "top_section": "Section",  # 0.40: Section Views' switch, in the Ridge caret
     "top_work_area": "Work Area",  # 0.56.3 (Fen 261213): the Work Area's switch, just right of Section
@@ -832,6 +833,8 @@ TIPS = {
     "assembly_from_own": "Its layers become an assembly of their own (named after it), which it then follows; "
     "the assembly's layers are edited in Lib > Assemblies",
     "lib_back": "Back to where you were before the Lib tab",
+    "all_sections": "Show every section of this tab again (Esc does the same). One section is shown alone after "
+    "the search, the pop-up menu or a click for options went to it",
     "new": "Make a new Ridge project from a DEM or a point cloud",
     "open": "Open a Ridge project (an IFC file)",
     "save": "Refresh, then write the IFC (merging if another app saved it)",
