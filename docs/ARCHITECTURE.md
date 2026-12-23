@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.25 | 22 Dec 2026 (261222) | covers Ridge 0.105.25
+Regenerative Design Group | v0.105.26 | 22 Dec 2026 (261222) | covers Ridge 0.105.26
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.25, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.26, 22 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1708,6 +1708,19 @@ inside: by winding where every edge knows its solid's side and the outline goes 
 each other both filled, a hollow kept), even-odd otherwise. A plant is not sliced as a mesh (a modifier trims it):
 where the cut passes through it is worked out as segments, and `cutface.fill_segments` fills the rings that close
 (a trunk, a thick stem) when Sections › Fill cut trunks is on. A new kind of solid is one line in `HOW`.
+
+**0.105.26** (Fen 261222). **The draw order** (`draworder.py`; Ridge_Project.DrawOrder; General › Interface › Draw
+order in both apps): the major kinds of things from the bottom up (terrain, hardscape, contours, planting, objects,
+structures by default). QGIS orders its layers by it (`layers.lines_on_top`); Blender, where depth already decides
+what is in front, uses it for lines that lie on the ground: a contour is left out inside the outline of a building
+that is over it (`display._contours_hidden_under`). **The office's plan symbols** (`plansymbols.py`): a QGIS style
+database in the office library's folder (never in the repository); a species is drawn in QGIS with its own choice
+(`Ridge_PlantType.OfficeSymbol`) or its kind's default, by a categorized renderer on the Plants layer's
+`office_symbol` field, every part of the symbol sized in map units from the plant's `canopy`
+(`styles.office_plant_symbols`); Ridge's own outline is not drawn for those plants. **Canopy outline** (QGIS,
+`plantservice.canopy_outline_on`, a view setting): the trees' crowns unioned into one feature of a display-only
+layer (`plant_canopy`), their own outlines and symbols left out. **A new project's DEM** is copied beside it before
+its first save (`intake/newproject.py`, `sources.keep_dem`).
 
 **0.105.25** (Fen 261222). **Replace DEM** (`zones.compare_dem`, `replace_dem`, `HostSession.replace_dem`): another
 survey of the same ground is compared with the stored ground (no need of the old DEM), must cover it, then the

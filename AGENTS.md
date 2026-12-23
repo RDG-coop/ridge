@@ -5,7 +5,7 @@ repository. Read it whole before changing anything. `docs/README.md` is the road
 is the rules, the contract and the map of the code.
 
 Ridge: one IFC 4.3 file holds a landscape design; QGIS and Blender are two editors of it; all logic is in Ridge
-Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.25** (file format 3).
+Core (`core/src/ridge_core/`), the plugins are thin. Current version: **0.105.26** (file format 3).
 
 ## Rules for everyone
 
