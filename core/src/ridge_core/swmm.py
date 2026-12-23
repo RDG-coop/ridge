@@ -101,7 +101,7 @@ def ponds_of(project, sid, water_result) -> list:
 
     ft = w._ft(project)
     oz = project.origin[2]
-    kept = {p["id"]: p for p in w.ponds(project)}
+    kept = {p["id"]: p for p in w.ponds(project, sid)}
     into = {}
     for f in water_result.flows:
         if f.ends.startswith("into ") and f.source:

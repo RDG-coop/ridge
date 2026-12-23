@@ -60,8 +60,38 @@ def _order(key) -> tuple:
     return (0, int(key), "") if str(key).isdigit() else (1, 0, str(key))
 
 
-def ponds(project) -> list:
-    """Every pond: [{"id", "name", "geom", "by", "level", "outlet", "invert", "size"}] (elevations true)."""
+_FIELDS = ("wkt", "by", "level", "outlet", "invert", "size")  # what a design state may have of its own
+
+
+def _in_state(project, rec: dict, sid) -> dict | None:
+    """A pond's record as a design state has it (0.105.24, Fen 261222: "Everything in the Lib panel is independent of
+    design states, everything else is by design state"; ponds were the same in every state): its own values there
+    over those of the states it grew from, over the record's; None when it is not of that state (made in another
+    iteration, or removed in this one or one it grew from). sid None: the record as it is (Base's)."""
+    if sid is None:
+        return None if rec.get("only") else rec
+    from . import states
+
+    chain = list(states.chain(project, sid))  # (the state, then what it grew from)
+    own = rec.get("states") or {}
+    if rec.get("only") and rec["only"] not in chain:
+        return None
+    out = dict(rec)
+    for s in reversed(chain):
+        ov = own.get(s)
+        if not ov:
+            continue
+        if ov.get("gone"):
+            out = None
+            continue
+        out = dict(out if out is not None else rec)
+        out.update({k: v for k, v in ov.items() if k in _FIELDS})
+    return out
+
+
+def ponds(project, sid=None) -> list:
+    """Every pond of a design state (sid None: Base's): [{"id", "name", "geom", "by", "level", "outlet", "invert",
+    "size"}] (elevations true)."""
     out = []
     ps = _list(project)
     for k in sorted((k for k in ps if k != "id" and not str(k).startswith("_") and ps[k]), key=_order):
@@ -69,6 +99,9 @@ def ponds(project) -> list:
             rec = json.loads(ps[k])
         except (TypeError, ValueError):
             rec = {}
+        rec = _in_state(project, rec, sid)
+        if rec is None:
+            continue
         try:
             g = shapely.from_wkt(str(rec.get("wkt") or ""))
             g = g if (g is not None and not g.is_empty and g.area > 0) else None
@@ -83,8 +116,34 @@ def ponds(project) -> list:
     return out
 
 
-def pond(project, ident):
-    return next((p for p in ponds(project) if p["id"] == str(ident)), None)
+def pond(project, ident, sid=None):
+    return next((p for p in ponds(project, sid) if p["id"] == str(ident)), None)
+
+
+def _raw(project, ident) -> dict:
+    try:
+        return dict(json.loads(_list(project).get(str(ident)) or "{}"))
+    except (TypeError, ValueError):
+        return {}
+
+
+def _keep(project, ident, p, sid=None) -> None:
+    """A pond's values kept: in a Base (or with no state given), or for a pond made in this very iteration, in its
+    record; in an iteration otherwise, as that state's own, the record left as every other state has it."""
+    from . import states
+
+    new = _rec(p)
+    raw = _raw(project, ident)
+    if sid is None or states.is_base(project, sid) or raw.get("only") == sid or not raw:
+        for k in ("states", "only"):
+            if raw.get(k):
+                new[k] = raw[k]
+        _write(project, ident, new)
+        return
+    own = dict(raw.get("states") or {})
+    own[sid] = {k: new[k] for k in _FIELDS if k in new}
+    raw["states"] = own
+    _write(project, ident, raw)
 
 
 def _write(project, ident, rec) -> None:
@@ -102,26 +161,33 @@ def _rec(p) -> dict:
     return r
 
 
-def add(project, geom, name: str = "") -> str:
-    """Keep a new pond (an outline round it, local). Returns its id."""
+def add(project, geom, name: str = "", sid=None) -> str:
+    """Keep a new pond (an outline round it, local). Returns its id. sid: the design state it is made in: in an
+    iteration it is of that state (and what grows from it) only."""
     from .workarea import checked
 
     try:
         g = checked(geom)
     except ValueError as e:
         raise ValueError(str(e).replace("a work area", "a pond")) from e
-    used = {p["id"] for p in ponds(project)}
+    used = {k for k in _list(project) if str(k).isdigit()}  # (every state's: an id is never given twice)
     n = 1
     while str(n) in used:
         n += 1
     ident = str(n)
     name = str(name or "").strip()[:60] or f"Pond {ident}"
-    _write(project, ident, _rec({"name": name, "geom": g, "by": "storm", "outlet": "none", "size": 0.0}))
+    rec = _rec({"name": name, "geom": g, "by": "storm", "outlet": "none", "size": 0.0})
+    if sid is not None:
+        from . import states
+
+        if not states.is_base(project, sid):
+            rec["only"] = sid
+    _write(project, ident, rec)
     return ident
 
 
-def set_value(project, ident, key, value) -> None:
-    p = pond(project, ident)
+def set_value(project, ident, key, value, sid=None) -> None:
+    p = pond(project, ident, sid)
     if p is None:
         raise ValueError("That pond is gone")
     if key == "WaterBy":
@@ -140,7 +206,7 @@ def set_value(project, ident, key, value) -> None:
         p["size"] = max(float(value), 0.0)
     else:
         raise KeyError(key)
-    _write(project, ident, _rec(p))
+    _keep(project, ident, p, sid)
 
 
 SHOW = (("site", "The whole site"), ("drawn", "Drawn ponds"))
@@ -152,7 +218,7 @@ def show(project) -> str:
     v = str(_list(project).get("_show") or "")
     if v in dict(SHOW):
         return v
-    return "drawn" if ponds(project) else "site"
+    return "drawn" if any(str(k).isdigit() and v for k, v in _list(project).items()) else "site"
 
 
 def set_show(project, value) -> None:
@@ -178,19 +244,40 @@ def set_storm_type(project, value) -> None:
 
 
 def rename(project, ident, name) -> bool:
-    p = pond(project, ident)
+    """A pond's name: one name in every state (as an operation's)."""
+    raw = _raw(project, ident)
     name = str(name or "").strip()[:60]
-    if p is None or not name or name == p["name"]:
+    if not raw or not name or name == raw.get("name"):
         return False
-    p["name"] = name
-    _write(project, ident, _rec(p))
+    raw["name"] = name
+    _write(project, ident, raw)
     return True
 
 
-def remove(project, ident) -> bool:
-    if pond(project, ident) is None:
+def set_geom(project, ident, geom, sid=None) -> None:
+    """A pond's outline reshaped (in the design state shown)."""
+    p = pond(project, ident, sid)
+    if p is None:
+        raise ValueError("That pond is gone")
+    p["geom"] = geom
+    _keep(project, ident, p, sid)
+
+
+def remove(project, ident, sid=None) -> bool:
+    """A pond taken out: in a Base, or one made in this very iteration, out of the project; in an iteration
+    otherwise, out of that state only."""
+    if pond(project, ident, sid) is None:
         return False
-    _write(project, ident, None)
+    raw = _raw(project, ident)
+    from . import states
+
+    if sid is None or states.is_base(project, sid) or raw.get("only") == sid:
+        _write(project, ident, None)
+        return True
+    own = dict(raw.get("states") or {})
+    own[sid] = {"gone": True}
+    raw["states"] = own
+    _write(project, ident, raw)
     return True
 
 
@@ -557,7 +644,7 @@ def work_out(project, sid, only=None, storm_in=None, progress=None) -> Water:
 
     ft = _ft(project)
     tol = TOL_FT * ft
-    ps = [p for p in ponds(project) if p["geom"] is not None and (only is None or p["id"] in only)]
+    ps = [p for p in ponds(project, sid) if p["geom"] is not None and (only is None or p["id"] in only)]
     if not ps:
         raise ValueError("No pond to work out: add one in Geo › Water (draw round it, or select its outline)")
     area = _area(project, [p["geom"] for p in ps])

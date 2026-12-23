@@ -25,7 +25,7 @@ def outline_object(session, ident):
     from .ridge_core import water
     from .ridge_core.sampling import GradeSampler
 
-    p = water.pond(session.project, ident)
+    p = water.pond(session.project, ident, session.sid)
     obj = next((o for o in _objects() if o.get(POND) == str(ident)), None)
     if obj is not None or p is None or p["geom"] is None:
         return obj
@@ -66,7 +66,7 @@ def moved(session) -> dict:
     if session.project is None:
         return out
     for o in _objects():
-        p = water.pond(session.project, o.get(POND))
+        p = water.pond(session.project, o.get(POND), session.sid)
         if p is None or p["geom"] is None:
             continue
         g = _shape(session, o)
@@ -81,9 +81,7 @@ def take_edits(session) -> int:
 
     n = 0
     for ident, g in moved(session).items():
-        p = water.pond(session.project, ident)
-        p["geom"] = workarea.checked(g)
-        water._write(session.project, ident, water._rec(p))
+        water.set_geom(session.project, ident, workarea.checked(g), session.sid)  # (0.105.24: in this state)
         n += 1
     if n:
         session.ifc_dirty = True
@@ -95,7 +93,7 @@ def renamed(session) -> None:
     from .ridge_core import water
 
     for o in _objects():
-        p = water.pond(session.project, o.get(POND))
+        p = water.pond(session.project, o.get(POND), session.sid)
         if p is not None and o.name != f"Pond outline {p['name']}":
             o.name = o.data.name = f"Pond outline {p['name']}"
 
@@ -104,7 +102,7 @@ def drop_gone(session) -> None:
     """Outlines of ponds no longer in the project taken away."""
     from .ridge_core import water
 
-    have = {p["id"] for p in water.ponds(session.project)} if session.project is not None else set()
+    have = {p["id"] for p in water.ponds(session.project, session.sid)} if session.project is not None else set()
     for o in _objects():
         if o.get(POND) not in have:
             me = o.data

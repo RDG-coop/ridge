@@ -165,7 +165,7 @@ class WaterService:
             return False
         if water.show(self.project) == "site":
             return self._water_site is not None
-        return bool(water.ponds(self.project))
+        return bool(water.ponds(self.project, self.session.sid))
 
     def water_after_refresh(self) -> str:
         from . import water

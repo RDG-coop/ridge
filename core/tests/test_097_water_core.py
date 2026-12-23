@@ -78,3 +78,35 @@ def test_water_from_the_eyes_and_the_bin(site):  # noqa: F811
     assert [n for n, *_r in s.water.water_drawing()["surfaces"]] == ["Lower"]
     with pytest.raises(ValueError):
         water.set_show(p, "both")
+
+
+def test_ponds_follow_the_design_state(site):  # noqa: F811
+    """0.105.24 (Fen 261222: "Everything in the Lib panel is independent of design states, everything else is by
+    design state"; the audit: every edit of a pond changed every state). A pond's level, outlet and outline changed
+    in an iteration are so there only; one made in an iteration is of it (and what grows from it); one removed in an
+    iteration is removed there; its name is one name everywhere."""
+    p = site
+    base = states.BASE
+    one = water.add(p, shapely.Point(BOWLS[0][:2]).buffer(R + 5), "Upper pond", base)
+    it = states.create_state(p, "Option B", parent=base)
+    kid = states.create_state(p, "Option B2", parent=it)
+    other = states.create_state(p, "Option C", parent=base)
+    water.set_value(p, one, "WaterBy", "level", it)
+    water.set_value(p, one, "WaterLevel", 123.0, it)
+    assert water.pond(p, one, it)["level"] == 123.0 and water.pond(p, one, kid)["by"] == "level"
+    assert water.pond(p, one, base)["by"] == "storm" and water.pond(p, one, other)["level"] is None
+    assert water.pond(p, one)["by"] == "storm"  # (no state given: Base's)
+    small = shapely.Point(BOWLS[0][:2]).buffer(R)
+    water.set_geom(p, one, small, other)
+    assert water.pond(p, one, other)["geom"].area == pytest.approx(small.area, rel=1e-3)
+    assert water.pond(p, one, base)["geom"].area > small.area * 1.1
+    two = water.add(p, shapely.Point(BOWLS[1][:2]).buffer(R + 5), "Lower pond", it)
+    assert two != one and [q["id"] for q in water.ponds(p, it)] == [one, two]
+    assert [q["id"] for q in water.ponds(p, kid)] == [one, two] and [q["id"] for q in water.ponds(p, base)] == [one]
+    assert water.remove(p, one, kid) and [q["id"] for q in water.ponds(p, kid)] == [two]
+    assert [q["id"] for q in water.ponds(p, it)] == [one, two] and water.pond(p, one, base) is not None
+    assert water.rename(p, one, "Mill pond") and water.pond(p, one, it)["name"] == "Mill pond"
+    assert water.pond(p, one, it)["level"] == 123.0  # (its own values there kept through the rename)
+    assert water.remove(p, two, it) and water.ponds(p, it)[0]["id"] == one and len(water.ponds(p, it)) == 1
+    assert water.add(p, small, "Third", base) != one  # (never the id of a pond another state still has)
+    assert water.remove(p, one, base) and water.pond(p, one, it) is None
