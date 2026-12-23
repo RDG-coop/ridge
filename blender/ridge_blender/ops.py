@@ -249,7 +249,7 @@ class RIDGE_OT_set_state(bpy.types.Operator):
     """Show state"""
 
     bl_idname = "ridge.set_state"
-    bl_label = "Show state"
+    bl_label = "Show iteration"
     state: EnumProperty(items=_state_items)
 
     def execute(self, ctx):
@@ -381,7 +381,7 @@ class RIDGE_OT_delete_state(bpy.types.Operator):
     """Delete this iteration (and those based on it) and what was added only there (it asks first)"""
 
     bl_idname = "ridge.delete_state"
-    bl_label = "Delete state"
+    bl_label = "Delete iteration"
 
     def invoke(self, ctx, event):
         from .ridge_core import states
@@ -389,7 +389,7 @@ class RIDGE_OT_delete_state(bpy.types.Operator):
         if states.is_base(SESSION.project, SESSION.sid):
             self.report({"WARNING"}, SESSION.delete_state_question())
             return {"CANCELLED"}
-        return ctx.window_manager.invoke_confirm(self, event, title="Delete state",
+        return ctx.window_manager.invoke_confirm(self, event, title="Delete iteration",
                                                  message=SESSION.delete_state_question(), confirm_text="Delete",
                                                  icon="WARNING")  # fmt: skip
 
@@ -402,7 +402,7 @@ class RIDGE_OT_delete_state(bpy.types.Operator):
         from . import props
 
         props.sync_phase_props()
-        return _ok(self, f"State “{name}” deleted (unsaved until you Save)")
+        return _ok(self, f"Iteration “{name}” deleted (unsaved until you Save)")
 
 
 @_need_project
@@ -1048,7 +1048,7 @@ class RIDGE_OT_diagnostics(bpy.types.Operator):
             lines += [
                 f"project: {SESSION.project.path}",
                 f"mode: {SESSION.mode}",
-                f"state: {SESSION.state_name()}",
+                f"iteration: {SESSION.state_name()}",
                 f"pending: {SESSION.pending_edits()}",
                 f"timings: {SESSION.timings}",
                 f"last refresh (s): {SESSION.last_refresh_timings or 'none yet'}",

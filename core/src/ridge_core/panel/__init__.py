@@ -318,7 +318,7 @@ LIST_TOOLS = {
     },  # fmt: skip
     "leaders": {"add": "Add a leader: click what it points at, then where its text goes", "open": None},
     "phases": {"add": "Add a phase (it starts from the ending terrain of the phase before it)", "open": None},
-    "states": {"add": "Add an iteration: a copy of the design state ticked, to try changes in", "open": None},
+    "states": {"add": "Add an iteration: a copy of the iteration ticked, to try changes in", "open": None},
     "operations": {"add": "Add a terrain operation: a TIN, an Area or an Alignment", "open": None},
     "stations": {"add": "Add a station: by typing its number or vertex, or by clicking on the line", "open": None},
     "point_clouds": {
@@ -2248,8 +2248,8 @@ FIELDS["ClearingBuffer"] = (
           min=0.0, max=1000.0, step=1.0, decimals=1, unit="L"),
 )  # fmt: skip
 FIELDS["ClearingOn"] = (
-    Field("SwitchedOn", "On", "bool", "Off: it clears nothing in this design state (its outline, settings and trees "
-          "worked out are kept). Each design state has its own clearings, switches and order. From the next "
+    Field("SwitchedOn", "On", "bool", "Off: it clears nothing in this iteration (its outline, settings and trees "
+          "worked out are kept). Each iteration has its own clearings, switches and order. From the next "
           "Refresh"),
 )  # fmt: skip
 
@@ -2567,7 +2567,7 @@ def phase_options(project, pid) -> OptionsView:
     v.fields.append((replace(start, choices=tuple(start_choices(project, pid)), tip=TIPS["start"]),
                      phases.phase(project, pid)["start"]))  # fmt: skip
     n = len(phases.states_of(project, pid))
-    v.lines.append(f"{n} design state{'s' if n != 1 else ''} (the list below)")
+    v.lines.append(f"{n} iteration{'s' if n != 1 else ''} (the list below)")
     return v
 
 

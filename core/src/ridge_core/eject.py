@@ -60,9 +60,9 @@ Coordinate system: EPSG:{epsg} ({unit}); project origin E {oe:,.3f}, N {on:,.3f}
 This folder is a plain copy of everything in the Ridge project, for use WITHOUT Ridge.
 The project's own IFC file was not changed.
 
-One folder per phase and design state:
+One folder per phase and iteration:
 
-  <name>.ifc           A clean IFC of that state. Opens in Bonsai (Blender), or any IFC software.
+  <name>.ifc           A clean IFC of that iteration. Opens in Bonsai (Blender), or any IFC software.
   qgis/                Drag the .geojson files and terrain.asc into QGIS. They are in EPSG:{epsg}.
                          context - <layer>.geojson   imported GIS layers, with their attributes
                          plants.geojson              species, elevation
@@ -80,7 +80,7 @@ One folder per phase and design state:
 
 {dem}
 
-States written:
+Iterations written:
 {states}
 """
 
@@ -431,6 +431,6 @@ if __name__ == "__main__":
         RidgeProject.open(sys.argv[1]), sys.argv[2], progress=lambda pct, text: print(f"{pct:5.1f}%  {text}")
     )
     print(
-        f"Written to {result['folder']}: {len(result['states'])} states, {result['files']} files, "
+        f"Written to {result['folder']}: {len(result['states'])} iterations, {result['files']} files, "
         f"{result['seconds']} s"
     )

@@ -731,10 +731,10 @@ def register():
     load_extensions()
 
     bpy.types.Scene.ridge_state = bpy.props.EnumProperty(
-        name="State",
+        name="Iteration",
         items=state_items,
         update=undo.marks(on_state_prop),
-        description="Design state shown in the Ridge tree",
+        description="Iteration shown in the Ridge tree",
     )
     props.register()
     from . import switches

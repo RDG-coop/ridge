@@ -43,7 +43,7 @@ def opened(session, app: str) -> None:
         log.note(
             f"Ridge {__version__} in {app} on {platform.system()} {platform.release()} ({platform.machine()}), "
             f"Python {platform.python_version()}. File format {p.format_version}; terrain mode {terrain_mode(p)}; "
-            f"{len(phases.phases(p))} phase(s), {len(states.states(p))} state(s); operations: "
+            f"{len(phases.phases(p))} phase(s), {len(states.states(p))} iteration(s); operations: "
             + (", ".join(f"{n} {k}" for k, n in sorted(kinds.items())) or "none")
             + "; "
             + ", ".join(f"{n} {k}" for k, n in counts.items())

@@ -721,7 +721,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 (self.new_phase_btn, self.edit_phase_btn, self.delete_phase_btn),
             ),
             "state": picker_row(
-                "Design state",
+                "Iteration",
                 self.state_combo_general,
                 (self.new_state_btn, self.promote_btn, self.delete_state_btn),
             ),
@@ -932,7 +932,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 "Emergency export…",
                 self.emergency_export,
                 "Write everything in the project as plain files that need no Ridge (GeoJSON, a terrain raster, "
-                "OBJ meshes, a clean IFC per design state), in a folder you choose. The IFC is not changed.",
+                "OBJ meshes, a clean IFC per iteration), in a folder you choose. The IFC is not changed.",
             )
         )
         self.eject_check = QCheckBox("also at every Save")
@@ -4487,7 +4487,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             QMessageBox.information(self, "Ridge", s.delete_state_question())
             return
         if s.pending_edits():
-            QMessageBox.information(self, "Ridge", "Refresh or Save your edits before deleting a state.")
+            QMessageBox.information(self, "Ridge", "Refresh or Save your edits before deleting an iteration.")
             return
         if ask and QMessageBox.question(self, "Ridge", s.delete_state_question()) != QMessageBox.StandardButton.Yes:
             return
@@ -4496,7 +4496,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             s.delete_state()
         except Exception as e:
             return self._report(e)
-        self.result("INFO", f"State “{name}” deleted (unsaved until you Save)")
+        self.result("INFO", f"Iteration “{name}” deleted (unsaved until you Save)")
         self.refresh_ui()
 
     def edit_phase(self, _checked=False, dialog=None):
@@ -5662,12 +5662,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         s = self.session
         lyr = s.layer("buildings") if s is not None and s.project is not None else None
         if lyr is None:
-            return self.result("INFO", "No buildings drawn in this state")
+            return self.result("INFO", "No buildings drawn in this iteration")
         ids = [f.id() for f in lyr.getFeatures() if f["ridge_guid"] == guid]
         lyr.selectByIds(ids)
         if self.iface is not None and ids:
             self.iface.setActiveLayer(lyr)
-        return self.result("INFO", f"{len(ids)} selected" if ids else "It isn't drawn in this state")
+        return self.result("INFO", f"{len(ids)} selected" if ids else "It isn't drawn in this iteration")
 
     def add_selected_to_building(self):
         """Structures' Add selected (0.33): the selected features carrying a Ridge GlobalId, put in the building
@@ -6341,7 +6341,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if not self.session or sid == self.session.sid:
             return
         if self.session.pending_edits():
-            QMessageBox.information(self, "Ridge", "Save or discard your edits before switching state.")
+            QMessageBox.information(self, "Ridge", "Save or discard your edits before switching iteration.")
             for combo in (self.state_combo, self.state_combo_general):
                 combo.setCurrentIndex(combo.findData(self.session.sid))
             return
@@ -6351,7 +6351,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             s.sid = sid
             s.prepared = s.prepare_display(progress)
 
-        self._run("Switching state", work, done=lambda _: s.load_layers(), success=f"Showing {s.state_name(sid)}")
+        self._run("Switching iteration", work, done=lambda _: s.load_layers(), success=f"Showing {s.state_name(sid)}")
 
     def new_state(self):
         """Create an iteration."""

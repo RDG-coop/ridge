@@ -49,7 +49,7 @@ This page is the road map. Whoever you are (a person or an agent), read it first
 | Operation | A terrain operation, in the Terrain Operations list, graded in list order: Area (a pad), Alignment (a line with a cross-section; "Linear" in code), TIN, Retaining wall |
 | Base, rails, daylight | An operation's base outline; the lines it is graded along (`rails.py`); where its slope meets the ground |
 | Stations | Points along an Alignment carrying settings from there on (`stations.py`) |
-| Phase, design state | Time (`IfcTask`) and alternatives (`IfcGroup`); Base is the main state |
+| Phase, iteration | Time (`IfcTask`) and alternatives (`IfcGroup`); Base is the main iteration |
 | Refresh | Apply the edits and regrade what changed |
 | Draft, Exact | The terrain's two precisions (Terrain Precision) |
 | Zones | The project area, the property and the surroundings, each with its own precision |

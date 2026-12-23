@@ -311,7 +311,7 @@ def lost(project, el, sid) -> str:
     follows = params(el).get("Follows")
     if not follows or armature_of(project, follows, sid) is not None:
         return ""
-    return (f"It follows {follows}, which isn't in this design state: nothing of it is drawn here. Choose another "
+    return (f"It follows {follows}, which isn't in this iteration: nothing of it is drawn here. Choose another "
             "Alignment under Follows, or switch its Alignment back on in Terrain Operations")  # fmt: skip
 
 
@@ -405,7 +405,7 @@ def _own_footprint(project, el, sid, grade, prm):
     if prm["Follows"]:
         arm_el = armature_of(project, prm["Follows"], sid)
         if arm_el is None:
-            raise HardscapeError(f"It follows {prm['Follows']}, which isn't in this state")
+            raise HardscapeError(f"It follows {prm['Follows']}, which isn't in this iteration")
         d = grading.Design(project, arm_el, grade.sample)  # (the ground as a function: Fen 261125)
         if prm["Shape"] == LINEAR and _widths(prm):  # its own stations' widths (0.18)
             return shapely.make_valid(_varying_strip(d.arm.line, prm, width or float(d.profile.base_width), side, ft))
@@ -1195,7 +1195,7 @@ def stair_line(project, el, sid, grade):
     if prm["Follows"]:
         arm_el = armature_of(project, prm["Follows"], sid)
         if arm_el is None:
-            raise HardscapeError(f"It follows {prm['Follows']}, which isn't in this state")
+            raise HardscapeError(f"It follows {prm['Follows']}, which isn't in this iteration")
         lay = st_mod.layout(project, arm_el)
         at = {s.key: s for s in lay.stations}
         a, b = at.get(prm.get("FromStation")), at.get(prm.get("ToStation"))

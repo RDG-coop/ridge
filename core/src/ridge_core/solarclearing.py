@@ -1667,7 +1667,7 @@ def lines(project, el) -> list:
 
         if not clearing.clears(project, el):  # (seen on a copy of Fen's file: Clearing off there, and this line
             # told him to Refresh, which leaves one switched off alone)
-            return ["Not worked out yet, and switched off in this design state (its own On, or the Clearing "
+            return ["Not worked out yet, and switched off in this iteration (its own On, or the Clearing "
                     "section's): Refresh works out the trees to cut once it is on"]  # fmt: skip
         return ["Not worked out yet: Refresh works out the trees to cut"]
     out = []

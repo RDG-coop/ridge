@@ -575,7 +575,7 @@ def follow_faces(project, el, sid=None):
         return None, "Taken from its faces before 0.105.30: Use selected faces again and it follows its building"
     now = _building_points(project, building, sid)
     if now is None:
-        return None, "The building its faces belong to is not in this design state: left where it was"
+        return None, "The building its faces belong to is not in this iteration: left where it was"
     if ref is None:
         return None, ""
     if len(now) == len(ref):

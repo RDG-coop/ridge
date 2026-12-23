@@ -27,7 +27,7 @@ model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bons
 landscape-specific capability where none exists.
 
 Where it stands (0.105.39, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
-soils, GIS context, surveys, point clouds, **phases** and **design states**. The source DEM stays the terrain truth;
+soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
 cross-sections by station, retaining walls), regraded tile by tile and only where something changed, then finished
@@ -299,7 +299,7 @@ These stay their own, each for what it does beyond rows, options, +, rename and 
 | Plants, Lib › Plants | rows by type, species and plant, filtered; a setting acts on the plants selected in the view; the LandFX schedule |
 | Planting Areas | its plants drawn again; a mix list of its own; an iteration's copy picked after a change |
 | Assemblies | edit mode: a draft, saved locally or to the office library (asked twice), or dropped; a layers list of its own |
-| Phases, Design states | the tick switches everything shown; their bins ask and move what was in them |
+| Phases, Iterations | the tick switches everything shown; their bins ask and move what was in them |
 | Point clouds, Objects, Context | rows are what a file or a layer holds; their eyes are the app's own |
 | the lists under a row (stations, vertices, layers, pieces, mixes, conflicts) | rows of the picked row above them |
 
@@ -437,13 +437,13 @@ until all pass), in three zones:
   it starts from, its Base state and its place in the list, and an IfcRelSequence from the
   starting phase's task shows the start to other software. (0.6.3 to 0.7.0 kept the list as JSON
   text on the IfcProject and only mirrored it as tasks; see §6 for why that changed.)
-- **Each phase has its own design states** (its own Base plus iterations). Elements with no phase
+- **Each phase has its own iterations** (its own Base plus iterations). Elements with no phase
   (context, surveys, survey terrain) show in every phase; built things (tiles, plants, objects)
   carry into phases that build on theirs, as that phase's Base had them; operations and earthworks
   stay in their own phase.
 - **Phase terrain = starting terrain + operations, in list order.** The starting terrain is the
   survey or an earlier phase's finished terrain (its Base). Operations today: **TIN** and **Pad**;
-  each has Order and Enabled, and a design state can override them (switch off, reorder, change a
+  each has Order and Enabled, and an iteration can override them (switch off, reorder, change a
   setting) like any element. Timings and reports of the last run are kept in memory.
 - **Refresh rebuilds only the current phase.** Later phases are marked **out of date** (their stored
   input signature includes the starting terrain's tiles) and catch up when refreshed; **Update**
@@ -513,7 +513,7 @@ until all pass), in three zones:
   the grading engine. **0.8.6: every pad becomes an Area when a file is opened** (same outline,
   elevation and daylight slope, as a profile with cut = fill), with the same results; `pads.py` is
   kept as a thin layer so older scripts keep working.
-- Each tile a pad reaches is rebuilt at full DEM resolution, per design state; only reachable tiles
+- Each tile a pad reaches is rebuilt at full DEM resolution, per iteration; only reachable tiles
   are read, and states whose inputs are unchanged are skipped.
 - **Earthworks**: per grading source and state, IfcEarthworksCut / IfcEarthworksFill with a footprint,
   a closed 3D solid and standard quantities (`Qto_EarthworksCutBaseQuantities.UndisturbedVolume`,
@@ -1224,7 +1224,7 @@ again only when the cross-section changes.
   stored once: objects with the same type name and mesh are occurrences of one type and share
   its geometry through a mapped representation, as plants do.
 - **Planned**: paths, patios and roads as IfcCourse/IfcPavement with real thickness embedded in the
-  terrain; curbs as IfcKerb (buildings: Structures, §5.10d, since 0.33; embodied carbon: §5.10e, since 0.28); rotation of objects per design state (only position is stored per state today); QGIS
+  terrain; curbs as IfcKerb (buildings: Structures, §5.10d, since 0.33; embodied carbon: §5.10e, since 0.28); rotation of objects per iteration (only position is stored per state today); QGIS
   data management by object (groups rather than one layer per category, flagged 261110).
 
 ### 5.10a Assemblies and section views (Built 0.26)
@@ -2208,8 +2208,12 @@ IFC 4.3 until IFCX (IFC5) is production-ready, with clean mappings kept: states 
 ↔ composition, Ridge property sets ↔ namespaced schemas. IFCX would be a second file format in the
 core's storage layer, not a rewrite; an IFCX bridge also opens a drafting path (Open CAD Studio).
 
-## 6. Design states (Built 0.1; per phase since 0.6.3)
-States are alternative designs to toggle, distinct from phases (time) and from git history.
+## 6. Iterations (Built 0.1; per phase since 0.6.3)
+Iterations are alternative designs to toggle, distinct from phases (time) and from git history. They were called
+**design states** until 0.105.40 (Fen 261223: "Lets rename design states 'Iterations' everywhere"); the Base of a
+phase is one of them. The code and the IFC keep the old word (`states.py`, `sid`, "state" in a function's name,
+ObjectType `RidgeDesignState`, the `Ridge_State*` properties): a file made before reads as it did, and where this
+document says "state" below it means an iteration.
 
 - Each phase has **one Base and any number of named iterations**; iterations can derive from
   iterations. Each state has a hidden permanent ID, so renaming never breaks references.
@@ -2244,7 +2248,7 @@ States are alternative designs to toggle, distinct from phases (time) and from g
 - **A state's copy of an operation stays whole** (Fen 261211): no station-by-station overlay between states.
 - **Deleting one iteration deletes only it**: those made from it are re-based on what it was based on and keep
   what they showed (`states._carried`).
-- **Phases and Design states are lists** in General (+, the bin, ▲ ▼, one tick), iterations indented under what
+- **Phases and Iterations are lists** in General (+, the bin, ▲ ▼, one tick), iterations indented under what
   they were made from; the pulldowns under the Ridge caret are the quick switch.
 - **Undo and Redo** (`history.py`; §2.2 rules 12 to 14): the IFC is recorded all the time and cut into named
   steps; in Blender joined to Blender's own Undo (off by default until the Ctrl+Z crash is settled); in QGIS the
@@ -2354,7 +2358,7 @@ Problems, Problem lines); each analysis in "Terrain analysis: <name>".
 - **Lib** holds what a pulldown elsewhere chooses from: Cross-sections, Assemblies, Plants, Materials. A field's
   pencil goes there (`panel.LIB_OF`, each app's `go_lib`) and Back returns. Hardscape shows only its assembly's
   pulldown and pencil; its layers are edited in Lib.
-- **General** (0.104.2, the outside review of 0.102.0): Phases and Design states as lists, each under a caret;
+- **General** (0.104.2, the outside review of 0.102.0): Phases and Iterations as lists, each under a caret;
   Working Together; **Firm** (the firm's name, address, phone, email and website, kept in the office library's
   folder, else on this computer; the author, each person's own; written into every IFC saved: `firm.py`, the
   header's organization and author, an IfcOrganization with its addresses acting for the IfcProject); Interface;
@@ -2692,7 +2696,7 @@ zones keep files small.
 - **Flatten** (Built): one clean IFC of a chosen state for outside parties.
 - **Emergency export** (Built 0.8.1, `ridge_core.eject`; RDG request 261119: "if something happens
   to this plugin we have easy access to the data in Blender and QGIS separately"). Everything in
-  the project as plain files that need no Ridge, for every phase and design state: a clean IFC
+  the project as plain files that need no Ridge, for every phase and iteration: a clean IFC
   of the state; every element as GeoJSON features with attributes (context layers, plants, pads,
   object outlines, TIN breaks, spot elevations and boundaries, contours) and the finished terrain
   as an ESRI ASCII grid, for QGIS; the terrain and the objects as OBJ meshes and the plants as CSV,
@@ -2702,7 +2706,7 @@ zones keep files small.
   dullest available (text, documented, read by nearly everything without add-ons). It is Ridge
   Core only, so it runs when a plugin is broken: `python -m ridge_core.eject project.ifc folder`.
   In both apps: **Emergency export…** under Advanced, and an option to write it at
-  every Save (off by default: about 19 s on Site C, 9 s per design state, against a 4 s save).
+  every Save (off by default: about 19 s on Site C, 9 s per iteration, against a 4 s save).
   Not preserved: QGIS styling and Blender materials (they live in the .qgz and .blend).
 - **Augmented reality** (Built 0.26, `ridge_core.arexport`, `ridge_blender/ar.py`; Advanced ›
   Augmented Reality): a **USDZ** from Blender (what shows, in metres, Y up, its origin at a standing
@@ -3030,7 +3034,7 @@ Gathered from the conversation; dates are when each was raised (yymmdd).
   a linked model moved by dragging it in Blender's view; its layers' colors.
 - **After 0.45** (261210): spot elevations with a leader when they crowd; the overall limit of grading for the whole phase, not only the operations previewed.
 - **After 0.44** (261210): tidying elements that no state shows (Fen's 8 hidden copies of L1); a first visit to a
-  design state in Blender still builds the ground's solid with its soils (about half of the 23 s on Site A);
+  iteration in Blender still builds the ground's solid with its soils (about half of the 23 s on Site A);
   QGIS hardscape filled with a material's picture, not only its color.
 - (Done: the cross-section lines at a tight bend, 0.36; the profile preview, 0.37; smaller triangles inside a
   Linear's loop, 0.38; several rows selected in Blender's lists, retaining walls under Hardscape, 0.39.)

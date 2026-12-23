@@ -1524,7 +1524,7 @@ def _phases_states_changed() -> None:
         props.sync_phase_props()
         _sync_state_prop()
     except Exception as e:
-        ridge_log.caught(e, "reading the phases and states again")
+        ridge_log.caught(e, "reading the phases and iterations again")
     sync_list("phases")
     sync_list("states")
 

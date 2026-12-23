@@ -177,7 +177,7 @@ class ClearingService:
                 continue
             want = clearing.followed_outline(p, el, sid)
             if want is None:
-                log.note(f"{el.Name}: the hardscape it follows is not in this design state (or has no outline); "
+                log.note(f"{el.Name}: the hardscape it follows is not in this iteration (or has no outline); "
                          "its outline is left as it is")  # fmt: skip
                 continue
             if workarea.same(want, clearing.outline(el)):
