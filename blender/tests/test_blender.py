@@ -923,6 +923,7 @@ def test_each_area_and_alignment_is_an_object_of_its_own(opened):
     assert len(els) == 2
     [lin] = grading.elements(s.project, grading.LINEAR, s.sid)
     assert grading.tag_of(lin) == "L1" and not s.pending_edits()
+    assert lin.Name == "Alignment" and sorted(e.Name for e in els)[0] == "Area"  # (not "New Alignment", "New Area")
     # each is its own object now, with its id, its origin on it, and nothing of the started ones left
     assert {o["ridge_guid"] for o in objs("areas")} == {e.GlobalId for e in els}
     [linears] = objs("linears")

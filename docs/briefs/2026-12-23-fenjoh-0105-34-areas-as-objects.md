@@ -54,6 +54,12 @@ curved in an iteration and of a Bezier (0.105.31, 0.105.32) pass on the new stru
 
 The full runs are in the pull request.
 
+**Seen in a real Blender window** (5.3, Linux), on the made-up site, with the add-on built from this branch: the
+pad is one object ("A1 House pad"); + Area and + Alignment each made an object of its own, which Refresh turned
+into "A2" and "L1" with their ids on them; with A2 picked the gizmo is on its own middle; A2 moved in Object Mode
+and refreshed kept all three ids. That look found the new lines named "New Area" and "New Alignment": they are
+"Area" and "Alignment" again.
+
 **Not tested, or not seen:**
 
 - **The two faults that were never reproduced** (a line going back; a Bezier going straight): nothing here shows

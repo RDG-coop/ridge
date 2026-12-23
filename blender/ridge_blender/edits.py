@@ -279,7 +279,9 @@ class EditsMixin:
                             or not _same_handles(h, hs_before.get(gid))):  # fmt: skip
                         out.append(("edit", kind, gid, pts, None, h))
                 else:  # (a new line; or this one closed or opened: its old kind's is deleted below)
-                    out.append(("add", k, None, pts, None if gid else obj.name, h))
+                    # (its own name when it was given one: one started with + is "Area" or "Alignment", as before)
+                    named = None if gid or obj.get("ridge_new") else obj.name
+                    out.append(("add", k, None, pts, named, h))
             if not mine:
                 extra.append(obj)
         out += [("delete", kind, gid, None, None, None) for gid in before if gid not in seen]
