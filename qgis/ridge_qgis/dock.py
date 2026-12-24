@@ -713,7 +713,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             from qgis.PyQt.QtWidgets import QShortcut as _Key
         from qgis.PyQt.QtGui import QKeySequence as _Seq
 
-        # 0.105.45 (Fen 261224: Esc "seems to only wok when the mouse is over the viewport, not when the mouse is over
+        # 0.105.45 (Fen 261223: Esc "seems to only wok when the mouse is over the viewport, not when the mouse is over
         # the panel. It should work in both apps no matter where the mouse/cursor is, quickly and immediately"): one
         # Esc for all of QGIS's window, whatever has the keyboard (0.105.40's was the panel's alone, and heard only
         # while the panel had it). On only while a section is shown alone or click for options is on (`_esc_update`):
@@ -6532,7 +6532,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if project is None or getattr(self, "_hud_defaulted", None) is project:
             return
         self._hud_defaulted = project
-        # 0.105.45 (Fen 261224: "when QGIS starts, it over starts with the '?' instead of the cursor, and hitting
+        # 0.105.45 (Fen 261223: "when QGIS starts, it over starts with the '?' instead of the cursor, and hitting
         # escape doesnt get rid of it"): no longer switched on when a project opens (0.79.0 did, as he asked then:
         # the map then started on a tool that is not QGIS's own). It is on when its button or its key says so
 

@@ -776,7 +776,7 @@ def banana(project, el, ground=None, secondary: bool = False) -> dict:
                             "points": cap[k * PATH_BETWEEN].tolist()})  # fmt: skip
         noon_alt[m] = float(sun_at(at[0], m, [12.0])[1][0])
     if s.get("Measure") == "access" and not secondary:
-        # 0.105.45 (Fen 261224, a clearing measured by solar access, whose banana is the whole day's: "that would be
+        # 0.105.45 (Fen 261223, a clearing measured by solar access, whose banana is the whole day's: "that would be
         # amazing, it helps visualize whats going on in this different setting"): each part of the shape says how
         # much of the sun's energy comes to the clearing from there, 1 where it is most (`surface`'s "energy"): the
         # apps draw it strong there and faint where the sun gives little (early, late, low in winter)
@@ -1497,7 +1497,7 @@ def work_out(project, el, sid, secondary: bool = False) -> Result:
 
 
 def secondary_limit_now(project, el, sid):
-    """The Secondary sun's limit of clearing, worked out now (0.105.45, Fen 261224: "a second rail preview type line
+    """The Secondary sun's limit of clearing, worked out now (0.105.45, Fen 261223: "a second rail preview type line
     on the ground showing the second option"): the line round the clearing and the trees its Secondary sun would
     cut. A Polygon, or None when it would cut nothing outside the clearing."""
     from . import clearing

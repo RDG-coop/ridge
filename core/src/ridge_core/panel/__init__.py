@@ -2142,7 +2142,7 @@ FIELDS["Clearing"] = (
           "this computer, never in the project", depends="Kind=solar&Measure=access&Weather=nrel"),
     # 0.105.40 (Fen 261223: "under can there be a 'Secondary' Carrot, that has those same five features... and they
     # dont impact the clearing or the solar banana, but they draw a separate second preview line"): looked at only
-    # 0.105.45 (Fen 261224: "the line that I was looking for was the one on the ground, not the solar banana ...
+    # 0.105.45 (Fen 261223: "the line that I was looking for was the one on the ground, not the solar banana ...
     # Might as well keep the banana as a separate toggle since its already built")
     Field("ShowSecondary", "Show its line on the ground", "bool", "Draw, on the ground, the limit of what would be "
           "cleared were the sun wanted these months and hours instead: a second line beside the clearing's own "
@@ -2169,7 +2169,7 @@ FIELDS["Clearing"] = (
     # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
     # just above the solar banana checkbox")
     # (0.105.23, Fen 261222: "the 'trees limit' toggles have no actual information": one row, each box named)
-    # 0.105.45 (Fen 261224: "that gradation in preview rail lines of different colors")
+    # 0.105.45 (Fen 261223: "that gradation in preview rail lines of different colors")
     Field("ShowSteps", "Limits: Steps of solar access", "bool", "A line on the ground for each of 100, 90, 80 and "
           "70% solar access: the limit of what would be cut to reach it, each in its own color (red, orange, yellow, "
           "green) and labeled. Worked out at Refresh, with the same trees in the same order as the clearing's own. "

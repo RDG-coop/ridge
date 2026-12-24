@@ -103,7 +103,7 @@ class Placed:
     problem: str = ""
     what: str = ""  # what its points are on, in words
     value: float | None = None  # a dimension's distance, the project's units
-    # 0.105.45 (Fen 261224: "an actual line that shows up in blender, and that can be TAB edited"): the points an
+    # 0.105.45 (Fen 261223: "an actual line that shows up in blender, and that can be TAB edited"): the points an
     # app gives a line to be moved by, local, ON the lines drawn: a dimension's first point, the two ends of its
     # dimension line, its second point; a leader's tip, its elbow, where its text begins (`reshaped`)
     handle: list = field(default_factory=list)
@@ -430,7 +430,7 @@ def leader_lines(tip, prm) -> dict:
     land = (elbow[0] + side * size, elbow[1])
     lx, ly = prm.get("lx"), prm.get("ly")
     if lx is not None and ly is not None and math.hypot(float(lx), float(ly)) > 1e-9:
-        # (0.105.45, Fen 261224: "move the arrow head and the text location independently ... the elbow where the
+        # (0.105.45, Fen 261223: "move the arrow head and the text location independently ... the elbow where the
         # arrow line meets the leader and the text location"): its text begins where it was put, from the elbow
         land = (elbow[0] + float(lx), elbow[1] + float(ly))
         side = 1.0 if (float(lx) > 1e-9 or (abs(float(lx)) <= 1e-9 and dx >= 0)) else -1.0

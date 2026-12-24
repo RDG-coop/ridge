@@ -1,4 +1,4 @@
-"""A dimension's and a leader's line in the view (0.105.45, Fen 261224: "It would be great if dimensions were based
+"""A dimension's and a leader's line in the view (0.105.45, Fen 261223: "It would be great if dimensions were based
 on an actual line that shows up in blender, and that can be TAB edited to change its location and size after the
 dimension is created ... Similarly for leaders, they need to be able to be clickable and move the arrow head and
 the text location independently ... an actual line that you can tab edit, and it edits the arrow head tip, the

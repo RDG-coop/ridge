@@ -5,6 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
+- **Built: 0.105.45** (branch `build/0.105.45`): Blender no longer reads what is switched off in the view as
+  moved (buildings scattered under a section's cut, after a .blend was opened again); Esc for All sections is a
+  key of the whole window in both apps; QGIS draws a layer put under Ridge under Ridge, does not start on click
+  for options, and fills a plan's cut round its holes; dimensions and leaders are lines that can be moved in
+  Blender; a solar clearing's Secondary is a line on the ground, its steps of solar access are lines, its banana
+  is drawn by energy. **Not seen:** a real QGIS window, a Mac.
 - **Built: 0.105.44** (branch `build/0.105.44`): deleted by hand in Blender now covers hardscape, point clouds and
   linked CAD drawings; a context layer's categories, cased lines and marker lines drawn in Blender; protected
   trees (no clearing cuts one, its cost said, marked in both apps). **Held for now (Fen 261223):** the solar

@@ -78,7 +78,7 @@ def collection(role: str):
     return None
 
 
-# 0.105.45 (Fen 261224, a section on, the .blend opened again: "It just reproduced tons of copies of the building all
+# 0.105.45 (Fen 261223, a section on, the .blend opened again: "It just reproduced tons of copies of the building all
 # over ... it seems to be doing something almost the same as when the trees were all stacked up ... make sure its
 # fixed for all objects"). Blender works out an object's world matrix only while the object is shown: one switched
 # off in the viewport (what a section's cut slices: its original; a row whose eye is off) comes back from a .blend

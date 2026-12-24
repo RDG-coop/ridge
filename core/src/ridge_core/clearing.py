@@ -139,7 +139,7 @@ def secondary_settings(el) -> dict:
 
 
 def secondary_shown(el) -> bool:
-    """Whether a solar clearing's Secondary line on the ground is drawn (`secondary_limit`). 0.105.45 (Fen 261224:
+    """Whether a solar clearing's Secondary line on the ground is drawn (`secondary_limit`). 0.105.45 (Fen 261223:
     "the line that I was looking for was the one on the ground, not the solar banana. Just a second rail preview
     type line on the ground showing the second option. Might as well keep the banana as a separate toggle"): until
     then this switched the Secondary's banana lines, which now have a switch of their own."""
@@ -585,7 +585,7 @@ def limits_shown(el) -> dict:
     return {"trees": p.get("ShowTreeLimit") is not False, "cloud": p.get("ShowCloudLimit") is not False}
 
 
-# 0.105.45 (Fen 261224, a clearing measured by solar access: "Would it be possible to preview the trees by every
+# 0.105.45 (Fen 261223, a clearing measured by solar access: "Would it be possible to preview the trees by every
 # 10%, shading say the tree that it would take to get 100%, 90%, 80%, 70%? Or maybe showing that gradation in
 # preview rail lines of different colors?"): the limit of what would be cut for each of these shares of the sun's
 # energy, worked out with the clearing (solarclearing: the same trees in the same order, stopped at each share)

@@ -1,11 +1,11 @@
-"""0.105.45 in QGIS (Fen 261224): an aerial photo under Ridge in the Layers panel is drawn under Ridge; click for
+"""0.105.45 in QGIS (Fen 261223): an aerial photo under Ridge in the Layers panel is drawn under Ridge; click for
 options is not on at start, and Esc ends it."""
 
 from test_session import _panel, session, site_layers  # noqa: F401 (the fixtures)
 
 
 def test_a_layer_put_under_ridge_in_the_panel_is_drawn_under_all_of_ridge(session, tmp_path):  # noqa: F811
-    """Fen 261224: "I added an ortho image below the full layer stack in QGIS, but for some reason all of ridge
+    """Fen 261223: "I added an ortho image below the full layer stack in QGIS, but for some reason all of ridge
     draws below it, even with the ortho being at the bottom ... Id like to be able to work over the ortho". A layer
     that is not Ridge's, under all of Ridge's in the panel, was taken with the terrain's layers and went wherever
     Terrain is in the draw order. It is drawn last, under all of Ridge, whatever that order."""
@@ -42,7 +42,7 @@ def test_a_layer_put_under_ridge_in_the_panel_is_drawn_under_all_of_ridge(sessio
 
 
 def test_click_for_options_is_off_at_start_and_esc_ends_it(session):  # noqa: F811
-    """Fen 261224: "when QGIS starts, it over starts with the '?' instead of the cursor, and hitting escape doesnt
+    """Fen 261223: "when QGIS starts, it over starts with the '?' instead of the cursor, and hitting escape doesnt
     get rid of it." Click for options was switched on whenever a project opened (0.79.0), and its tool heard a key
     only while the map had the keyboard. It is off until its button or key; Esc ends it from anywhere."""
     from qgis.gui import QgsMapCanvas
@@ -78,7 +78,7 @@ def test_click_for_options_is_off_at_start_and_esc_ends_it(session):  # noqa: F8
 
 
 def test_a_part_cut_as_a_ring_is_filled_round_its_rooms_not_over_them(session):  # noqa: F811
-    """Fen 261224: "In QGIS, turning on the plan no longer shows the floor plan of the building". What a plan cuts
+    """Fen 261223: "In QGIS, turning on the plan no longer shows the floor plan of the building". What a plan cuts
     through is filled since 0.105.39, each closed line by itself: a ring of walls built as one part (a scanned
     building's walls, a foundation, a slab with an opening) is cut as two closed lines, its outside and its inside,
     and both were filled: the rooms under a dark slab. The inside line is a hole."""

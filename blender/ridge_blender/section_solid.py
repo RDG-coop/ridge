@@ -45,7 +45,7 @@ GHOST = "section_cut_ghost"  # 0.74.0: what a plan's cut took away, drawn faintl
 OUTLINE = "section_outline"  # the black lines round what the cut passes through
 SOURCE = "ridge_section_source"  # on a copy: its original's name
 OFF = "ridge_section_exact_off"  # on an original this switched off
-# on a copy: where it was put, to see it moved by hand (0.105.39). 0.105.45 (Fen 261224, a section on: "It just
+# on a copy: where it was put, to see it moved by hand (0.105.39). 0.105.45 (Fen 261223, a section on: "It just
 # reproduced tons of copies of the building all over ... appears it did something similar to the trees"): this was
 # the world matrix the copy was given, compared with the world matrix Blender holds. Blender works that one out
 # again from the copy's place, turn and size, and what comes back is not what went in wherever those three cannot

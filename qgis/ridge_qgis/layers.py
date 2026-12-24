@@ -628,7 +628,7 @@ class LayersMixin:
             lyr for role in self.LINES_ON_TOP for lyr in [self.layer(role)] if lyr is not None and lyr.id() in ids
         ]
         rest = [lyr for lyr in tree if lyr not in mask and lyr not in lines]
-        # 0.105.45 (Fen 261224, an aerial photo added under everything in the Layers panel: "for some reason all of
+        # 0.105.45 (Fen 261223, an aerial photo added under everything in the Layers panel: "for some reason all of
         # ridge draws below it, even with the ortho being at the bottom ... Id like to be able to work over the
         # ortho"): a layer that is not Ridge's and lies under all of Ridge's in the panel was taken with the
         # terrain's layers, and went wherever Terrain is in the draw order (over the plants and the contours, when

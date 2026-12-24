@@ -203,7 +203,7 @@ def cut_lines(project, sid, p, session=None) -> list:
     """What the plan's level passes through, inside its outline: [(kind, shapely geometry, local)], kind "ground"
     (the terrain's line at that height), "building" or "hardscape". The geometry is a LineString, or (0.105.45) a
     MultiLineString: one area a part is cut through, its outline first and then the holes in it (a ring of walls
-    built as one part has the rooms as its hole; a slab, its stair opening). Fen 261224: "In QGIS, turning on the
+    built as one part has the rooms as its hole; a slab, its stair opening). Fen 261223: "In QGIS, turning on the
     plan no longer shows the floor plan of the building": what is cut through is filled since 0.105.39, and every
     closed line was filled by itself, so a part cut as a ring was filled across its hole, over the rooms."""
     from . import fromscan, structures, terrain

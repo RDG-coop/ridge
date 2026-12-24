@@ -1,4 +1,4 @@
-"""0.105.45 (Fen 261224): a solar clearing's Secondary sun as a line on the ground; its steps of solar access."""
+"""0.105.45 (Fen 261223): a solar clearing's Secondary sun as a line on the ground; its steps of solar access."""
 
 import shapely
 from test_093_core import _site
@@ -14,7 +14,7 @@ def _solar(p, s, name="Garden sun"):
 
 
 def test_the_secondary_sun_is_a_line_on_the_ground(flat):  # noqa: F811
-    """Fen 261224: "the line that I was looking for was the one on the ground, not the solar banana. Just a second
+    """Fen 261223: "the line that I was looking for was the one on the ground, not the solar banana. Just a second
     rail preview type line on the ground showing the second option. Might as well keep the banana as a separate
     toggle since its already built". The Secondary's months and hours are worked out at Refresh as the clearing's
     own are, and the limit of what they would clear is drawn; nothing is cleared by it."""
@@ -74,7 +74,7 @@ def plants_at(p, plant):
 
 
 def test_a_dimensions_and_a_leaders_line_moved_by_hand(flat):  # noqa: F811
-    """Fen 261224: "It would be great if dimensions were based on an actual line that shows up in blender, and that
+    """Fen 261223: "It would be great if dimensions were based on an actual line that shows up in blender, and that
     can be TAB edited to change its location and size after the dimension is created ... Similarly for leaders,
     they need to be able to be clickable and move the arrow head and the text location independently ... the arrow
     head tip, the elbow where the arrow line meets the leader and the text location independently". The core's
@@ -135,7 +135,7 @@ def test_a_dimensions_and_a_leaders_line_moved_by_hand(flat):  # noqa: F811
 
 
 def test_the_steps_of_solar_access_are_a_line_each(flat):  # noqa: F811
-    """Fen 261224 (a clearing measured by solar access, set to 80%): "Would it be possible to preview the trees by
+    """Fen 261223 (a clearing measured by solar access, set to 80%): "Would it be possible to preview the trees by
     every 10%, shading say the tree that it would take to get 100%, 90%, 80%, 70%? Or maybe showing that gradation
     in preview rail lines of different colors?" What each of those shares would cut, the same trees in the same
     order as the clearing's own, and the limit of each as a line."""
@@ -191,7 +191,7 @@ def test_the_steps_of_solar_access_are_a_line_each(flat):  # noqa: F811
 
 
 def test_the_banana_of_a_clearing_measured_by_solar_access_says_where_the_energy_comes_from(flat):  # noqa: F811
-    """Fen 261224 (solar access at 80%: "the clearing shrinks considerably, and the solar banana gets bigger"; then,
+    """Fen 261223 (solar access at 80%: "the clearing shrinks considerably, and the solar banana gets bigger"; then,
     of drawing it by energy: "that would be amazing, it helps visualize whats going on in this different setting").
     Measured by solar access the banana is the whole day's, though what is cut is the trees that take the most
     energy: each part of its shape says how much of the sun's energy comes from there."""

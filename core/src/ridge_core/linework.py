@@ -71,9 +71,9 @@ KINDS = {
         Kind("solar_banana", "Clearing: solar banana's lines", (0.95, 0.70, 0.05), 0.5, 2.0, None, False),
         # (0.105.40, Fen 261223: the Secondary sun's "separate second preview line")
         Kind("solar_secondary", "Clearing: Secondary sun's lines", (0.69, 0.25, 0.85), 0.5, 2.0, None, False),
-        # (0.105.45, Fen 261224: "a second rail preview type line on the ground showing the second option")
+        # (0.105.45, Fen 261223: "a second rail preview type line on the ground showing the second option")
         Kind("solar_secondary_limit", "Clearing: Secondary sun's limit", (0.69, 0.25, 0.85), 1.75, 5.0),
-        # (0.105.45, Fen 261224: "preview the trees by every 10% ... that gradation in preview rail lines of
+        # (0.105.45, Fen 261223: "preview the trees by every 10% ... that gradation in preview rail lines of
         # different colors"): what would be cut for 100, 90, 80 and 70% of the sun's energy
         Kind("access_step_100", "Clearing: solar access 100%", (0.70, 0.08, 0.10), 1.25, 4.0),
         Kind("access_step_90", "Clearing: solar access 90%", (0.92, 0.38, 0.05), 1.25, 4.0),

@@ -8,7 +8,7 @@ from test_blender import FIXTURE, addon, opened  # noqa: F401 (the fixtures)
 
 
 def test_a_cut_copy_nobody_touched_never_moves_its_original(addon, tmp_path):  # noqa: F811
-    """Fen 261224 (a section on, a building from an architect's model and scanned ones): "It just reproduced tons
+    """Fen 261223 (a section on, a building from an architect's model and scanned ones): "It just reproduced tons
     of copies of the building all over ... appears it did something similar to the trees ... make sure its fixed for
     all objects". What the cut slices is seen as a copy, and a copy found away from where it was put carries its
     original with it (0.105.39). Where it was put was kept as the world matrix it was given, and Blender works that
@@ -70,7 +70,7 @@ def test_a_cut_copy_nobody_touched_never_moves_its_original(addon, tmp_path):  #
 
 
 def test_what_is_switched_off_in_the_view_is_never_read_as_moved_after_the_blend_is_opened_again(addon, tmp_path):  # noqa: F811
-    """Fen 261224 (a section on; "Edits not refreshed: 51 buildings moved" with nothing moved, then copies of the
+    """Fen 261223 (a section on; "Edits not refreshed: 51 buildings moved" with nothing moved, then copies of the
     buildings all over): "it seems to be doing something almost the same as when the trees were all stacked up".
     Blender works out a world matrix only for what is shown: what a cut switched off came back from the .blend, and
     from Undo, with none, and was read as standing on the project's origin."""
@@ -152,7 +152,7 @@ def test_an_object_switched_off_keeps_no_world_matrix_in_a_blend_and_ridge_puts_
 
 
 def test_a_dimension_and_a_leader_each_have_a_line_that_is_moved_and_taken(addon, tmp_path):  # noqa: F811
-    """Fen 261224: "It would be great if dimensions were based on an actual line that shows up in blender, and that
+    """Fen 261223: "It would be great if dimensions were based on an actual line that shows up in blender, and that
     can be TAB edited to change its location and size after the dimension is created ... Similarly for leaders ...
     move the arrow head and the text location independently ... the arrow head tip, the elbow ... and the text
     location independently"."""
@@ -229,7 +229,7 @@ def test_a_dimension_and_a_leader_each_have_a_line_that_is_moved_and_taken(addon
 
 
 def test_the_secondary_and_the_steps_are_lines_on_the_ground_and_the_banana_is_drawn_by_energy(opened):  # noqa: F811
-    """Fen 261224: "the line that I was looking for was the one on the ground, not the solar banana"; "that
+    """Fen 261223: "the line that I was looking for was the one on the ground, not the solar banana"; "that
     gradation in preview rail lines of different colors"; and the banana of a clearing measured by solar access
     drawn by where the energy comes from."""
     import json

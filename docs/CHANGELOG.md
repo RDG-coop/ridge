@@ -4,6 +4,70 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.45: buildings scattered under a section's cut; Esc; QGIS draw order and plan; lines to move; solar access seen
+Fen 261223, testing 0.105.44 on a Mac (Blender 5.3.1, QGIS 4.4).
+
+- **Blender: buildings scattered with a section on** ("It just reproduced tons of copies of the building all over
+  ... it seems to be doing something almost the same as when the trees were all stacked up"; the panel said "Edits
+  not refreshed: 51 buildings moved" with nothing moved). Two causes, both closed for every kind of object:
+  - Blender works out an object's world matrix only while the object is shown. One switched off in the viewport
+    (what a section's cut slices is seen as a trimmed copy, its original switched off) comes back from a .blend
+    opened again, and from Undo, with none, though its own place, turn and size are kept. Whatever read
+    `matrix_world` of one read it as standing on the project's origin: 51 of 58 scanned buildings "moved" there,
+    and were moved at the next Refresh. Held to Blender itself by a test. Now `view.world_of(obj)` works a world
+    matrix out from the object's own settings (and its parent's), the readers of an edit use it (buildings, Areas
+    and Alignments, the cut's copies), and `view.settle_switched_off()` gives every switched-off object the matrix
+    its settings say when a .blend is opened, after Undo and Redo, before edits are read and before a cut is made.
+    (The trees were read from their own settings in 0.105.35.)
+  - A cut copy found away from where it was put carries its original with it (0.105.39). "Where it was put" was
+    the world matrix the copy was given, compared with the one Blender holds; Blender works that out again from
+    the copy's place, turn and size, and what comes back differs where those cannot say it (a skewed matrix: 0.2
+    in a test) or only nearly (far from the origin). A copy nobody touched was read as moved by hand. Now its own
+    place, turn and size are kept and compared (`matrix_basis`), to a millionth of their size.
+  - The diagnostics filled with "Writing to ID classes in this context is not allowed" three times a redraw: the
+    copies' moves were carried while Blender drew a panel. Nothing is written there now; it is carried as soon as
+    Blender allows.
+- **Esc for All sections, wherever the mouse is** ("very non-responsive and sometimes only works after hitting it
+  a few times. In QGIS it seems to only work when the mouse is over the viewport ... It should work in both apps
+  no matter where the mouse/cursor is, quickly and immediately"). Blender: the key did its work at once, but a
+  panel is drawn again only when something says so, so nothing was seen until the mouse moved; every sidebar is
+  now told to draw, and Esc is in Blender's Window keymap (asked over any editor), not the 3D View's. QGIS: one
+  Esc for the whole window, whatever has the keyboard (it was the panel's alone); it also ends click for options.
+- **QGIS: a layer under Ridge is drawn under Ridge** ("I added an ortho image below the full layer stack in QGIS,
+  but for some reason all of ridge draws below it"). A layer that is not Ridge's, under all of Ridge's in the
+  Layers panel, was taken with the terrain's layers and went wherever Terrain is in the draw order (over the plants
+  and the contours when Terrain was moved up). It is drawn last, whatever that order.
+- **QGIS: click for options is not on at start** ("it starts with the '?' instead of the cursor, and hitting
+  escape doesnt get rid of it"). 0.79.0 switched it on whenever a project opened, as Fen asked then (261216); the
+  map then started on a tool that is not QGIS's own. It is on when its button or its key says so.
+- **QGIS: a plan shows the building's floor plan again** ("turning on the plan no longer shows the floor plan of
+  the building"). What a plan cuts through is filled since 0.105.39, each closed line by itself: a part cut as a
+  ring (a ring of walls built as one part, a foundation, a slab with an opening) was filled across its hole, the
+  rooms under a dark slab. `plans.cut_lines` now gives each area a part is cut through with its holes
+  (a MultiLineString: its outline, then the holes), and the style fills between them.
+- **Dimensions and leaders are lines that can be moved (Blender)** ("an actual line that shows up in blender, and
+  that can be TAB edited ... leaders ... move the arrow head and the text location independently ... the arrow head
+  tip, the elbow ... and the text location"). Each has a line of its own in the view, its points ON the lines
+  drawn (so nothing new is seen): a dimension's first point, the two ends of its dimension line, its second point;
+  a leader's tip, its elbow, where its text begins. Moved in Edit Mode (or the whole line in Object Mode), it is
+  taken at Refresh: a measured point snaps to the design as a click does; an end of the dimension line sets its
+  offset; a leader's elbow and text stay where they are on the ground whichever point is moved. A leader's text
+  now begins where it is put (`lx`, `ly`; a short landing beside the elbow until then). Deleted by hand, its item
+  is removed. Shown and hidden with its section's checkbox.
+- **Solar clearing: the Secondary sun is a line on the ground** ("the line that I was looking for was the one on
+  the ground, not the solar banana ... Might as well keep the banana as a separate toggle"): the limit of what
+  would be cleared were the sun wanted the Secondary's months and hours, worked out at Refresh and kept with the
+  clearing, in purple; the banana's second lines have a switch of their own. Nothing is cleared by either.
+- **Solar access: its steps as lines, and the banana drawn by energy** (Fen, at 80%: "the clearing shrinks
+  considerably, and the solar banana gets bigger"; "preview the trees by every 10% ... that gradation in preview
+  rail lines of different colors"). Measured by solar access the banana is the whole day's, while what is cut is
+  the trees that take the most energy. **Limits: Steps of solar access** draws the limit of what would be cut for
+  100, 90, 80 and 70% (red, orange, yellow, green), worked out with the clearing: the same trees in the same
+  order, stopped at each share. And Blender draws the banana strong where the sun gives the clearing the most
+  energy and faint where it gives little (four strengths).
+
+Not seen in a real QGIS window or on a Mac. The buildings already scattered in a project are not put back.
+
 ## 0.105.44: deleted by hand, three more kinds; QGIS line styles in Blender; protected trees
 Fen 261223: "Can you build all the items in the 'asked for by you but not built yet'? Except no need for opacity
 control in QGIS, that's native and already available there."

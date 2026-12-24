@@ -187,7 +187,7 @@ def ridge_keys() -> list:
 
 
 # the keymap each key is in: the 3D View's, but one that must work with the mouse over the Ridge panel too.
-# 0.105.45 (Fen 261224: Esc "should work ... no matter where the mouse/cursor is"): Esc is in Blender's Window
+# 0.105.45 (Fen 261223: Esc "should work ... no matter where the mouse/cursor is"): Esc is in Blender's Window
 # keymap, which is asked wherever the mouse is, over any editor (0.105.40 had it in the 3D View's). It is Blender's
 # own Esc whenever no section is shown alone (the operator's poll)
 KEYMAP_OF = {"ridge.focus_clear": "Window"}
