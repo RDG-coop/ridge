@@ -2060,9 +2060,12 @@ def register():
         name=_labels.LABELS["ar_size"], description=_labels.TIPS["ar_size"],
         items=[(k, label, "") for k, label in _ar.SIZES], default="200",
     )  # fmt: skip
-    # 0.33.1 (Fen 261206): this .blend's plant models kept in it, or in Ridge Files and linked (the .blend's)
+    # 0.33.1 (Fen 261206): this .blend's plant models kept in it, or in Ridge Files and linked (the .blend's).
+    # 0.105.53 (Fen 261224: "I think linked from disk is the move, and by disk I mean the Ridge Files folder that
+    # comes with each project"): on unless switched off. A .blend that never had it switched takes the new
+    # default: its models go to Ridge Files at its next save.
     bpy.types.Scene.ridge_models_offload = bpy.props.BoolProperty(
-        name=_labels.LABELS["models_offload"], description=_labels.TIPS["models_offload"], default=False,
+        name=_labels.LABELS["models_offload"], description=_labels.TIPS["models_offload"], default=True,
         update=undo.marks(_on_models_offload),
     )  # fmt: skip
     # 0.33 (Fen 261206): Soils › Soil carbon, the project's (read and written in the IFC)

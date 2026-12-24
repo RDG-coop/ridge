@@ -662,9 +662,10 @@ TIPS = {
     "scan_min_confidence": "Trees the scan was less sure of than this (0 to 1) are left out",
     "scan_show": "A tree brought in from the scan drawn as its plant (its points hidden), its points (its plant "
     "hidden), or both",
-    "models_offload": "Off: the Complex plant models are kept in this .blend (each model once, however many "
-    "species show it). On: each is kept once in the “Ridge Files › Plant models” folder beside the IFC and this "
-    "file links it, so the .blend stays small; a .blend copied without its Ridge Files shows Simple models",
+    "models_offload": "On (as it starts): each Complex plant model is kept once, with its pictures, in the “Ridge "
+    "Files › Plant models” folder beside the IFC and this file links it, so the .blend stays small and the "
+    "project's folder has everything; a .blend copied without its Ridge Files shows Simple models. Off: the models "
+    "are kept in this .blend (each model once, however many species show it), for a .blend sent on its own",
     "soil_carbon_on": "Work out what the design does to the carbon held in the soil, long term, from RDG's study "
     "(Land Cover-Adjusted Soil Organic Carbon Mapping for Massachusetts): each phase's change in CO2e, with its 95% "
     "range, here and in the HUD",

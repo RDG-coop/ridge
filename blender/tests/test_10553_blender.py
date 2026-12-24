@@ -32,3 +32,39 @@ def test_edit_on_a_paving_that_follows_an_area_edits_the_area(opened):  # noqa: 
     with pytest.raises(RuntimeError, match="not in this iteration"):
         bpy.ops.ridge.list_edit(key="hardscape")
     assert bpy.context.mode == "OBJECT"
+
+
+def test_plant_models_start_out_linked_from_ridge_files(opened, tmp_path):  # noqa: F811
+    """Fen 261224: "I think linked from disk is the move, and by disk I mean the Ridge Files folder that comes with
+    each project" (a colleague's .blend held its models, and their pictures were on her computer alone). "Keep
+    them in Ridge Files" starts on: a model given to a species goes to Ridge Files › Plant models, with its
+    pictures, when the .blend is saved, and the .blend links it. A project whose IFC has no folder yet is saved as
+    it is, with nothing said."""
+    from test_plant_speed_blender import _kind, _model
+
+    from ridge_blender import model_share, plant_models
+    from ridge_blender.ridge_core import log
+
+    s = opened
+    assert bpy.types.Scene.bl_rna.properties["ridge_models_offload"].default is True
+    assert bpy.context.scene.ridge_models_offload
+    for me in [m for m in bpy.data.meshes if m.name.startswith(f"{plant_models.PREFIX}: ")]:
+        bpy.data.meshes.remove(me)
+    for lib in list(bpy.data.libraries):
+        bpy.data.libraries.remove(lib)
+    model_share._set_map({})
+    s.project.path = tmp_path / "Site.ifc"
+    kind, _plants = _kind(s, "Rowan", n=1)
+    trunk = _model("bq_Tree_Sorbus", leaf_name="bq_Leaf_Sorbus")
+    plant_models.use_selected(s, kind.GlobalId, [trunk, *trunk.children], render=False)
+    assert plant_models.model_mesh(kind).library is None  # (in this file until it is saved)
+    n = len(log._recent)
+    bpy.ops.wm.save_as_mainfile(filepath=str(tmp_path / "model.blend"))
+    folder = tmp_path / "Ridge Files" / "Plant models"
+    assert len(list(folder.glob("Rowan *.blend"))) == 1
+    assert plant_models.model_mesh(kind).library is not None  # (linked from Ridge Files)
+    assert not [m for _t, lvl, m in list(log._recent)[n:] if lvl == "WARNING" and "plant models" in m]
+    # switched off: back in this file, for a .blend sent on its own
+    bpy.context.scene.ridge_models_offload = False
+    assert plant_models.model_mesh(kind).library is None
+    bpy.context.scene.ridge_models_offload = True

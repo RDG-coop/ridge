@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.52 | 24 Dec 2026 (261224) | covers Ridge 0.105.52
+Regenerative Design Group | v0.105.53 | 24 Dec 2026 (261224) | covers Ridge 0.105.53
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.52, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.53, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1936,6 +1936,21 @@ element carried from an earlier phase follows an iteration's own override of whe
 (`states.visible`), and a plant of an earlier phase deleted in a later phase's Base gets the status Remove
 (`edits.delete`, through `edits.CARRIED`: what a kind does instead is registered by its own module, `plants`,
 a layer above).
+
+**0.105.53** (Fen 261224). **Grading's two slowest steps** (measured on Site E's copy; the ground the same to
+the last bit). `util.along(line_xy, xy)` is shapely's `line_locate_point` with the last few answers kept by the
+line's and the points' own bytes: `sections.locate` and `Armature.heights_along` ask through it, so a base's
+height, its cross-section and its sides' runs at the same points look along the line once. `TinSampler` keeps,
+per triangle, its first corner, its two sides and their cross product as rows of numbers (`_tri_of`); a query
+gathers those for its candidate pairs. **QGIS** `apply_edits` hands what it places a `_GroundWhenAsked`: the
+phase is regraded the first time a height is asked of it, else by `core_refresh` (in the task, with progress).
+**Edit** (`panel.EDIT_LISTS`, `HostSession.edit_target`): QGIS `RidgeList.edit_current` and Blender
+`list_ops.editable_object` both ask it; QGIS's Tab is a window shortcut (`dock._tab_pressed`,
+`_tab_is_for_editing`: the mouse over the map, no field with the keyboard; else the key is sent on to the
+widget that has it), and with no editable layer current edits the item of `panel_qt.LAST_EDITABLE`. **An
+existing plant's size at the first phase** (`plantbrowser.set_size_now`): `plantlife.age_for_height` reads
+`at`'s growth backwards (a bisection); the age is its own `PlantedAge`, a height past its species' its own
+`MatureHeight`, its width its own `MatureSpread` scaled so that it is that wide now.
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets
