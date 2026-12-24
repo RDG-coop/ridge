@@ -4,6 +4,26 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.46: the inside of a building cut by a plan is white in QGIS
+Fen 261224, testing 0.105.45 on a Mac.
+
+- **QGIS: a white ground inside a building a plan cuts** ("is it possible that when buildings are cut with a plan,
+  that anywhere inside the building has the area below it blocked out? For IFC buildings from Architects, I would
+  think it would do this because of the floors below the plan cut, but in QGIS, I see the terrain below. My goal is
+  to have anywhere thats cut by a plan have a white background to block out the terrain below"). QGIS draws a
+  plan's cut as lines and fills over the terrain's layers: nothing of a building but what the level passes through
+  was drawn, so the hillshade and the contours showed through its rooms. The plan's cut now says, first, the
+  inside of each building (`plans._inside`): what its parts at the cut and below it, down to Seen below, cover
+  seen from above (its floors and slabs; never the roof or the storeys above, whose eaves reach past the walls),
+  joined with what the lines of its cut close round (the rooms of a building with no floor: one from a scan,
+  brought in light). A courtyard stays open. Drawn white with no line of its own, under what is cut ("Inside the
+  buildings" in the layer Plan cut). Blender cuts the meshes themselves and is as it was.
+- **Looked into, nothing changed: an entourage object deleted in Blender** ("When I have an item in entourage, and
+  in Blender delete it from the Collections, it still shows in Ridge"). Tried without a window: deleted plainly,
+  with a section cutting, and in a second iteration, the object is counted as an edit waiting and the item is
+  removed at Refresh, from the project and its list. Until Refresh its row stays (nothing is removed before
+  Refresh, as for every deletion by hand). Asked of Fen: whether it stayed after a Refresh.
+
 ## 0.105.45: buildings scattered under a section's cut; Esc; QGIS draw order and plan; lines to move; solar access seen
 Fen 261223, testing 0.105.44 on a Mac (Blender 5.3.1, QGIS 4.4).
 
