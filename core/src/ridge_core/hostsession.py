@@ -539,7 +539,7 @@ class PhaseOpsMixin:
         except RuntimeError:
             return None
 
-    PHASE_KEY = "ItsPhase"  # the option, in a list's item's settings, that says which phase the item is in
+    PHASE_KEY = "ItsPhase"  # the option, in an item's settings, for the phase it is in (`panel.PHASE_KEY`)
 
     def phase_field(self, el):
         """(Field, value) for the phase a built thing is in (0.105.54, Fen 261224: "there is no good way for many

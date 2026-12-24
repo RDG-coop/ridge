@@ -2995,6 +2995,7 @@ FIELDS["SectionGhost"] = (  # 0.96.0 (Fen 261219): as a plan's (Blender)
           "line's two ends); nothing past it", 0.0, 1e5, 5.0, 1, depends="ghost", unit="L"),
 )  # fmt: skip
 
+PHASE_KEY = "ItsPhase"  # (0.105.54) the option, in an item's settings, for the phase it is in
 SECTION_DRAWING = "Section drawing"
 from ..svgpage import PAPERS as _PAPERS  # noqa: E402
 from ..svgpage import paper_label as _paper_label  # noqa: E402
