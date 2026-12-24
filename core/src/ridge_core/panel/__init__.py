@@ -2142,9 +2142,15 @@ FIELDS["Clearing"] = (
           "this computer, never in the project", depends="Kind=solar&Measure=access&Weather=nrel"),
     # 0.105.40 (Fen 261223: "under can there be a 'Secondary' Carrot, that has those same five features... and they
     # dont impact the clearing or the solar banana, but they draw a separate second preview line"): looked at only
-    Field("ShowSecondary", "Show its line", "bool", "Draw the sun's path for these months and hours as a second "
-          "line, beside the clearing's own. Looked at only: nothing is cleared by it, and the solar banana stays "
-          "the clearing's", depends="Kind=solar", group=SECONDARY_GROUP),
+    # 0.105.45 (Fen 261224: "the line that I was looking for was the one on the ground, not the solar banana ...
+    # Might as well keep the banana as a separate toggle since its already built")
+    Field("ShowSecondary", "Show its line on the ground", "bool", "Draw, on the ground, the limit of what would be "
+          "cleared were the sun wanted these months and hours instead: a second line beside the clearing's own "
+          "limit, in purple. Worked out at Refresh. Looked at only: nothing is cleared by it",
+          depends="Kind=solar", group=SECONDARY_GROUP),
+    Field("ShowSecondaryBanana", "Show its banana's lines", "bool", "Draw the sun's path for these months and hours "
+          "as a second set of lines in the sky, in purple. Looked at only: the solar banana stays the clearing's",
+          depends="Kind=solar", group=SECONDARY_GROUP),
     Field("SecFromMonth", "From", "choice", "The Secondary line's first month", choices=_MONTH_CHOICES,
           depends="Kind=solar", group=SECONDARY_GROUP),
     Field("SecToMonth", "To", "choice", "The Secondary line's last month (to before from: over the new year)",
@@ -2396,6 +2402,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "SunMapOver": clearing.sun_map_over(el),
         # (0.105.40: the Secondary sun: its own months and hours, looked at only)
         "ShowSecondary": clearing.secondary_shown(el),
+        "ShowSecondaryBanana": clearing.secondary_banana_shown(el),
         **{clearing.SEC + k: val for k, val in clearing.secondary_settings(el).items()},
         **clearing.energy_settings(el),  # (0.105.43: its measure, and what its energy is reckoned with)
         "NrelKey": sunenergy.nrel_key(),

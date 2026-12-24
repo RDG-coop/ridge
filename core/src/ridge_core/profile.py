@@ -1254,7 +1254,17 @@ PSETS = (
                 AUTHORED,
                 "0.105.40, Solar: 'hours' (so many a day round noon) or 'window' (from an hour to an hour)",
             ),
-            _p("ShowSecondary", "bool", AUTHORED, "0.105.40, Solar: its Secondary sun's line is drawn"),
+            _p(
+                "ShowSecondary",
+                "bool",
+                AUTHORED,
+                "0.105.40, Solar: its Secondary sun's line is drawn (0.105.45: its line on the ground)",
+            ),
+            _p(
+                "ShowSecondaryBanana", "bool", AUTHORED, "0.105.45, Solar: its Secondary sun's banana lines are drawn"
+            ),
+            _p("SecLimit", "str", DERIVED, "0.105.45, Solar: WKT, the limit of what its Secondary sun would clear"),
+            _p("SecFor", "str", DERIVED, "0.105.45, Solar: what SecLimit was worked out for (a hash)"),
             _p("Measure", "str", AUTHORED, "0.105.43, Solar: 'hours' (hours of sun, the default) or 'access'"),
             _p("AccessTarget", "float", AUTHORED, "0.105.43, Solar: the solar access wanted, percent"),
             _p("AccessSurface", "str", AUTHORED, "0.105.43, Solar: 'plane', 'flat' or 'sun': what it falls on"),

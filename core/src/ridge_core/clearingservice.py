@@ -304,7 +304,7 @@ class ClearingService:
             return None
         elif key in SECONDARY_KEYS:  # (0.105.40: the Secondary sun: drawn only, nothing to work out)
             clearing.set_solar(self.project, el, key, value)
-        elif key == "ShowSecondary":
+        elif key in ("ShowSecondary", "ShowSecondaryBanana"):
             self.project.set_pset(el, clearing.PSET, {key: bool(value)})
         elif key == "Placed":  # (0.105.22: on the ground, free floating, or from faces)
             clearing.set_placed(self.project, el, str(value))
@@ -354,6 +354,7 @@ class ClearingService:
             *SECONDARY_KEYS,  # (0.105.40: looked at only)
             "NrelKey",
             "ShowSecondary",
+            "ShowSecondaryBanana",
             "ShowTrees",
             "ShowBanana",
             "ShowCrowns",
@@ -366,7 +367,28 @@ class ClearingService:
         if key not in looks:  # (only what is looked at: nothing to wait for)
             self.clearings_pending = True
             self._preview(el)
+        elif (key == "ShowSecondary" or key in SECONDARY_KEYS) and clearing.secondary_stale(el):
+            self.clearings_pending = True  # (0.105.45: its line on the ground is worked out at Refresh)
         return el.GlobalId if el.GlobalId != guid else None  # (0.105.17: its copy in this design state)
+
+    def _secondary_limit(self, el) -> bool:
+        """A solar clearing's Secondary line on the ground worked out when it is shown and what it was worked out
+        for has changed (0.105.45); kept with the clearing. Never in the way of the Refresh. Returns whether it
+        was."""
+        from . import clearing, log, solarclearing
+
+        if not clearing.secondary_stale(el):
+            return False
+        try:
+            lim = solarclearing.secondary_limit_now(self.project, el, self.session.sid)
+        except Exception as e:  # never silently: no line, said
+            log.caught(e, f"working out the Secondary's line of “{el.Name}”")
+            return False
+        self.project.set_pset(el, clearing.PSET, {"SecLimit": lim.wkt if lim is not None else None,
+                                                  "SecFor": clearing.secondary_asks(el)})  # fmt: skip
+        clearing._CACHE.clear()
+        self.session.ifc_dirty = True
+        return True
 
     def fetch_weather(self, guid) -> str:
         """The site's weather fetched for a solar clearing that reckons its energy with it (0.105.43): NASA POWER,
@@ -443,6 +465,7 @@ class ClearingService:
         for el in clearing.all_clearings(self.project):
             if not clearing.clears(self.project, el):
                 continue  # (one switched off waits)
+            self._secondary_limit(el)  # (0.105.45: its Secondary's line on the ground, when asked for and changed)
             if not clearing.stale_in(self.project, el):
                 # (0.105.25: its trees are as worked out; its limit in the point clouds was left while no cloud
                 # was on, or was worked out for other settings: worked out now that one is on)

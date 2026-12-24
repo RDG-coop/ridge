@@ -127,15 +127,15 @@ def test_a_secondary_sun_draws_its_own_line_and_clears_nothing(flat):  # noqa: F
     assert not clearing.secondary_shown(el)
     # its fields: a caret of their own, the same five and the choice, and whether its line is drawn
     fields = [f for f, _v in panel.clearing_options(p, guid).fields if f.group == panel.SECONDARY_GROUP]
-    assert [f.key for f in fields] == ["ShowSecondary", "SecFromMonth", "SecToMonth", "SecSunBy", "SecSunHours",
-                                       "SecFromHour", "SecToHour"]  # fmt: skip
-    assert [f.label for f in fields[1:]] == ["From", "To", "Sun by", "Hours of sun", "Sun from", "Sun to"]
+    assert [f.key for f in fields] == ["ShowSecondary", "ShowSecondaryBanana", "SecFromMonth", "SecToMonth",
+                                       "SecSunBy", "SecSunHours", "SecFromHour", "SecToHour"]  # fmt: skip
+    assert [f.label for f in fields[2:]] == ["From", "To", "Sun by", "Hours of sun", "Sun from", "Sun to"]
     # set: nothing of the clearing changes, nothing waits for Refresh
-    s.kept_set_option("clearing", guid, "ShowSecondary", True)
+    s.kept_set_option("clearing", guid, "ShowSecondaryBanana", True)  # (0.105.45: the banana's lines' own switch)
     s.kept_set_option("clearing", guid, "SecFromMonth", "6")
     s.kept_set_option("clearing", guid, "SecToMonth", "8")
     s.kept_set_option("clearing", guid, "SecSunHours", 4.0)
-    assert clearing.secondary_shown(el) and not s.clearings.clearings_pending
+    assert clearing.secondary_banana_shown(el) and not s.clearings.clearings_pending
     assert clearing.solar_settings(el) == asked
     assert solarclearing.banana(p, el)["arcs"] == banana["arcs"] and solarclearing.banana_plan(p, el) == plan
     # its own line: the months and hours it asks for, in both apps' forms

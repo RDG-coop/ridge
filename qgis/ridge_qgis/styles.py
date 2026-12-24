@@ -1603,8 +1603,11 @@ def style_clearings(layer):
 
 style_clearings.version = 2
 
-CLEARING_LIMITS = (("Limit of clearing: trees", "clearing_limit"),
-                   ("Limit of clearing: point cloud", "clearing_limit_cloud"))  # fmt: skip
+CLEARING_LIMITS = (
+    ("Limit of clearing: trees", "clearing_limit"),
+    ("Limit of clearing: point cloud", "clearing_limit_cloud"),
+    ("Secondary: limit of clearing", "solar_secondary"),
+)  # fmt: skip  (0.105.45: the Secondary's)
 
 
 def style_clearing_limits(layer):
@@ -1622,7 +1625,7 @@ def style_clearing_limits(layer):
     layer.setLabelsEnabled(True)
 
 
-style_clearing_limits.version = 2
+style_clearing_limits.version = 3
 
 
 def weigh_clearing_limits(layer, project) -> None:

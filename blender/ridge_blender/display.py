@@ -1592,7 +1592,9 @@ def _clearing_outlines(session) -> int:
                 np.asarray(shapely.segmentize(g.exterior, step).coords)[:, :2] for g in shapely.get_parts(lim)
             ]  # fmt: skip (0.105.25: a ring each where trees stand apart)
             lo = linestyle.lines(session, f"{label} {el.Name or ''}".strip(),
-                                 "clearing_limit" if kind == "trees" else "clearing_limit_cloud", col,
+                                 {"trees": "clearing_limit", "second": "solar_secondary"}.get(kind,
+                                                                                               "clearing_limit_cloud"),
+                                 col,
                                  polylines=rings, old=limits.pop((el.GlobalId, kind), None), ground=grade,
                                  tag={KIND: CLEARING_LIMIT, GUID: el.GlobalId, "ridge_limit": kind})  # fmt: skip
             if lo is not None:

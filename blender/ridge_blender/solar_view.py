@@ -128,7 +128,7 @@ def _build_secondary(session, parent) -> int:
     found = []
     if parent is not None:
         found = [el for el in clearing.all_clearings(project) if clearing.kind_of(el) == clearing.KIND_SOLAR
-                 and clearing.secondary_shown(el) and session.clearings.shown(el)]  # fmt: skip
+                 and clearing.secondary_banana_shown(el) and session.clearings.shown(el)]  # fmt: skip
     col = view.sub_collection("clearings", "Clearings", parent) if found else None
     n = 0
     for el in found:

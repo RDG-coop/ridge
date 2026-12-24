@@ -1460,16 +1460,29 @@ def _march(grid, starts, dirs, top):
     return hidden, pairs
 
 
-def work_out(project, el, sid) -> Result:
+def work_out(project, el, sid, secondary: bool = False) -> Result:
     """The trees in the way of the sun wanted over a solar clearing, and the fewest to cut (see the module). Its own
-    cuts are not counted: the trees it cut are in the way again until it is worked out."""
+    cuts are not counted: the trees it cut are in the way again until it is worked out. secondary (0.105.45): for
+    its Secondary sun instead (its months and hours, in hours of sun): what that would cut, to be looked at."""
     from . import clearing
 
     with clearing.without(el, project):
-        return _work_out(project, el, sid)
+        return _work_out(project, el, sid, secondary)
 
 
-def _work_out(project, el, sid) -> Result:
+def secondary_limit_now(project, el, sid):
+    """The Secondary sun's limit of clearing, worked out now (0.105.45, Fen 261224: "a second rail preview type line
+    on the ground showing the second option"): the line round the clearing and the trees its Secondary sun would
+    cut. A Polygon, or None when it would cut nothing outside the clearing."""
+    from . import clearing
+
+    res = work_out(project, el, sid, secondary=True)
+    cut = set(res.cut)
+    pts = [(float(t.xy[0]), float(t.xy[1])) for t in res.trees if t.key in cut and t.xy is not None]
+    return clearing.limit_round(project, el, pts)
+
+
+def _work_out(project, el, sid, secondary: bool = False) -> Result:
     from . import clearing, phases
 
     ft = _ft(project)
@@ -1477,7 +1490,7 @@ def _work_out(project, el, sid) -> Result:
     if at is None:
         raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                      "worked out from the map) and save")  # fmt: skip
-    s = clearing.solar_asked(el)
+    s = clearing.solar_asked(el, secondary)
     poly = clearing.outline(el)
     pid = clearing.phase_of(el) or phases.phase_of_state(project, sid)
     psid = next((x["id"] for x in phases.states_of(project, pid)), sid)
@@ -1485,7 +1498,7 @@ def _work_out(project, el, sid) -> Result:
     from .sampling import GradeSampler
 
     grade = GradeSampler(project, psid)
-    path = SunPath(project, el, grade.sample)
+    path = SunPath(project, el, grade.sample, secondary=secondary)
     # (what can shade it at any hour, for its hours of sun; and all the trees its path reaches)
     area = shapely.union_all([poly.buffer(REACH_FT * ft), path.footprint().buffer(40.0 * ft)])
     trees = []
@@ -1662,14 +1675,15 @@ def _work_out(project, el, sid) -> Result:
     order = np.argsort(-taken)
     listed = [trees[n] for n in order if keep[n]]
     # (0.105.17) what the hours-of-sun map is made from, kept for this session: each ray's sun, before and after
-    _MAPS.clear()
-    _MAPS[(id(project.model), el.GlobalId)] = {
-        "asks": clearing.asks(el), "points": pts, "step": max(math.sqrt(poly.area / MOST_SAMPLES), 2.0 * ft),
-        "point": point, "month": mon, "months": list(months),
-        # (the map is of hours of sun whichever way it is measured: by energy a ray's share of its beam, times its
-        # half hour)
-        "before": ray0 / np.maximum(wgt, 1e-9) * STEP_H if access else ray0,
-        "after": ray1 / np.maximum(wgt, 1e-9) * STEP_H if access else ray1}  # fmt: skip
+    if not secondary:  # (the Secondary's is looked at only: the map is the clearing's own)
+        _MAPS.clear()
+        _MAPS[(id(project.model), el.GlobalId)] = {
+            "asks": clearing.asks(el), "points": pts, "step": max(math.sqrt(poly.area / MOST_SAMPLES), 2.0 * ft),
+            "point": point, "month": mon, "months": list(months),
+            # (the map is of hours of sun whichever way it is measured: by energy a ray's share of its beam, times its
+            # half hour)
+            "before": ray0 / np.maximum(wgt, 1e-9) * STEP_H if access else ray0,
+            "after": ray1 / np.maximum(wgt, 1e-9) * STEP_H if access else ray1}  # fmt: skip
     if access:
         return Result(listed, np.array([taken[n] for n in order if keep[n]]), by_month(ray0), by_month(ray1),
                       float(base_h.mean()), float(after_h.mean()), chosen,
