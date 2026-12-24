@@ -312,6 +312,7 @@ EDIT_LISTS = ("operations", "sections", "spots", "work_areas")
 # (None: the list has none in that app); the tips are the hover texts.
 LIST_TOOLS = {
     "habitat": {"add": None, "open": None},  # 0.47: its rows are worked out
+    "draw_order": {"add": None, "open": None},  # 0.105.48: Ridge's own kinds, moved only
     "spots": {"add": "Add a spot elevation: a point you click, or on the vertex or station selected", "open": None},
     "dimensions": {
         "add": "Add a dimension: click its first point, its second, then where its line goes",
