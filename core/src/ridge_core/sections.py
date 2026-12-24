@@ -288,9 +288,9 @@ def _frame(line_xy):
 
 def locate(line_xy, xy) -> tuple[np.ndarray, np.ndarray]:
     """Each point's distance along the line and its offset across it (left of the line +)."""
-    line = shapely.LineString(line_xy)
-    pts = shapely.points(np.asarray(xy, float))
-    d = shapely.line_locate_point(line, pts)
+    from .util import along
+
+    d = along(line_xy, xy)  # (0.105.53: asked once for the same points on the same line)
     cum, u = _frame(line_xy)
     k = np.clip(np.searchsorted(cum, d, side="right") - 1, 0, len(u) - 1)
     # At a corner of the line a point outside it is nearest the corner itself. It belongs to the stretch on

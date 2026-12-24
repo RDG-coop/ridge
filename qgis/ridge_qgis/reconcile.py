@@ -32,6 +32,25 @@ def _drawn(added, changed, deleted, plan):
             list(deleted) + [g for g in gone if g])  # fmt: skip
 
 
+class _GroundWhenAsked:
+    """The ground of an iteration whose grading was just edited, regraded the first time a height is asked of it
+    (0.105.53): what is placed in the same Refresh as a grading edit stands on the new ground, and a Refresh that
+    places nothing leaves the regrade to its own step."""
+
+    def __init__(self, project, sid):
+        self._project, self._sid, self._ground = project, sid, None
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        if self._ground is None:
+            from .ridge_core import phases
+
+            regrade.regrade(self._project, phases.phase_of_state(self._project, self._sid))
+            self._ground = GradeSampler(self._project, self._sid)
+        return getattr(self._ground, name)
+
+
 class ReconcileMixin:
     """Applies layer edits to the IFC (mixed into RidgeSession)."""
 
@@ -472,16 +491,17 @@ class ReconcileMixin:
         counts.update(self._apply_section_spot_edits())
         counts.update(self._apply_clearing_edits())
 
-        # terrain may have changed: regrade this phase before placing plants
+        # terrain may have changed: this phase is regraded before anything is placed on it. 0.105.53 (Site E, Fen
+        # 261224: "very long grading refresh times"): only when something is placed (a plant, an object, a context
+        # feature: `_GroundWhenAsked`). It was regraded here every time, on the main thread with no progress shown
+        # and the window not answering, and Refresh, finding the terrain already graded, said "terrain untouched"
+        # and timed nothing. Refresh's own regrade (in the background, with its progress and its times) does it.
         if any(
             any(v)
             for k, v in counts.items()
             if k in ("areas", "linears", "targets") or k.startswith(("tin:", "inside:", "sides:"))
         ):
-            from .ridge_core import phases
-
-            regrade.regrade(p, phases.phase_of_state(p, sid))
-            grade = GradeSampler(p, sid)
+            grade = _GroundWhenAsked(p, sid)
 
         def present(a, c, d):  # (Fen 0.10.0) a feature with no geometry: a new one waits, an emptied one goes
             def has(f):
