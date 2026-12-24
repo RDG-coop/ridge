@@ -4,8 +4,10 @@ from qgis.gui import QgsMapCanvas
 from test_session import _panel, session, site_layers  # noqa: F401 (the fixtures)
 
 
-def test_the_hud_is_on_when_a_project_opens_and_stays_off_when_turned_off(session):  # noqa: F811
-    """Fen 261216: "Can we also have the HUD on by default?"."""
+def test_the_hud_is_not_on_when_a_project_opens(session):  # noqa: F811
+    """Fen 261216: "Can we also have the HUD on by default?"; then, 0.105.45 (Fen 261223: "when QGIS starts, it
+    starts with the '?' instead of the cursor, and hitting escape doesnt get rid of it"): not on by itself any
+    more; on by its button, and off again by it."""
     s = session
     d = _panel(s)
     canvas = QgsMapCanvas()
@@ -20,10 +22,12 @@ def test_the_hud_is_on_when_a_project_opens_and_stays_off_when_turned_off(sessio
     d.iface = Iface()
     d._hud_defaulted = None  # (as when the project was opened with a map)
     d.refresh_ui()
+    assert not d.hud_btn.isChecked() and (d.hud_tool is None or canvas.mapTool() is not d.hud_tool)
+    d.set_hud(True, quiet=True)
     assert d.hud_btn.isChecked() and canvas.mapTool() is d.hud_tool
     d.set_hud(False)
     d.refresh_ui()
-    assert not d.hud_btn.isChecked()  # (turned off by hand: off until another project is opened)
+    assert not d.hud_btn.isChecked()
     d.iface = None
 
 
