@@ -752,6 +752,12 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
         stems.setdefault(str(r.get("tree_id")), []).append(line)
     grade = grade or GradeSampler(project, states.BASE)
     first = phases.phases(project)[0]["id"]
+    # 0.105.52 (Fen 261224: "whenever buildings and trees are brought in from Ridge Points, they should be placed in
+    # the Existing phase, unless otherwise noted"): they were given the status Existing but put in the phase of the
+    # state "base" (Proposed, in a project of two phases), and were not there when the Existing phase was shown.
+    # They are the first phase's, and carry into the later ones as everything built does
+    first_base = phases.base_of(project, first)
+    to_first = 0
     seen, excluded = set(), set()
     rows = list(run.rows("trees"))
     # 0.99.0: the new trees placed all at once (plants.place_plants), the ground under them all read in one go
@@ -823,6 +829,10 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
                 continue
             states.move(project, el, states.BASE, (x, y, z))
             out.updated += 1
+            # (one brought in before 0.105.52, as the scan has it: put in the first phase with the new ones)
+            if phases.phase_of(project, el) not in (None, first) and states.is_standard(project, el):
+                phases.assign(project, el, first)
+                to_first += 1
         else:
             pending.append((tid, x, y, z, vals, extra, conf))  # (placed together below)
             continue
@@ -833,7 +843,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
             out.to_check += 1
     if pending:
         made = plants.place_plants(project, species, [(x, y, z) for _t, x, y, z, *_r in pending],
-                                   names=[f"Tree {t} (scan)" for t, *_r in pending])  # fmt: skip
+                                   names=[f"Tree {t} (scan)" for t, *_r in pending], sid=first_base)  # fmt: skip
         plants.set_status(project, made, first, "Existing")
         for n, (el, (tid, _x, _y, _z, vals, extra, conf)) in enumerate(zip(made, pending, strict=True)):
             if progress and n % 200 == 0:
@@ -844,6 +854,10 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
             if conf is not None and conf < CHECK_BELOW:
                 out.to_check += 1
         out.added += len(made)
+    if to_first:
+        name = phases.phases(project)[0]["name"]
+        out.notes.append(f"{to_first} tree{'s' if to_first != 1 else ''} brought in before put in the {name} phase "
+                         "(the first phase: they were in a later one)")  # fmt: skip
     out.missing = [el.Name or "?" for t, el in have.items() if t not in seen and t not in excluded]
     # 0.102.0 (Fen 261220, Site D: brought in again within the ground, the ones outside stayed): what came from this
     # file before and is left out now is taken out, unless it was changed here (then kept, and said)

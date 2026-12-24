@@ -1283,9 +1283,14 @@ def _facts(session, objs) -> dict:
         got = by.get(name, False)
         if got is not False and (got is None or got[0] == guid):
             continue  # (0.101.0: an object's name taken by another plant is looked up again, never its facts)
+        # (0.105.52, a colleague's project, Fen 261224: "ValueError: invalid null reference in method
+        # 'file_by_guid'" stopped the plants being shown in another style: an object with no id of Ridge's among
+        # the plants, a copy made by hand, is one the IFC doesn't know)
         try:
-            el = m.by_guid(guid)
-        except RuntimeError:
+            el = m.by_guid(str(guid)) if guid else None
+        except (RuntimeError, ValueError, TypeError):
+            el = None
+        if el is None:
             by[name] = None
             continue
         t = ifcopenshell.util.element.get_type(el)

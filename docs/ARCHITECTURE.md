@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.51 | 24 Dec 2026 (261224) | covers Ridge 0.105.51
+Regenerative Design Group | v0.105.52 | 24 Dec 2026 (261224) | covers Ridge 0.105.52
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.51, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.52, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1923,6 +1923,18 @@ the objects do not yet stand for what was just applied). `HostSession.set_state`
 call `keep_edits` before the iteration shown changes, so the edit is in the iteration it was made in; QGIS's is
 `RidgeSession.keep_edits` (`apply_edits` on its layers), called also by the panel before it switches iteration
 or phase (`dock._keep_edits_before`).
+
+**0.105.52** (Fen 261224). **A plant model's pictures on another computer** (`shared_paths`). 0.105.39 dealt
+with what a .blend reads from under the project's folder. A model taken from another library reads its
+pictures from that library's folder, which is under no project. `kept_with_models`, before the .blend is saved,
+packs the pictures of Ridge's plant models (`model_share.is_model_mesh`) whose files are outside the project's
+folder; `found_again` looks for what is still missing by its file's name under this computer's asset libraries
+(`library_folders`, `find_by_name`: the first of that name, at most `LOOKED_AT_MOST` files looked at).
+**Trees from Ridge Points are in the first phase** (`fromscan.bring_in_trees`: placed in `phases.base_of` the
+first phase; ones in a later phase moved by `phases.assign` when brought in again and still standard). An
+element carried from an earlier phase follows an iteration's own override of whether it is shown
+(`states.visible`), and a plant of an earlier phase deleted in a later phase's Base gets the status Remove
+(`edits.delete`).
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

@@ -15,7 +15,20 @@ def delete(project, element, sid: str):
 
     In Base, an element no iteration refers to is removed from the IFC; one
     that iterations still refer to is made Base-invisible instead. In an
-    iteration, it is hidden there only (Base is never changed)."""
+    iteration, it is hidden there only (Base is never changed).
+
+    0.105.52: an element of an earlier phase that carries into this one (an existing tree, shown in Proposed) is
+    never taken out of its own phase from here: in this phase's Base a plant is given the status Remove from this
+    phase on (as a clearing does); in an iteration it is hidden there only."""
+    pe = phases.phase_of(project, element)
+    ps = phases.phase_of_state(project, sid)
+    if pe is not None and pe != ps and phases.carries_forward(element) and states.is_base(project, sid):
+        from . import plants
+        from .pset_cache import cached_pset
+
+        if (cached_pset(element, "Ridge_Plant") or {}).get("RidgeKind") == "Plant":
+            plants.set_status(project, [element], ps, "Remove")
+            return
     if states.is_base(project, sid) and not states._overrides(element):
         phases.remove_element(project, element)
     elif states.is_base(project, sid):

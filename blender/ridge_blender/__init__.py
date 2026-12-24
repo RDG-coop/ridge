@@ -366,6 +366,7 @@ def _on_save_pre(*_):
         from .session import SESSION as _SESSION
 
         shared_paths.kept_relative(_SESSION)
+        shared_paths.kept_with_models(_SESSION)  # (0.105.52: a library's own pictures go with the .blend)
     except Exception as e:
         ridge_log.caught(e, "keeping this Blender file's pictures by their path from it")
     try:  # (0.43: the point clouds' points are not written into the .blend; back in _on_save_post)

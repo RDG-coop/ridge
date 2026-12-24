@@ -4,6 +4,37 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.52: a plant model's pictures go with the Blender file, and trees from Ridge Points are in the first phase
+Fen 261224, of a colleague's project opened on a Mac: "my trees lost their texture again. Can you debug why this
+is happening?" The log said: "11 files this Blender file reads not found on this computer: bq_Bark_...".
+
+- **Why.** A plant's Complex model taken from another library (Botaniq's) reads its pictures from that library's
+  own folder on the computer that took it. 0.105.39 found and kept the pictures under the project's folder; these
+  are not under it, so on another computer they were not found and the trees were pink.
+- **Now, at saving** (`shared_paths.kept_with_models`): the pictures of Ridge's plant models whose files are
+  outside the project's folder are packed into the .blend, and said in the log. A .blend saved once with this
+  Ridge on the computer that has the library shows its trees on every computer.
+- **Now, at opening** (`shared_paths.found_again`, `find_by_name`, `library_folders`): what is still missing is
+  looked for by its file's name in this computer's own asset libraries (Preferences › File Paths), and read
+  from there. What is in none of them is said by name, as before.
+- **"While showing the plants in another style: ValueError: invalid null reference in method 'file_by_guid'"**
+  (the same log): an object among the plants with no id of Ridge's stopped all of them being shown in another
+  style and over the years. It is passed over (`plant_looks._facts`).
+
+Fen 261224: "whenever buildings and trees are brough in from Ridge Points, they should be placed in the Existing
+phase, unless otherwise noted."
+
+- **Trees** (`fromscan.bring_in_trees`): they had the status Existing but were in the Proposed phase, so the
+  Existing phase did not show them. They are placed in the first phase's Base; trees an older Ridge brought in
+  into a later phase are put in the first when they are brought in again (said in the notes), unless an
+  iteration changed them.
+- **Buildings** already stood from the first phase; nothing changed.
+- With that, a tree of an earlier phase can be changed in a later one: an iteration's own showing or hiding of it
+  is honoured (`states.visible`), and a plant of an earlier phase deleted in a later phase's Base is given the
+  status Remove there, not taken out of the earlier phase (`edits.delete`).
+
+Not tested: a real Blender window, a Mac, Botaniq's own library (a made-up library stands in for it).
+
 ## 0.105.51: an edit made by hand is never put back by a redraw, and belongs to the iteration it was made in
 Fen 261224: "could you take a deep look at how the iterations works, and test all the different systems to make
 sure its really resilient? I really need to be able to rely on it. It seems like sometimes theres an issue when I
