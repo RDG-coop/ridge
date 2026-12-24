@@ -1152,6 +1152,7 @@ class Result:
     want: float = 0.0
     weather: str = ""
     surface: str = ""
+    peak_hours: tuple = (0.0, 0.0)  # peak sun hours a day (kWh/m2 of beam): with the trees cut, with no shade at all
 
 
 class _Grid:
@@ -1667,7 +1668,10 @@ def _work_out(project, el, sid) -> Result:
                       float((hidden & ~grid.by_building).mean()), len(pts), notes,
                       float(grid.by_building.mean()), int(built), measure="access", want=want,
                       weather=(weather.said if weather is not None else "a clear sky"),
-                      surface=str(s.get("AccessSurface")))  # fmt: skip
+                      surface=str(s.get("AccessSurface")),
+                      # (the energy of a mean day, as hours of full sun, 1 kW/m2: with the trees cut, and unshaded)
+                      peak_hours=(float(ray1.sum()) / npts / nm * STEP_H / 1000.0,
+                                  float(wgt.sum()) / npts / nm * STEP_H / 1000.0))  # fmt: skip
     return Result(listed, np.array([taken[n] for n in order if keep[n]]), by_month(ray0), by_month(ray1),
                   float((base_h >= want - 1e-9).mean()), float((after_h >= want - 1e-9).mean()), chosen,
                   float((hidden & ~grid.by_building).mean()), len(pts), notes,
@@ -1691,6 +1695,7 @@ def keep(project, el, res: Result) -> None:
             "buildings": round(res.behind_buildings, 3), "built": res.buildings}  # fmt: skip
     if res.measure == "access":  # (0.105.43: shares of the energy, kept finer; and what it was reckoned with)
         said.update(measure="access", want=round(res.want, 3), weather=res.weather, surface=res.surface,
+                    peak=[round(float(v), 2) for v in res.peak_hours],
                     before={str(k): round(v, 4) for k, v in res.before.items()},
                     after={str(k): round(v, 4) for k, v in res.after.items()})  # fmt: skip
         for row, h in zip(found, res.taken):
@@ -1768,6 +1773,10 @@ def lines(project, el) -> list:
                    "wanted): the share of the sun's direct energy that reaches it")  # fmt: skip
         out.append(f"Reckoned on {on[0].lower() + on[1:]}, with {said.get('weather') or 'a clear sky'}; the beam "
                    "only (the sky's diffuse light is much the same with a tree or without)")  # fmt: skip
+        peak = said.get("peak") or []
+        if len(peak) == 2 and peak[1] > 0:  # (what the percentage is of, in the trade's own unit)
+            out.append(f"{peak[0]:.1f} peak sun hours a day with the trees cut, of {peak[1]:.1f} with no shade at "
+                       "all (a peak sun hour: an hour of full sun, 1 kW a square metre)")  # fmt: skip
         for k in before:
             out.append(f"{MONTHS[int(k) - 1]}: {before[k] * 100:.0f}% now, "
                        f"{after.get(k, before[k]) * 100:.0f}% with the trees cut")  # fmt: skip

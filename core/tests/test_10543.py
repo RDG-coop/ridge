@@ -162,6 +162,7 @@ def test_a_solar_clearing_measured_by_energy_cuts_until_it_has_the_access_wanted
     said = solarclearing.lines(p, el)
     assert said[0].startswith("Solar access") and "% wanted" in said[0] and "level ground" in said[1]
     assert "a clear sky" in said[1] and "the beam only" in said[1]
+    assert "peak sun hours a day" in said[2] and 2.0 < res.peak_hours[0] <= res.peak_hours[1] < 9.0
     s.kept_set_option("clearing", guid, "ShowTrees", True)  # (listed when asked: what each costs)
     rows = [f.label for f, _v in panel.clearing_options(p, guid).fields if f.key.startswith("solar_cut:")]
     assert rows and "% of its energy" in rows[0] and "h a day" not in rows[0]

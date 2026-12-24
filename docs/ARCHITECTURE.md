@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.42 | 23 Dec 2026 (261223) | covers Ridge 0.105.42
+Regenerative Design Group | v0.105.43 | 23 Dec 2026 (261223) | covers Ridge 0.105.43
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.42, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.43, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1843,6 +1843,28 @@ shown or one that phase builds on (`phases.start_chain`) is not drawn in either 
 with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
 taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
 from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
+
+**0.105.43** (Fen 261223). **A solar clearing measured by the sun's energy** (`sunenergy.py`;
+`Ridge_Clearing.Measure`, `AccessTarget`, `AccessSurface`, `Weather`). Hours of sun counts every half hour of
+direct sun the same; a panel takes energy, and an hour near noon gives far more of it. Measure is a pulldown
+before the clearing's months: **Hours of sun**, the default, asks and does exactly what it did (its settings
+hold none of the new ones, so nothing is worked out again); **Solar access** is the trade's measure: the energy
+that reaches the clearing as a share of what would with no shade. `solarclearing._work_out` then looks at every
+hour the sun is up (`clearing.solar_asked`), gives each look a weight (`sunenergy.energy`: the beam, W/m2, times
+the cosine it strikes the surface at) and a point's value is the weighted share that gets through the trees. The
+**beam** is a clear sky's (`clear_beam`: Kasten and Young's air mass, Meinel's 0.7 ^ AM ^ 0.678) or the site's
+weather: a table of its mean beam by month and hour of solar time (`Weather`), fetched once by a button
+(`clearingservice.fetch_weather`) and kept in the cache folder, never the IFC: NASA POWER's last three full years
+(`nasa_urls`, `nasa_table`; no key) or NREL's typical year through PVWatts (`nrel_url`, `nrel_table`; the
+person's key, kept in their own settings file and sent in the request's header). Each asks only for the site's
+latitude and longitude rounded to a hundredth of a degree. With none fetched on a computer it is worked out with
+a clear sky and says so. The **surface** is the clearing's own plane (`SunPath.plane`: a roof's faces, the
+ground's slope), level ground, or one that faces the sun (`normal_of`). **Which trees**: the one that takes the
+most energy first, until the clearing as a whole has the share wanted (hours of sun cuts every tree in the sun's
+path, as before); each tree's row says what it costs in percent; the lines say the share now and with the trees
+cut, by month, what it was reckoned with, and the same as peak sun hours a day. Only the beam is counted (the
+sky's diffuse light is much the same with a tree or without): said in the panel. The hours-of-sun map stays in
+hours.
 
 **0.105.42** (Fen 261223). **A light building is one shell** (`fromscan.build_light`, `LIGHT_SHELL`,
 `_wall_face`, `_roof_face`): one element, an open IfcPolygonalFaceSet of each wall's outside face and each roof
