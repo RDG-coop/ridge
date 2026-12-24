@@ -613,7 +613,7 @@ class Collector:
         for b in structures.buildings(self.p, self.sid):
             polys, top = [], 0.0
             for part in fromscan.shapes(self.p, b, self.sid):  # (0.105.24: as this design state has them)
-                if part.get("kind") not in ("wall", "roof", "step", "other"):
+                if part.get("kind") not in ("wall", "roof", "step", "other", "shell"):
                     continue
                 v = np.asarray(part["verts"], float)
                 if not len(v):

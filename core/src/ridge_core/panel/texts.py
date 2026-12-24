@@ -61,7 +61,7 @@ LABELS = {
     "scan_within_project": "The project area",  # 0.100.0 (Fen 261220: "the main project DEM area")
     "scan_within_ground": "All the ground Ridge uses",
     "scan_buildings_as": "Buildings as",  # 0.100.0 (Fen 261220: "a simple mesh vs IFC as the default")
-    "scan_as_light": "Light (a mesh each)",
+    "scan_as_light": "Light (one mesh each)",
     "scan_as_ifc": "Full IFC",
     "building_make_ifc": "Make IFC",
     "crop_project": "Crop project…",  # 0.100.0 (Fen 261220)
@@ -626,8 +626,9 @@ TIPS = {
     "scan_within": "Only the trees and buildings inside it are brought in: all the ground Ridge uses (the "
     "surroundings too; the default), the project area (the main DEM's ground), all of the scan, or a context "
     "layer's outline (the property, say). What is left out is said",
-    "scan_buildings_as": "Light: each building its walls and its roof, one mesh each (quick to bring in, draw and "
-    "cut; Make IFC on a building later builds it whole). Full IFC: every wall, roof face, window and door its own "
+    "scan_buildings_as": "Light: each building one mesh, its outside alone: walls and roof with no thickness, "
+    "meeting in one edge, one color (quick to bring in, draw and cut; Make IFC on a building later builds it "
+    "whole). Full IFC: every wall, roof face, window and door its own "
     "IFC element, as Bonsai builds them",
     "forest_even": "Give every species of the mix the same share",
     "scan_again": "Read the file again and bring in its trees and buildings: the unchanged ones updated, new ones "

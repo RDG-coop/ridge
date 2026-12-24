@@ -112,13 +112,26 @@ def test_buildings_come_in_light_and_only_inside_the_project_area(tmp_path):
     (b,) = structures.buildings(p)
     assert fromscan.is_light(b)
     parts = [e for e in ifcopenshell.util.element.get_decomposition(b) if e.is_a("IfcElement")]
-    assert sorted(e.ObjectType for e in parts) == [fromscan.LIGHT_ROOF, fromscan.LIGHT_WALLS]
-    kinds = {s["kind"] for s in fromscan.shapes(p, b)}
-    assert kinds == {"wall", "roof"}
-    for s in fromscan.shapes(p, b):  # (each closed: every edge has two faces)
-        e = [tuple(sorted((f[k], f[(k + 1) % len(f)]))) for f in s["faces"] for k in range(len(f))]
-        _u, cnt = np.unique(np.array(e), axis=0, return_counts=True)
-        assert (cnt == 2).all()
+    # 0.105.42 (Fen 261223: "In the 'simple' setting, it can just be one simple exterior mesh with no thickness, and
+    # the walls and roofs merged at a clean edge"): one element, its outside alone; it was two (walls as prisms, a
+    # roof of slabs) in two colors
+    assert [e.ObjectType for e in parts] == [fromscan.LIGHT_SHELL]
+    (shell,) = fromscan.shapes(p, b)
+    assert shell["kind"] == "shell" and len(shell["faces"]) == 4 + 2  # (4 wall faces, 2 roof faces: nothing else)
+    v = np.asarray(shell["verts"], float)
+    walls, roofs = shell["faces"][:4], shell["faces"][4:]
+    for f in walls:  # (a wall: one upright polygon, no thickness)
+        q = v[f]
+        d = q[:, :2] - q[0, :2]
+        along = d[np.argmax(np.hypot(*d.T))]
+        assert np.allclose(d[:, 0] * along[1] - d[:, 1] * along[0], 0.0, atol=1e-6)
+    roof_xyz = np.vstack([v[f] for f in roofs])
+    for f in walls:  # (its top on the roof's surface where the roof passes over it: one edge, no gap)
+        top = v[f][v[f][:, 2] > v[f][:, 2].min() + 1e-6]
+        for q in top:
+            near = roof_xyz[np.argmin(np.hypot(*(roof_xyz[:, :2] - q[:2]).T))]
+            assert np.hypot(*(near[:2] - q[:2])) > 1e-6 or abs(near[2] - q[2]) < 1e-3
+    assert max(v[f][:, 2].max() for f in walls) <= roof_xyz[:, 2].max() + 1e-6
     fp = fromscan.footprint(p, b)
     assert abs(fp.area - 600.0) < 1.0  # (the 30 x 20 ft house's outside)
     assert fromscan.building_lines(p, b)[0].startswith("Light: 4 walls, 2 roof faces")
