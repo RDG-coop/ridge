@@ -775,6 +775,13 @@ class _PointClouds(_Provider):
     def set_option(self, i, key, value):
         self.s.plants.set_point_cloud_option(i, key, value)
 
+    def sublist(self, i, key):
+        return _CloudHidden(self.dock, i, self)  # (0.105.56: its hidden areas, a list of their own)
+
+    def picked(self, ids):
+        if ids:  # (a polygon drawn in the Hidden areas layer hides an area of the cloud picked here)
+            self.s.cloud_hidden_for = ids[0]
+
     # 0.105.49 (Fen 261224: "an option under point clouds to add polygon(s) that hide areas of the point cloud"):
     # drawn on the map, or the selected polygon; the last or all shown again. The cloud's layer is a copy without
     # them, made by PDAL (`layers._cleared`)
@@ -1166,6 +1173,38 @@ class _CadLayers(_Provider):
         except Exception as e:
             return self.dock._report(e)
         return None
+
+
+class _CloudHidden(_Provider):
+    """A point cloud's hidden areas (0.105.56, Fen 261224: "under a carrot menu 'Hide Areas', and have this be a
+    list with our standard list functions that you can add and subtract items from either by drawing, or by
+    selecting a polygon. And they should be editable"): its + draws one or takes the polygon selected, its bin
+    shows one again, its Edit puts its outline into editing in the Hidden areas layer."""
+
+    key = "cloud_hidden"
+
+    def __init__(self, dock, guid, clouds):
+        super().__init__(dock)
+        self.guid, self.clouds = guid, clouds
+
+    def items(self):
+        return self.s.plants.cloud_hidden_items(self.guid) if self._ok() else []
+
+    def options(self, i):
+        return None
+
+    def add(self, button):
+        from qgis.PyQt.QtWidgets import QMenu
+
+        from .ridge_core import panel
+
+        m = QMenu(button)
+        m.addAction(panel.LABELS["cloud_hide_draw"], lambda: self.clouds.action(self.guid, "cloud_hide_draw"))
+        m.addAction(panel.LABELS["cloud_hide_selected"], lambda: self.clouds.action(self.guid, "cloud_hide_selected"))
+        m.exec(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def remove(self, i):
+        return self.clouds._hidden(self.guid, lambda: self.s.plants.remove_cloud_hidden(i))
 
 
 class _XSections(_Provider):

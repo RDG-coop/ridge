@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.55 | 24 Dec 2026 (261224) | covers Ridge 0.105.55
+Regenerative Design Group | v0.105.56 | 24 Dec 2026 (261224) | covers Ridge 0.105.56
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.55, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.56, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1980,6 +1980,16 @@ for the lists in `LIFE_LISTS` and set by `set_list_life`; QGIS's `RidgeList` and
 located along and beyond the line (`SectionLine.locate`); faces wholly on the viewer's side or past the depth
 are left; the rest are unioned as (station, height) outlines; a face the line passes through gives the segment
 where it does.
+
+**0.105.56** (Fen 261224). **A point cloud's hidden areas as a list.** They are still one MultiPolygon on the
+cloud (`Ridge_PointCloudView.Hidden`); a row is "<the cloud's id>:<its number>" (`PlantService.cloud_hidden_items`,
+`_cloud_hidden`), and `pointclouds.remove_hidden` and `set_hidden` change one. The cloud's options name the
+list (`sublist = "cloud_hidden"`); QGIS's provider is `_CloudHidden`, Blender's key `cloud_hidden`. QGIS draws
+them in one editable layer (`load_cloud_hidden`) and applies its edits at Refresh
+(`_apply_cloud_hidden_edits`: removals last, highest number first, since the numbers move). Blender makes an
+outline object for a row when its Edit is pressed (`cloud_hide_view.outline_object`), and `take_edits`, called
+with the other edits made by hand, takes a reshaped one and removes the area of one deleted; after a removal
+every outline is taken away (`take_away`), since they are named by number.
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

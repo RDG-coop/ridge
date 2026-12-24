@@ -169,6 +169,9 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         from . import cad_view
 
         cad_view._FLAT.clear()  # (drawing lines kept by piece: the project is gone)
+        from . import cloud_hide_view
+
+        cloud_hide_view.reset()  # (0.105.56: the hidden areas' outlines made for this project)
         self.building_parts = {}  # (0.105.35: which building parts were drawn, to see one deleted)
         from . import solar_view
 

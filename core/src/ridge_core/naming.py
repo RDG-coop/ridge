@@ -62,6 +62,7 @@ class Names:
         "soil_crossings": "Soil: where grading crosses a horizon",  # display only (0.27), dotted
         "soil_exposed": "Soil: cuts by horizon",  # display only (0.27): the cut ground, by the horizon it lies in
         "clearings": "Clearings",  # display only (0.31): each clearing's outline
+        "cloud_hidden": "Hidden areas (point clouds)",  # (0.105.56) each cloud's hidden areas: edited there
         "solar_crowns": "Trees as the sun sees them",  # display only (0.105.17): crowns, cut and kept
         "protected_trees": "Protected trees",  # display only (0.105.44): a ring round each plant marked Never cut
         "solar_sun": "Hours of sun",  # display only (0.105.17): a solar clearing's hours-of-sun map, squares

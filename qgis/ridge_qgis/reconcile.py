@@ -12,7 +12,7 @@ import numpy as np
 import shapely
 
 from .compat import to_python
-from .ridge_core import arcs, armature, grading, plants, regrade, states
+from .ridge_core import arcs, armature, grading, plants, pointclouds, regrade, states
 from .ridge_core import edits as core_edits
 from .ridge_core import objects as ridge_objects
 from .ridge_core.intake import context
@@ -437,6 +437,50 @@ class ReconcileMixin:
 
         return _shapely_of(g)
 
+    def _apply_cloud_hidden_edits(self) -> dict:
+        """0.105.56: the Hidden areas layer's edits. An outline reshaped is that area's; one deleted is shown
+        again; a polygon drawn there hides one more area of the cloud whose areas the layer holds (the picked
+        one, `cloud_hidden_for`, when there are several). Its row's id is "<cloud>:<number>": the numbers of what
+        is left change when one is removed, so the removals go last, highest first."""
+        if "cloud_hidden" not in self.loaded:
+            return {}
+        import shapely
+
+        a, c, d = _drawn(*self._diff("cloud_hidden"), lambda f: True if self._geom(f) is not None else None)
+
+        def outline(f):
+            g = self._geom(f)
+            parts = [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > 0]
+            return self.project.geom_to_local(shapely.force_2d(shapely.union_all(parts))) if parts else None
+
+        n = 0
+        for f, (old_wkb, _old_attrs) in c:
+            if bytes(f.geometry().asWkb()) == bytes(old_wkb or b""):
+                continue
+            g = outline(f)
+            if g is not None:
+                n += bool(self.plants.reshape_cloud_hidden(to_python(f[GUID]), g))
+        new = 0
+        for f in a:
+            g = outline(f)
+            cloud = getattr(self, "cloud_hidden_for", "") or next(
+                (el.GlobalId for el in pointclouds.point_clouds(self.project, self.sid)), "")  # fmt: skip
+            if g is not None and cloud:
+                self.plants.hide_cloud_area(cloud, g)
+                new += 1
+        gone = 0
+        for ident in sorted(d, key=lambda x: -int(str(x).rpartition(":")[2] or 0)):
+            try:
+                self.plants.remove_cloud_hidden(ident)
+                gone += 1
+            except ValueError:
+                continue
+        if n or new or gone:
+            self.ifc_dirty = True
+            self._edits_applied = True  # (the layer, and the clouds without their hidden areas, drawn again)
+            self.cloud_hidden_changed = True
+        return {"cloud_hidden": (new, n, gone)}
+
     def _apply_hardscape_edits(self) -> dict:
         """0.105.53 (Fen 261224: "I cant seem to edit hardscapes"; "items that arent attached to an
         alignment/area"): the Hardscape layer's edits. An Area hardscape with its own outline, reshaped: its
@@ -541,6 +585,7 @@ class ReconcileMixin:
         counts.update(self._apply_section_spot_edits())
         counts.update(self._apply_clearing_edits())
         counts.update(self._apply_hardscape_edits())
+        counts.update(self._apply_cloud_hidden_edits())
 
         # terrain may have changed: this phase is regraded before anything is placed on it. 0.105.53 (Site E, Fen
         # 261224: "very long grading refresh times"): only when something is placed (a plant, an object, a context

@@ -212,6 +212,7 @@ LABELS = {
     "balance_preview": "Preview the four tries",
     "empty_state": "[Empty]",  # a new iteration with none of its phase's elements (0.19.1)
     "cad_layers": "Drawing layers",
+    "cloud_hidden": "Hide Areas",
     "cad_reread": "Read the drawing again",
     "line_widths": "Line widths",
     "operations_list": "Operations",  # the list's own caret inside Terrain Operations (Fen 261123)

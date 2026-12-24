@@ -309,8 +309,17 @@ def earthworks_table(project, sid) -> dict:
 # when you click that, it edits the feature you have selected?"): hardscape, clearings, buildings and planting
 # areas too. What is edited for an item that is worked out from another (a paving that follows an Alignment) is
 # said once, by `HostSession.edit_target`.
-EDIT_LISTS = ("operations", "sections", "spots", "work_areas", "hardscape", "clearing", "buildings",
-              "planting_areas")  # fmt: skip
+EDIT_LISTS = (
+    "operations",
+    "sections",
+    "spots",
+    "work_areas",
+    "hardscape",
+    "clearing",
+    "buildings",
+    "planting_areas",
+    "cloud_hidden",
+)  # fmt: skip (0.105.56: a point cloud's hidden area, reshaped)
 
 # What each list's toolbar has (RDG request 0.8.5: one toolbar for every list, attached to it:
 # + and Open at the left, then ▲ ▼, the bin at the right). "open" is the list's file picker
@@ -385,6 +394,11 @@ LIST_TOOLS = {
         "open": "Link a CAD drawing (.dwg), read only: shown as context, read again whenever it changes",
     },
     "cad_layers": {"add": None, "open": None},
+    # (0.105.56: a point cloud's hidden areas; its + draws one, or takes the polygon selected)
+    "cloud_hidden": {
+        "add": "Hide an area of this point cloud: draw its outline, or use the polygon selected",
+        "open": None,
+    },  # fmt: skip
     "conflicts": {"add": None, "open": None},
     # 0.33 (Fen 261206): Structures' + makes an empty building in the IFC, drawn into with Bonsai's tools
     "buildings": {
@@ -625,6 +639,7 @@ LIST_HEADERS = {
     "slope_breaks": "",  # Slope Analysis's classes (Fen 261201): the name says it ("2–5%"), then its colour
     "cad": "Layers",  # linked drawings (0.19, Fen 261201): how many of their layers have something
     "cad_layers": "Has",  # a drawing's layers: lines, hatches, notes
+    "cloud_hidden": "Area",  # (0.105.56) a point cloud's hidden areas: how large each is
     "conflicts": "With",  # whose save it met (0.21)
 }
 COLUMN_HEADERS = ("", "Name", "Show", "Run")  # info (from LIST_HEADERS), name, eye, check
@@ -3578,6 +3593,7 @@ def point_cloud_options(project, el, drawn_here: bool = True) -> OptionsView:
     if hidden:
         v.lines.append(hidden)
     v.buttons = [(a, LABELS[a]) for a in CLOUD_HIDE_ACTIONS[: 2 if not hidden else 4]]
+    v.sublist = "cloud_hidden"  # (0.105.56: its hidden areas, a list of their own under a caret)
     return v
 
 

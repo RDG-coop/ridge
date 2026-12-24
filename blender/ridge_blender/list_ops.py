@@ -210,6 +210,11 @@ def editable_object(key, ident):
             SAID[0] = said
         if not ident:
             return None
+    if key == "cloud_hidden":  # (0.105.56) a point cloud's hidden area: its outline, made when Edit is pressed
+        from . import cloud_hide_view
+        from .session import SESSION
+
+        return cloud_hide_view.outline_object(SESSION, ident)
     if key == "sections":
         from . import section_view
 
@@ -433,6 +438,16 @@ class RIDGE_OT_list_remove(bpy.types.Operator):
             return {"FINISHED"}
         if self.key == "cad_layers":
             return {"CANCELLED"}
+        if self.key == "cloud_hidden":  # (0.105.56) a point cloud's hidden area: shown again
+            from .ops import _fail, _ok
+
+            try:
+                said = lists.cloud_hidden_remove(ident)
+            except ValueError as e:
+                return _fail(self, e)
+            lists.sync_list("cloud_hidden")
+            lists.sync_options("point_clouds")
+            return _ok(self, said)
         if self.key == "conflicts":  # (0.21) the bin: Keep theirs
             return bpy.ops.ridge.list_action(key="conflicts", action="conflict_theirs")
         if self.key == "inside_list":  # (0.68.0)
@@ -547,6 +562,20 @@ class RIDGE_OT_add_xsection_piece(bpy.types.Operator):
         lists._xs_changed(name, k)
         n = SESSION.xsections.xsection_users(name)
         return _ok(self, f"{xsections.KIND_NAMES[self.kind]} added" + (": Refresh to regrade" if n else ""))
+
+
+class RIDGE_MT_add_cloud_hidden(bpy.types.Menu):
+    """Hide an area of the picked point cloud: draw its outline, or use the shape selected (0.105.56)"""
+
+    bl_idname = "RIDGE_MT_add_cloud_hidden"
+    bl_label = "Hide an area"
+
+    def draw(self, ctx):
+        from .ridge_core import panel
+
+        for action in ("cloud_hide_draw", "cloud_hide_selected"):
+            op = self.layout.operator("ridge.list_action", text=panel.LABELS[action])
+            op.key, op.action = "point_clouds", action
 
 
 class RIDGE_MT_add_xsection_piece(bpy.types.Menu):

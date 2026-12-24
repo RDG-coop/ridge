@@ -764,6 +764,10 @@ class LayersMixin:
 
             log.caught(e, "marking the protected trees")
         roles |= self.load_buildings(sub["group:hardscape"])  # 0.32
+        try:  # (0.105.56: the point clouds' hidden areas, an editable layer)
+            roles |= self.load_cloud_hidden()
+        except Exception as e:  # never silently, never in the way of the rest
+            ridge_log.caught(e, "drawing the point clouds' hidden areas")
         roles |= self.load_ground_rings(sub["group:planting"])
         roles |= self.load_section_lines(sub["group:terrain"])
         try:  # (0.103.0) the wind studies' heat maps
@@ -2299,7 +2303,35 @@ class LayersMixin:
 
     def refresh_point_clouds(self) -> set:
         """The point clouds again (0.31: a clearing changed what they leave out)."""
-        return self._load_point_clouds(self._subgroup("group:surveys"))
+        roles = self._load_point_clouds(self._subgroup("group:surveys"))
+        return roles | self.load_cloud_hidden(self._subgroup("group:surveys"))
+
+    def load_cloud_hidden(self, group=None) -> set:
+        """The point clouds' hidden areas (0.105.56, Fen 261224: "a list ... you can add and subtract items from
+        either by drawing, or by selecting a polygon. And they should be editable"): each an outline in one layer,
+        which is edited: reshaped, it is that area's outline; deleted, the area is shown again; a polygon drawn
+        in it hides one more (`reconcile._apply_cloud_hidden_edits`). Made only once an area is hidden."""
+        if group is None:
+            group = "group:surveys"
+        clouds = pcs.point_clouds(self.project, self.sid)
+        rows = [(el, k, g) for el in clouds for k, g in enumerate(pcs.hidden_areas(el))]
+        if not rows and self.layer("cloud_hidden") is None:
+            return set()
+
+        def feats(lyr):
+            out = []
+            for el, k, g in rows:
+                f = QgsFeature(lyr.fields())
+                f.setGeometry(geom_from_wkb(shapely.to_wkb(shapely.MultiPolygon([self.project.geom_to_map(g)]))))
+                f.setAttributes([f"Area {k + 1}", f"{el.GlobalId}:{k}", el.Name or ""])
+                out.append(f)
+            return out
+
+        fields = [make_field("name", "str"), make_field("ridge_guid", "str"), make_field("cloud", "str")]
+        lyr = self._sync_vector("cloud_hidden", "MultiPolygon", Names.layer("cloud_hidden"), fields, feats,
+                                styles.style_cloud_hidden, group)  # fmt: skip
+        lyr.setReadOnly(False)
+        return {"cloud_hidden"}
 
     def _cleared(self, path, el):
         """The scan as this state's phase has it (0.31): a copy without the vegetation the clearings take

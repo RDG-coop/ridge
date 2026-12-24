@@ -1666,10 +1666,17 @@ def date_edit(value, changed):
 
 
 # 0.59.0: which layers hold a list's items (the toolbar's Edit button)
-EDIT_ROLES = {"operations": ("areas", "linears"), "sections": ("section_lines",), "spots": ("spot_elevations",),
-              # (0.105.53: a hardscape's is its Area's or Alignment's when it follows one, `edit_target`)
-              "hardscape": ("areas", "linears", "hardscape"), "clearing": ("clearings",),
-              "buildings": ("buildings",), "planting_areas": ("planting_areas",)}  # fmt: skip
+EDIT_ROLES = {
+    "operations": ("areas", "linears"),
+    "sections": ("section_lines",),
+    "spots": ("spot_elevations",),
+    # (0.105.53: a hardscape's is its Area's or Alignment's when it follows one, `edit_target`)
+    "hardscape": ("areas", "linears", "hardscape"),
+    "clearing": ("clearings",),
+    "buildings": ("buildings",),
+    "planting_areas": ("planting_areas",),
+    "cloud_hidden": ("cloud_hidden",),
+}  # fmt: skip (0.105.56: a point cloud's hidden area's outline)
 LAST_EDITABLE = [None]  # the list with an Edit button a row was last picked in (Tab on the map edits its item)
 
 

@@ -5,7 +5,10 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
-- **Built: 0.105.55** (branch `build/0.105.55`): Name, Created in and Demolished in first in the options of
+- **Built: 0.105.56** (branch `build/0.105.56`): a point cloud's hidden areas are a list (Hide Areas), added by
+  drawing or from a polygon, removed one by one, reshaped in QGIS's own layer or from Blender's Edit. Fen is
+  away from 25 Dec 2026: held here; what was asked for and not built is under "Asked for, not built" below.
+- **Before it: 0.105.55** (branch `build/0.105.55`): Name, Created in and Demolished in first in the options of
   every list of built things; a thing deleted in a later phase is demolished there; a demolished hardscape's
   dig-out counted back; a section draws the buildings it sees and cuts, and a tree with no model as a natural
   outline. Not looked at in real windows.
@@ -206,6 +209,39 @@ version is in `docs/CHANGELOG.md`.
   repository is `fenjoh/ridge-archive` (private, dormant, with the history before the move).
 - **Where the work stands, for whoever takes it up next**: `docs/briefs/2026-12-22-claude-handoff-0.105.19.md`.
 - **File format 3.** Versions are bumped only by the maintainers, at a build.
+
+## Asked for, not built (kept at 0.105.56, 24 Dec 2026, for Fen's return)
+
+Asked for or raised in the builds 0.105.45 to 0.105.56 and left. Each is a build's worth or less.
+
+- **Soil units and test pits edited in QGIS**: their layers are locked; nothing applies an edit of them.
+- **A line hardscape (a path with a width) reshaped in QGIS**: only an Area hardscape with its own outline is.
+- **Demolished rows listed, greyed, in the phases they are gone from**: they are undone from an earlier phase.
+- **A "does not grow" tick for an existing tree** (offered, not asked for).
+- **More grading speed**: 0.105.53 took about 30% off with the same ground. The rest (an Alignment's other
+  legs, the daylight's samples of the ground, meshing once) needs a change to what is worked out, measured on
+  Site A, Site E and the wall bench. The 16 s of "Checking what changed" in Fen's log was not reproduced.
+- **A section's drawing**: hatches in the DXF, a title block, several sections on a sheet; buildings' openings,
+  materials and hidden lines.
+- **Moving an Area or an Alignment to another phase** is there (Created in) and regrades both: not looked at on
+  a real project.
+
+Reported and not settled:
+
+- A tree deleted in Blender stayed in the Planting list (Fen, on 0.105.50): its own row, or its species' row
+  with no plants left? Not seen again; a species with no plants keeps its row.
+- Site E: its iterations' own hardscape was not in the file. The cause was not found.
+- A 92 s hang saving in QGIS (a colleague's project). The cause was not found; the diagnostics say more since
+  0.105.48.
+- A colleague's Windows: Alt+3; slow hardscape options; "faint copies over a plan".
+- A clearing's outline moved in Blender is not counted with the edits waiting.
+
+Held by Fen earlier: solar follow-ups (panel tilt, the map in percent, a garden figure, diffuse light), dimension
+follow-ups, parking, a vehicle's turning template, Targets as objects of their own, an Area's wall changing
+along its edge.
+
+Not looked at in real windows: nearly everything from 0.105.46 on (only QGIS's Tab, in 0.105.53); nothing on a
+Mac.
 
 ## Next
 

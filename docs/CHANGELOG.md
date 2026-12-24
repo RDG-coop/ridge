@@ -4,6 +4,27 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.56: a point cloud's hidden areas are a list, each one removed and reshaped by itself
+Fen 261224: "For point clouds, can you expand the hide features. Can this be under a carrot menu 'Hide Areas', and
+have this be a list with our standard list functions that you can add and subtract items from either by drawing,
+or by selecting a polygon. And they should be editable."
+
+- **Hide Areas** (`plantservice.cloud_hidden_items`; a point cloud's options' `sublist`, under a caret): each
+  hidden area a row, "Area 1", "Area 2", with its size. Its + draws one or takes the polygon selected (the two
+  ways there were); its bin shows that one again (`pointclouds.remove_hidden`); Hide and Show all are still
+  the cloud's own buttons. Until now the areas could only be taken back last first, or all at once.
+- **Editable in QGIS** (`layers.load_cloud_hidden`, `reconcile._apply_cloud_hidden_edits`): every cloud's hidden
+  areas are outlines in one layer, "Hidden areas (point clouds)", which is edited as any other: reshaped, it is
+  that area's outline; deleted, the area is shown again; a polygon drawn there hides one more area of the cloud
+  picked in its list. The list's Edit puts the row's outline into editing.
+- **Editable in Blender** (`cloud_hide_view.py`; the list's Edit): as a work area's is. Edit gives the area an
+  outline in the view, in Edit Mode; reshaped, it is taken at Refresh with the other edits made by hand; that
+  outline deleted by hand shows the area again.
+- A row's size is in square feet or meters.
+
+Not tested: real windows; a Mac; a real scan (PDAL is not on the build PC: QGIS's copy without the hidden points
+is made by a stand-in in the tests).
+
 ## 0.105.55: Name, Created in and Demolished in on every list of built things; buildings in a section
 Fen 261224: "Could additive objects (such as terrain operations, hardscapes, plantings, planting areas, clearings,
 ... structures, and entourage/objects), all have under the list their first input be name, second be 'Created
