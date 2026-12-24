@@ -66,4 +66,4 @@ def test_crop_project_and_the_area_for_ridge_points(session, monkeypatch, tmp_pa
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(area), "")))
     d.export_scan_area()
     lyr = QgsVectorLayer(f"{area}|layername=area", "area", "ogr")
-    assert lyr.isValid() and lyr.featureCount() == 1 and lyr.crs().postgisSrid() == s.project.epsg
+    assert lyr.isValid() and lyr.featureCount() == 1 and lyr.crs().authid() == f"EPSG:{s.project.epsg}"
