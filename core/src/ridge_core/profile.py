@@ -1465,6 +1465,13 @@ PSETS = (
             _p("SourceFile", "str", DERIVED, "The file it was read from"),
             _p("SourceFID", "int", DERIVED, "Its feature id in that file"),
             _p("FieldSchema", "str", DERIVED, "JSON: the layer's fields and types"),
+            _p(
+                "Look",
+                "str",
+                DERIVED,
+                "0.105.44: the class QGIS draws the feature as (a category, a rule, a symbol of "
+                "several lines): its lines are the styles '<layer>#<class>~<part>'",
+            ),
             _p("Fingerprint", "str", DERIVED, "Fingerprint of its geometry and attributes"),
             _p("GeometryKind", "id", DERIVED, "Point, line or polygon, as imported"),
             _p("SourceZ", "str", AUTHORED, "JSON: the heights its lines or points came with (none: plan only)"),

@@ -271,3 +271,68 @@ def dash_pieces(pts, pattern) -> list:
         t += length
         k += 1
     return out
+
+
+# ---------- a layer drawn by its features' own looks (0.105.44)
+# Fen 261223: "When context is imported with QGIS line styles ... They dont seem to come in looking right in
+# Blender". A layer had one look: its first symbol's color, width and dashes. A layer styled by categories or rules
+# has a symbol for each class of its features; a symbol can be several lines one on another (a road's casing under
+# its fill) or marks set along a line. Each class is kept as its parts, bottom first: the roles
+# "<layer's role>#<class>~<part>"; each feature keeps its class (`Ridge_Source.Look`); Blender draws a line a part.
+LOOK = "Look"
+
+
+def part_role(role: str, cls: str, part: int) -> str:
+    return f"{role}#{cls}~{int(part)}"
+
+
+def class_parts(project, role: str, cls: str) -> list:
+    """The looks a class of a layer is drawn with, bottom first ([] when it has none: the layer's own look)."""
+    if cls in (None, ""):
+        return []
+    head = f"{role}#{cls}~"
+    found = [(int(r[len(head) :]), st) for r, st in LayerStyles(project).all().items()
+             if r.startswith(head) and r[len(head) :].isdigit()]  # fmt: skip
+    return [st for _k, st in sorted(found, key=lambda x: x[0]) if st.line is not None]
+
+
+def feature_look(el) -> str:
+    """The class a feature is drawn as ("": its layer's own look)."""
+    from .pset_cache import cached_pset
+
+    return str((cached_pset(el, "Ridge_Source") or {}).get(LOOK) or "")
+
+
+def set_feature_looks(project, els, by: dict) -> int:
+    """Each feature's class kept with it: by {GlobalId: class}; one not in it has none. Returns how many changed."""
+    n = 0
+    for el in els:
+        want = str(by.get(el.GlobalId) or "")
+        if feature_look(el) != want:
+            project.set_pset(el, "Ridge_Source", {LOOK: want or None})
+            n += 1
+    return n
+
+
+def drop_parts(project, role: str, keep) -> int:
+    """The parts of a layer's classes that are no longer any class's taken out of the project (a class that had two
+    lines and now has one, a layer back to one plain look): keep: the part roles there are now. Returns how many."""
+    global _HELD
+    styles = LayerStyles(project)
+    model = project.model
+    head, keep, n = f"{role}#", set(keep), 0
+    for r, st in list(styles._named("IfcCurveStyle").items()):
+        if not r.startswith(head) or r in keep:
+            continue
+        font, colour = st.CurveFont, st.CurveColour
+        model.remove(st)
+        if colour is not None and colour.is_a("IfcColourRgb") and not model.get_inverse(colour):
+            model.remove(colour)
+        if font is not None and font.is_a("IfcCurveStyleFont") and not model.get_inverse(font):
+            for pat in font.PatternList or []:
+                model.remove(pat)
+            model.remove(font)
+        n += 1
+    if n and _HELD is not None:
+        _HELD.clear()
+    return n

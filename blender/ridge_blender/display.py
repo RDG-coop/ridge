@@ -2744,9 +2744,10 @@ def _context_objects(project, sid, scale, only=None, session=None):
     in QGIS (RDG report 0.6.6: a layer of 20 features showed as 20 objects), drawn by the linework hub (0.33, Fen
     261206: they went "under and over the surface", set on the ground only at their corners, as it was when they
     came in): draped on the ground this state shows, point by point, and lifted off it; cut to the section; in
-    their layer's color, weight and dashes."""
+    their layer's color, weight and dashes; 0.105.44: a layer QGIS draws by classes, or with symbols of several
+    lines, an object for each line of each class."""
     from . import linestyle
-    from .ridge_core import layerstyles
+    from .ridge_core import layerstyles, linework
     from .ridge_core.sampling import GradeSampler
 
     if session is None:
@@ -2762,10 +2763,11 @@ def _context_objects(project, sid, scale, only=None, session=None):
         name = src.get("Layer") or "Context"
         if only is not None and name != only:
             continue
+        look = str(src.get(layerstyles.LOOK) or "")  # (0.105.44: the class QGIS draws it as; "": the layer's own)
         for curve in body[0].Items[0].Elements:
             pts = np.array(curve.Points.CoordList, float)
             idx = curve.Segments[0].wrappedValue if curve.Segments else list(range(1, len(pts) + 1))
-            layers.setdefault(name, []).append(pts[np.array(idx) - 1])
+            layers.setdefault((name, look), []).append(pts[np.array(idx) - 1])
     if not layers:
         return []
     grade = GradeSampler(project, sid)
@@ -2773,26 +2775,42 @@ def _context_objects(project, sid, scale, only=None, session=None):
 
     shape = [None, False]  # (the design's cover, worked out once, when a layer is kept beneath it: 0.45)
     out = []
-    for name, lines in layers.items():
+    lift = linework.lift(project)
+    drawn = {}  # {layer: the looks drawn of it}
+    for (name, look), lines in layers.items():
         ground = grade.sample
         if beneath.below(project, f"context:{name}"):
             if not shape[1]:
                 shape[:] = [beneath.cover(project, sid), True]
             ground = beneath.ground_beneath(project, sid, grade.sample, shape[0])
-        st, _own = layerstyles.line_look(project, f"context:{name}")
-        rgba = tuple(st.line) if st is not None and st.line is not None else None
-        weight = float(st.width_mm) if st is not None and st.width_mm else None
-        dash = tuple(st.dash) if st is not None and st.dash else ()
-        tag = {"ridge_kind": "context", "ridge_layer": name}
-        old = next((o for o in bpy.data.objects if o.get(KIND) == "context" and o.get("ridge_layer") == name), None)
         role = f"context:{name}"
-        obj = linestyle.lines(session, name, "context", None, polylines=lines, rgba=rgba, weight=weight,
-                              ground=ground, dash=dash, tag=tag, old=old, wide=True,
-                              every=beneath.resample(project, role))  # fmt: skip
-        if obj is not None:
-            # (0.105.23, Fen 261222: "always show above ... it would show through all the trees")
-            obj.show_in_front = beneath.above(project, role)
-            out.append(obj)
+        st, own = layerstyles.line_look(project, role)
+        # 0.105.44 (Fen 261223: context "line styles ... dont seem to come in looking right in Blender"): a feature
+        # drawn in QGIS by a category or a rule, or with a symbol of several lines (a cased road) or of marks along
+        # it, is drawn here as its class's lines, the lowest first, each a hair above the one under it. A look set
+        # for the layer here in Blender is the layer's, whatever QGIS has
+        parts = [] if own else layerstyles.class_parts(project, role, look)
+        for k, part in enumerate(parts or [st]):
+            key = f"{look}~{k}" if parts else ""
+            rgba = tuple(part.line) if part is not None and part.line is not None else None
+            weight = float(part.width_mm) if part is not None and part.width_mm else None
+            dash = tuple(part.dash) if part is not None and part.dash else ()
+            tag = {"ridge_kind": "context", "ridge_layer": name, "ridge_look": key}
+            old = next((o for o in bpy.data.objects if o.get(KIND) == "context" and o.get("ridge_layer") == name
+                        and str(o.get("ridge_look") or "") == key), None)  # fmt: skip
+            over = (lambda xy, g=ground, dz=k * lift: g(xy) + dz) if k else ground
+            title = name if not parts else f"{name} · {look}" + (f".{k}" if len(parts) > 1 else "")
+            obj = linestyle.lines(session, title, "context", None, polylines=lines, rgba=rgba, weight=weight,
+                                  ground=over, dash=dash, tag=tag, old=old, wide=True,
+                                  every=beneath.resample(project, role))  # fmt: skip
+            if obj is not None:
+                # (0.105.23, Fen 261222: "always show above ... it would show through all the trees")
+                obj.show_in_front = beneath.above(project, role)
+                out.append(obj)
+                drawn.setdefault(name, set()).add(key)
+    for o in [o for o in bpy.data.objects if o.get(KIND) == "context" and o.get("ridge_layer") in drawn
+              and str(o.get("ridge_look") or "") not in drawn[o.get("ridge_layer")]]:  # fmt: skip
+        linestyle.remove(o)  # (a class no feature has any more, or a layer back to one look)
     return out
 
 

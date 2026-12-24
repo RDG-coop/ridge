@@ -40,10 +40,11 @@ class ReconcileMixin:
     def store_layer_styles(self) -> int:
         """Keep each Ridge layer's colors and line style in the IFC for Blender (RDG request
         0.6.7). Only the look: visibility stays separate in each app."""
-        from .ridge_core.layerstyles import LayerStyles
-        from .styles import category_styles, layer_style
+        from .ridge_core.layerstyles import LayerStyles, drop_parts, set_feature_looks
+        from .styles import category_styles, feature_looks, layer_style
 
         out = []
+        classed = 0
         for role in list(self.layers):
             lyr = self.layer(role)
             if lyr is None:
@@ -58,8 +59,19 @@ class ReconcileMixin:
             st = layer_style(role, lyr)
             if st is not None:
                 out.append(st)
+            if role.startswith("context:"):  # (0.105.44: its features' own looks: categories, rules, cased lines)
+                try:
+                    looks, by = feature_looks(role, lyr)
+                    out += looks
+                    els = context.features(self.project, role[len("context:") :])
+                    classed += set_feature_looks(self.project, els, by)
+                    classed += drop_parts(self.project, role, {st.role for st in looks})
+                except Exception as e:  # never silently; the layer's own look is still kept
+                    from .ridge_core import log
+
+                    log.caught(e, f"reading the looks of {lyr.name()}'s features")
         changed = LayerStyles(self.project).write(out) if out else 0
-        if changed:
+        if changed or classed:
             # unsaved, but not an edit the view must be drawn again for: the styles came from the
             # layers themselves (0.24.0: counted, it made every Refresh redraw)
             self._ifc_dirty = True

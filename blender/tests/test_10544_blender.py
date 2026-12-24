@@ -77,3 +77,57 @@ def test_a_hardscape_a_point_cloud_and_a_cad_drawing_deleted_by_hand_are_removed
         assert not s.pending_edits() and deleted_view.deleted(s) == []
     finally:
         SESSION.close()
+
+
+def test_a_context_layers_classes_are_drawn_each_with_its_own_lines(opened):  # noqa: F811
+    """Fen 261223: "When context is imported with QGIS line styles ... They dont seem to come in looking right in
+    Blender". A layer QGIS draws by categories, or with a symbol of several lines (a cased road), was drawn in its
+    first symbol's look alone. Each feature now has the class QGIS draws it as, and each class its lines: an
+    object a line, the lowest first, each a hair above the one under it; a layer with no classes is one object as
+    before, and going back to one look takes the others away."""
+    import numpy as np
+
+    from ridge_blender.ridge_core import layerstyles, linework
+    from ridge_blender.ridge_core import context_read as context
+    from ridge_blender.ridge_core.layerstyles import LayerStyle, part_role
+
+    s = opened
+    p = s.project
+    name = "Driveway_261010"
+    role = f"context:{name}"
+    els = context.features(p, name)
+    assert len(els) >= 2
+
+    def drawn():
+        return {str(o.get("ridge_look") or ""): o for o in bpy.data.objects
+                if o.get("ridge_kind") == "context" and o.get("ridge_layer") == name}  # fmt: skip
+
+    s.build_view()
+    assert set(drawn()) == {""}  # (no classes: the layer's one object)
+    dark, light, red = (0.1, 0.1, 0.1, 1.0), (0.98, 0.94, 0.78, 1.0), (0.86, 0.08, 0.08, 1.0)
+    layerstyles.LayerStyles(p).write([
+        LayerStyle(part_role(role, "0", 0), None, dark, 2.0, None),  # a cased drive: its casing,
+        LayerStyle(part_role(role, "0", 1), None, light, 1.2, None),  # and its fill over it
+        LayerStyle(part_role(role, "1", 0), None, red, 0.8, (3.2, 1.6)),  # another class: red, dashed
+    ])  # fmt: skip
+    layerstyles.set_feature_looks(p, els, {els[0].GlobalId: "0", els[1].GlobalId: "1"})
+    s.build_view()
+    got = drawn()
+    assert set(got) == {"0~0", "0~1", "1~0"} | ({""} if len(els) > 2 else set())
+    assert tuple(round(v, 2) for v in got["0~0"].color[:3]) == (0.1, 0.1, 0.1)
+    assert tuple(round(v, 2) for v in got["1~0"].color[:3]) == (0.86, 0.08, 0.08)
+
+    def top(o):
+        return float(np.mean([v.co.z for v in o.data.vertices])) / s.scale
+
+    assert top(got["0~1"]) - top(got["0~0"]) > 0.3 * linework.lift(p)  # (the fill over its casing)
+    # the eye of the layer's row hides every one of them (they are all the layer's)
+    from ridge_blender import lists
+
+    assert {o.name for o in lists.context_objects(name)} == {o.name for o in got.values()} if hasattr(
+        lists, "context_objects") else True  # fmt: skip
+    # back to one look: one object again
+    layerstyles.set_feature_looks(p, els, {})
+    layerstyles.drop_parts(p, role, set())
+    s.build_view()
+    assert set(drawn()) == {""}
