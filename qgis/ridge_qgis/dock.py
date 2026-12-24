@@ -6862,7 +6862,10 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         kept = {r["name"]: r for r in s.raster_rows()}
         names = [lyr.name() for lyr in self._raster_layers()]
         for name in [*names, *[n for n in kept if n not in names]]:
-            cb = QCheckBox(name if name in names else f"{name} (its layer is not in this QGIS project)")
+            # (0.105.42: one draped from its own file, in Blender, has no layer here and needs none)
+            from_file = name not in names and kept[name].get("source") == "file"
+            cb = QCheckBox(name if name in names else f"{name} (draped from its own file)" if from_file
+                           else f"{name} (its layer is not in this QGIS project)")  # fmt: skip
             cb.setObjectName(f"ridge_raster_{name}")
             cb.setToolTip(panel.TIPS["rasters"])
             cb.setChecked(name in kept)
@@ -6943,6 +6946,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         n = 0
         for r in s.raster_rows():
             layer = layers.get(r["name"])
+            if layer is None and r.get("source") == "file":
+                continue  # (0.105.42: draped from its own file: nothing of QGIS's to make again)
             if layer is None:
                 self.log(f"{r['name']}: its layer is not in this QGIS project; its picture is as it was")
                 continue

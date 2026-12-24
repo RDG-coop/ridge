@@ -5,7 +5,13 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.41** (branch `build/0.105.41`): an Area builds its cross-section's pieces round its edge (a
+- **Built: 0.105.42** (branch `build/0.105.42`): a building brought in Light is one clean shell; Ridge's standard
+  assemblies (paving, walls, planting) given to every project; a raster draped from its own GeoTIFF in Blender,
+  and each raster's opacity. **Next:** 0.105.43 (a solar clearing measured by energy: a pulldown that puts solar
+  access, clear sky or the site's weather, in place of the options as they are, which stay the default).
+  **To refine with Fen:** the standard assemblies and materials are a proposal; stone and brick have no carbon
+  row yet.
+- 0.105.41 (branch `build/0.105.41`): an Area builds its cross-section's pieces round its edge (a
   retaining wall, a curb, a shoulder, a swale), its wall a solid and a row of Hardscape. **Next:** 0.105.42 (a
   scanned building as one clean shell; assemblies and materials shipped with Ridge; a raster from a GeoTIFF),
   0.105.43 (a solar clearing measured by energy). **Not measured:** on a real site (no project of Fen's has an

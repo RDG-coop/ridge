@@ -4,6 +4,29 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.42: a scanned building as one shell; standard assemblies; a raster from a GeoTIFF, with opacity
+Fen 261223.
+
+- **Buildings as Light are one simple shell** ("when I imported I selected simple mesh, but ... it seems to be
+  creating complex thick walls and roofs with different materials. In the 'simple' setting, it can just be one
+  simple exterior mesh with no thickness, and the walls and roofs merged at a clean edge"). One object a building:
+  each wall's outside face and each roof face, no thickness, one color, the walls meeting the roof in one edge.
+  It was two objects of closed prisms and slabs in two colors. A building already in a project changes when its
+  scan is brought in again (if it was not changed here). Make IFC still builds a building whole.
+- **Standard assemblies come with Ridge** ("can ridge have it come preloaded with standard assemblies, even if its
+  not connected to an office folder?"). At its next Refresh a project is given Ridge's set, once: paving (concrete,
+  asphalt, pavers, bluestone, brick, permeable pavers, gravel and stone dust paths, a deck, steps), walls
+  (concrete, block, segmental block, dry-laid and mortared stone, granite, timber) and planting (mulch, beds,
+  topsoil). One the project already has by name is left as it is; one deleted afterwards stays deleted. A
+  proposal, to refine: stone and brick have no carbon figure yet, and say so.
+- **A raster from its own file, in Blender** ("could this also just be rasters, and allow you to open a raster from
+  a tif file?"). Context › Rasters › Add a raster from a file: a GeoTIFF, or a picture with a world file beside
+  it. It must be in the project's coordinate system and square to the map (Blender cannot reproject: one in
+  another system is refused, with the advice to add it in QGIS). The file stays where it is. Draped on the
+  terrain, as QGIS's rasters are.
+- **Opacity** for every raster ("could this have transparency"): the small icon on its row asks for a percentage;
+  the ground shows through.
+
 ## 0.105.41: an Area builds the retaining wall (and the other pieces) of its cross-section
 Fen 261223: "I have an Area that has a cross section called 'Retaining wall patio' assigned to it. That cross
 section has a two foot retaining wall. But that retaining wall doesnt show up in the actual grading after refresh?"

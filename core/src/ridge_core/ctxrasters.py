@@ -89,11 +89,12 @@ def add(project, name, file, bounds) -> str:
     rows = rasters(project)
     old = next((r for r in rows if r["name"] == str(name)), None)
     if old is not None:
-        old.update(file=rel, bounds=b)
+        old.update(file=rel, bounds=b, source="qgis")
         _write(project, rows)
         return old["id"]
     ident = uuid.uuid4().hex[:12]
-    rows.append({"id": ident, "name": str(name), "file": rel, "bounds": b, "hidden": False})
+    rows.append({"id": ident, "name": str(name), "file": rel, "bounds": b, "hidden": False, "opacity": 1.0,
+                 "source": "qgis"})  # fmt: skip
     _write(project, rows)
     return ident
 
@@ -283,6 +284,8 @@ def remove(project, ident) -> str:
         raise ValueError("That raster is not in the project")
     rows.remove(r)
     _write(project, rows)
+    if r["source"] == "file":
+        return f"{r['name']} is no longer draped (its file is where it was)"
     return f"{r['name']} is no longer draped (its picture stays in Ridge Files › {FOLDER})"
 
 
