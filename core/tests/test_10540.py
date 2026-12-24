@@ -83,8 +83,9 @@ def test_a_solar_clearings_sun_is_by_hours_or_by_a_window(flat):  # noqa: F811
     assert s.clearings.clearings_pending  # (what it clears changes: Refresh)
     # the panel shows the chosen one's fields only
     fields = {f.key: f for f, _v in panel.clearing_options(p, guid).fields}
-    assert fields["SunHours"].depends == "Kind=solar&SunBy=hours"
-    assert fields["FromHour"].depends == fields["ToHour"].depends == "Kind=solar&SunBy=window"
+    # (0.105.43: and only while it is measured in hours of sun)
+    assert fields["SunHours"].depends == "Kind=solar&Measure=hours&SunBy=hours"
+    assert fields["FromHour"].depends == fields["ToHour"].depends == "Kind=solar&Measure=hours&SunBy=window"
     values = {f.key: v for f, v in panel.clearing_options(p, guid).fields}
     assert values["SunBy"] == "window"
     import pytest
