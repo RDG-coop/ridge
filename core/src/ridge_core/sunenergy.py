@@ -39,7 +39,10 @@ CLEAR, NASA, NREL = "clear", "nasa", "nrel"
 WEATHERS = ((CLEAR, "Clear sky"), (NASA, "The site's weather (NASA POWER)"),
             (NREL, "The site's typical year (NREL; needs a key)"))  # fmt: skip
 NASA_URL = "https://power.larc.nasa.gov/api/temporal/hourly/point"
-NREL_URL = "https://developer.nrel.gov/api/pvwatts/v8.json"
+# (the laboratory's service answered at developer.nlr.gov when this was built, and not at developer.nrel.gov, the
+# address its older documents give: tried in this order; seen with a made-up place and its public demo key)
+NREL_URLS = ("https://developer.nlr.gov/api/pvwatts/v8.json", "https://developer.nrel.gov/api/pvwatts/v8.json")
+NREL_SIGNUP = "developer.nlr.gov/signup"
 NASA_YEARS = 3  # the last full years averaged
 ROUND = 2  # decimals of a degree asked for: about a kilometre; both records' cells are far larger
 
@@ -203,12 +206,12 @@ def nasa_table(answers: list, lon: float) -> tuple:
     return table.round(1).tolist(), int(count.sum())
 
 
-def nrel_url(lat, lon) -> str:
+def nrel_url(lat, lon, base: str | None = None) -> str:
     """The address that gives NREL's typical year of hourly beam through PVWatts (the array asked for is a token one:
     only the weather it was worked out with is read). The person's key goes in the request's header, never in the
     address."""
     lat, lon = _place(lat, lon)
-    return (f"{NREL_URL}?lat={lat}&lon={lon}&system_capacity=1&module_type=0&losses=0&array_type=0"
+    return (f"{base or NREL_URLS[0]}?lat={lat}&lon={lon}&system_capacity=1&module_type=0&losses=0&array_type=0"
             "&tilt=0&azimuth=180&timeframe=hourly")  # fmt: skip
 
 
@@ -261,8 +264,15 @@ def fetch(project, source: str, key: str = "", get=None, year: int | None = None
             )
         elif source == NREL:
             if not str(key).strip():
-                raise ValueError("NREL needs a key: a free one from developer.nrel.gov/signup, typed under Weather")
-            answer = get(nrel_url(lat, lon), {"X-Api-Key": str(key).strip()})
+                raise ValueError(f"NREL needs a key: a free one from {NREL_SIGNUP}, typed under Sky (NREL key)")
+            answer = None
+            for k, base in enumerate(NREL_URLS):  # (its newer address, then its older one)
+                try:
+                    answer = get(nrel_url(lat, lon, base), {"X-Api-Key": str(key).strip()})
+                    break
+                except OSError:
+                    if k == len(NREL_URLS) - 1:
+                        raise
             w = Weather(NREL, lat, lon, nrel_table(answer, lon), "NREL's typical year (PVWatts)", stamp)
         else:
             raise ValueError(f"No weather record called {source!r}")

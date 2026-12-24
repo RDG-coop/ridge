@@ -2138,7 +2138,7 @@ FIELDS["Clearing"] = (
           "afternoon cloud counts for less; fetched once (Get the site's weather) from NASA POWER, or from NREL's "
           "typical year with a free key of your own. What is asked of them is the site's latitude and longitude, "
           "rounded to a hundredth of a degree", choices=WEATHERS, depends="Kind=solar&Measure=access"),
-    Field("NrelKey", "NREL key", "str", "Your own key for NREL's data (free: developer.nrel.gov/signup). Kept on "
+    Field("NrelKey", "NREL key", "str", "Your own key for NREL's data (free: developer.nlr.gov/signup). Kept on "
           "this computer, never in the project", depends="Kind=solar&Measure=access&Weather=nrel"),
     # 0.105.40 (Fen 261223: "under can there be a 'Secondary' Carrot, that has those same five features... and they
     # dont impact the clearing or the solar banana, but they draw a separate second preview line"): looked at only
