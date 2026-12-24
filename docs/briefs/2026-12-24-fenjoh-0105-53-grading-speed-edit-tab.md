@@ -63,7 +63,9 @@ comes with each project". "Under 'where graded over', the default should be 'hol
 - Full runs: core, QGIS and Blender (the results in the pull request). The first full run failed two older
   tests that held the earlier defaults (`test_089_core.py`: a new paving held by a wall;
   `test_model_share_blender.py`: a saved .blend holds its models): brought to the new ones, and run again.
-- **Not tested**: a Mac; Tab's focus anywhere but what the pull request says; the wall bench (nothing in how a
+- Looked at in a real window on the build PC: Tab (a map and two fields; five cases). It found a fault the
+  suites could not: a Tab passed on as a key came back to Ridge's shortcut without end. Fixed, looked at again.
+- **Not tested**: a Mac; Tab on a Mac; the other changes in real windows; the wall bench (nothing in how a
   tile is built changed); the 16 s of "Checking what changed" in Fen's log was not reproduced.
 
 ## Open

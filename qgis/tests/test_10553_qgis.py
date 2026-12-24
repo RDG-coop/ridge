@@ -55,6 +55,13 @@ def test_edit_on_a_paving_edits_what_it_follows_and_tab_edits_the_picked_item(se
 
     for f in pathlib.Path(ridge_qgis.__file__).parent.glob("*.py"):
         assert "actionVertexTool" not in f.read_text(encoding="utf-8"), f.name
+    # a Tab that is not for the map is never sent on as a key: it came back to Ridge's own shortcut and never
+    # ended (seen in a real window before 0.105.53 was delivered); the keyboard is moved to the next field
+    import inspect
+
+    from ridge_qgis.dock import RidgeDock
+
+    assert "sendEvent" not in inspect.getsource(RidgeDock._tab_pressed)
 
 
 def test_a_grading_edit_is_regraded_by_refreshs_own_step_not_while_edits_are_applied(session, monkeypatch):  # noqa: F811

@@ -74,7 +74,12 @@ edit options for items that arent attached to an alignment/area".
 - Every other locked layer is one Ridge works out, except soil units and test pits, whose edits nothing applies
   yet: not unlocked.
 
-Not tested: real windows other than what the pull request says; a Mac; Tab's focus on a Mac.
+Looked at in a real window (a map and two fields, on the build PC): Tab with the mouse over the map and the
+keyboard elsewhere toggles editing on and off; while a field is typed in, and with the mouse off the map, Tab
+goes to the next field. The first try passed the key on to the widget that had the keyboard, which came back
+to Ridge's shortcut without end: the keyboard is moved to the next field instead.
+
+Not tested: the rest in real windows; a Mac; Tab's focus on a Mac.
 
 ## 0.105.52: a plant model's pictures go with the Blender file, and trees from Ridge Points are in the first phase
 Fen 261224, of a colleague's project opened on a Mac: "my trees lost their texture again. Can you debug why this

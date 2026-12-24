@@ -1946,8 +1946,8 @@ gathers those for its candidate pairs. **QGIS** `apply_edits` hands what it plac
 phase is regraded the first time a height is asked of it, else by `core_refresh` (in the task, with progress).
 **Edit** (`panel.EDIT_LISTS`, `HostSession.edit_target`): QGIS `RidgeList.edit_current` and Blender
 `list_ops.editable_object` both ask it; QGIS's Tab is a window shortcut (`dock._tab_pressed`,
-`_tab_is_for_editing`: the mouse over the map, no field with the keyboard; else the key is sent on to the
-widget that has it), and with no editable layer current edits the item of `panel_qt.LAST_EDITABLE`. **An
+`_tab_is_for_editing`: the mouse over the map, no field with the keyboard; else the keyboard is moved to the next
+widget in the focus chain: the key is never sent on, it would come back to the shortcut), and with no editable layer current edits the item of `panel_qt.LAST_EDITABLE`. **An
 existing plant's size at the first phase** (`plantbrowser.set_size_now`): `plantlife.age_for_height` reads
 `at`'s growth backwards (a bisection); the age is its own `PlantedAge`, a height past its species' its own
 `MatureHeight`, its width its own `MatureSpread` scaled so that it is that wide now. **Sized by hand in
