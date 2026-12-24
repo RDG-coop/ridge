@@ -40,7 +40,8 @@ been built, we can knock those out when Im back."
 ## Tested
 
 - Added: `core/tests/test_10556.py`, `qgis/tests/test_10556_qgis.py`, `blender/tests/test_10556_blender.py`.
-- Full runs: core, QGIS and Blender (the results in the pull request).
+- Full runs: core, QGIS and Blender (the results in the pull request). The first full run failed QGIS's
+  guard that every layer style is recorded (`test_session.py` `STYLES`): the new style recorded there.
 - **Not tested**: real windows; a Mac; a real scan in QGIS (PDAL is not on the build PC: the copy without the
   hidden points is made by a stand-in in the tests); drawing an area with the list's + in a real window.
 
