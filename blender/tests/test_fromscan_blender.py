@@ -49,8 +49,9 @@ def test_trees_and_buildings_from_the_point_cloud_plugin(opened, tmp_path):  # n
     assert abs((max(xs) - min(xs)) - (every.max() - every.min())) < 0.05  # (drawn where its parts are)
     (it,) = lists.items("buildings")
     first = phases.phases(s.project)[0]["id"]
-    lists.set_option("buildings", it.id, "BuildingDemolished", first)
-    if phases.phase_of_state(s.project, s.sid) != first:  # (demolished before this phase: not drawn)
+    # (0.105.55: demolished in the phase shown, it is gone from it)
+    lists.set_option("buildings", it.id, "BuildingDemolished", phases.phase_of_state(s.project, s.sid))
+    if phases.phase_of_state(s.project, s.sid) != first:
         assert parts() == []
     lists.set_option("buildings", it.id, "BuildingDemolished", panel.KEEP_BUILDING)
     assert len(parts()) == 2
@@ -101,7 +102,7 @@ def test_in_bonsai_mode_bonsai_draws_the_buildings(tmp_path):
             if p["kind"] != "opening":
                 mine.append(obj)
         first = phases.phases(s.project)[0]["id"]
-        s.structures.set_building_option(b.GlobalId, "BuildingDemolished", first)
+        s.structures.set_building_option(b.GlobalId, "BuildingDemolished", s.phase_id())  # (0.105.55)
         scan_view.show(s)
         gone = phases.phase_of_state(s.project, s.sid) != first
         assert all(o.hide_render == gone for o in mine)

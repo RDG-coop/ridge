@@ -1195,6 +1195,7 @@ PSETS = (
             _p("Events", "str", AUTHORED, "JSON {phase id: 'Existing'|'Remove'}: its status from that phase on"),
             _p("MadeHere", "bool", AUTHORED, "0.33: made with Structures' New building"),
             _p("BuiltIn", "str", AUTHORED, "0.105.30: the phase it is built in (none: it stands from the start)"),
+            _p("GoneIn", "str", AUTHORED, "0.105.55: the phase it is demolished in: gone from that phase on"),
             _p(
                 "OnlyIn",
                 "str",

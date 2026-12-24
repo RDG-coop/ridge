@@ -456,7 +456,7 @@ def test_what_stands_for_a_lists_item_deleted_by_hand_removes_the_item_at_refres
         from ridge_blender.ridge_core import phases as _phases
 
         if s.phase_id() != _phases.phases(s.project)[0]["id"]:
-            assert fromscan.demolished_in(s.project, b) == _phases.phases(s.project)[0]["id"]  # (it stands there)
+            assert fromscan.demolished_in(s.project, b) == s.phase_id()
             assert not [bb for bb, _parts in s.structures.buildings_to_draw() if bb.GlobalId == b.GlobalId]
         else:
             assert fromscan.scanned(s.project, "building") == []

@@ -1501,13 +1501,14 @@ def bring_in_buildings(project, run, within=None, as_=None, progress=None) -> Br
             if o.get("kind") == "door" and (c is None or c < CHECK_BELOW):
                 check.append(f"door {o.get('opening_id')}")
         old = have.get(bid)
-        events = None
+        events, gone = None, ""
         light = as_ == "light"
         if old is not None:
             if (cached_pset(old, PSET) or {}).get("Fingerprint") != _building_now(project, old):
                 out.kept.append((old.Name or f"Building {bid}", CHANGED_KEPT))
                 continue
             events = (cached_pset(old, BUILDING_PSET) or {}).get("Events")
+            gone = demolished_in(project, old)  # (0.105.55: kept across bringing it in again)
             name = old.Name
             # (0.102.0, Fen 261220: Site D's full IFC buildings of 0.99 stayed full: one made IFC with Make IFC stays
             # IFC; any other follows Buildings as)
@@ -1521,7 +1522,9 @@ def bring_in_buildings(project, run, within=None, as_=None, progress=None) -> Br
             b = build_light(project, name, ws, rs, os_, ground)
         else:
             b = build_building(project, name, ws, rs, os_, ground)
-        if events:
+        if gone:
+            project.set_pset(b, BUILDING_PSET, {"GoneIn": gone, "Events": "{}"})
+        elif events:
             project.set_pset(b, BUILDING_PSET, {"Events": events})
         conf = _num(r.get("confidence"))
         _stamp(
@@ -1687,7 +1690,10 @@ def make_ifc(project, b):
     data = json.loads((cached_pset(b, BUILDING_PSET) or {})["Light"])
     nb = build_building(project, b.Name, data["walls"], data["roofs"], data["openings"], data.get("ground", 0.0))
     events = (cached_pset(b, BUILDING_PSET) or {}).get("Events")
-    project.set_pset(nb, BUILDING_PSET, {"Events": events or "{}", "MadeIfc": True})  # (stays IFC)
+    gone = demolished_in(project, b)
+    project.set_pset(
+        nb, BUILDING_PSET, {"Events": "{}" if gone else (events or "{}"), "GoneIn": gone or None, "MadeIfc": True}
+    )  # fmt: skip (stays IFC)
     src = dict(cached_pset(b, PSET) or {})
     src.pop("id", None)
     _remove_building(project, b)
@@ -1702,17 +1708,17 @@ def buildings(project) -> list:
 
 
 def demolish(project, b, pid) -> None:
-    """A design demolishes the building in phase pid (Fen 261206: "lets assume it can"): gone after it."""
-    from . import plants
-
-    plants.set_status(project, [b], pid, "Remove", pset=BUILDING_PSET)
+    """A design demolishes the building in phase pid (Fen 261206: "lets assume it can"): gone from it on
+    (`set_demolished`)."""
+    set_demolished(project, b, pid)
 
 
 def standing(project, b, pid) -> bool:
-    """Whether a building stands in phase pid: built by then (0.105.30) and not demolished before it."""
-    from . import plants
-
-    if plants.status_in(project, b, pid, pset=BUILDING_PSET) == plants.GONE:
+    """Whether a building stands in phase pid: built by then (0.105.30) and not demolished by then. 0.105.55 (Fen
+    261224: "Demolished in phase X means that it should be gone in phase X, it should not be drawn in Phase X"):
+    gone from the phase it is demolished in on, as every built thing is (`demolished_in`)."""
+    gone = demolished_in(project, b)
+    if gone and not _before(project, pid, gone):
         return False
     return not _before(project, pid, built_in(project, b))
 
@@ -1740,8 +1746,8 @@ def set_built_in(project, b, pid: str) -> None:
     it: refused, in words."""
     pid = str(pid or "")
     gone = demolished_in(project, b)
-    if pid and gone and _before(project, gone, pid):
-        raise ValueError("It is demolished before that phase: change Demolished in first")
+    if pid and gone and not _before(project, pid, gone):  # (0.105.55: it is gone from that phase on)
+        raise ValueError("It is demolished by that phase: change Demolished in first")
     project.set_pset(b, BUILDING_PSET, {"BuiltIn": pid or None})
 
 
@@ -1851,20 +1857,34 @@ def _parts_outline(project, b, sid=None):
 
 
 def demolished_in(project, b) -> str:
-    """The phase a design demolishes the building in ("" when it stays)."""
-    from . import plants
+    """The phase a building is gone from ("" when it stays). 0.105.55 (Fen 261224: "Demolished in phase X means
+    that it should be gone in phase X, it should not be drawn in Phase X"): kept as `GoneIn`. Until then a
+    building's demolition was an event, "Remove" in the phase that takes it down, "drawn in that phase, gone after
+    it": a project saved so is read as gone from the phase after that one (none after it: it stays), which is
+    what it showed, so no saved project's buildings change."""
+    from . import phases, plants
 
-    return next((pid for pid, s in plants._events(b, BUILDING_PSET).items() if s == "Remove"), "")
+    ps = cached_pset(b, BUILDING_PSET) or {}
+    if ps.get("GoneIn"):
+        return str(ps["GoneIn"])
+    old = next((pid for pid, s in plants._events(b, BUILDING_PSET).items() if s == "Remove"), "")
+    if not old:
+        return ""
+    order = [p["id"] for p in phases.phases(project)]
+    return order[order.index(old) + 1] if old in order and order.index(old) + 1 < len(order) else ""
 
 
 def set_demolished(project, b, pid: str) -> None:
-    """Demolished in phase pid, or kept (""). Never before the phase it is built in (0.105.30): refused, in words."""
-    import json
+    """Gone from phase pid on, or kept (""). Only a phase after the one it is built in: refused, in words. The
+    older event, if it has one, is taken off (`demolished_in`)."""
+    from . import phases
 
-    if pid and _before(project, str(pid), built_in(project, b)):
-        raise ValueError("It is built after that phase: change Built in first")
-
-    project.set_pset(b, BUILDING_PSET, {"Events": json.dumps({pid: "Remove"} if pid else {}, sort_keys=True)})
+    pid = str(pid or "")
+    order = [p["id"] for p in phases.phases(project)]
+    built = built_in(project, b) or (order[0] if order else "")
+    if pid and not _before(project, built, pid):
+        raise ValueError("It can only be demolished in a phase after the one it is built in: change Created in first")
+    project.set_pset(b, BUILDING_PSET, {"GoneIn": pid or None, "Events": "{}"})
 
 
 # ---------------------------------------------------------------------------- drawing

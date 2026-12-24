@@ -5214,7 +5214,7 @@ FIELDS["Building"] = (
           "The phase that builds it: not there before it (not drawn, no shade, no outline cut into the ground). A "
           "scanned building stands from the start; one made or linked here is built in the phase it was added in"),
     Field("BuildingDemolished", "Demolished in", "choice",
-          "The phase that takes it down: drawn in that phase, gone after it"),
+          "The phase it is taken down in: it stands in the phases before and is gone from that one on"),
 )  # fmt: skip
 
 
@@ -5399,7 +5399,10 @@ def building_options(project, guid) -> OptionsView:
     v = OptionsView(length=unit_text(project))
     built_f, f = FIELDS["Building"]
     every = phases.phases(project)
-    choices = ((KEEP_BUILDING, "Not demolished"), *((p["id"], p["name"]) for p in every))
+    # (0.105.55: gone from that phase on, so only a phase after the one it is built in; "Never", as every list's)
+    made = fromscan.built_in(project, b) or (every[0]["id"] if every else "")
+    after = [p for k, p in enumerate(every) if made in [q["id"] for q in every[:k]]]
+    choices = ((KEEP_BUILDING, "Never"), *((p["id"], p["name"]) for p in after))
     first = every[0]["name"] if every else "the start"
     built = ((EXISTING_BUILDING, f"{first} (from the start)"), *((p["id"], p["name"]) for p in every[1:]))
     v.fields = [(replace(built_f, choices=built), fromscan.built_in(project, b) or EXISTING_BUILDING),

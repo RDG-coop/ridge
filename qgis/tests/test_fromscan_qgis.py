@@ -39,9 +39,10 @@ def test_trees_and_buildings_from_the_point_cloud_plugin(session, tmp_path, monk
     (it,) = lst.provider.items()
     pid = phases.phase_of_state(s.project, s.sid)
     first = phases.phases(s.project)[0]["id"]
-    lst.provider.set_option(it.id, "BuildingDemolished", first)
-    assert lst.provider.items()[0].info == phases.phases(s.project)[0]["name"]
-    if pid != first:  # (demolished before this state's phase: not drawn)
+    # (0.105.55: demolished in this phase, it is gone from it; it was "demolished in the first: gone after it")
+    lst.provider.set_option(it.id, "BuildingDemolished", pid)
+    assert lst.provider.items()[0].info == phases.phase(s.project, pid)["name"]
+    if pid != first:
         assert s.layer("buildings").featureCount() == 0
     lst.provider.set_option(it.id, "BuildingDemolished", panel.KEEP_BUILDING)
     assert s.layer("buildings").featureCount() == 1
@@ -51,7 +52,7 @@ def test_trees_and_buildings_from_the_point_cloud_plugin(session, tmp_path, monk
     # earlier phase's, its row saying so; in the phase it was built in it is gone from the project)
     if pid != first:
         assert s.layer("buildings").featureCount() == 0
-        assert [x.info for x in lst.provider.items()] == [phases.phases(s.project)[0]["name"]]  # (it stands there)
+        assert [x.info for x in lst.provider.items()] == [phases.phase(s.project, pid)["name"]]
     else:
         assert lst.provider.items() == [] and s.layer("buildings").featureCount() == 0
 
