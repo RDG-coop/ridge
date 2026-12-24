@@ -1,6 +1,8 @@
 """From the point cloud plugin (0.32, Fen 261206): Ridge-PCC's GeoPackage brought in. Made-up files shaped as
 its contract says (v1's trees; v4's walls, roofs and openings, a proposal), since the real ones are private."""
 
+import json
+
 import ifcopenshell.api
 import ifcopenshell.geom
 import ifcopenshell.util.element
@@ -108,8 +110,16 @@ def test_trees_and_buildings_from_ridge_pcc(site, tmp_path):
     # a design can demolish it
     last = phases.phases(p)[-1]["id"]
     assert last != first and fromscan.standing(p, b, last)
-    fromscan.demolish(p, b, first)  # (taken down in the first phase: still there in it, gone after)
+    fromscan.demolish(p, b, last)  # (0.105.55: demolished in the last phase: there in the first, gone from the last)
     assert fromscan.standing(p, b, first) and not fromscan.standing(p, b, last)
+    # a project saved before 0.105.55 said it as an event in the phase that takes it down, "drawn in that phase,
+    # gone after it": read as gone from the phase after, which is what it showed
+    p.set_pset(b, fromscan.BUILDING_PSET, {"GoneIn": None, "Events": json.dumps({first: "Remove"})})
+    assert fromscan.demolished_in(p, b) == last
+    assert fromscan.standing(p, b, first) and not fromscan.standing(p, b, last)
+    p.set_pset(b, fromscan.BUILDING_PSET, {"Events": json.dumps({last: "Remove"})})
+    assert fromscan.demolished_in(p, b) == "" and fromscan.standing(p, b, last)  # (no phase after it: it stays)
+    fromscan.demolish(p, b, last)
     # a valid IFC, and kept in the file
     log = ifcopenshell.validate.json_logger()
     ifcopenshell.validate.validate(p.model, log)
@@ -159,8 +169,8 @@ def test_a_buildings_shapes_are_what_ifcopenshell_draws(site, tmp_path):
         assert np.allclose(q["verts"].max(0), v.max(0), atol=0.01), q["name"]
     assert "4 walls, 2 roof faces, 1 windows, 1 doors" in fromscan.building_lines(p, b)[0]
     first, last = (ph["id"] for ph in phases.phases(p)[:2])
-    fromscan.set_demolished(p, b, first)
-    assert fromscan.demolished_in(p, b) == first and not fromscan.standing(p, b, last)
+    fromscan.set_demolished(p, b, last)
+    assert fromscan.demolished_in(p, b) == last and not fromscan.standing(p, b, last)
     fromscan.set_demolished(p, b, "")
     assert fromscan.demolished_in(p, b) == "" and fromscan.standing(p, b, last)
 
@@ -190,15 +200,24 @@ def test_the_panel_brings_in_and_lists_and_demolishes(site, tmp_path):
     v = s.structures.building_options(it.id)
     f, val = v.fields[1]  # (0.105.30: Built in first: from the start, for a scanned building)
     assert v.fields[0][1] == panel.EXISTING_BUILDING
-    assert val == panel.KEEP_BUILDING and f.choices[0] == (panel.KEEP_BUILDING, "Not demolished")
-    first = phases.phases(site)[0]["id"]
-    s.structures.set_building_option(it.id, "BuildingDemolished", first)
-    assert s.structures.building_items()[0].info == phases.phases(site)[0]["name"]
-    assert len(s.structures.buildings_to_draw()) == 1  # (drawn in the phase that takes it down)
+    assert val == panel.KEEP_BUILDING and f.choices[0] == (panel.KEEP_BUILDING, "Never")
+    first, last = phases.phases(site)[0]["id"], phases.phases(site)[-1]["id"]
+    assert [c for c, _l in f.choices] == [panel.KEEP_BUILDING, last]  # (only a phase after the one it is built in)
+    s.structures.set_building_option(it.id, "BuildingDemolished", last)
+    assert s.structures.building_items()[0].info == phases.phases(site)[-1]["name"]
+    s.sid = phases.base_of(site, first)
+    assert len(s.structures.buildings_to_draw()) == 1  # (0.105.55: there in the phase before)
     s.sid = "base"  # (Proposed)
-    assert s.structures.buildings_to_draw() == []
+    assert s.structures.buildings_to_draw() == []  # (gone from the phase it is demolished in)
     s.structures.set_building_option(it.id, "BuildingDemolished", panel.KEEP_BUILDING)
     assert s.structures.building_items()[0].info == "—"
+    # (0.105.55: removed while a later phase than the one it was built in is shown, it is demolished in that phase,
+    # not taken out of the project; removed in the phase it was built in, it is gone)
+    s.structures.remove_building(it.id)
+    assert s.structures.building_items()[0].info == phases.phases(site)[-1]["name"]  # (demolished in this one)
+    assert s.structures.buildings_to_draw() == []
+    s.structures.set_building_option(it.id, "BuildingDemolished", panel.KEEP_BUILDING)
+    s.sid = phases.base_of(site, first)
     s.structures.remove_building(it.id)
     assert s.structures.building_items() == []
 

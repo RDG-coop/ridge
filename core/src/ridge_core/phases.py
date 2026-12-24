@@ -449,6 +449,44 @@ def remove_element(project, el):
     ifcopenshell.api.run("root.remove_product", project.model, product=el)
 
 
+PSET_LIFE = "Ridge_Life"
+NEVER = ""  # Demolished in: never
+
+
+def demolished_in(el) -> str:
+    """The phase from which a built thing is gone ("" never): 0.105.55, Fen 261224 ("Created in", "Demolished
+    In": "the Demolished in would always default to Never")."""
+    from .pset_cache import cached_pset
+
+    return str((cached_pset(el, PSET_LIFE) or {}).get("DemolishedIn") or "")
+
+
+def can_demolish_in(project, el) -> list[str]:
+    """The phases a thing can be demolished in: those after the one it was created in that build on it."""
+    made = phase_of(project, el)
+    if made is None:
+        return []
+    return [p["id"] for p in phases(project) if p["id"] != made and made in start_chain(project, p["id"])]
+
+
+def set_demolished(project, el, pid: str) -> None:
+    """A built thing is gone from phase pid on ("" or None: never). It must be a phase after the one it was created
+    in: a ValueError says so."""
+    pid = str(pid or "")
+    if pid and pid not in can_demolish_in(project, el):
+        made = phase_of(project, el)
+        name = phase(project, made)["name"] if made is not None else "no phase"
+        raise ValueError(f"It can only be demolished in a phase after the one it was created in ({name})")
+    project.set_pset(el, PSET_LIFE, {"DemolishedIn": pid or None})
+    project.forget("demolished")
+
+
+def gone_in(project, el, pid) -> bool:
+    """Whether a thing was demolished in phase pid or a phase pid builds on."""
+    d = demolished_in(el)
+    return bool(d) and d in start_chain(project, pid)
+
+
 def carries_forward(el) -> bool:
     """Built things carry into later phases; operations and earthworks stay in their own
     (each element kind says which: kinds.carries_forward)."""

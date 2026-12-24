@@ -330,6 +330,7 @@ class Cut:
     lines: list = field(default_factory=list)  # [{"name", "z": z array, "colour", "dash"}] (0.27: the water table)
     notes: list = field(default_factory=list)
     bends: list = field(default_factory=list)  # stations of the line's bends (0.31): marked on the drawing
+    buildings: list = field(default_factory=list)  # (0.105.55) what it sees and cuts of each: `_buildings`
 
     def z_range(self) -> tuple:
         zs = [self.z[np.isfinite(self.z)]]
@@ -345,6 +346,9 @@ class Cut:
         top = float(zs.max())
         if self.plants:
             top = max(top, max(p["z"] + p["height"] for p in self.plants))
+        for b in self.buildings:  # (0.105.55: its roofs are on the sheet too)
+            tops = [r[:, 1].max() for r in b["seen"]] + [max(a[1], c[1]) for a, c in b["cut"]]
+            top = float(max([top, *tops]))
         return float(zs.min()), top
 
     def areas(self) -> tuple:
@@ -417,9 +421,11 @@ def cut(project, sid, sec: SectionLine, grid=None, life=None, samples: int = 600
         pts = np.array([states.position(project, el, sid) for el in els], float)
         st, behind = sec.locate(pts[:, :2])
         mature = None
+        forest = plants.is_forest(t)
         for k, el in enumerate(els):
             if not (0.0 <= st[k] <= sec.length and 0.0 <= behind[k] <= reach):
                 continue
+            turn = int(abs(pts[k, 0] * 7 + pts[k, 1] * 13))  # (which way a stand-in is turned: by where it stands)
             now = (life or {}).get(el.GlobalId)
             if now is not None:
                 if now.get("dead"):
@@ -430,11 +436,76 @@ def cut(project, sid, sec: SectionLine, grid=None, life=None, samples: int = 600
                     mature = (float(plantlife.value(project, t, "MatureHeight")[0]),
                               float(plantlife.value(project, t, "MatureSpread")[0]))  # fmt: skip
                 h, w = mature
+            # 0.105.55 (Fen 261224: trees "assigned a model and working properly in my 3d view" drawn as stand-ins:
+            # 690 of them a Forest's): a Forest's tree is drawn as the one of its species the view draws it as
+            # (`plants.forest_pick`), with that species' outline. The Forest itself has no model.
+            as_ = (plants.forest_pick(project, t, el.GlobalId) or t) if forest else t
+            kind = plants.plant_type(as_)
             out.plants.append({"d": float(st[k]), "z": float(pts[k, 2]), "height": h, "spread": w,
-                               "name": t.Name or "", "type": plants.plant_type(t),
+                               "name": as_.Name or "", "type": kind,
                                "behind": float(behind[k]),
-                               "profile": plantmodels.profile_for(t, plants.plant_type(t), h, w)})  # fmt: skip
+                               "profile": plantmodels.profile_for(as_, kind, h, w, turn)})  # fmt: skip
     out.plants.sort(key=lambda p: -p["behind"])  # (the farthest drawn first, the nearest over them)
+    try:
+        out.buildings = _buildings(project, sid, sec, hidden)
+    except Exception as e:  # (said on the drawing: the section is still worth having)
+        from . import log
+
+        log.caught(e, "the buildings of a section")
+        out.notes.append(f"The buildings could not be drawn: {e}")
+    return out
+
+
+def _buildings(project, sid, sec, hidden=()) -> list:
+    """The buildings a section sees and cuts (0.105.55, Fen 261224: "the building doesnt show up at all"): each
+    as {"name", "behind" (how far beyond the line its nearest part is), "seen": [outlines (n, 2) of (station,
+    height)] of what stands beyond the line within its depth, "cut": [segments ((s0, z0), (s1, z1))] where the
+    line passes through it}. From the parts' own shapes as this iteration has them (`fromscan.shapes`), every face
+    laid onto the section's plane; a bent line is unfolded as the plants are (`SectionLine.locate`)."""
+    from . import fromscan, structures
+
+    out = []
+    reach, length = sec.reach, sec.length
+    frame = shapely.box(0.0, -1e7, length, 1e7)
+    for b in structures.buildings(project, sid):
+        if b.GlobalId in hidden:
+            continue
+        seen, cut, nearest = [], [], np.inf
+        for part in fromscan.shapes(project, b, sid):
+            if part.get("kind") == "opening" or not len(part["verts"]):
+                continue
+            v = np.asarray(part["verts"], float)
+            st, beyond = sec.locate(v[:, :2])
+            for f in part["faces"]:
+                idx = [int(i) for i in f]
+                if len(idx) < 3:
+                    continue
+                s, z, d = st[idx], v[idx, 2], beyond[idx]
+                if d.max() < 0.0 or d.min() > reach or s.max() < 0.0 or s.min() > length:
+                    continue  # (all of it on the viewer's side, past its depth, or off the line's ends)
+                if d.min() < 0.0 < d.max():  # the line passes through this face: where it does
+                    hits = []
+                    for a in range(len(idx)):
+                        c = (a + 1) % len(idx)
+                        if (d[a] < 0.0) != (d[c] < 0.0):
+                            t = d[a] / (d[a] - d[c])
+                            hits.append((float(s[a] + t * (s[c] - s[a])), float(z[a] + t * (z[c] - z[a]))))
+                    if len(hits) >= 2 and hits[0] != hits[1]:
+                        cut.append((hits[0], hits[1]))
+                if d.max() >= 0.0:  # what of it stands beyond the line: seen
+                    face = shapely.Polygon(np.column_stack([s, z]))
+                    if face.is_valid and face.area > 1e-6:
+                        seen.append(face)
+                        nearest = min(nearest, float(max(d.min(), 0.0)))
+        if not seen and not cut:
+            continue
+        outline = shapely.union_all(seen).intersection(frame) if seen else shapely.Polygon()
+        rings = [np.asarray(g.exterior.coords, float) for g in shapely.get_parts(outline)
+                 if g.geom_type == "Polygon" and g.area > 1e-6]  # fmt: skip
+        cut = [sg for sg in cut if max(sg[0][0], sg[1][0]) >= 0.0 and min(sg[0][0], sg[1][0]) <= length]
+        out.append({"name": b.Name or "", "behind": 0.0 if not np.isfinite(nearest) else nearest, "seen": rings,
+                    "cut": cut})  # fmt: skip
+    out.sort(key=lambda b: -b["behind"])  # (the farthest first, as the plants are)
     return out
 
 
@@ -553,6 +624,13 @@ def page(project, c: Cut, subtitle: str = "", unit: str = "ft"):
             if kind == "hardscape":
                 labels.append(((h["d0"] + h["d1"]) / 2.0, float(np.nanmax(c.z[inside])), h["name"]))
 
+    # the buildings beyond the line (0.105.55): what is seen of each, the farthest palest, under the plants
+    far = max([b["behind"] for b in c.buildings] + [1.0])
+    for b in c.buildings:
+        near = 1.0 - min(b["behind"] / far, 1.0)
+        for ring in b["seen"]:
+            pg.polyline([(X(s), Y(z)) for s, z in ring], stroke=_hex((0.60 - 0.25 * near,) * 3), width=0.7,
+                        fill=_hex((0.97 - 0.05 * near,) * 3))  # fmt: skip
     # the plants within its depth: the farthest palest
     reach = float(prm["depth"]) if float(prm["depth"]) > 0 else max((p["behind"] for p in c.plants), default=1.0)
     for p in c.plants:
@@ -599,6 +677,14 @@ def page(project, c: Cut, subtitle: str = "", unit: str = "ft"):
                     pg.polyline(run, stroke=colour, width=wd, dash=dash)
                     run = []
             pg.polyline(run, stroke=colour, width=wd, dash=dash)
+    for b in c.buildings:  # (0.105.55: where the line passes through a building, heavy, over all else; its name)
+        for (s0, z0), (s1, z1) in b["cut"]:
+            pg.line(X(s0), Y(z0), X(s1), Y(z1), stroke=INK, width=1.8)
+        if b["cut"] or b["seen"]:
+            xs = [q[0] for sg in b["cut"] for q in sg] + [float(s) for r in b["seen"] for s in r[:, 0]]
+            zs = [q[1] for sg in b["cut"] for q in sg] + [float(z) for r in b["seen"] for z in r[:, 1]]
+            if b["name"]:
+                labels.append(((min(xs) + max(xs)) / 2.0, max(zs), b["name"]))
     for ln in c.lines:  # (0.27: the water table, dotted)
         run = [(X(di), Y(zi)) for di, zi in zip(c.d, ln["z"]) if np.isfinite(zi)]
         pg.polyline(run, stroke=ln["colour"], width=1.2, dash=ln.get("dash"))

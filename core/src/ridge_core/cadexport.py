@@ -890,6 +890,8 @@ SECTION_LAYERS = {  # the section's own layers in its DXF: name: (pen, linetype)
     "RIDGE-SECT-SOIL": (32, "HIDDEN"),
     "RIDGE-SECT-WATER": (5, "DASHED"),
     "RIDGE-SECT-PLANTS": (3, "CONTINUOUS"),
+    "RIDGE-SECT-BUILDINGS": (9, "CONTINUOUS"),  # (0.105.55) what is seen of each building beyond the line
+    "RIDGE-SECT-BUILDINGS-CUT": (2, "CONTINUOUS"),  # where the line passes through one
     "RIDGE-SECT-DATUM": (8, "CONTINUOUS"),
     "RIDGE-SECT-TEXT": (7, "CONTINUOUS"),
 }
@@ -961,6 +963,11 @@ def section_items(project, c, unit: str = "ft") -> tuple:
             continue
         r = np.asarray(ring, float)
         out.append(("RIDGE-SECT-PLANTS", Item("", "line", pts(p["d"] + r[:, 0], p["z"] + r[:, 1]), closed=True)))
+    for b in getattr(c, "buildings", ()):  # (0.105.55)
+        for ring in b["seen"]:
+            out.append(("RIDGE-SECT-BUILDINGS", Item("", "line", pts(ring[:-1, 0], ring[:-1, 1]), closed=True)))
+        for (s0, z0), (s1, z1) in b["cut"]:
+            out.append(("RIDGE-SECT-BUILDINGS-CUT", Item("", "line", pts([s0, s1], [z0, z1]))))
     # the datum under it, a tick and its number at each station, and what it is
     foot = zlo - max((zhi - zlo) * 0.08, 1.0)
     out.append(("RIDGE-SECT-DATUM", Item("", "line", pts([c.d[0], c.d[-1]], [foot, foot]))))

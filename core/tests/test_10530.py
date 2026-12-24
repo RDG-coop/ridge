@@ -93,14 +93,15 @@ def test_a_building_is_not_there_before_the_phase_that_builds_it(flat):  # noqa:
     assert v.fields[0][0].choices[0][0] == panel.EXISTING_BUILDING
     row = next(it for it in s.structures.building_items() if it.id == new.GlobalId)
     assert row.info == phases.phases(p)[-1]["name"]
-    with pytest.raises(ValueError, match="built after"):
+    with pytest.raises(ValueError, match="after the one it is built in"):
         s.structures.set_building_option(new.GlobalId, "BuildingDemolished", first)
     s.structures.set_building_option(new.GlobalId, "BuildingBuilt", panel.EXISTING_BUILDING)
     assert fromscan.built_in(p, new) == "" and fromscan.standing(p, new, first)
-    s.structures.set_building_option(new.GlobalId, "BuildingDemolished", first)
-    with pytest.raises(ValueError, match="demolished before"):
+    # (0.105.55, Fen 261224: "Demolished in phase X means that it should be gone in phase X")
+    s.structures.set_building_option(new.GlobalId, "BuildingDemolished", last)
+    with pytest.raises(ValueError, match="demolished by that phase"):
         s.structures.set_building_option(new.GlobalId, "BuildingBuilt", last)
-    assert fromscan.standing(p, new, first) and not fromscan.standing(p, new, last)  # (demolished in the first)
+    assert fromscan.standing(p, new, first) and not fromscan.standing(p, new, last)  # (gone from the last)
     assert [b.Name for b, _parts in s.structures.buildings_to_draw()] == ["Barn"]
 
 

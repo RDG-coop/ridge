@@ -74,8 +74,8 @@ def test_new_building_and_add_selected(s, tmp_path):
     assert other not in [x for x, _q in s.structures.buildings_to_draw()]
     assert next(i for i in s.structures.building_items() if i.id == other.GlobalId).shown is False
     # demolished like any other
-    first = phases.phases(p)[0]["id"]
-    s.structures.set_building_option(gid, "BuildingDemolished", first)
+    last = phases.phases(p)[-1]["id"]  # (0.105.55: gone from the phase it is demolished in)
+    s.structures.set_building_option(gid, "BuildingDemolished", last)
     s.sid = "base"
     assert b not in [x for x, _q in s.structures.buildings_to_draw()]
     log = ifcopenshell.validate.json_logger()

@@ -172,6 +172,19 @@ class StructureService:
         from . import fromscan, structures
 
         b = self.project.model.by_guid(guid)
+        # 0.105.55 (Fen 261224: deleted in a phase after the one it was created in, a thing "becomes demolished in
+        # that phase, and still exists in prior phases"): a building removed in a later phase's Base is given
+        # that phase as its Demolished in (its own, there since 0.105.30); in the phase it was built in, removed.
+        from . import phases, states
+
+        pid = self.session.phase_id()
+        order = [p["id"] for p in phases.phases(self.project)]
+        built = fromscan.built_in(self.project, b) or (order[0] if order else "")
+        later = pid in order and built in order and order.index(pid) > order.index(built)
+        if later and states.is_base(self.project, self.session.sid):
+            fromscan.set_demolished(self.project, b, pid)
+            self.session.ifc_dirty = True
+            return
         # (0.105.24, the design-state audit: removed in an iteration, it is removed there only)
         if structures.remove_in_state(self.project, b, self.session.sid):
             fromscan._remove_building(self.project, b)

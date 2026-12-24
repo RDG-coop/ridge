@@ -1195,6 +1195,7 @@ PSETS = (
             _p("Events", "str", AUTHORED, "JSON {phase id: 'Existing'|'Remove'}: its status from that phase on"),
             _p("MadeHere", "bool", AUTHORED, "0.33: made with Structures' New building"),
             _p("BuiltIn", "str", AUTHORED, "0.105.30: the phase it is built in (none: it stands from the start)"),
+            _p("GoneIn", "str", AUTHORED, "0.105.55: the phase it is demolished in: gone from that phase on"),
             _p(
                 "OnlyIn",
                 "str",
@@ -1493,6 +1494,12 @@ PSETS = (
             _p("GeometryKind", "id", DERIVED, "Point, line or polygon, as imported"),
             _p("SourceZ", "str", AUTHORED, "JSON: the heights its lines or points came with (none: plan only)"),
         ),
+    ),
+    Pset(
+        "Ridge_Life",
+        ("IfcProduct",),
+        "When a built thing stops being there (0.105.55). When it starts is the phase it is assigned to.",
+        (_p("DemolishedIn", "id", AUTHORED, "The phase from which it is gone (it stands in the phases before)"),),
     ),
     Pset(
         "Ridge_Attributes",

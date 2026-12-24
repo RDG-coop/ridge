@@ -579,6 +579,28 @@ class RidgeList(QWidget):
                 return True
         return False
 
+    def _life_session(self):
+        return getattr(self.provider, "s", None) or getattr(getattr(self.provider, "dock", None), "session", None)
+
+    def _with_life(self, i, view):
+        """A row's options with its Name, Created in and Demolished in first, where its list has them (0.105.55:
+        asked of the session, once for every list)."""
+        s = self._life_session()
+        return s.list_life(self.key, i, view) if s is not None and hasattr(s, "list_life") else view
+
+    def _set_option(self, i, k, v):
+        """One option set: one of the first three (the session's), or the list's own."""
+        s = self._life_session()
+        if s is not None and hasattr(s, "set_list_life") and s.set_list_life(self.key, i, k, v):
+            dock = getattr(self.provider, "dock", None)
+            said = getattr(s, "last_life_said", "")
+            if dock is not None:
+                if said:
+                    dock.result("INFO", said)
+                dock.refresh_ui()
+            return None
+        return self.provider.set_option(i, k, v)
+
     def edit_current(self):
         """The selected item into edit mode (0.59.0): its feature selected in its layer, that layer the active one
         with editing on, the map zoomed to it. Said when there is nothing to edit."""
@@ -995,6 +1017,7 @@ class RidgeList(QWidget):
         try:
             with ridge_log.timed(f"{self.key or 'list'}: its options worked out"):
                 view = self.provider.options(i)
+                view = self._with_life(i, view)  # (0.105.55: its Name, Created in and Demolished in first)
         except RuntimeError as ridge_error:  # an item no longer in the file (picked in the one open before)
             if "not found" not in str(ridge_error):
                 raise
@@ -1031,7 +1054,7 @@ class RidgeList(QWidget):
                 hl.addWidget(b)
             own.addWidget(bar)
         form = options_form(
-            view, lambda k, v: self.provider.set_option(i, k, v), lambda a: self.provider.action(i, a), keep_last=True
+            view, lambda k, v: self._set_option(i, k, v), lambda a: self.provider.action(i, a), keep_last=True
         )
         own.addWidget(form)
 

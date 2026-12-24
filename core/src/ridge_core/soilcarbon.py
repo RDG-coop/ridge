@@ -463,7 +463,7 @@ def design_pieces(project, sid) -> list[Piece]:
             continue
         up_now, up_first = fromscan.standing(project, b, pid), fromscan.standing(project, b, first)
         demolished = fromscan.demolished_in(project, b)
-        gone_now = bool(demolished) and not (demolished == pid) and not up_now
+        gone_now = bool(demolished) and not up_now  # (0.105.55: gone from the phase it is demolished in)
         if structures.origin(b) == "scan":
             if gone_now:
                 raw.append(Piece(fp, "Developed Open Space", b.Name or "Building", "demolished"))

@@ -1995,6 +1995,12 @@ class RIDGE_MT_add_spot(bpy.types.Menu):
 
 
 def options(key, ident):
+    """A row's options: its list's own (`_own_options`), with its Name, Created in and Demolished in first where
+    its list has them (0.105.55: asked of the session, once for every list)."""
+    return SESSION.list_life(key, ident, _own_options(key, ident))
+
+
+def _own_options(key, ident):
     from .ridge_core import panel
 
     p = SESSION.project
@@ -2128,6 +2134,18 @@ def set_option(key, ident, field, value):
     from . import ui
 
     ui.changed()  # (the options the panel remembers are read again)
+    try:  # (0.105.55: one of a row's first three, its Name, Created in or Demolished in: the session's)
+        taken = SESSION.set_list_life(key, ident, field, value)
+    except ValueError as e:
+        _note(str(e))
+        sync_options(key)
+        return
+    if taken:
+        SESSION.build_view()  # (drawn as the phase shown has it now)
+        sync_list(key)
+        sync_options(key)
+        _note(getattr(SESSION, "last_life_said", "") or "Changed")
+        return
     if _kept(key) is not None:  # (0.71.0: the standard list; 0.74.0: its app's exceptions)
         _app(key).set_option(key, ident, field, value)
         return

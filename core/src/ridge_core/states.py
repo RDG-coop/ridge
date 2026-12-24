@@ -519,6 +519,8 @@ def visible(project, el, sid) -> bool:
     pe = phases.phase_of(project, el)
     if pe is not None:
         ps = phases.phase_of_state(project, sid)
+        if phases.gone_in(project, el, ps):  # (0.105.55: demolished in this phase or one before it)
+            return False
         if pe != ps:
             if phases.carries_forward(el) and pe in phases.start_chain(project, ps):
                 # (0.105.52: an iteration of a later phase that took it out, `edits.delete`, does not have it. It
