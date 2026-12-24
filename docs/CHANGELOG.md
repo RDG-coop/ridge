@@ -4,6 +4,22 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.47: what is deleted by hand in Blender stays deleted when the view is drawn again
+Fen 261224, of 0.105.46's open question: the entourage object's row "Stayed after Refresh".
+
+- **Blender: a deletion by hand was forgotten when the view was drawn again before Refresh** ("When I have an item
+  in entourage, and in Blender delete it from the Collections, it still shows in Ridge. Can you make sure all items
+  that are deleted in Blender or QGIS interface are deleted from Ridge too"). A deletion by hand waits for Refresh,
+  known only by the object being gone. Anything that drew the view again first (the season or the year, an eye, a
+  section's switch) drew the object again from the project, and nothing was left to say it had been deleted:
+  Refresh removed nothing. Held by a test that failed ("nothing was waiting"). Now, before the view is drawn again,
+  what was deleted by hand since it was last drawn is read (`display._deleted_by_hand`: plants and objects, Areas
+  and Alignments, and what stands for a list's item) and, once drawn, taken out of the view again with its cut's
+  copies (`_keep_deleted`): it is still counted with the edits waiting and removed at Refresh. Blender's Undo
+  brings the object back and the deletion is gone with it, as before. A deletion made in one iteration or phase
+  is not carried to another shown before Refresh (the object is drawn again there, and nothing is removed).
+  QGIS was not changed: a layer with edits waiting is never filled again there (0.105.38).
+
 ## 0.105.46: the inside of a building cut by a plan is white in QGIS
 Fen 261224, testing 0.105.45 on a Mac.
 

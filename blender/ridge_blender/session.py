@@ -211,6 +211,7 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
             except Exception as ridge_error:
                 ridge_log.caught(ridge_error, "session.forget")
         self.project, self.mode, self.mapping, self.loaded, self._grade = None, None, {}, {}, None
+        self.view_of = None  # (0.105.47: the iteration and phase the view was drawn for)
         self.drop_caches()
         self._forget_view_settings()
 
@@ -358,6 +359,7 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
             if not self.saving and not self.busy:  # (a background save or refresh still uses it)
                 self.project.release()
         self.project, self.mode, self.mapping, self.loaded, self._grade = None, None, {}, {}, None
+        self.view_of = None  # (0.105.47: the iteration and phase the view was drawn for)
         self.drop_caches()
         self._forget_view_settings()
         try:

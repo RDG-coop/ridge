@@ -5,10 +5,11 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
+- **Built: 0.105.47** (branch `build/0.105.47`): in Blender what is deleted by hand stays out of the view, and
+  waits for Refresh, when the view is drawn again first (it came back and was never removed). **Not seen:** a
+  real Blender window (held by a test without one), a Mac.
 - **Built: 0.105.46** (branch `build/0.105.46`): in QGIS the inside of a building a plan cuts is white, under its
-  plan (its floors at and below the cut, and what its cut walls close round). **Open:** an entourage object
-  deleted in Blender that "still shows in Ridge" could not be made to happen (it is removed at Refresh in every
-  way tried): asked of Fen. **Not seen:** a real QGIS window (drawn to a picture without one), a Mac.
+  plan (its floors at and below the cut, and what its cut walls close round). **Not seen:** a real QGIS window (drawn to a picture without one), a Mac.
 - **Built: 0.105.45** (branch `build/0.105.45`): Blender no longer reads what is switched off in the view as
   moved (buildings scattered under a section's cut, after a .blend was opened again); Esc for All sections is a
   key of the whole window in both apps; QGIS draws a layer put under Ridge under Ridge, does not start on click
