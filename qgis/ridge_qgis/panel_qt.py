@@ -588,7 +588,13 @@ class RidgeList(QWidget):
         s = getattr(self.provider, "s", None) or getattr(getattr(self.provider, "dock", None), "session", None)
         if s is None:
             return None
-        return edit_feature(s, EDIT_ROLES.get(self.key, ()), ident)
+        LAST_EDITABLE[0] = self
+        target, said = s.edit_target(self.key, ident) if hasattr(s, "edit_target") else (ident, "")
+        if said:
+            _say_edit(said)
+        if not target:
+            return None
+        return edit_feature(s, EDIT_ROLES.get(self.key, ()), target)
 
     def current_id(self):
         it = self.tree.currentItem()
@@ -971,6 +977,8 @@ class RidgeList(QWidget):
         i = self.current_id()
         if i is None:
             self._clear_options()
+        elif self.key in EDIT_ROLES and not self._filling:
+            LAST_EDITABLE[0] = self
         if hasattr(self.provider, "picked") and not self._filling:
             try:  # the selected rows (the rail preview shows these)
                 self.provider.picked(self.selected_ids() if i is not None else [])
@@ -1635,7 +1643,11 @@ def date_edit(value, changed):
 
 
 # 0.59.0: which layers hold a list's items (the toolbar's Edit button)
-EDIT_ROLES = {"operations": ("areas", "linears"), "sections": ("section_lines",), "spots": ("spot_elevations",)}
+EDIT_ROLES = {"operations": ("areas", "linears"), "sections": ("section_lines",), "spots": ("spot_elevations",),
+              # (0.105.53: a hardscape's is its Area's or Alignment's when it follows one, `edit_target`)
+              "hardscape": ("areas", "linears", "hardscape"), "clearing": ("clearings",),
+              "buildings": ("buildings",), "planting_areas": ("planting_areas",)}  # fmt: skip
+LAST_EDITABLE = [None]  # the list with an Edit button a row was last picked in (Tab on the map edits its item)
 
 
 def _say_edit(text):
@@ -1675,7 +1687,8 @@ def edit_feature(session, roles, guid):
             if iface is not None:
                 iface.setActiveLayer(lyr)
                 iface.mapCanvas().zoomToSelected(lyr)
-                iface.actionVertexTool().trigger()
+                # (0.105.53, Fen 261224: "Nothing should ever open the vertex editor by default": the tool is the
+                # person's to choose)
         except Exception as e:  # noqa: BLE001 (never in the way: said)
             from .ridge_core import log as ridge_log
 

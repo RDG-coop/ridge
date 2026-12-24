@@ -272,9 +272,48 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             from qgis.PyQt.QtGui import QShortcut  # Qt 6
         except ImportError:  # Qt 5
             from qgis.PyQt.QtWidgets import QShortcut
-        self.tab_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Tab), canvas)
-        self.tab_shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
-        self.tab_shortcut.activated.connect(self.toggle_editing)
+        # 0.105.53 (Fen 261224: "if the 'Tab' in QGIS could toggle edit mode more reliably"): it was the map's own
+        # shortcut, so it worked only while the map had the keyboard: after a click in Ridge's panel or the Layers
+        # panel Tab moved between fields. Now the window's: wherever the keyboard is, Tab with the mouse over the
+        # map toggles editing; anywhere else, and while a field is being typed in, Tab is passed on as it was.
+        self.tab_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Tab), canvas.window())
+        self.tab_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.tab_shortcut.activated.connect(self._tab_pressed)
+
+    def _tab_is_for_editing(self) -> bool:
+        """Whether Tab means "toggle editing" now: the mouse is over the map, and nothing is being typed."""
+        from qgis.PyQt.QtGui import QCursor
+        from qgis.PyQt.QtWidgets import (
+            QAbstractSpinBox,
+            QApplication,
+            QComboBox,
+            QLineEdit,
+            QPlainTextEdit,
+            QTextEdit,
+        )
+
+        canvas = self.iface.mapCanvas() if self.iface is not None else None
+        if canvas is None:
+            return False
+        under = QApplication.widgetAt(QCursor.pos())
+        over_map = under is not None and (under is canvas or canvas.isAncestorOf(under))
+        typing = isinstance(QApplication.focusWidget(), (QLineEdit, QAbstractSpinBox, QComboBox, QPlainTextEdit,
+                                                         QTextEdit))  # fmt: skip
+        return bool(over_map and not typing)
+
+    def _tab_pressed(self):
+        if self._tab_is_for_editing():
+            return self.toggle_editing()
+        # not for the map: Tab as it would have been (the next field)
+        from qgis.PyQt.QtCore import QEvent
+        from qgis.PyQt.QtGui import QKeyEvent
+        from qgis.PyQt.QtWidgets import QApplication
+
+        w = QApplication.focusWidget()
+        if w is not None:
+            for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+                QApplication.sendEvent(w, QKeyEvent(kind, Qt.Key.Key_Tab, Qt.KeyboardModifier.NoModifier, "\t"))
+        return None
 
     def _install_sections_menu(self):
         """Ridge's sections in a numbered menu by the mouse (Fen 261203: "Could we do one in QGIS too?"). No key of
@@ -451,10 +490,33 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         """Editing on (with the vertex tool) or off (the edits kept, as Blender keeps them) for the
         current layer, if it is one of Ridge's editable layers. Returns whether it is editing now."""
         lyr = layer or (self.iface.activeLayer() if self.iface is not None else None)
-        if lyr is None or not lyr.customProperty("ridge/role") or not hasattr(lyr, "startEditing"):
+        ridge = lyr is not None and lyr.customProperty("ridge/role") and hasattr(lyr, "startEditing")
+        if layer is None and (not ridge or lyr.readOnly()):
+            # 0.105.53: the current layer is not one to edit (one Ridge works out, or none of Ridge's): the item
+            # picked in a Ridge list is edited, through its Edit button's own rule (a paving's Alignment)
+            from . import panel_qt
+
+            lst = panel_qt.LAST_EDITABLE[0]
+            if lst is not None and lst.current_id():
+                try:
+                    got = lst.edit_current()
+                except RuntimeError:  # (a list of a panel that is gone)
+                    panel_qt.LAST_EDITABLE[0], got = None, None
+                if got is not None:
+                    self.result("INFO", f"Editing {got.name()}: change it, then Refresh")
+                    return True
+        if not ridge:
+            if layer is None:
+                self.result(
+                    "INFO", "Tab edits a Ridge layer: pick one in the Layers panel, or an item in a Ridge list"
+                )
             return False
         if lyr.readOnly():
-            self.result("INFO", f"{lyr.name()} can't be edited")
+            self.result(
+                "INFO",
+                f"{lyr.name()} is worked out by Ridge and can't be edited: edit what it is made from (an Area, an "
+                "Alignment), or pick the item in its Ridge list and press Tab",
+            )
             return False
         if lyr.isEditable():
             if not lyr.commitChanges():
@@ -462,10 +524,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 return True
             self.result("INFO", f"Stopped editing {lyr.name()} (your changes are kept: Refresh to apply them)")
             return False
-        lyr.startEditing()
-        act = getattr(self.iface, "actionVertexTool", None) if self.iface is not None else None
-        if act is not None:
-            act().trigger()
+        lyr.startEditing()  # (0.105.53: the vertex tool is no longer switched on)
         self.result("INFO", f"Editing {lyr.name()}: Tab on the map again to stop")
         return True
 

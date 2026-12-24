@@ -291,11 +291,8 @@ class _Operations(_Provider):
         lyr.startEditing()
         iface = self.dock.iface
         if iface is not None:
-            iface.setActiveLayer(lyr)
-            act = getattr(iface, "actionVertexTool", None)
-            if act is not None:
-                act().trigger()
-        self.dock.result("INFO", f"Editing {lyr.name()}: move its points, then Refresh")
+            iface.setActiveLayer(lyr)  # (0.105.53: the vertex tool is no longer switched on: the tool is yours)
+        self.dock.result("INFO", f"Editing {lyr.name()}: change it, then Refresh")
 
     def select(self, i):
         from .ridge_core import grading

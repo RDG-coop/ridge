@@ -207,7 +207,9 @@ def add(project, shape: str, name: str = "", follows: str = "", coords=None, sid
         _write_line(project, el, coords, shape == AREA)
     else:
         _write_reference(project, el, follows, sid)
-    values = dict(DEFAULTS, Shape=shape, Follows=follows, **settings)
+    # (0.105.53, Fen 261224: "Under 'where graded over', the default should be 'hold its ground (a step)'": a new
+    # one's. One in a file from before, with nothing written, is read as it was: DEFAULTS is not changed)
+    values = {**DEFAULTS, "HoldsGround": NEW_HOLD, "Shape": shape, "Follows": follows, **settings}
     project.set_pset(el, PSET, {"RidgeKind": KIND, **values, "Id": next_tag(project)})
     set_layers(project, el, layers_in or DEFAULT_LAYERS[shape])
     states.mark_added_in_state(project, el, sid)
@@ -238,6 +240,7 @@ def _write_reference(project, el, follows, sid):
 
 HOLD_MODES = (("wall", "Held by a retaining wall"), ("holds", "Holds its ground (a step)"),
               ("bends", "Bends to the ground"))  # fmt: skip
+NEW_HOLD = "holds"  # what a new hardscape is given (0.105.53)
 
 
 def hold_mode(v) -> str:

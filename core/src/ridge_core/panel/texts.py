@@ -872,7 +872,8 @@ TIPS = {
     # 0.59.0 (Fen 261213: "an 'edit' button at the top of the list on the left side after the other icons, that put
     # the selected item into edit mode")
     "list_edit": "Edit the selected one: QGIS selects it, turns its layer's editing on and zooms to it; Blender "
-    "selects it and goes into Edit Mode",
+    "selects it and goes into Edit Mode. A paving that follows an Area or an Alignment is drawn from it: that is "
+    "what is edited",
     "soils_on": "Soils on or off, all at once: the soil units and test pits, their labels, the dotted lines "
     "where grading crosses a horizon, the soil in sections and under the terrain",
     "readout_text_size": "The size of the HUD's text, in points",

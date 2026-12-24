@@ -191,11 +191,25 @@ class RIDGE_OT_list_caret(bpy.types.Operator):
         return {"FINISHED"}
 
 
+SAID = [""]  # what the last look for something to edit said (a paving's Alignment edited in its place)
+
+
 def editable_object(key, ident):
     """The object that is the selected item of list key, to edit (0.59.0): a section's line, an operation's curve;
     None where it has none (a spot or a work area is not an object of its own)."""
     if not ident:
         return None
+    if key == "hardscape":  # (0.105.53: one that follows an Area or an Alignment is drawn from it: that is edited)
+        from .session import SESSION
+
+        ident, said = SESSION.edit_target(key, ident)
+        if said:
+            from .ridge_core import log as ridge_log
+
+            ridge_log.note(f"Edit: {said}")
+            SAID[0] = said
+        if not ident:
+            return None
     if key == "sections":
         from . import section_view
 
@@ -225,7 +239,10 @@ class RIDGE_OT_list_edit(bpy.types.Operator):
     def execute(self, ctx):
         from .ops import _fail
 
+        SAID[0] = ""
         obj = editable_object(self.key, lists.current(self.key))
+        if obj is None and SAID[0]:
+            return _fail(self, ValueError(SAID[0]))
         if obj is None:
             return _fail(self, ValueError("Select one first: it has nothing in the view to edit"
                                           if lists.current(self.key) else "Select one first"))  # fmt: skip
@@ -241,6 +258,8 @@ class RIDGE_OT_list_edit(bpy.types.Operator):
             bpy.ops.object.mode_set(mode="EDIT")
         except Exception as e:  # never silently
             return _fail(self, e)
+        if SAID[0]:
+            self.report({"INFO"}, SAID[0])
         return {"FINISHED"}
 
 
