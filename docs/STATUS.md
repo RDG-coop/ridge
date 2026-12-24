@@ -5,7 +5,11 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
-- **Built: 0.105.54** (branch `build/0.105.54`): a section's Export PDF saves where it is chosen, on an ANSI or
+- **Built: 0.105.55** (branch `build/0.105.55`): Name, Created in and Demolished in first in the options of
+  every list of built things; a thing deleted in a later phase is demolished there; a demolished hardscape's
+  dig-out counted back; a section draws the buildings it sees and cuts, and a tree with no model as a natural
+  outline. Not looked at in real windows.
+- **Before it: 0.105.54** (branch `build/0.105.54`): a section's Export PDF saves where it is chosen, on an ANSI or
   Arch sheet chosen; Export DXF writes its lines at their true size. Not looked at in real windows.
 - **Before it: 0.105.53** (branch `build/0.105.53`): grading about a third faster on Site E's copy with the same
   ground; in QGIS a grading edit is regraded by Refresh's own step (the window answers, the times are shown);

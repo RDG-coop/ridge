@@ -299,6 +299,16 @@ def edit(project, el, sid=states.BASE, coords=None, layers_in=None, **values):
 
 
 def remove(project, el, sid=states.BASE):
+    """Taken out in sid. 0.105.55 (Fen 261224: "if you manually delete ... an object in a phase after it was
+    created ... it becomes demolished in that phase, and still exists in prior phases"): one of an earlier phase,
+    removed in a later phase's Base, is demolished there (`phases.set_demolished`); in the phase it was created
+    in it is removed; in an iteration it is hidden there, as before."""
+    from . import phases
+
+    ps = phases.phase_of_state(project, sid)
+    if states.is_base(project, sid) and states.is_standard(project, el) and ps in phases.can_demolish_in(project, el):
+        phases.set_demolished(project, el, ps)
+        return
     if states.is_base(project, sid) or states.exists_only_in(project, el, sid):
         ifcopenshell.api.run("root.remove_product", project.model, product=el)
     else:

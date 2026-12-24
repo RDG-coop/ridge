@@ -4,6 +4,49 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.55: Name, Created in and Demolished in on every list of built things; buildings in a section
+Fen 261224: "Could additive objects (such as terrain operations, hardscapes, plantings, planting areas, clearings,
+... structures, and entourage/objects), all have under the list their first input be name, second be 'Created
+in', and third be 'Demolished In'"; "the 'created in' phase would always default to the one that you created it
+in, the Demolished in would always default to 'Never'"; "Re plants, their status can stay".
+
+- **The first options of a row** (`HostSession.life_fields`, `LIFE_LISTS`, `list_life`, `set_list_life`):
+  hardscape and entourage objects have Name, Created in, Demolished in; plants and planting areas Name, Created
+  in, then their Status as it was; terrain operations and clearings Name and Created in (an operation's ground
+  is what the next phase starts from, a clearing is itself a taking away: neither is demolished); structures
+  their Name before the Built in (now reading "Created in") and Demolished in they had. Added in one place,
+  where each app reads and sets any list's options: no list's own code changed. A row that is not a built thing
+  of its own (a species, a retaining wall worked out from an Alignment) is as it was. One that is an
+  iteration's own shows its phase and cannot change it.
+- **Demolished in** (`phases.set_demolished`, `demolished_in`, `can_demolish_in`; `Ridge_Life.DemolishedIn`;
+  `states.visible`): a phase after the one it was created in. It stands in the phases before and is gone from
+  that one on, in that phase's iterations too. Created later than it was demolished, it is no longer demolished.
+- **Deleted by hand** (Fen: "if you manually delete ... an object in a phase after it was created ... it becomes
+  demolished in that phase, and still exists in prior phases it was created in, but if you manually delete in
+  the phase it was created in, it outright deleted"; `edits.delete`, `hardscape.remove`,
+  `structureservice.remove_building`): so in both apps' views and with a list's bin. In an iteration of the
+  later phase it is gone from that iteration only, as before. A plant's is its Status, as since 0.105.52.
+- **A demolished hardscape's ground** (Fen: "Put it back"; `earthworks._hardscape_rows`): the terrain under a
+  hardscape is the finished grade all along (only its dig-out was counted), so what goes back in is that volume,
+  counted as fill in the phase it is demolished in.
+- A demolished thing's row is not in the lists of the phases it is gone from: it is brought back from a phase
+  it still stands in (Demolished in: Never).
+
+Fen 261224, of a section drawing: "The trees arent using their profiles, many of them are those lollipop style.
+And the building doesnt show up at all."
+
+- **Buildings in a section** (`sectionviews._buildings`, `Cut.buildings`; the PDF and the DXF,
+  `RIDGE-SECT-BUILDINGS`, `-CUT`): a section never collected them. Each building's parts as the iteration has
+  them are laid onto the section's plane: what stands beyond the line within its depth is drawn as it is seen,
+  the farthest palest, under the plants; where the line passes through one, its cut is drawn heavy; its name
+  over it.
+- **A tree with no model** (`plantmodels._stock_profile`): 692 of that project's 694 trees have a species with
+  no model in the IFC, so each was the stand-in, a circle on a stick. The stand-in is an uneven crown on a trunk
+  that widens to the ground, turned by where the tree stands. A species with a model draws its own outline, as
+  before.
+
+Not tested: real windows; a Mac.
+
 ## 0.105.54: a section's drawing saved where it is chosen, on a paper chosen, and as a DXF
 Fen 261224: "under section, the Section Drawing export was never figured out. Can you make the PDF export actually
 work, and also include a button that exports a DXF as well? Can there be a standard paper size selector for the PDF

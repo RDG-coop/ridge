@@ -150,3 +150,90 @@ def test_the_other_lists_have_their_name_and_created_in_first(site, tmp_path):  
     assert s.set_list_life("operations", pad.GlobalId, panel.PHASE_KEY, first) and phases.phase_of(p, pad) == first
     # a list that has none: untouched
     assert s.list_life("sections", "x", None) is None and not s.set_list_life("sections", "x", panel.NAME_KEY, "y")
+
+
+def test_a_section_draws_the_buildings_it_sees_and_cuts(site, tmp_path):  # noqa: F811
+    """Fen 261224, of a section drawing: "the building doesnt show up at all" and "The trees arent using their
+    profiles, many of them are those lollipop style". A building beyond the line within its depth is drawn as it
+    is seen from the line; one the line passes through is drawn where it is cut; in the PDF and the DXF. A tree
+    whose species has no model is an uneven crown on a trunk, turned by where it stands."""
+    import numpy as np
+    from test_fromscan import E0, H0, N0
+
+    from ridge_core import cadexport, fromscan, plantmodels, sectionviews, terrain
+    from ridge_core.fromscan_sample import sample
+
+    p = site
+    z, gt = np.full((40, 40), 300.0), (E0 - 200.0, 10.0, 0.0, N0 + 200.0, 0.0, -10.0)
+    for key, tin in terrain.dem_to_tiles(z, gt, p, 100.0, nodata=-9999.0).items():
+        terrain.write_tile(p, key, tin, "EXISTING", 100.0)
+    run = fromscan.open_run(sample(tmp_path / "site_points.gpkg", E0, N0, H0, version=5))
+    fromscan.bring_in_buildings(p, run)
+    b = fromscan.buildings(p)[0]
+    x0, y0, x1, y1 = fromscan.footprint(p, b).bounds
+    cy = (y0 + y1) / 2.0
+    s = _session(p)
+
+    def cut_at(y, name):
+        # (west to east: looking to the left of the line is looking north)
+        g = s.sections.add_section((x0 - 20.0, y), (x1 + 20.0, y), name=name)
+        return g, s.sections.section_cut(g)
+
+    # the line through the building: cut where it passes, and what stands beyond it seen
+    g, c = cut_at(cy, "Through")
+    (mine,) = [q for q in c.buildings if q["name"] == (b.Name or "")]
+    assert mine["cut"] and mine["seen"] and mine["behind"] == 0.0
+    xs = [q[0] for sg in mine["cut"] for q in sg]
+    assert min(xs) == pytest.approx(20.0, abs=2.0) and max(xs) == pytest.approx(20.0 + (x1 - x0), abs=2.0)  # (eaves)
+    top = max(q[1] for sg in mine["cut"] for q in sg)
+    assert c.z_range()[1] >= top  # (the sheet takes its roof in)
+    page = s.sections.section_page(g)
+    assert any(k == "text" and a[2] == (b.Name or "") for k, a in page.ops)
+    got = cadexport.read_dxf(s.sections.section_dxf(g, tmp_path / "s.dxf"))
+    assert {"RIDGE-SECT-BUILDINGS", "RIDGE-SECT-BUILDINGS-CUT"} <= set(got["layers"])
+    # the line in front of it: seen whole, nothing cut
+    _g, c = cut_at(y0 - 10.0, "In front")
+    (mine,) = [q for q in c.buildings if q["name"] == (b.Name or "")]
+    assert not mine["cut"] and mine["seen"] and mine["behind"] == pytest.approx(10.0, abs=2.0)
+    ring = np.vstack(mine["seen"])
+    assert ring[:, 0].min() == pytest.approx(20.0, abs=2.0) and ring[:, 0].max() == pytest.approx(
+        20.0 + x1 - x0, abs=2
+    )
+    # the line behind it: it is on the viewer's side, not drawn
+    _g, c = cut_at(y1 + 10.0, "Behind")
+    assert not [q for q in c.buildings if q["name"] == (b.Name or "")]
+    # a tree with no model: one high and one wide, not a circle, and not the same turned another way
+    a1 = plantmodels.profile_for(None, "Tree", 40.0, 30.0, seed=1)
+    a2 = plantmodels.profile_for(None, "Tree", 40.0, 30.0, seed=2)
+    assert a1[:, 1].max() == pytest.approx(40.0) and np.ptp(a1[:, 0]) == pytest.approx(30.0, abs=1.5)
+    assert a1.shape == a2.shape and not np.allclose(a1, a2)
+    assert sectionviews  # (the module the cut is worked out in)
+
+
+def test_a_lists_bin_follows_the_same_rule(site, tmp_path):  # noqa: F811
+    """The rule for a deletion by hand holds for a list's bin too: a hardscape or a building removed in a phase
+    after the one it was created in is demolished there and stands before it; in its own phase it is removed."""
+    from test_fromscan import E0, H0, N0
+
+    from ridge_core import fromscan
+    from ridge_core.fromscan_sample import sample
+
+    p = site
+    first, last, b_first, b_last = _two_phases(p)
+    s = _session(p)
+    pad = hardscape.add(p, hardscape.AREA, "Pad", sid=b_first, coords=[(0.0, 0.0), (9.0, 0.0), (9.0, 9.0)])
+    phases.assign(p, pad, first)
+    fromscan.bring_in_buildings(p, fromscan.open_run(sample(tmp_path / "site_points.gpkg", E0, N0, H0, version=5)))
+    barn = fromscan.buildings(p)[0]
+    s.sid = b_last
+    s.hardscape.remove_hardscape(pad.GlobalId)
+    assert (
+        phases.demolished_in(pad) == last and states.visible(p, pad, b_first) and not states.visible(p, pad, b_last)
+    )
+    n = len(fromscan.buildings(p))
+    s.structures.remove_building(barn.GlobalId)
+    assert fromscan.demolished_in(p, barn) == last and len(fromscan.buildings(p)) == n  # (demolished, not removed)
+    s.sid = b_first
+    guid = pad.GlobalId
+    s.hardscape.remove_hardscape(guid)
+    assert guid not in [e.GlobalId for e in hardscape.all_elements(p)]  # (in its own phase: removed)

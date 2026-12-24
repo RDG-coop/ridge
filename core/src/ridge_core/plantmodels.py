@@ -350,14 +350,26 @@ def profile(t):
     return None
 
 
-def _stock_profile(kind: str) -> np.ndarray:
+def _stock_profile(kind: str, seed: int = 0) -> np.ndarray:
     """A plain outline for a plant with no model, by its type: one high and one wide, its base at 0."""
     a = np.linspace(0.0, 2.0 * math.pi, 28, endpoint=False)
-    if kind == "Tree":  # a trunk a third of its height, a round crown
-        crown = np.column_stack([0.5 * np.sin(a), 0.675 + 0.325 * -np.cos(a)])
+    if kind == "Tree":
+        # 0.105.55 (Fen 261224, of a section of hundreds of scanned trees: "many of them are those lollipop style"):
+        # a tree with no model is a broad uneven crown on a trunk that widens to the ground, not a circle on a
+        # stick. `seed` turns its lobes, so a row of them is not one shape repeated. One high and one wide.
+        a = np.linspace(0.0, 2.0 * math.pi, 44, endpoint=False)
+        ph = float(seed % 997) * 0.731
+        r = 1.0 + 0.09 * np.sin(3 * a + ph) + 0.06 * np.sin(5 * a + 2.1 * ph) + 0.04 * np.sin(8 * a + 0.7 * ph)
+        x = 0.5 * r * np.sin(a)
+        z = 0.64 + 0.36 * r * -np.cos(a) * (1.0 - 0.12 * np.sin(a) ** 2)
+        x *= 1.0 / float(np.ptp(x))  # (one wide, whichever way its lobes lean)
+        z = 0.28 + (z - z.min()) * (1.0 - 0.28) / (z.max() - z.min())
+        crown = np.column_stack([x, z])
         k = int(np.argmin(crown[:, 1]))
         crown = np.roll(crown, -k, axis=0)
-        return np.vstack([[0.03, 0.0], [0.03, 0.36], crown[1:], [-0.03, 0.36], [-0.03, 0.0]])
+        low = float(crown[0, 1])  # (the trunk meets the crown at its lowest point, never inside it)
+        return np.vstack([[0.045, 0.0], [0.028, 0.12], [0.022, low], crown[1:], [-0.022, low], [-0.028, 0.12],
+                          [-0.045, 0.0]])  # fmt: skip
     if kind == "Shrub":  # a low dome from the ground
         half = np.linspace(0.0, math.pi, 16)
         return np.column_stack([0.5 * np.cos(half), np.sin(half)])
@@ -366,16 +378,17 @@ def _stock_profile(kind: str) -> np.ndarray:
     return np.array([(x, 1.0 - 0.5 * abs(x) * 2 if k % 2 else 0.0) for k, x in enumerate(xs)])
 
 
-def profile_for(t, kind: str, height: float, spread: float) -> np.ndarray:
+def profile_for(t, kind: str, height: float, spread: float, seed: int = 0) -> np.ndarray:
     """The outline to draw a plant with in a section: its type's own profile scaled to the plant's height
-    and spread now, or a plain one for its type. (n, 2) of (across, up) in the plant's own units."""
+    and spread now, or a plain one for its type (seed: which way a tree's stand-in is turned, so many are not
+    one shape). (n, 2) of (across, up) in the plant's own units."""
     own = profile(t)
     if own is not None and np.ptp(own[:, 0]) > 0 and own[:, 1].max() > 0:
         ring = own.copy()
         ring[:, 0] *= float(spread) / float(np.ptp(own[:, 0]))
         ring[:, 1] *= float(height) / float(own[:, 1].max())
         return ring
-    return _stock_profile(kind) * (float(spread), float(height))
+    return _stock_profile(kind, seed) * (float(spread), float(height))
 
 
 def footprint(t):
