@@ -712,12 +712,25 @@ def tree_filter(ids) -> str:
     return " OR ".join(keep)
 
 
+def _sized(project, el, vals) -> None:
+    """A scanned tree given the scan's height and width, as its size at the first phase (0.105.53). The Mature
+    height and spread an older Ridge gave it as its own are taken off first: its species' are what it grows to."""
+    from . import plantbrowser
+
+    for old in ("MatureHeight", "MatureSpread"):
+        if old in plantbrowser.own_values(el):
+            plantbrowser.set_plant_value(project, el, old, "")
+    for key in ("HeightNow", "WidthNow"):  # (the height first: the width is kept in proportion to its growth)
+        if vals.get(key):
+            plantbrowser.set_plant_value(project, el, key, vals[key])
+
+
 def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_confidence=None,
                    progress=None) -> Brought:  # fmt: skip
     """The scan's trees as Existing plants in the starting state (see the module's notes). within (a local
     outline), min_height (project units) and min_confidence: those asked for, else the project's settings.
     progress: fn(fraction 0..1) (0.99.0: 6,500 trees take a minute or two)."""
-    from . import phases, plantbrowser, plants, states
+    from . import phases, plants, states
     from .sampling import GradeSampler
 
     _check_crs(project, run)
@@ -807,7 +820,10 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
             z = float(np.asarray(grade.sample(np.array([[x, y]])), float)[0])
         if not np.isfinite(z):  # (no terrain there: the ground the scan measured at the trunk)
             z = _num(r.get("ground_z"), oz / k) * k - oz
-        vals = {"MatureHeight": _num(r.get("height")), "MatureSpread": _num(r.get("canopy_width"))}
+        # (0.105.53, Fen 261224: "they can grow relative to the mature height and width of the species assigned to
+        # them": the scan's height and width are the tree's at the first phase, `plantbrowser.set_size_now`. Until
+        # then they were its own Mature height and spread: full grown, whatever its species)
+        vals = {"HeightNow": _num(r.get("height")), "WidthNow": _num(r.get("canopy_width"))}
         vals = {key: v * k for key, v in vals.items() if v is not None and v > 0}
         extra = {
             "Dbh": (_num(r.get("dbh")) or 0.0) * k or None,
@@ -836,8 +852,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
         else:
             pending.append((tid, x, y, z, vals, extra, conf))  # (placed together below)
             continue
-        for key, v in vals.items():
-            plantbrowser.set_plant_value(project, el, key, v)
+        _sized(project, el, vals)
         _stamp(project, el, "tree", run, tid, conf, _tree_now(project, el), extra)
         if conf is not None and conf < CHECK_BELOW:
             out.to_check += 1
@@ -848,8 +863,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
         for n, (el, (tid, _x, _y, _z, vals, extra, conf)) in enumerate(zip(made, pending, strict=True)):
             if progress and n % 200 == 0:
                 progress(0.8 + 0.2 * n / len(pending))
-            for key, v in vals.items():
-                plantbrowser.set_plant_value(project, el, key, v)
+            _sized(project, el, vals)
             _stamp(project, el, "tree", run, tid, conf, _tree_now(project, el), extra)
             if conf is not None and conf < CHECK_BELOW:
                 out.to_check += 1

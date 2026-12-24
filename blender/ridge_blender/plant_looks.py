@@ -1265,6 +1265,37 @@ def forget_facts() -> None:
     _FACTS["key"] = None
 
 
+DRAWN = "ridge_drawn_scale"  # on a plant's object: the size Ridge last gave it (0.105.53)
+BY_HAND = 0.005  # a size this share off what Ridge drew, on any axis, was made by hand
+
+
+def resized(o):
+    """(sideways, upward): how many times the size Ridge gave it a plant's object is now, or None when it is as
+    Ridge drew it (or Ridge has not sized it yet)."""
+    drawn = o.get(DRAWN)
+    if drawn is None or len(drawn) != 3 or min(abs(float(q)) for q in drawn) < 1e-9:
+        return None
+    r = [float(o.scale[i]) / float(drawn[i]) for i in range(3)]
+    if all(abs(q - 1.0) <= BY_HAND for q in r):
+        return None
+    return (r[0] + r[1]) / 2.0, r[2]
+
+
+def resized_by_hand(session, o, el=None) -> bool:
+    """Whether a plant's object was sized by hand in the view and is one whose size that sets: an existing plant
+    (Fen 261224: "for existing trees, I may be adding a lot of them quickly and custom, so it would be great if I
+    could use blenders scale without a lot of data entry"). A planted one's size is how it was planted: put back."""
+    if resized(o) is None or o.hide_viewport or session.project is None:
+        return False
+    from .ridge_core import plantlife
+
+    try:
+        el = el if el is not None else session.project.model.by_guid(str(o.get("ridge_guid") or ""))
+        return bool(plantlife.planted_on(session.project, el)[1])
+    except Exception:  # noqa: BLE001 (an object the IFC doesn't know: not a plant to size)
+        return False
+
+
 def _facts(session, objs) -> dict:
     """{object name: (GlobalId, element, its kind, the kind's name, the kind's GlobalId, status,
     its own turn (radians), its own size (-1 to 1))}, or None for an object the IFC doesn't know."""
@@ -1432,9 +1463,14 @@ def apply_life(session, objs=None, eye=None) -> int:
             sxy = sz if (model or w <= 0) else st["spread"] / w
             s = (sxy * own, sxy * own, sz * own)
         was = o.scale
-        if abs(was[0] - s[0]) > 1e-5 or abs(was[1] - s[1]) > 1e-5 or abs(was[2] - s[2]) > 1e-5:
+        if resized_by_hand(session, o, _el):
+            pass  # (0.105.53: an existing plant sized by hand in the view: left as it was put until that is applied)
+        elif abs(was[0] - s[0]) > 1e-5 or abs(was[1] - s[1]) > 1e-5 or abs(was[2] - s[2]) > 1e-5:
             o.scale = s
+            o[DRAWN] = [float(q) for q in s]
             n += 1
+        elif o.get(DRAWN) is None:
+            o[DRAWN] = [float(q) for q in s]
         if lvl not in BILLBOARDS:  # (a Billboard is turned to the eye: turn_billboards)
             rz = turn if turns else 0.0
             if abs(o.rotation_euler.z - rz) > 1e-6:

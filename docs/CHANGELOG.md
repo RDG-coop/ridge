@@ -4,6 +4,83 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.53: grading faster, Edit on more lists, Tab, an existing tree's size, models linked from Ridge Files
+Fen 261224, of Site E: "I just ran a grading operation on this site that took what felt like minutes", and of
+0.105.51: "IM still getting very long grading refresh times in that file".
+
+- **Measured on a copy of Site E** (three operations, 25 tiles; one Alignment moved half a foot, then Refresh),
+  on the build PC: the regrade 25.4 s before, 17.7 s after (the Driveway); 25.1 s and 17.8 s (the Road). The
+  graded ground is the same to the last bit both times (every surface's points and triangles compared). In a
+  QGIS session: 28.4 s and 20.0 s.
+- **A point's place along a line, asked once** (`util.along`; `sections.locate`, `Armature.heights_along`).
+  Grading asked where the same points lie along the same Alignment three and four times running (its height
+  there, its cross-section's shape there, its sides' runs there), each a look along the whole line.
+- **The ground's triangles ready for a query** (`sampling.TinSampler`): what the test of a point against a
+  triangle needs of the triangle alone is worked out once; a query took each triangle's corners from the points
+  again for every point tested.
+- **QGIS: a grading edit is regraded by Refresh's own step** (`reconcile._GroundWhenAsked`). Applying the edit
+  regraded the phase on the spot, on the main thread: the window did not answer, no progress showed, and
+  Refresh, finding the ground graded, said "terrain untouched" and gave no times. Only what is placed in the
+  same Refresh (a plant, an object, a context feature) asks for the new ground first. It was graded once
+  before too: this does not shorten it, it shows it and its times.
+- Not found here: the 16 s of "Checking what changed" in Fen's log (0.1 s on the copy).
+
+Fen 261224: "howabout just an 'edit' icon next to the trash on the right side above each list, and when you
+click that, it edits the feature you have selected?"; "Nothing should ever open the vertex editor by default";
+"if the 'Tab' in QGIS could toggle edit mode more reliably".
+
+- **Edit on hardscape, clearings, buildings and planting areas** (`panel.EDIT_LISTS`; it was on operations,
+  sections, spots and work areas). What it edits is said once (`HostSession.edit_target`): a paving that
+  follows an Area or an Alignment is drawn from it, so that Area or Alignment goes into editing, and it is said.
+- **QGIS never switches the vertex tool on** (three places did).
+- **Tab in QGIS** was the map's own key: it worked only while the map had the keyboard. It is the window's:
+  with the mouse over the map and nothing being typed, Tab toggles editing; anywhere else it is passed on as
+  Tab. With a layer Ridge works out current (or none of Ridge's), Tab edits the item picked in a Ridge list.
+
+Fen 261224: "often I dont know the age of the trees. Id like to be able to place a tree and scale it to the size
+shown in the Lidar Scan ... age the tree to the relative proportion of its mature size".
+
+- **An existing plant's Height and Width at the first phase** (`plantbrowser.set_size_now`,
+  `plantlife.age_for_height`): its age there is worked out along its species' growth and kept as its own, so it
+  grows on with the years. As tall as its species' mature height or taller: full grown at that height. Its
+  width is kept as its own proportion.
+- **An existing tree scaled by hand in Blender keeps that size** (Fen: "for existing trees, I may be adding a lot
+  of them quickly and custom, so it would be great if I could use blenders scale without a lot of data entry";
+  "If I scaled it to a size, I would want the existing tree to retain that exact size"). Ridge remembers the size
+  it drew each plant at (`plant_looks.DRAWN`); an existing plant whose size differs is read as an edit, as a
+  move is (`edits._diff` "resized", `_take_sizes`): it is that tall and that wide on the date shown, and Ridge
+  draws it so from then on. A drawing before the edit is applied leaves it as it was put. A planted (new) one
+  is put back: its size is how it was planted.
+- **Trees from Ridge Points grow** (Fen: "they can grow relative to the mature height and width of the species
+  assigned to them"): the scan's height and width are the tree's at the first phase (`fromscan._sized`), not its
+  own mature size. Trees already brought in change when they are brought in again.
+- **A plant marked Existing is the first phase's** (Fen: "if the tree is marked existing, it goes into the
+  Existing phase and follows these rules"; `plantservice.set_plant_status`).
+
+Fen 261224: "I think linked from disk is the move, and by disk I mean the Ridge Files folder that comes with
+each project"; "Under 'where graded over', the default should be 'hold its ground (a step)'".
+
+- **Plant models start out kept in Ridge Files** (Advanced › Keep them in Ridge Files, on unless switched off):
+  a .blend that never had it switched moves its models there at its next save.
+- **A new paving holds its ground with a step.** Those in a file already are as they were.
+
+Fen 261224: "can you unlock all the layers in QGIS that dont need to be locked?"; "Still not seeing the hardscape
+edit options for items that arent attached to an alignment/area".
+
+- **An Area hardscape with its own outline is edited in QGIS's Hardscape layer** (`layers.load_hardscape`,
+  `reconcile._apply_hardscape_edits`, `hardscape.own_outline`): the layer can be edited when there is one; its
+  reshaped outline is taken at Refresh; one deleted there is removed. A change there to one that follows an
+  Area or an Alignment, or to a line with a width, is said and drawn again as it was.
+- Every other locked layer is one Ridge works out, except soil units and test pits, whose edits nothing applies
+  yet: not unlocked.
+
+Looked at in a real window (a map and two fields, on the build PC): Tab with the mouse over the map and the
+keyboard elsewhere toggles editing on and off; while a field is typed in, and with the mouse off the map, Tab
+goes to the next field. The first try passed the key on to the widget that had the keyboard, which came back
+to Ridge's shortcut without end: the keyboard is moved to the next field instead.
+
+Not tested: the rest in real windows; a Mac; Tab's focus on a Mac.
+
 ## 0.105.52: a plant model's pictures go with the Blender file, and trees from Ridge Points are in the first phase
 Fen 261224, of a colleague's project opened on a Mac: "my trees lost their texture again. Can you debug why this
 is happening?" The log said: "11 files this Blender file reads not found on this computer: bq_Bark_...".

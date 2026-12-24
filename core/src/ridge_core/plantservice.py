@@ -637,7 +637,29 @@ class PlantService:
 
         els = [self.project.model.by_guid(g) for g in guids]
         self.session.timeline.forget_life()
-        n = plants.set_status(self.project, els, self.session.phase_id(), status)
+        n = 0
+        if status == "Existing":
+            # 0.105.53 (Fen 261224: "if the tree is marked existing, it goes into the Existing phase and follows
+            # these rules"): a plant marked Existing while a later phase is shown is the first phase's, inherited
+            # there, not one planted later. One an iteration changed stays where it is (only standard ones).
+            from . import phases, states
+
+            first = phases.phases(self.project)[0]["id"] if phases.phases(self.project) else None
+            if first is not None and self.session.phase_id() != first:
+                for el in els:
+                    if phases.phase_of(self.project, el) not in (None, first) and states.is_standard(
+                        self.project, el
+                    ):
+                        phases.assign(self.project, el, first)
+                        n += 1
+                if n:
+                    from . import log
+
+                    log.did(
+                        f"{n} plant{'' if n == 1 else 's'} marked Existing put in the "
+                        f"{phases.phases(self.project)[0]['name']} phase (existing plants are that phase's)"
+                    )
+        n += plants.set_status(self.project, els, self.session.phase_id(), status)
         self.session.ifc_dirty = self.session.ifc_dirty or bool(n)
         return n
 

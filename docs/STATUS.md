@@ -5,7 +5,14 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
-- **Built: 0.105.52** (branch `build/0.105.52`): the pictures of plant models taken from another library are
+- **Built: 0.105.53** (branch `build/0.105.53`): grading about a third faster on Site E's copy with the same
+  ground; in QGIS a grading edit is regraded by Refresh's own step (the window answers, the times are shown);
+  Edit on hardscape, clearings, buildings and planting areas; Tab in QGIS from anywhere over the map; no vertex
+  tool switched on; an existing plant's height and width at the first phase, taken from its size in Blender's view when it is
+  scaled by hand; trees from Ridge Points grow; a plant marked Existing is the first phase's; an Area hardscape
+  with its own outline edited in QGIS; plant models linked from Ridge
+  Files unless switched off; a new paving holds its ground with a step.
+- **Before it: 0.105.52** (branch `build/0.105.52`): the pictures of plant models taken from another library are
   packed into the .blend at saving and looked for in this computer's asset libraries at opening (the trees were
   pink on another computer); trees from Ridge Points are in the first phase; a plant object with no id no longer
   stops the plants being shown in another style. Not looked at in real windows.

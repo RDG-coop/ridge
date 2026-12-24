@@ -305,7 +305,12 @@ def earthworks_table(project, sid) -> dict:
 
 # 0.59.0: the lists whose selected item can be put into edit mode by the toolbar's Edit button (after the other
 # icons), where the app has something of it to edit (QGIS: a layer's feature; Blender: an object)
-EDIT_LISTS = ("operations", "sections", "spots", "work_areas")
+# 0.105.53 (Fen 261224: "howabout just an 'edit' icon next to the trash on the right side above each list, and
+# when you click that, it edits the feature you have selected?"): hardscape, clearings, buildings and planting
+# areas too. What is edited for an item that is worked out from another (a paving that follows an Alignment) is
+# said once, by `HostSession.edit_target`.
+EDIT_LISTS = ("operations", "sections", "spots", "work_areas", "hardscape", "clearing", "buildings",
+              "planting_areas")  # fmt: skip
 
 # What each list's toolbar has (RDG request 0.8.5: one toolbar for every list, attached to it:
 # + and Open at the left, then ▲ ▼, the bin at the right). "open" is the list's file picker

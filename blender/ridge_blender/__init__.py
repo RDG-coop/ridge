@@ -388,8 +388,16 @@ def _on_save_pre(*_):
         from . import model_share
         from .session import SESSION
 
-        if SESSION.project is not None and any(
-            m.library is None for k in model_share.keys() for m in [bpy.data.meshes.get(model_share._head() + k)] if m
+        # (0.105.53: on by default, so also asked of a project whose IFC has no folder yet: nothing to do there)
+        if (
+            SESSION.project is not None
+            and model_share.models_folder(SESSION) is not None
+            and any(
+                m.library is None
+                for k in model_share.keys()
+                for m in [bpy.data.meshes.get(model_share._head() + k)]
+                if m
+            )
         ):
             model_share.offload(SESSION, True)
     except Exception as e:  # never in the way of saving; said

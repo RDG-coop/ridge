@@ -92,3 +92,30 @@ def cdt_edges(edges):
     import numpy as np
 
     return np.ascontiguousarray(np.asarray(edges).reshape(-1, 2), dtype=np.uintc)
+
+
+_ALONG = {}  # {(the line's bytes, the points' bytes): each point's distance along the line}: the last few asked
+ALONG_KEPT = 12
+
+
+def along(line_xy, xy):
+    """Each point's distance along a polyline to its nearest place on it (shapely's `line_locate_point`), the last
+    few answers remembered (0.105.53, Site E, Fen 261224: "very long grading refresh times"). Grading asks this of
+    the same points on the same line three and four times running (an Alignment's height there, its
+    cross-section's shape there, its sides' runs there, each its own look along the whole line), and looking
+    along a line of hundreds of points is the slowest single step of a regrade. The answer is the same array
+    every time: never change it in place."""
+    import numpy as np
+    import shapely
+
+    line_xy = np.ascontiguousarray(line_xy, dtype=float)
+    xy = np.ascontiguousarray(xy, dtype=float)
+    key = (line_xy.shape, line_xy.tobytes(), xy.shape, xy.tobytes())
+    got = _ALONG.get(key)
+    if got is None:
+        got = shapely.line_locate_point(shapely.LineString(line_xy), shapely.points(xy))
+        got.setflags(write=False)
+        if len(_ALONG) >= ALONG_KEPT:
+            _ALONG.pop(next(iter(_ALONG)))
+        _ALONG[key] = got
+    return got

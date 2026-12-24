@@ -32,6 +32,25 @@ def _drawn(added, changed, deleted, plan):
             list(deleted) + [g for g in gone if g])  # fmt: skip
 
 
+class _GroundWhenAsked:
+    """The ground of an iteration whose grading was just edited, regraded the first time a height is asked of it
+    (0.105.53): what is placed in the same Refresh as a grading edit stands on the new ground, and a Refresh that
+    places nothing leaves the regrade to its own step."""
+
+    def __init__(self, project, sid):
+        self._project, self._sid, self._ground = project, sid, None
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        if self._ground is None:
+            from .ridge_core import phases
+
+            regrade.regrade(self._project, phases.phase_of_state(self._project, self._sid))
+            self._ground = GradeSampler(self._project, self._sid)
+        return getattr(self._ground, name)
+
+
 class ReconcileMixin:
     """Applies layer edits to the IFC (mixed into RidgeSession)."""
 
@@ -418,6 +437,56 @@ class ReconcileMixin:
 
         return _shapely_of(g)
 
+    def _apply_hardscape_edits(self) -> dict:
+        """0.105.53 (Fen 261224: "I cant seem to edit hardscapes"; "items that arent attached to an
+        alignment/area"): the Hardscape layer's edits. An Area hardscape with its own outline, reshaped: its
+        outline. One deleted there: removed. Anything else (one that follows an Area or an Alignment, a line with
+        a width, a polygon drawn new) is not this layer's to change: said, and drawn again as it is."""
+        if "hardscape" not in self.loaded:
+            return {}
+        from .ridge_core import edits as core_edits
+        from .ridge_core import hardscape
+        from .ridge_core import log as ridge_log
+
+        a, c, d = _drawn(*self._diff("hardscape"), lambda f: True if self._geom(f) is not None else None)
+        p, sid, n, left = self.project, self.sid, 0, []
+        for f, (old_wkb, _old_attrs) in c:
+            if bytes(f.geometry().asWkb()) == bytes(old_wkb or b""):
+                continue
+            el = p.model.by_guid(to_python(f[GUID]))
+            if not hardscape.own_outline(el):
+                follows = hardscape.params(el).get("Follows")
+                left.append(f"“{el.Name}” " + (f"follows {follows}: edit that" if follows else
+                                               "is a line with a width: change it in its options"))  # fmt: skip
+                continue
+            g = self._geom(f)
+            parts = [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > 0]
+            if not parts:
+                left.append(f"“{el.Name}” was left with no outline: kept as it was")
+                continue
+            ring = np.asarray(max(parts, key=lambda q: q.area).exterior.coords, float)[:-1, :2]
+            local = p.local_points(np.column_stack([ring, np.zeros(len(ring))]))[:, :2]
+            hardscape.edit(p, el, sid, coords=local)
+            n += 1
+        gone = 0
+        for guid in d:
+            try:
+                core_edits.delete(p, p.model.by_guid(guid), sid)
+                gone += 1
+            except RuntimeError:  # (not in this file any more)
+                continue
+        if a:
+            left.append(f"{len(a)} polygon(s) drawn in the Hardscape layer: add a hardscape with + in its list")
+        if left:
+            self.log("Hardscape: " + "; ".join(left))
+            ridge_log.note("Hardscape layer: " + "; ".join(left))
+        if n or gone:
+            self.ifc_dirty = True
+            self.hardscape.hardscape_pending = True
+        if n or gone or left:
+            self._edits_applied = True  # (the layer is drawn again from the IFC)
+        return {"hardscape": (0, n, gone)}
+
     def _apply_clearing_edits(self) -> dict:
         """0.105.15 (Fen 261222: clearings "should always be editable, adding, removing points"): the Clearings
         layer's edits. An outline reshaped is the clearing's; a new polygon, a new clearing (Area, in this state's
@@ -471,17 +540,19 @@ class ReconcileMixin:
         counts.update(self._apply_area_inside_edits())
         counts.update(self._apply_section_spot_edits())
         counts.update(self._apply_clearing_edits())
+        counts.update(self._apply_hardscape_edits())
 
-        # terrain may have changed: regrade this phase before placing plants
+        # terrain may have changed: this phase is regraded before anything is placed on it. 0.105.53 (Site E, Fen
+        # 261224: "very long grading refresh times"): only when something is placed (a plant, an object, a context
+        # feature: `_GroundWhenAsked`). It was regraded here every time, on the main thread with no progress shown
+        # and the window not answering, and Refresh, finding the terrain already graded, said "terrain untouched"
+        # and timed nothing. Refresh's own regrade (in the background, with its progress and its times) does it.
         if any(
             any(v)
             for k, v in counts.items()
             if k in ("areas", "linears", "targets") or k.startswith(("tin:", "inside:", "sides:"))
         ):
-            from .ridge_core import phases
-
-            regrade.regrade(p, phases.phase_of_state(p, sid))
-            grade = GradeSampler(p, sid)
+            grade = _GroundWhenAsked(p, sid)
 
         def present(a, c, d):  # (Fen 0.10.0) a feature with no geometry: a new one waits, an emptied one goes
             def has(f):

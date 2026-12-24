@@ -234,9 +234,10 @@ class Armature:
 
     def heights_along(self, xy) -> np.ndarray:
         """For each point, the armature's height at its nearest point (an Alignment's stations)."""
-        line = shapely.LineString(self.points[:, :2])
+        from .util import along
+
         stations = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(self.points[:, :2], axis=0), axis=1))])
-        s = shapely.line_locate_point(line, shapely.points(np.asarray(xy, float)))
+        s = along(self.points[:, :2], xy)  # (0.105.53: shared with the cross-section's and the sides' look)
         return np.interp(s, stations, self.points[:, 2])
 
 

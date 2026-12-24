@@ -539,6 +539,26 @@ class PhaseOpsMixin:
         except RuntimeError:
             return None
 
+    def edit_target(self, key: str, ident: str) -> tuple:
+        """What the Edit button of list `key` edits for the item `ident` (0.105.53): (the id of the thing whose
+        shape is the person's, what to say or ""). An item worked out from another is not edited itself: a
+        hardscape that follows an Area or an Alignment is drawn from it at every Refresh, so that is what is
+        edited, and it is said. Everything else: itself."""
+        if key != "hardscape" or not ident or self.project is None:
+            return ident, ""
+        from . import hardscape
+
+        el = self._element(ident)
+        if el is None:
+            return ident, ""
+        follows = hardscape.params(el).get("Follows") or ""
+        if not follows:
+            return ident, ""
+        arm = hardscape.armature_of(self.project, follows, self.sid)
+        if arm is None:
+            return "", f"“{el.Name}” follows {follows}, which is not in this iteration: nothing to edit here"
+        return arm.GlobalId, f"“{el.Name}” follows “{arm.Name}” and is drawn from it: editing “{arm.Name}”"
+
     def _operation(self, guid):
         """The operation an id means in the open state: itself, or, where it was changed in this state (the Base
         one is hidden here), the state's own copy of it. None when it isn't in this file.

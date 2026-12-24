@@ -28,6 +28,18 @@ class TinSampler:
         tris = tin.triangles[tin.visible] if visible_only else tin.triangles
         self.p = tin.points
         self.t = tris
+        # 0.105.53 (Site E, Fen 261224: "very long grading refresh times"): what the test of a point against a
+        # triangle needs of the triangle alone (its first corner, its two sides from there, their cross product),
+        # worked out once, each a plain row of numbers. A query took the corners from the points again for every
+        # point it tested: the largest part of reading the ground while grading. The same arithmetic on the same
+        # values as before, so the same heights to the last bit.
+        self._tri_of = None
+        if len(tris):
+            a, b, c = (np.asarray(self.p[tris[:, i]], float) for i in range(3))
+            v0, v1 = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2]
+            self._tri_of = tuple(np.ascontiguousarray(q) for q in (
+                a[:, 0], a[:, 1], v0[:, 0], v0[:, 1], v1[:, 0], v1[:, 1],
+                v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1], a[:, 2], b[:, 2], c[:, 2]))  # fmt: skip
         self._starts = np.zeros(1, np.int64)
         self._tri = np.zeros(0, np.int64)
         self._shape = (0, 0)
@@ -79,14 +91,13 @@ class TinSampler:
         pair_point = np.repeat(np.arange(len(points)), n)  # which of these points each pair tests
         within = np.arange(int(n.sum()), dtype=np.int64) - np.repeat(np.cumsum(n) - n, n)
         cand = self._tri[np.repeat(first, n) + within]
-        a, b, c = (self.p[self.t[cand, i]] for i in range(3))
+        ax, ay, v0x, v0y, v1x, v1y, den_of, az, bz, cz = self._tri_of
         pt = xy[points][pair_point]
-        v0, v1 = b[:, :2] - a[:, :2], c[:, :2] - a[:, :2]
-        v2 = pt - a[:, :2]
-        den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]
+        v2x, v2y = pt[:, 0] - ax[cand], pt[:, 1] - ay[cand]
+        den = den_of[cand]
         with np.errstate(divide="ignore", invalid="ignore"):
-            u = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den
-            v = (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
+            u = (v2x * v1y[cand] - v1x[cand] * v2y) / den
+            v = (v0x[cand] * v2y - v2x * v0y[cand]) / den
         hit = np.nonzero((u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9))[0]
         if not len(hit):
             return
@@ -97,7 +108,8 @@ class TinSampler:
         at = np.flatnonzero(np.concatenate([[True], pp[1:] != pp[:-1]]))
         which = pp[at]
         h = hit[at]
-        out[points[which]] = a[h, 2] + u[h] * (b[h, 2] - a[h, 2]) + v[h] * (c[h, 2] - a[h, 2])
+        t = cand[h]
+        out[points[which]] = az[t] + u[h] * (bz[t] - az[t]) + v[h] * (cz[t] - az[t])
 
 
 def tin_sampler(el) -> TinSampler:
