@@ -38,6 +38,10 @@ And the building doesnt show up at all. Could you give this one more round".
   is one entry in `LIFE_LISTS`.
 - **Plants' Status stays**; operations and clearings have no Demolished in; a building keeps its own Built in
   and Demolished in (0.105.30), renamed and after its Name.
+- **A structure's Demolished in was made to mean the same** (Fen's answer: "Demolished in phase X means that
+  it should be gone in phase X"), kept as a new property (`Ridge_Building.GoneIn`) so that the old one, an event
+  in the phase that takes it down, is still read as what it showed (gone from the phase after): no saved
+  project changes, and no conversion pass is needed.
 - **"Put it back" is a count**: the terrain is the finished grade under a hardscape whatever happens to it.
 - **A demolished row is not listed in the phases it is gone from.** It was said it would stay listed; it is
   undone from a phase it still stands in. Listing it greyed is open.
@@ -58,11 +62,6 @@ And the building doesnt show up at all. Could you give this one more round".
   one by one in both apps (hardscape in both; the others through the core).
 
 ## Open
-
-- **A question for Fen: a structure's Demolished in.** It keeps its 0.105.30 meaning (the last phase it is
-  drawn in), so it reads one phase earlier than a hardscape's for the same thing. Changing it to read alike
-  would change what every saved project's buildings say; the full runs showed the tests that hold the old
-  meaning, and it was put back. Convert the saved value, or leave the two as they are?
 
 - Demolished rows listed, greyed, in the phases they are gone from.
 - Entourage objects' deletion by hand in Blender follows `edits.delete` (so the rule): not looked at.
