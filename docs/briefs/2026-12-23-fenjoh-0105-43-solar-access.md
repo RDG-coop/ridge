@@ -67,8 +67,13 @@ options. If I need to toggle between them, I can make two or more clearing with 
   (26,304 hours) and a sensible table (June's mean noon beam about 600 W/m2, a clear sky's 940; its peak at solar
   noon); NREL's PVWatts, with its public demo key, gave the 8,760 hours and time zone the reader expects, at
   developer.nlr.gov (developer.nrel.gov did not answer from here).
-- Full runs: TESTRESULTS
-- **Not tested**: LOOKRESULT a real QGIS window; a Mac. No real site: the clearings tested are on the made-up
+- Full runs on this build's code: QGIS all passed (219 s); Blender all passed (260 s); core all passed, after the
+  weather button was given its hover text (a rule the suite holds) and an 0.105.40 test of a field's "shown
+  when" was brought up to date, and the whole suite run again.
+- **In a real Blender 5.3 window**: a solar clearing with Measure on Solar access: the pulldown before the months,
+  Solar access wanted, Falling on, Sky, the NREL key's field and Get the site's weather; its whole-day sun path
+  drawn; its lines in percent and peak sun hours; and back on Hours of sun, the fields as they were.
+- **Not tested**: a real QGIS window (none here); a Mac. No real site: the clearings tested are on the made-up
   site with two oaks. The clear sky model against a measured day. NREL with a person's own key (the demo key
   only).
 
