@@ -69,9 +69,9 @@ def test_click_for_options_is_off_at_start_and_esc_ends_it(session):  # noqa: F8
         d.refresh_ui()  # (a project opened: the panel brought up to date)
         assert not d.hud_btn.isChecked() and (d.hud_tool is None or canvas.mapTool() is not d.hud_tool)
         d.set_hud(True, quiet=True)
-        assert d.hud_btn.isChecked() and canvas.mapTool() is d.hud_tool and d._hud_key.isEnabled()
-        d._hud_key.activated.emit()  # (Esc, wherever the keyboard is)
-        assert not d.hud_btn.isChecked() and canvas.mapTool() is not d.hud_tool and not d._hud_key.isEnabled()
+        assert d.hud_btn.isChecked() and canvas.mapTool() is d.hud_tool and d.all_key.isEnabled()
+        d.all_key.activated.emit()  # (Esc, wherever the keyboard is)
+        assert not d.hud_btn.isChecked() and canvas.mapTool() is not d.hud_tool and not d.all_key.isEnabled()
     finally:
         d.set_hud(False)
         d.iface = None

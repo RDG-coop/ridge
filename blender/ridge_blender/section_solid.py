@@ -45,7 +45,14 @@ GHOST = "section_cut_ghost"  # 0.74.0: what a plan's cut took away, drawn faintl
 OUTLINE = "section_outline"  # the black lines round what the cut passes through
 SOURCE = "ridge_section_source"  # on a copy: its original's name
 OFF = "ridge_section_exact_off"  # on an original this switched off
-AT = "ridge_section_at"  # on a copy: where it was put (its world matrix), to see it moved by hand (0.105.39)
+# on a copy: where it was put, to see it moved by hand (0.105.39). 0.105.45 (Fen 261224, a section on: "It just
+# reproduced tons of copies of the building all over ... appears it did something similar to the trees"): this was
+# the world matrix the copy was given, compared with the world matrix Blender holds. Blender works that one out
+# again from the copy's place, turn and size, and what comes back is not what went in wherever those three cannot
+# say it (a skewed one: an unevenly scaled parent and a turned child) or only nearly (far from the origin): a copy
+# nobody touched read as moved by hand, and its original moved, at every cut. Now what is kept and compared is the
+# copy's own place, turn and size as one matrix (`matrix_basis`): only a hand, or Ridge, changes those
+AT = "ridge_section_basis"
 LAST = {"seconds": 0.0, "copies": 0}  # how long the last cut took (speed.py and the tests read it)
 
 
@@ -157,6 +164,14 @@ def stand_ins(obj) -> list:
     return [c for c in _copies() if c.get(SOURCE) == obj.name]
 
 
+def _world_of(obj):
+    """An object's world matrix, right for one switched off in the view too (`view.world_of`, 0.105.45: an
+    original this switched off has none worked out by Blender once its .blend is opened again)."""
+    from . import view
+
+    return view.world_of(obj)
+
+
 def carry_moves() -> int:
     """A cut copy moved by hand carries its original with it (0.105.39, Fen 261223: an architect's building under
     a section's cut: "after hitting select its objects and moving, you can see it leaves behind a bunch of the
@@ -166,28 +181,67 @@ def carry_moves() -> int:
     (from the originals). Returns how many originals were moved."""
     from mathutils import Matrix
 
-    moved = {}
+    moved, found = {}, []
     for c in _copies():
         at = c.get(AT)
         if at is None or len(at) != 16:
             continue
         was = Matrix([list(at[i : i + 4]) for i in range(0, 16, 4)])
-        now = c.matrix_world
-        if all(abs(a - b) < 1e-6 for ra, rb in zip(now, was, strict=True) for a, b in zip(ra, rb, strict=True)):
+        now = c.matrix_basis
+        if _same_place(now, was):
             continue
         try:
             delta = now @ was.inverted()
         except ValueError:  # (a copy squashed flat: nothing to carry)
             continue
-        c[AT] = [float(v) for row in now for v in row]
+        found.append((c, [float(v) for row in now for v in row]))
         moved.setdefault(str(c.get(SOURCE) or ""), delta)  # (an original cut in pieces: its first moved piece's)
+    if not found:
+        return 0
+    try:
+        for c, at in found:
+            c[AT] = at
+    except AttributeError:
+        # (0.105.45: asked while Blender draws a panel, where nothing may be written: the diagnostics filled with
+        # this, three times a redraw, while a building was dragged. Carried as soon as Blender allows)
+        _carry_later()
+        return 0
     n = 0
     for name, delta in moved.items():
         o = bpy.data.objects.get(name)
         if o is not None:
-            o.matrix_world = delta @ o.matrix_world
+            o.matrix_world = delta @ _world_of(o)
             n += 1
     return n
+
+
+def _same_place(now, was) -> bool:
+    """Whether two matrices are one place, turn and size: to a millionth of their own size (a distance far from the
+    origin is held less finely than one near it)."""
+    a, b = np.array(now, float), np.array(was, float)
+    return bool(np.abs(a - b).max() <= 1e-6 * max(1.0, float(np.abs(b).max())))
+
+
+_LATER = {"waiting": False}
+
+
+def _carry_later() -> None:
+    """`carry_moves` once more, as soon as Blender is not drawing (one call waiting at a time)."""
+    if _LATER["waiting"]:
+        return
+    _LATER["waiting"] = True
+
+    def run():
+        _LATER["waiting"] = False
+        try:
+            carry_moves()
+        except Exception as ridge_error:  # never silently, never in the way
+            from .ridge_core import log as ridge_log
+
+            ridge_log.caught(ridge_error, "carrying what was moved by its cut copy")
+        return None
+
+    bpy.app.timers.register(run, first_interval=0.0)
 
 
 def missing() -> list:
@@ -672,7 +726,7 @@ def _cut_lines(o, blks) -> int:
         for mat in o.data.materials:
             data.materials.append(mat)
     c = bpy.data.objects.new(o.name + " (cut)", data)
-    c.matrix_world = o.matrix_world.copy()
+    c.matrix_world = _world_of(o)
     c[KIND], c[SOURCE] = COPY, o.name
     c["ridge_section_kind"] = str(o.get(KIND) or "")
     c.hide_select = True
@@ -684,6 +738,9 @@ def _cut_lines(o, blks) -> int:
 
 
 def build(session) -> dict:
+    from . import view as _view
+
+    _view.settle_switched_off()  # (0.105.45: the originals a cut switched off, where their settings say)
     carry_moves()  # (0.105.39: what was moved by its cut copy is where it was put, before the cut is made again)
     return _build(session)
 
@@ -764,9 +821,9 @@ def _build(session) -> dict:
                         bpy.data.meshes.remove(me)
                     continue
                 shown = bpy.data.objects.new(o.name + " (cut)", me)
-                shown.matrix_world = o.matrix_world.copy()
+                shown.matrix_world = _world_of(o)
                 shown[KIND], shown[SOURCE] = COPY, o.name
-                shown[AT] = [float(v) for row in shown.matrix_world for v in row]  # (where it was put: `carry_moves`)
+                shown[AT] = [float(v) for row in shown.matrix_basis for v in row]  # (where it was put: `carry_moves`)
                 shown["ridge_section_kind"] = kind  # (0.35: a section's switch finds its copies by this)
                 shown.hide_select = True
                 shown.color = o.color
@@ -940,7 +997,7 @@ def _ghost_planes(o, planes, opacity, what):
             bpy.data.meshes.remove(me)
         return None
     g = bpy.data.objects.new(f"{o.name} ({what})", me)
-    g.matrix_world = o.matrix_world.copy()
+    g.matrix_world = _world_of(o)
     g[KIND], g[SOURCE] = GHOST, o.name
     g.hide_select = True
     a = max(min(float(opacity), 1.0), 0.0)
@@ -968,7 +1025,7 @@ def _ghost(o, top, opacity):
             bpy.data.meshes.remove(me)
         return None
     g = bpy.data.objects.new(o.name + " (above the plan)", me)
-    g.matrix_world = o.matrix_world.copy()
+    g.matrix_world = _world_of(o)
     g[KIND], g[SOURCE] = GHOST, o.name
     g.hide_select = True
     a = max(min(float(opacity), 1.0), 0.0)

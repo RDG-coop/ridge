@@ -287,6 +287,14 @@ def after(*_):
     """After Blender's Undo or Redo: the IFC stepped to where the scene now is, what Ridge remembers put back for
     that step, the view brought up to date. Nothing in the file is touched when the step cannot be found."""
     fresh_lists()  # (first, and whether or not a project is open: anything after this may read them)
+    try:  # (0.105.45: Undo brings back what is switched off in the view with no world matrix)
+        from . import view
+
+        view.settle_switched_off()
+    except Exception as ridge_error:  # never silently, never in the way of the Undo
+        from .ridge_core import log as ridge_log
+
+        ridge_log.caught(ridge_error, "putting back the place of what is switched off in the view")
     s = _session()
     if s.project is None:
         return

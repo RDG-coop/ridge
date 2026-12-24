@@ -495,6 +495,16 @@ def _children_of(cls) -> list:
             and getattr(c, "bl_parent_id", "") == pid]  # fmt: skip
 
 
+def redraw_panels(ctx) -> None:
+    """Every sidebar of every window drawn again now (not when the mouse next moves over it)."""
+    wm = getattr(ctx, "window_manager", None)
+    for win in getattr(wm, "windows", None) or ():
+        for area in win.screen.areas:
+            for region in area.regions:
+                if region.type == "UI":
+                    region.tag_redraw()
+
+
 class RIDGE_OT_focus_clear(bpy.types.Operator):
     """Show every section of this tab again"""
 
@@ -511,6 +521,11 @@ class RIDGE_OT_focus_clear(bpy.types.Operator):
     def execute(self, ctx):
         ctx.window_manager.ridge_focus = ""
         ctx.window_manager.ridge_focus_sub = ""
+        # 0.105.45 (Fen 261224: "hitting ESC doesnt reliably take the action the 'All Sections' does ... very
+        # non-responsive and sometimes only works after hitting it a few times ... should work in both apps no
+        # matter where the mouse/cursor is, quickly and immediately"): the key did its work at once, but Blender
+        # draws a panel again only when something tells it to, so nothing was seen until the mouse moved over it
+        redraw_panels(ctx)
         return {"FINISHED"}
 
 

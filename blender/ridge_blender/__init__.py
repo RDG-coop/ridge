@@ -126,6 +126,14 @@ def _prefs():
 @persistent
 def _on_load_post(*_):
     """Opening a .blend that used a Ridge project reopens the project."""
+    try:  # (0.105.45: what was saved switched off in the view has no world matrix until it is given one)
+        from . import view as _view
+
+        _view.settle_switched_off()
+    except Exception as ridge_error:  # never silently, never in the way of the opening
+        from .ridge_core import log as ridge_log
+
+        ridge_log.caught(ridge_error, "putting back the place of what is switched off in the view")
     try:  # (0.26: Blender forgets who listens to the selection when a file is opened)
         from . import lists as _lists
 
@@ -178,8 +186,12 @@ def ridge_keys() -> list:
     ]
 
 
-# the keymap each key is in: the 3D View's, but one that must work with the mouse over the Ridge panel too
-KEYMAP_OF = {"ridge.focus_clear": "3D View Generic"}
+# the keymap each key is in: the 3D View's, but one that must work with the mouse over the Ridge panel too.
+# 0.105.45 (Fen 261224: Esc "should work ... no matter where the mouse/cursor is"): Esc is in Blender's Window
+# keymap, which is asked wherever the mouse is, over any editor (0.105.40 had it in the 3D View's). It is Blender's
+# own Esc whenever no section is shown alone (the operator's poll)
+KEYMAP_OF = {"ridge.focus_clear": "Window"}
+SPACE_OF = {"Window": "EMPTY"}
 
 
 def draw_keys(layout, ctx) -> None:
@@ -770,7 +782,8 @@ def register():
     kc = bpy.context.window_manager.keyconfigs.addon if bpy.context.window_manager else None
     if kc:
         for _what, idname, text, menu in ridge_keys():
-            km = kc.keymaps.new(name=KEYMAP_OF.get(idname, "3D View"), space_type="VIEW_3D")
+            name = KEYMAP_OF.get(idname, "3D View")
+            km = kc.keymaps.new(name=name, space_type=SPACE_OF.get(name, "VIEW_3D"))
             key, mods = blender_key(text)
             kmi = km.keymap_items.new(idname, key, "PRESS", **mods)
             if menu:

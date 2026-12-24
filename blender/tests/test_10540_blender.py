@@ -17,7 +17,7 @@ def test_esc_shows_every_section_again_only_while_one_is_shown_alone(opened):  #
     from ridge_blender.ridge_core import panel
 
     assert panel.ALL_SECTIONS_KEY == "Esc" and ridge_blender.blender_key("Esc") == ("ESC", {})
-    km = bpy.context.window_manager.keyconfigs.addon.keymaps.get("3D View Generic")  # (over the Ridge panel too)
+    km = bpy.context.window_manager.keyconfigs.addon.keymaps.get("Window")  # (0.105.45: wherever the mouse is)
     [kmi] = [k for k in km.keymap_items if k.idname == "ridge.focus_clear"]
     assert kmi.type == "ESC" and not (kmi.alt or kmi.ctrl or kmi.shift)
     wm = bpy.context.window_manager
@@ -90,7 +90,7 @@ def test_a_solar_clearings_secondary_sun_is_a_second_set_of_lines(opened):  # no
     assert not second()
     s.clearings.clearings_pending = False  # (what was asked so far is not the Secondary's)
     # the Secondary: its line drawn, of a kind and color of its own; the banana and its lines as they were
-    lists.set_option("clearing", guid, "ShowSecondary", True)
+    lists.set_option("clearing", guid, "ShowSecondaryBanana", True)
     (sec,) = second()
     assert sec.get("ridge_guid") == guid and sec.get(linestyle.LINE_KIND) == "solar_secondary" and sec.show_in_front
     assert solar_view.SECOND_LINES not in view.ELEMENT_KINDS and not s.clearings.clearings_pending
@@ -112,7 +112,7 @@ def test_a_solar_clearings_secondary_sun_is_a_second_set_of_lines(opened):  # no
     # without the banana: the Secondary's line alone; switched off: gone
     lists.set_option("clearing", guid, "ShowBanana", False)
     assert len(second()) == 1 and not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
-    lists.set_option("clearing", guid, "ShowSecondary", False)
+    lists.set_option("clearing", guid, "ShowSecondaryBanana", False)
     assert not second()
     # the panel: the Secondary's rows in a caret of their own (which rows are shown: the core's test, and seen in
     # a real window); Sun by is set as any other choice
