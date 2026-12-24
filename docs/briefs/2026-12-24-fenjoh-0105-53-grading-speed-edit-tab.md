@@ -51,7 +51,9 @@ comes with each project". "Under 'where graded over', the default should be 'hol
 
 - Added: `core/tests/test_10553.py`, `qgis/tests/test_10553_qgis.py`, `blender/tests/test_10553_blender.py`.
 - Measured on a copy of Site E, old code against new, the ground fingerprinted both times (the changelog).
-- Full runs: core, QGIS and Blender (the results in the pull request).
+- Full runs: core, QGIS and Blender (the results in the pull request). The first full run failed two older
+  tests that held the earlier defaults (`test_089_core.py`: a new paving held by a wall;
+  `test_model_share_blender.py`: a saved .blend holds its models): brought to the new ones, and run again.
 - **Not tested**: a Mac; Tab's focus anywhere but what the pull request says; the wall bench (nothing in how a
   tile is built changed); the 16 s of "Checking what changed" in Fen's log was not reproduced.
 

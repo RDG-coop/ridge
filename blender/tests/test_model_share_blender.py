@@ -84,6 +84,8 @@ def test_a_file_with_copies_saves_smaller(opened, tmp_path):  # noqa: F811
     from ridge_blender import model_share as _ms
 
     _ms._set_map({})  # (the plant library collection lives on in this test Blender: a fresh start)
+    # (0.105.53: models start out kept in Ridge Files; this is a file that holds them, as every older one did)
+    bpy.context.scene.ridge_models_offload = False
     oak, _o = _kind(s, "Pine", n=1)
     others = [_kind(s, n, n=1, at=(-50.0 + 10 * i, -40.0))[0] for i, n in enumerate(("Fir", "Birch", "Holly"))]
     trunk = _model("bq_Tree_Pinus", leaf_name="bq_Leaf_Pinus", detail=5)

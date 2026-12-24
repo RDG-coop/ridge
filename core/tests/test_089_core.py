@@ -218,10 +218,14 @@ def test_two_pavings_that_cross_the_later_has_the_ground_and_neither_crumples():
     cross = grading.add_linear(p, [(0.0, -40.0, 3.0), (0.0, 40.0, 0.5)], name="Cross", ZMode="keep",
                                profile=profiles.Profile("Path 6'", 6.0, 3.0, 3.0))  # fmt: skip
     pav2 = hardscape.add(p, hardscape.LINEAR, "Cross paving", follows=grading.tag_of(cross))
-    assert pavinghold.holds(paving) and pavinghold.holds(pav2)  # (nothing set: they hold, by a wall)
+    assert pavinghold.holds(paving) and pavinghold.holds(pav2)  # (nothing set: they hold; 0.105.53: with a step)
     from ridge_core import panel, retaining
 
-    assert hardscape.params(paving)[pavinghold.KEY] == "wall" and panel.HOLD_MODES == hardscape.HOLD_MODES
+    assert hardscape.params(paving)[pavinghold.KEY] == hardscape.NEW_HOLD == "holds"
+    assert panel.HOLD_MODES == hardscape.HOLD_MODES
+    # (what follows is of pavings held by a retaining wall: what a new one was given until 0.105.53)
+    paving = hardscape.edit(p, paving, states.BASE, HoldsGround="wall")
+    pav2 = hardscape.edit(p, pav2, states.BASE, HoldsGround="wall")
     assert hardscape.hold_mode(True) == "holds" and hardscape.hold_mode(False) == "bends"  # (from before 0.105.16)
     refresh(p)
     g = GradeSampler(p, states.BASE)
