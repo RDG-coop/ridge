@@ -2169,6 +2169,11 @@ FIELDS["Clearing"] = (
     # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
     # just above the solar banana checkbox")
     # (0.105.23, Fen 261222: "the 'trees limit' toggles have no actual information": one row, each box named)
+    # 0.105.45 (Fen 261224: "that gradation in preview rail lines of different colors")
+    Field("ShowSteps", "Limits: Steps of solar access", "bool", "A line on the ground for each of 100, 90, 80 and "
+          "70% solar access: the limit of what would be cut to reach it, each in its own color (red, orange, yellow, "
+          "green) and labeled. Worked out at Refresh, with the same trees in the same order as the clearing's own. "
+          "Looked at only: what is cut is what Solar access wanted asks", depends="Kind=solar&Measure=access"),
     Field("ShowTreeLimit", "Limits: Trees", "bool", "The limit of clearing round the trees it cuts (orange), drawn "
           "or not", depends="Kind=solar"),
     Field("ShowCloudLimit", "Limits: Point cloud", "bool", "The limit of clearing round the points it takes out of "
@@ -2394,6 +2399,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "Placed": clearing.placed(el),
         "Elevation": (clearing.plane_of(el) or (0.0, 0.0, 0.0))[2] if clearing.placed(el) == "float" else 0.0,
         "ShowTreeLimit": clearing.limits_shown(el)["trees"],
+        "ShowSteps": clearing.steps_shown(el),
         "ShowCloudLimit": clearing.limits_shown(el)["cloud"],
         "SunMap": which,
         "SunMapCut": "after" if after else "before",

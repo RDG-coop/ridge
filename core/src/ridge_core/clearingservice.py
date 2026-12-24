@@ -317,12 +317,16 @@ class ClearingService:
         elif key in (
             "ShowTreeLimit",  # (0.105.21: each limit its own checkbox)
             "ShowCloudLimit",
+            "ShowSteps",  # (0.105.45: the steps of solar access, a line each)
             "ShowTrees",
             "ShowBanana",
             "ShowCrowns",
             "KeepOff",
         ):  # (0.105.15; 0.105.17: its trees' crowns drawn)
             self.project.set_pset(el, clearing.PSET, {key: bool(value)})
+            if key == "ShowSteps" and value and not clearing.steps_kept(el):
+                # (they are worked out with the clearing: worked out again at Refresh, now that they are asked for)
+                self.project.set_pset(el, clearing.PSET, {"WorkedFor": ""})
         elif key in (
             "SunMap",
             "SunMapCut",

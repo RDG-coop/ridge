@@ -524,6 +524,7 @@ def limits(project, el) -> list:
     second = secondary_limit(project, el)  # (0.105.45: what the Secondary sun would clear, drawn only)
     if second is not None:
         out.append(("second", "Secondary: limit of clearing", second))
+    out += [(f"step:{pct}", f"Solar access {pct}%", g) for pct, g in step_limits(project, el)]
     wkt = (cached_pset(el, PSET) or {}).get("CloudLimit") if kind_of(el) == KIND_SOLAR and shown["cloud"] else None
     if wkt:
         try:
@@ -582,6 +583,51 @@ def limits_shown(el) -> dict:
     on unless switched off. Display only."""
     p = cached_pset(el, PSET) or {}
     return {"trees": p.get("ShowTreeLimit") is not False, "cloud": p.get("ShowCloudLimit") is not False}
+
+
+# 0.105.45 (Fen 261224, a clearing measured by solar access: "Would it be possible to preview the trees by every
+# 10%, shading say the tree that it would take to get 100%, 90%, 80%, 70%? Or maybe showing that gradation in
+# preview rail lines of different colors?"): the limit of what would be cut for each of these shares of the sun's
+# energy, worked out with the clearing (solarclearing: the same trees in the same order, stopped at each share)
+# and drawn as a line each. Looked at only: what is cut is what the clearing's own share asks.
+STEPS = (100, 90, 80, 70)
+
+
+def steps_shown(el) -> bool:
+    """Whether a solar clearing measured by solar access draws its steps' lines."""
+    return bool(kind_of(el) == KIND_SOLAR and (cached_pset(el, PSET) or {}).get("ShowSteps"))
+
+
+def steps_kept(el) -> dict:
+    """{percent: {"cut": [tree keys], "share": the share reached}} as last worked out ({}: not worked out)."""
+    try:
+        said = json.loads((cached_pset(el, PSET) or {}).get("Said") or "{}")
+    except ValueError:
+        return {}
+    got = said.get("steps") if isinstance(said, dict) else None
+    return {int(k): v for k, v in got.items()} if isinstance(got, dict) else {}
+
+
+def step_limits(project, el) -> list:
+    """[(percent, Polygon)]: the limit of clearing each step of solar access would have, the highest first; none
+    for a step that cuts nothing outside the clearing, and none when the steps are not shown."""
+    if not steps_shown(el):
+        return []
+    kept_ = steps_kept(el)
+    if not kept_:
+        return []
+    try:
+        found = json.loads((cached_pset(el, PSET) or {}).get("Found") or "[]")
+    except ValueError:
+        found = []
+    at = {f.get("key"): f.get("xy") for f in found if isinstance(f, dict)}
+    out = []
+    for pct in sorted(kept_, reverse=True):
+        pts = [(float(at[k][0]), float(at[k][1])) for k in kept_[pct].get("cut", ()) if at.get(k) is not None]
+        g = limit_round(project, el, pts)
+        if g is not None:
+            out.append((pct, g))
+    return out
 
 
 def banana_shown(el) -> bool:
@@ -1158,7 +1204,7 @@ def elements(project, sid) -> list:
 
 COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight",
           "Reach", "Cut", "SunBy", "SecFromMonth", "SecToMonth", "SecSunHours", "SecFromHour", "SecToHour",
-          "SecSunBy", "ShowSecondary", "ShowSecondaryBanana", "SecLimit", "SecFor",
+          "SecSunBy", "ShowSecondary", "ShowSecondaryBanana", "SecLimit", "SecFor", "ShowSteps",
           "Measure", "AccessTarget", "AccessSurface", "Weather",
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
           "ShowBanana",

@@ -1292,6 +1292,7 @@ PSETS = (
             _p("Faces", "str", AUTHORED, "0.105.30, Solar: JSON, the faces it was taken from, each its corners"),
             _p("FaceRef", "str", AUTHORED, "0.105.30, Solar: JSON, that building's points when they were taken"),
             _p("ShowTreeLimit", "bool", AUTHORED, "0.105.21, Solar: its trees' limit drawn (unset: drawn)"),
+            _p("ShowSteps", "bool", AUTHORED, "0.105.45, Solar: its steps of solar access drawn, a line each"),
             _p("ShowCloudLimit", "bool", AUTHORED, "0.105.21, Solar: its point cloud's limit drawn (unset: drawn)"),
             _p(
                 "BananaSummer", "str", AUTHORED, "0.105.20, Solar: the banana's color at the summer solstice, #RRGGBB"

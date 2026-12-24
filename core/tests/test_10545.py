@@ -132,3 +132,59 @@ def test_a_dimensions_and_a_leaders_line_moved_by_hand(flat):  # noqa: F811
     assert s.annotations.reshape(lead, q.handle, now, tol=0.0)
     (q,) = s.annotations.marks(annotate.LEADER)
     assert q.handle == [pytest.approx(h) for h in now] and q.text == "Oak"
+
+
+def test_the_steps_of_solar_access_are_a_line_each(flat):  # noqa: F811
+    """Fen 261224 (a clearing measured by solar access, set to 80%): "Would it be possible to preview the trees by
+    every 10%, shading say the tree that it would take to get 100%, 90%, 80%, 70%? Or maybe showing that gradation
+    in preview rail lines of different colors?" What each of those shares would cut, the same trees in the same
+    order as the clearing's own, and the limit of each as a line."""
+    import json
+
+    from test_grading import _session
+
+    from ridge_core import linework, plants, states
+    from ridge_core.sampling import GradeSampler
+
+    p = flat
+    south, _north = _site(p)
+    g = GradeSampler(p, states.BASE)
+    (oak,) = plants.species_types(p).values()
+    for x, y in ((-25.0, 5.0), (45.0, 5.0), (10.0, -55.0), (-30.0, -30.0), (50.0, -30.0)):
+        el_ = plants.place_plant(p, oak, x, y, g)
+        p.set_pset(el_, "Ridge_Plant", {"Status": "Existing", "OwnValues": json.dumps({"PlantedAge": 90})})
+    s = _session(p)
+    guid, el = _solar(p, s)
+    for k, v in (("Measure", "access"), ("AccessSurface", "flat"), ("AccessTarget", 80.0)):
+        s.kept_set_option("clearing", guid, k, v)
+    s.clearings.work_out_stale()
+    assert clearing.steps_kept(el) == {} and not [x for x in clearing.limits(p, el) if x[0].startswith("step:")]
+    assert not clearing.stale_in(p, el)
+    # asked for: worked out at Refresh, with the clearing
+    s.clearings.clearings_pending = False
+    s.kept_set_option("clearing", guid, "ShowSteps", True)
+    assert clearing.steps_shown(el) and clearing.stale_in(p, el)
+    s.clearings.work_out_stale()
+    steps = clearing.steps_kept(el)
+    assert sorted(steps) == [70, 80, 90, 100]
+    cuts = [steps[pct]["cut"] for pct in (70, 80, 90, 100)]
+    assert all(a == b[: len(a)] for a, b in zip(cuts, cuts[1:], strict=False))  # (the same trees, in the same order)
+    assert len(cuts[0]) < len(cuts[-1])  # (the test means nothing otherwise)
+    shares = [steps[pct]["share"] for pct in (70, 80, 90, 100)]
+    assert shares == sorted(shares) and shares[0] >= 0.7 - 1e-4
+    assert sorted(steps[80]["cut"]) == sorted(clearing.cuts(el))  # (its own share's step is what it cuts)
+    # a line each, of a kind of line of its own
+    lines = [(k, label, g_) for k, label, g_ in clearing.limits(p, el) if k.startswith("step:")]
+    assert [label for _k, label, _g in lines][0] == "Solar access 100%"
+    by = {int(k[5:]): g_ for k, _l, g_ in lines}
+    order = sorted(by, reverse=True)
+    # (each takes in no less ground than the next lower one; drawn tight round its trees, so not always wholly
+    # round it)
+    assert len(order) >= 2 and all(by[a].area >= by[b].area - 1e-6 for a, b in zip(order, order[1:], strict=False))
+    assert len({linework.kind(p, f"access_step_{pct}").rgb for pct in clearing.STEPS}) == 4
+    # off: no lines; the field is there only for a clearing measured by solar access
+    s.kept_set_option("clearing", guid, "ShowSteps", False)
+    assert not [x for x in clearing.limits(p, el) if x[0].startswith("step:")]
+    f = next(f for f, _v in panel.clearing_options(p, guid).fields if f.key == "ShowSteps")
+    assert f.depends == "Kind=solar&Measure=access"
+    assert linework.kind(p, "solar_secondary_limit").mm == linework.kind(p, "clearing_limit").mm

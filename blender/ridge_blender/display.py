@@ -1601,8 +1601,7 @@ def _clearing_outlines(session) -> int:
                 np.asarray(shapely.segmentize(g.exterior, step).coords)[:, :2] for g in shapely.get_parts(lim)
             ]  # fmt: skip (0.105.25: a ring each where trees stand apart)
             lo = linestyle.lines(session, f"{label} {el.Name or ''}".strip(),
-                                 {"trees": "clearing_limit", "second": "solar_secondary"}.get(kind,
-                                                                                               "clearing_limit_cloud"),
+                                 _limit_line(kind),
                                  col,
                                  polylines=rings, old=limits.pop((el.GlobalId, kind), None), ground=grade,
                                  tag={KIND: CLEARING_LIMIT, GUID: el.GlobalId, "ridge_limit": kind})  # fmt: skip
@@ -1611,6 +1610,14 @@ def _clearing_outlines(session) -> int:
     for obj in [*have.values(), *limits.values(), *styled.values()]:
         soil_view._remove(obj)
     return n
+
+
+def _limit_line(kind: str) -> str:
+    """The kind of line a solar clearing's limit is drawn as (Interface › Lines): the trees', the point cloud's,
+    its Secondary sun's and each step of solar access (0.105.45)."""
+    if kind.startswith("step:"):
+        return "access_step_" + kind[len("step:") :]
+    return {"trees": "clearing_limit", "second": "solar_secondary_limit"}.get(kind, "clearing_limit_cloud")
 
 
 def clearing_object(ident):

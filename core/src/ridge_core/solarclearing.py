@@ -1155,6 +1155,8 @@ class Result:
     peak_hours: tuple = (0.0, 0.0)  # peak sun hours a day (kWh/m2 of beam): with the trees cut, with no shade at all
     # 0.105.44: (the protected trees in the sun's way, what keeping them costs: hours a day, or a share of the energy)
     protected: tuple = (0, 0.0)
+    # 0.105.45: {percent: {"cut": [keys], "share": reached}}: what each step of solar access would cut (when shown)
+    steps: dict = field(default_factory=dict)
 
 
 class _Grid:
@@ -1609,6 +1611,7 @@ def _work_out(project, el, sid, secondary: bool = False) -> Result:
         taken = np.bincount(t, gain_ray, minlength=nt) / (float(denom.sum()) if access else nm * npts)
     cut = cut0.copy()
     chosen = []
+    steps = {}
     if access and want > 0 and nt:
         # by energy the trees are cut one by one, the one that takes the most first, until the clearing as a whole
         # has the access wanted: a tree that only shades it early or late may stand
@@ -1619,6 +1622,8 @@ def _work_out(project, el, sid, secondary: bool = False) -> Result:
                 continue
             cut[n] = True
             chosen.append(trees[n].key)
+        if clearing.steps_shown(el) and not secondary:
+            steps = _steps(lambda mask: float(hours(mask)[0].mean()), taken, trees, keep_off, nt)
         now = float(hours(cut)[0].mean())
         if now < want - 1e-9:
             notes.append(f"{want * 100:.0f}% can't be had there in those months: {now * 100:.0f}% with every "
@@ -1690,7 +1695,7 @@ def _work_out(project, el, sid, secondary: bool = False) -> Result:
                       float((hidden & ~grid.by_building).mean()), len(pts), notes,
                       float(grid.by_building.mean()), int(built), measure="access", want=want,
                       weather=(weather.said if weather is not None else "a clear sky"),
-                      surface=str(s.get("AccessSurface")), protected=spared,
+                      surface=str(s.get("AccessSurface")), protected=spared, steps=steps,
                       # (the energy of a mean day, as hours of full sun, 1 kW/m2: with the trees cut, and unshaded)
                       peak_hours=(float(ray1.sum()) / npts / nm * STEP_H / 1000.0,
                                   float(wgt.sum()) / npts / nm * STEP_H / 1000.0))  # fmt: skip
@@ -1698,6 +1703,31 @@ def _work_out(project, el, sid, secondary: bool = False) -> Result:
                   float((base_h >= want - 1e-9).mean()), float((after_h >= want - 1e-9).mean()), chosen,
                   float((hidden & ~grid.by_building).mean()), len(pts), notes,
                   float(grid.by_building.mean()), int(built), protected=spared)  # fmt: skip
+
+
+def _steps(share_of, taken, trees, keep_off, nt) -> dict:
+    """What each step of solar access (`clearing.STEPS`) would cut: the trees taken one by one as the clearing's
+    own share takes them (the one that takes the most first; never one protected, or off the property when those
+    are kept), and where each step's share is reached. {percent: {"cut": [keys], "share": the share then}}; a step
+    that can't be reached has every tree that takes anything, and the share that gives."""
+    from . import clearing
+
+    mask = np.zeros(nt, bool)
+    order, shares = [], [share_of(mask)]
+    top = max(clearing.STEPS) / 100.0
+    for n in np.argsort(-taken):
+        if shares[-1] >= top - 1e-9:
+            break
+        if taken[n] <= 0 or (trees[n].off and keep_off) or trees[n].kept:
+            continue
+        mask[n] = True
+        order.append(trees[n].key)
+        shares.append(share_of(mask))
+    out = {}
+    for pct in clearing.STEPS:
+        k = next((i for i, v in enumerate(shares) if v >= pct / 100.0 - 1e-9), len(shares) - 1)
+        out[pct] = {"cut": order[:k], "share": round(float(shares[k]), 4)}
+    return out
 
 
 def keep(project, el, res: Result) -> None:
@@ -1724,6 +1754,8 @@ def keep(project, el, res: Result) -> None:
                     after={str(k): round(v, 4) for k, v in res.after.items()})  # fmt: skip
         for row, h in zip(found, res.taken):
             row["hours"] = round(float(h), 5)
+        if res.steps:  # (0.105.45)
+            said["steps"] = {str(k): v for k, v in res.steps.items()}
     from .clearing import above, asks
 
     project.set_pset(el, PSET, {"Found": json.dumps(found), "Cut": json.dumps(res.cut), "Said": json.dumps(said),
