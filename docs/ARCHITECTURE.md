@@ -1934,7 +1934,8 @@ folder; `found_again` looks for what is still missing by its file's name under t
 first phase; ones in a later phase moved by `phases.assign` when brought in again and still standard). An
 element carried from an earlier phase follows an iteration's own override of whether it is shown
 (`states.visible`), and a plant of an earlier phase deleted in a later phase's Base gets the status Remove
-(`edits.delete`).
+(`edits.delete`, through `edits.CARRIED`: what a kind does instead is registered by its own module, `plants`,
+a layer above).
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

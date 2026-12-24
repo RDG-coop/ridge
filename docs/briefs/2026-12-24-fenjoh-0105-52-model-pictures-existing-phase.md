@@ -45,7 +45,9 @@ unless otherwise noted."
   made-up asset library, packed at saving, and still a picture with its file gone; one in no library is said;
   an object with no id among the plants is passed over). `core/tests/test_10552.py` (trees brought in are in
   the first phase and shown in both).
-- Full runs: core, QGIS and Blender (the results in the pull request).
+- Full runs: core, QGIS and Blender (the results in the pull request). The first core run failed the layers'
+  test (`edits` imported `plants`, a layer above): the plant's part is now registered by `plants`
+  (`edits.CARRIED`), and core was run whole again.
 - **Not tested**: a real Blender window; a Mac; Botaniq's own library and its real pictures; the project the
   report came from (its .blend was not here: only its IFC).
 

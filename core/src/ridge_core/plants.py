@@ -708,3 +708,24 @@ def set_status(project, els, pid, status: str, pset="Ridge_Plant") -> int:
         project._set_pset(el, pset, {"Events": json.dumps(ev, sort_keys=True)})
         n += 1
     return n
+
+
+def _removed_later(project, el, pid) -> bool:
+    """A plant of an earlier phase deleted in a later phase's Base (0.105.52): removed from that phase on, as a
+    clearing removes it; it stays in its own phase. Not a plant: not dealt with here."""
+    from . import pset_cache
+
+    if (pset_cache.cached_pset(el, "Ridge_Plant") or {}).get("RidgeKind") != "Plant":
+        return False
+    set_status(project, [el], pid, "Remove")
+    return True
+
+
+def _register_removed_later():
+    from . import edits
+
+    if _removed_later not in edits.CARRIED:
+        edits.CARRIED.append(_removed_later)
+
+
+_register_removed_later()

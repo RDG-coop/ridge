@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from . import phases, states
 
+# What a kind of element does when one of an earlier phase is deleted in a later phase's Base (0.105.52): functions
+# (project, element, the later phase's id) -> whether it was dealt with. Plants register theirs (`plants`).
+CARRIED = []
+
 
 def delete(project, element, sid: str):
     """Delete an element in a state.
@@ -23,11 +27,8 @@ def delete(project, element, sid: str):
     pe = phases.phase_of(project, element)
     ps = phases.phase_of_state(project, sid)
     if pe is not None and pe != ps and phases.carries_forward(element) and states.is_base(project, sid):
-        from . import plants
-        from .pset_cache import cached_pset
-
-        if (cached_pset(element, "Ridge_Plant") or {}).get("RidgeKind") == "Plant":
-            plants.set_status(project, [element], ps, "Remove")
+        # (what a kind does instead is its own module's, a layer above this one: `CARRIED`)
+        if any(taken(project, element, ps) for taken in CARRIED):
             return
     if states.is_base(project, sid) and not states._overrides(element):
         phases.remove_element(project, element)
