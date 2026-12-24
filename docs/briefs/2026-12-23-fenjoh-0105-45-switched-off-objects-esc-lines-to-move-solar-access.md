@@ -2,7 +2,7 @@
 
 - **Date**: 2026-12-23
 - **Author**: fenjoh, with Claude Code
-- **Pull request**: (added once opened)
+- **Pull request**: https://github.com/RDG-coop/ridge/pull/46
 - **Ridge version it starts from**: 0.105.44
 
 ## Asked for
