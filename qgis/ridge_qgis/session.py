@@ -147,6 +147,10 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
     def load_file(self, path, progress=None):
         """Worker-safe: open the IFC and prepare terrain display files."""
         project = merge.open_project(path)
+        # 0.105.50 (Fen's diagnostics, 261224: two projects each saved with the other's latitude
+        # and longitude): they were worked out once and kept until `open`, and a project opened any other way
+        # (a task, Reconnect, the QGIS project's own file) was saved with the one before's. Every way in is here
+        self._latlon = None
         from .ridge_core import team
 
         team.follow_diagnostics(path)  # (0.35: the rolling diagnostics file, in Ridge Files beside the IFC)
@@ -485,6 +489,8 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
 
     def _write_site_latlon(self, project) -> None:
         """At a Save (any thread: nothing of QGIS's is used here)."""
+        if self._latlon is None:  # (0.105.50: not worked out for this project yet: the core's own way, any thread)
+            self._latlon = project.work_out_latlon()
         if self._latlon is not None:
             project.set_site_latlon(*self._latlon)
         try:  # (0.43) the conversion to the office's coordinate system, kept for Blender and any computer

@@ -5,6 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
+- **Built: 0.105.50** (branch `build/0.105.50`): a roof's clearing in an iteration finds its building again (it
+  was its own shade, and cleared everything); QGIS draws a building where the iteration shown has it, and saves
+  the open project's own latitude and longitude; labels in Arial. **Open:** the iterations' own hardscape was
+  not in the file sent (not found why). **Asked for, next (Fen 261224):** an Edit button on every list; a deep
+  look at iterations (a move that reverts without a Refresh, or is reset by one). **Not seen:** real windows, a
+  Mac.
 - **Built: 0.105.49** (branch `build/0.105.49`): areas of a point cloud hidden by outlines kept with it, drawn
   or from the selected shape, in both apps. **Not tested:** PDAL's own run of the filter in QGIS (no PDAL on the
   build computer: the pipeline is checked, as the clearings' is); real windows; a Mac.

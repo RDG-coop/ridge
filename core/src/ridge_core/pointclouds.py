@@ -588,7 +588,7 @@ def left_out_shapes(project, sid, params) -> list:
             try:
                 if structures.hidden(b) or not fromscan.standing(project, b, pid):
                     continue
-                g = fromscan.footprint(project, b)
+                g = fromscan.footprint(project, b, sid)  # (0.105.50: as this iteration has it)
             except Exception as e:  # never silently: that building's points kept
                 ridge_log.caught(e, f"a building's footprint for a point cloud ({b.Name})")
                 continue

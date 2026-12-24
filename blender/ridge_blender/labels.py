@@ -9,6 +9,52 @@ import numpy as np
 
 from .view import KIND
 
+# 0.105.50 (Fen 261224: "can you use Open Sans font for all labels? Its more universal. Or even better Arial"):
+# every label drawn over the view is in Arial, where this computer has it (a Mac and Windows do; elsewhere the
+# font metric-compatible with it, or Blender's own). Read once; -1 from Blender is "could not be loaded".
+LABEL_FONT = "Arial"
+_FONT_FILES = (
+    "/System/Library/Fonts/Supplemental/Arial.ttf",  # macOS
+    "/Library/Fonts/Arial.ttf",
+    "%WINDIR%/Fonts/arial.ttf",  # Windows
+    "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",  # Linux, where it was installed
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",  # (metric-compatible with Arial)
+    "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+)
+
+
+def label_font_file() -> str:
+    """The font file the labels are drawn with ("" for Blender's own font: no Arial on this computer)."""
+    import os
+
+    for name in _FONT_FILES:
+        path = os.path.expandvars(name)
+        if os.path.isfile(path):
+            return path
+    return ""
+
+
+def label_font() -> int:
+    """Blender's id of the labels' font: Arial once loaded, else 0 (Blender's own). Never in the way of drawing."""
+    if label_font.id is None:
+        label_font.id, label_font.file = 0, ""
+        try:
+            import blf
+
+            path = label_font_file()
+            if path:
+                fid = blf.load(path)
+                if fid is not None and fid >= 0:
+                    label_font.id, label_font.file = int(fid), path
+        except Exception as e:  # noqa: BLE001 (said: Blender's own font)
+            from .ridge_core import log as ridge_log
+
+            ridge_log.caught(e, "loading the labels' font")
+    return label_font.id
+
+
+label_font.id, label_font.file = None, ""  # (on the function: nothing of a project's is kept here)
+
 _HANDLE = []
 _WARNED = []
 LINEAR_RED = (0.86, 0.10, 0.10, 1.0)  # Fen 261123: a Linear and its distance labels in red (stations blue)
@@ -146,8 +192,8 @@ def note_text_places(region, rv3d, texts) -> list:
             turn += math.pi
             align = {"left": "right", "right": "left"}.get(align, align)
         size = px / 0.72  # (capital letters are about 0.72 of the font's size)
-        blf.size(0, size)
-        w, _h = blf.dimensions(0, text)
+        blf.size(label_font(), size)
+        w, _h = blf.dimensions(label_font(), text)
         ux, uy = math.cos(turn), math.sin(turn)
         vx, vy = -uy, ux
         if align == "centre":
@@ -312,7 +358,7 @@ def _draw():
         points = label_points()
     except Exception:  # never let a label break the viewport
         return
-    font = 0
+    font = label_font()
     blf.size(font, label_size(OP_SIZE, rv3d))
     blf.color(font, 0.95, 0.55, 0.15, 1.0)
     blf.enable(font, blf.SHADOW)
@@ -423,7 +469,7 @@ def _draw_contour_labels(region, rv3d):
         points = contour_label_points()
     except Exception:  # never let a label break the viewport
         return
-    font = 0
+    font = label_font()
     blf.size(font, label_size(STATION_SIZE, rv3d) * 0.9)
     blf.color(font, *CONTOUR_BROWN)
     blf.enable(font, blf.SHADOW)
@@ -479,7 +525,7 @@ def _draw_banana_labels(region, rv3d):
         return
     if not points:
         return
-    font = 0
+    font = label_font()
     # (0.105.23, Fen 261222: "label size doesnt seem to make the labels visible": they were the stations' small size,
     # shrunk again when zoomed out as a banana always is seen: a few pixels. The operations' size, never shrunk)
     base = banana_label_base(rv3d)
@@ -503,7 +549,7 @@ def _draw_plant_labels(region, rv3d):
         points = plant_label_points()
     except Exception:  # never let a label break the viewport
         return
-    font = 0
+    font = label_font()
     blf.size(font, label_size(STATION_SIZE, rv3d))
     blf.color(font, *PLANT_GREEN)
     for text, xyz in points:

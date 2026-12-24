@@ -44,6 +44,7 @@ class StyleBook:
     @classmethod
     def apply(cls, layer, fn):
         fn(layer)
+        label_font(layer)
         layer.setCustomProperty(STYLE_TAG, cls.tag(fn))
 
     @classmethod
@@ -54,9 +55,60 @@ class StyleBook:
     def refresh(cls, layer, fn) -> bool:
         """Restyle when Ridge's style changed since it was applied. True if restyled."""
         if cls.is_current(layer, fn):
+            label_font(layer)  # (0.105.50: a layer styled before the labels were Arial; nothing when it is)
             return False
         cls.apply(layer, fn)
         return True
+
+
+LABEL_FONT = "Arial"  # 0.105.50 (Fen 261224: "use Open Sans font for all labels ... Or even better Arial")
+
+
+def label_font(layer) -> bool:
+    """Every label of a layer of Ridge's in LABEL_FONT. Returns whether anything changed. Only the family: its
+    size, weight and color are as the style, or the person, set them. Never in the way of drawing the layer."""
+    try:
+        from qgis.core import QgsRuleBasedLabeling
+
+        lab = layer.labeling() if hasattr(layer, "labeling") else None
+        if lab is None:
+            return False
+
+        def fixed(settings):
+            new = QgsPalLayerSettings(settings)
+            fmt = new.format()
+            font = fmt.font()
+            if font.family() == LABEL_FONT:
+                return None
+            font.setFamily(LABEL_FONT)
+            fmt.setFont(font)
+            new.setFormat(fmt)
+            return new
+
+        if isinstance(lab, QgsVectorLayerSimpleLabeling):
+            new = fixed(lab.settings())
+            if new is None:
+                return False
+            layer.setLabeling(QgsVectorLayerSimpleLabeling(new))
+            return True
+        if isinstance(lab, QgsRuleBasedLabeling):
+            root = lab.rootRule().clone()
+            changed = False
+            for rule in root.descendants():
+                if rule.settings() is None:
+                    continue
+                new = fixed(rule.settings())
+                if new is not None:
+                    rule.setSettings(new)
+                    changed = True
+            if changed:
+                layer.setLabeling(QgsRuleBasedLabeling(root))
+            return changed
+    except Exception as e:  # noqa: BLE001 (said: the layer keeps the font it has)
+        from .ridge_core import log as ridge_log
+
+        ridge_log.caught(e, "the labels' font")
+    return False
 
 
 def _label(layer, expression, size=8, color="#2f4f3a"):

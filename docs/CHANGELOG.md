@@ -4,6 +4,37 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.50: iterations: a roof's clearing and its building; buildings by iteration in QGIS; the latitude; Arial
+Fen 261224, a project of three iterations (Site E), its building and its roof's clearing in another place in each.
+
+- **A solar clearing "huge" in two of the iterations** ("the 'clearing area' is also acting very strangely, see
+  screenshot, its huge"). There the clearing's copy had no building (OnBuilding empty: taken from faces whose
+  object did not say whose it was, or copied before 0.105.31), so the building under it was counted as its
+  shade: about half and two thirds of the year's sun. Measured by solar access, the share asked for could never
+  be had, and every tree in reach was cut. At Refresh a clearing taken from faces with no building is now given
+  the one whose own points its faces' corners are (`clearing.building_under`, `adopt_building`): never its own
+  shade, followed from then on, worked out again. On a copy of Site E: no shade from buildings in any iteration,
+  and a few trees cut where it was all of them.
+- **QGIS: a building did not move with the iteration** ("in QGIS only the clearing moves"). Its outline was
+  always Base's (`fromscan.footprint` asked without the iteration); a point cloud's Leave out the buildings
+  alike.
+- **QGIS saved one project with another's latitude and longitude.** The diagnostics of two projects each showed
+  the other's. They were worked out once and kept until `open`; a project opened another way (a task,
+  Reconnect) was saved with the one before's. They are let go wherever a file is loaded and worked out for the
+  project being saved. They feed Blender's sun and every solar clearing: **a project saved from QGIS after
+  another was open may hold the wrong ones; a Save from QGIS with 0.105.50 writes the right ones.**
+- **Labels in Arial** ("can you use Open Sans font for all labels? Its more universal. Or even better Arial"):
+  QGIS, every labelled layer of Ridge's (`styles.label_font`: the family only; a layer styled before is put
+  right without being styled again); Blender, the labels drawn over the view (`labels.label_font`: Arial's file
+  on a Mac or Windows, loaded once; elsewhere the metric-compatible font, or Blender's own).
+- **Not found: the hardscape of the iterations** ("in Blender, only the structure and clearing move"). In the
+  file sent the hardscapes and the Area and Alignments they follow are stored once, the same in every
+  iteration: there is nothing by iteration to draw. Moving an Area in an iteration does make its own copy there
+  and its paving follows (tried on a copy). Where the iterations' own were lost, or whether they were ever
+  saved, is not known. The file also holds an Alignment that belongs to no iteration shown.
+- **Not Ridge's: a crash of QGIS on a Mac** when a toolbar button's menu opened while a project was loading (in
+  Qt's own code, `QCocoaWindow::setVisible`; no Python in it).
+
 ## 0.105.49: areas of a point cloud hidden by outlines
 Fen 261224: "Could there also be an option under point clouds to add polygon(s) that hide areas of the point
 cloud?"
