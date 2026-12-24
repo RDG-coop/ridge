@@ -4010,7 +4010,8 @@ def wall_options(project, sid, ident, grade=None) -> OptionsView | None:
     else:
         v.lines.append(f"On {on}, {w.side} side{both}")
     v.lines.append(f"These are cross-section “{w.section}”'s: a change here changes "
-                   + ("only this one (nothing else uses it)" if n <= 1 else f"all {n} that use it")
+                   + (f"only this {'Area' if w.side == retaining.AREA_SIDE else 'Alignment'} (nothing else uses it)"
+                      if n <= 1 else f"all {n} that use it")
                    + ". Its place, side and taper: Cross-sections ▸ Pieces")  # fmt: skip
     if w.others:
         v.lines.append("Further along, " + ", ".join(f"“{o}”" for o in w.others) + " has this wall with its own "
