@@ -39,6 +39,7 @@ INTO = (
     ("HARDSCAPE_LINE", "Linear hardscape", "A linear hardscape (a path), straight into its list (0.96.0)"),
     ("ANALYSIS", "Analysis area", "The area of a new cut and fill analysis by elevation, straight into its list"),
     ("CLEARING", "Clearing", "A clearing's outline, straight into its list (0.100.0)"),
+    ("CLOUD_HIDE", "Hidden area of a point cloud", "An area of the picked point cloud not drawn (0.105.49)"),
     ("CROP", "Crop project", "The rectangle Crop project crops to, then its new file (0.100.0)"),
     ("AREA_BREAK", "Break line inside an Area", "A break line inside the Area its Draw a break line started from"),
 )
@@ -53,7 +54,7 @@ SHAPES = (("RECT", "Rectangle", "Two corners, with its width, depth and turn"),
           ("RECT3", "Rectangle from three points",
            "One side by two clicks, then how far it reaches: at any angle"),
           ("CENTRED", "Rectangle from its centre", "The centre, then a corner: its width and depth"))  # fmt: skip
-CLOSED_INTO = ("AREA", "PLANTING", "HARDSCAPE", "ANALYSIS", "CLEARING", "CROP")
+CLOSED_INTO = ("AREA", "PLANTING", "HARDSCAPE", "ANALYSIS", "CLEARING", "CROP", "CLOUD_HIDE")
 SHAPE_OF = {"RECT": dims.RECT, "LINE": dims.LINE, "RECT3": dims.RECT3, "CENTRED": dims.CENTRED}
 
 
@@ -293,6 +294,12 @@ def commit(ctx, into, pts, closed) -> str:
         CROP[:] = [tuple(map(float, q[:2])) for q in pts]
         bpy.ops.ridge.crop_save("INVOKE_DEFAULT")
         return "Now choose the new file for the cropped project"
+    if into == "CLOUD_HIDE":  # 0.105.49 (Fen 261224: "polygon(s) that hide areas of the point cloud")
+        import shapely
+
+        from . import lists
+
+        return lists.cloud_hide(lists.current("point_clouds"), shapely.Polygon(pts))
     if into == "CLEARING":  # 0.100.0 (Site E, Fen 261220: "I dont see any shape to control clearing in Blender")
         import shapely
 

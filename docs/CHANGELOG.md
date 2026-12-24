@@ -4,6 +4,22 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.49: areas of a point cloud hidden by outlines
+Fen 261224: "Could there also be an option under point clouds to add polygon(s) that hide areas of the point
+cloud?"
+
+- **Hide an area** in the picked point cloud's options, in both apps: **draw it** (corner by corner) or **the
+  selected shape** (Blender: a closed curve or a mesh of the person's own; QGIS: the selected polygons of any
+  layer). Its points inside the outline are not drawn, whatever they are (its trees' points too). As many as
+  wanted; **Show the last hidden area again** and **Show all of it again** appear once one is hidden, and a line
+  says how many are hidden and their area. The outlines are kept with the cloud
+  (Ridge_PointCloudView.Hidden, a MultiPolygon's WKT; `pointclouds.hidden_areas`, `hide_area`, `show_last`,
+  `show_all`), so they are the same in both apps and every iteration; the scan's file is never changed.
+- Blender leaves them out where it leaves out the buildings and the plants (`pointclouds.near`), and draws the
+  clouds alone again. QGIS draws a copy of the scan without them, made by PDAL once for each set of areas in the
+  cache folder (`layers._cleared`, `clearing.pdal_pipeline(hidden=)`: the copy the clearings already use); when
+  PDAL cannot run it says so and shows the whole scan.
+
 ## 0.105.48: point clouds in the draw order; the draw order a standard list; QGIS can follow its Layers panel; Clearing's Labels
 Fen 261224.
 

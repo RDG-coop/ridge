@@ -1075,6 +1075,12 @@ class DisplayMixin:
                 except Exception as e:  # never silently: all of it shown
                     ridge_log.caught(e, "the buildings and plants left out of a point cloud")
                 ckey += "|near " + hashlib.sha1("".join(g.wkt for g in near).encode()).hexdigest()[:12]
+            # 0.105.49 (Fen 261224: "an option under point clouds to add polygon(s) that hide areas of the point
+            # cloud"): its own hidden areas, left out as the buildings and the plants are
+            hidden = pcs.hidden_areas(el)
+            if hidden:
+                near = list(near) + hidden
+                ckey += "|hidden " + pcs.hidden_key(el)
             ckey += _clearing_key(p, self.sid)  # (0.31: what the clearings take out, at this state's phase)
             hide = set().union(*self.scan.scan_hidden_trees().values())  # (0.33: Show scanned trees as Plants)
             ckey += f"|trees {hash(tuple(sorted(hide)))}"

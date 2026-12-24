@@ -2304,6 +2304,11 @@ class LayersMixin:
 
         pid = phases.phase_of_state(self.project, self.sid)
         k = clearing.key(self.project, pid)
+        # 0.105.49 (Fen 261224: "an option under point clouds to add polygon(s) that hide areas of the point
+        # cloud"): the cloud's own hidden areas, left out of the same copy
+        hidden = pcs.hidden_areas(el)
+        if hidden:
+            k = f"{k or 'whole'}_h{pcs.hidden_key(el)}"
         if not k:
             return path
         info = pcs.info(el)
@@ -2314,14 +2319,15 @@ class LayersMixin:
             return out
         try:
             with ridge_log.timed("a cleared copy of a point cloud"):
-                pipe = clearing.pdal_pipeline(self.project, pid, path, out, folder)
+                pipe = clearing.pdal_pipeline(self.project, pid, path, out, folder, hidden=hidden)
                 if pipe is None:
                     return path
                 pdal.tools(log=self.log).run(pipe, f"Clearing {info.get('Name')}")
             return out
         except Exception as e:  # never silently: the whole scan shown, and why
             self.log(
-                f"{info.get('Name')}: the clearing's points couldn't be taken out ({e}); the whole scan is shown"
+                f"{info.get('Name')}: the points cleared or hidden couldn't be taken out ({e}); the whole scan is "
+                "shown"
             )
             return path
 

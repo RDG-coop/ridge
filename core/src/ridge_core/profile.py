@@ -1566,6 +1566,7 @@ PSETS = (
             _p("BuildingDistance", "float", AUTHORED, "How near a building's footprint, project units"),
             _p("CullPlants", "bool", AUTHORED, "Leave out the points in and near plants' crowns (0.79.0)"),
             _p("PlantDistance", "float", AUTHORED, "How near a plant's crown, project units"),
+            _p("Hidden", "str", AUTHORED, "0.105.49: WKT, a MultiPolygon (local): areas whose points are not drawn"),
         ),
     ),
     Pset(

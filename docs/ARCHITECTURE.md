@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.48 | 24 Dec 2026 (261224) | covers Ridge 0.105.48
+Regenerative Design Group | v0.105.49 | 24 Dec 2026 (261224) | covers Ridge 0.105.49
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.48, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.49, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1893,6 +1893,15 @@ all. **Clearing's Labels** (`clearing.labels_shown`, Ridge_Project.ClearingLabel
 Blender's `solar_view.labels_to_draw` gives none and QGIS's banana layer is not labelled. **Diagnostics**:
 `refresh._step` says each of Refresh's steps after the terrain before it starts and times it; `log.HANG_S` is
 30 seconds.
+
+**0.105.49** (Fen 261224). **Hidden areas of a point cloud** (`pointclouds.hidden_areas`, `hide_area`,
+`show_last`, `show_all`, `hidden_key`): outlines kept on the cloud as Ridge_PointCloudView.Hidden (a
+MultiPolygon's WKT, local), so one set for both apps and every iteration. Blender adds them to the shapes a cloud
+leaves out (`display`: with `left_out_shapes`' buildings and plants, before the trees' points are split off) and
+to the key its drawing is remembered by. QGIS draws the copy `layers._cleared` makes with PDAL: its name carries
+the areas' hash, and `clearing.pdal_pipeline(hidden=)` overlays them as the dimension HiddenByHand and leaves
+those points out. The options' buttons are `panel.CLOUD_HIDE_ACTIONS`; drawing is each app's own tool (Blender
+`draw_tool` into "CLOUD_HIDE"; QGIS `rect_tool.PolygonTool`).
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

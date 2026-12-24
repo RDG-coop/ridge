@@ -491,6 +491,86 @@ def set_view_param(project, el, key, value) -> None:
     project._set_pset(el, VIEW_PSET, {key: value})
 
 
+# ---------- areas of a cloud hidden by hand (0.105.49, Fen 261224: "an option under point clouds to add polygon(s)
+# that hide areas of the point cloud"): outlines kept with the cloud (Ridge_PointCloudView.Hidden, a MultiPolygon's
+# WKT, local); every point inside one is not drawn, whatever it is. The scan's file is never touched. The cloud's,
+# so the same in every iteration and both apps.
+
+HIDDEN = "Hidden"
+
+
+def hidden_areas(el) -> list:
+    """The outlines that hide parts of this cloud: [Polygon], local."""
+    import shapely
+
+    wkt = (cached_pset(el, VIEW_PSET) or {}).get(HIDDEN)
+    if not wkt:
+        return []
+    try:
+        g = shapely.from_wkt(str(wkt))
+    except Exception as e:  # never silently: none hidden, said
+        ridge_log.caught(e, f"reading the hidden areas of a point cloud ({el.Name})")
+        return []
+    return [q for q in shapely.get_parts(g) if q.geom_type == "Polygon" and not q.is_empty and q.area > 0]
+
+
+def _keep_hidden(project, el, polys) -> None:
+    import shapely
+
+    project._set_pset(el, VIEW_PSET, {HIDDEN: shapely.MultiPolygon(polys).wkt if polys else ""})
+
+
+def hide_area(project, el, outline) -> int:
+    """One more outline (a polygon or several, local) whose points are not drawn. Returns how many there are now.
+    One with no size is refused (ValueError)."""
+    import shapely
+
+    g = shapely.make_valid(shapely.force_2d(outline)) if outline is not None else None
+    new = [] if g is None else [q for q in shapely.get_parts(g) if q.geom_type == "Polygon" and q.area > 0]
+    if not new:
+        raise ValueError("The outline has no size: draw at least three corners, or select a closed shape")
+    polys = hidden_areas(el) + new
+    _keep_hidden(project, el, polys)
+    return len(polys)
+
+
+def show_last(project, el) -> int:
+    """The area hidden last shown again. Returns how many are left (ValueError when none was hidden)."""
+    polys = hidden_areas(el)
+    if not polys:
+        raise ValueError("No area of this point cloud is hidden")
+    _keep_hidden(project, el, polys[:-1])
+    return len(polys) - 1
+
+
+def show_all(project, el) -> int:
+    """Every hidden area shown again. Returns how many there were."""
+    polys = hidden_areas(el)
+    if polys:
+        _keep_hidden(project, el, [])
+    return len(polys)
+
+
+def hidden_key(el) -> str:
+    """The hidden areas as a short hash ("" when none): what a drawing of the cloud depends on."""
+    import hashlib
+
+    wkt = (cached_pset(el, VIEW_PSET) or {}).get(HIDDEN)
+    return hashlib.sha1(str(wkt).encode()).hexdigest()[:12] if wkt else ""
+
+
+def hidden_said(project, el) -> str:
+    polys = hidden_areas(el)
+    if not polys:
+        return ""
+    import shapely
+
+    from .workarea import area_text
+
+    total = area_text(project, shapely.union_all(polys))
+    return f"Hidden: {len(polys)} area{'s' if len(polys) != 1 else ''} ({total}); the scan's file is as it was"
+
+
 def left_out_shapes(project, sid, params) -> list:
     """What the building and plant culls leave out, in plan (local): [buffered shape], as the settings ask.
     Buildings: each footprint standing in this state's phase; plants: each tree's and shrub's crown, today."""

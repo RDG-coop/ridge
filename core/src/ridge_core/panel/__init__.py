@@ -3554,7 +3554,15 @@ def point_cloud_options(project, el, drawn_here: bool = True) -> OptionsView:
     v.lines = [f"{k}: {inf[k]}" for k in ("Name", "Date", "FileName", "PointCount", "Note") if inf.get(k)]
     if not drawn_here:
         v.lines.append(POINT_CLOUD_IN_BLENDER)
+    # 0.105.49 (Fen 261224: "an option under point clouds to add polygon(s) that hide areas of the point cloud")
+    hidden = pointclouds.hidden_said(project, el)
+    if hidden:
+        v.lines.append(hidden)
+    v.buttons = [(a, LABELS[a]) for a in CLOUD_HIDE_ACTIONS[: 2 if not hidden else 4]]
     return v
+
+
+CLOUD_HIDE_ACTIONS = ("cloud_hide_draw", "cloud_hide_selected", "cloud_show_last", "cloud_show_all")
 
 
 def plant_library_options(project, guid) -> OptionsView:

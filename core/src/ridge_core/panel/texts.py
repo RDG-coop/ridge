@@ -13,6 +13,10 @@ LABELS = {
     "check_updates": "Check for updates",
     "draw_order_follow": "Follow the Layers panel (QGIS)",
     "clearing_labels": "Labels",
+    "cloud_hide_draw": "Hide an area: draw it",
+    "cloud_hide_selected": "Hide an area: the selected shape",
+    "cloud_show_last": "Show the last hidden area again",
+    "cloud_show_all": "Show all of it again",
     "soils_show_all": "Show soils",  # 0.40: Soils' switch inside its own section (QGIS)
     "lib_assembly": "Edit…",  # 0.40: the pencil beside an Assembly pulldown: to the Lib tab, that one selected
     "lib_back": "Back",  # 0.40: from the Lib tab to where the pencil was
@@ -462,6 +466,12 @@ PLANT_STATUS_TIP = (
 )
 
 TIPS = {
+    "cloud_hide_draw": "Draw an outline, corner by corner: this point cloud's points inside it are not drawn. As "
+    "many as you like; the scan's file is never changed",
+    "cloud_hide_selected": "This point cloud's points inside the selected shape are not drawn (Blender: a closed "
+    "curve or a mesh of yours; QGIS: a selected polygon in any layer). The shape itself is not kept: its outline is",
+    "cloud_show_last": "The area hidden last is shown again",
+    "cloud_show_all": "Every hidden area of this point cloud is shown again",
     "clearing_labels": "The clearings' labels in the view: a solar banana's months and hours. Off, none of them "
     "is drawn; the lines stay. The project's, in both apps",
     "draw_order_follow": "QGIS draws in the order of its Layers panel, as it does without Ridge: drag layers there "

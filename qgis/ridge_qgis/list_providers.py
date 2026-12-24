@@ -778,6 +778,71 @@ class _PointClouds(_Provider):
     def set_option(self, i, key, value):
         self.s.plants.set_point_cloud_option(i, key, value)
 
+    # 0.105.49 (Fen 261224: "an option under point clouds to add polygon(s) that hide areas of the point cloud"):
+    # drawn on the map, or the selected polygon; the last or all shown again. The cloud's layer is a copy without
+    # them, made by PDAL (`layers._cleared`)
+    def action(self, i, a):
+        if a == "cloud_hide_draw":
+            from .rect_tool import PolygonTool
+
+            class Outline(PolygonTool):
+                HINT = "Click the corners of the area to hide; double-click, right-click or Enter ends. Esc cancels"
+
+            return Outline.start(self.dock, lambda corners: self.hide_corners(i, corners))
+        if a == "cloud_hide_selected":
+            return self.hide_selected(i)
+        if a in ("cloud_show_last", "cloud_show_all"):
+            return self._hidden(i, lambda: self.s.plants.show_cloud_areas(i, every=a == "cloud_show_all"))
+        return super().action(i, a)
+
+    def hide_corners(self, i, corners):
+        """An area drawn on the map (its corners in the map's coordinates) hidden."""
+        import shapely
+
+        p = self.s.project
+        return self._hidden(
+            i, lambda: self.s.plants.hide_cloud_area(i, shapely.Polygon([p.to_local_xy(x, y) for x, y in corners]))
+        )
+
+    def hide_selected(self, i):
+        import shapely
+
+        lyr = self.dock.iface.activeLayer() if self.dock.iface else None
+        feats = list(lyr.selectedFeatures()) if lyr is not None and hasattr(lyr, "selectedFeatures") else []
+        gs = [shapely.force_2d(shapely.from_wkt(f.geometry().asWkt())) for f in feats]
+        gs = [g for g in gs if g.geom_type in ("Polygon", "MultiPolygon")]
+        if not gs:
+            self.dock.result("WARNING", "Select a polygon first (in any layer): the points inside it are hidden")
+            return None
+        outline = self.s.project.geom_to_local(shapely.union_all(gs))
+        return self._hidden(i, lambda: self.s.plants.hide_cloud_area(i, outline))
+
+    def _hidden(self, i, change):
+        from qgis.PyQt.QtCore import Qt
+        from qgis.PyQt.QtWidgets import QApplication
+
+        try:
+            said = change()
+        except ValueError as e:
+            self.dock.result("WARNING", str(e))
+            return None
+        except Exception as e:
+            return self.dock._report(e)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)  # (PDAL writes the copy: a while on a large scan)
+        try:
+            self.s.refresh_point_clouds()
+        except Exception as e:
+            self.dock._report(e)
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.dock.result("INFO", said)
+        lst = self.dock.lists.get("point_clouds")
+        if lst is not None:
+            lst.refresh()
+            lst.select_id(i)
+        self.dock._update_status()
+        return said
+
 
 class _Objects(_Provider):
     """Entourage and Objects: elements made in Blender; follow ground here, delete here."""
