@@ -2356,20 +2356,51 @@ class _Sections(_Kept):
                 self.draw_on_map(again=i)
             elif a == "section_pdf":
                 self.open_pdf(i)
+            elif a == "section_dxf":
+                self.export_dxf(i)
             elif a == "section_profile":
                 self.dock.result(*self.open_profile(i))
         except SectionError as e:
             self.dock.result("WARNING", str(e))
 
-    def open_pdf(self, i):
+    def _ask_where(self, i, kind, what):
+        """Where to save a section's drawing: asked with QGIS's own Save dialog, starting at the project's Ridge
+        Files › Drawings. None when it was cancelled. With no window (a test, a script): that place itself."""
+        start = self.s.sections.drawing_path(i, kind)
+        if self.dock.iface is None:
+            return start
+        from qgis.PyQt.QtWidgets import QFileDialog
+
+        start.parent.mkdir(parents=True, exist_ok=True)
+        got, _f = QFileDialog.getSaveFileName(self.dock, what, str(start), f"{kind.upper()} (*.{kind})")
+        return got or None
+
+    def open_pdf(self, i, path=None):
+        """Export PDF (0.105.54, Fen 261224: "Can you make the PDF export actually work"): saved where it is
+        chosen, on the section's paper, then opened. It was written to a temporary folder and handed to the system
+        to open, to be saved again from the viewer."""
         from qgis.PyQt.QtCore import QUrl
         from qgis.PyQt.QtGui import QDesktopServices
 
+        path = path or self._ask_where(i, "pdf", "Export the section as a PDF")
+        if not path:
+            return None
         with ridge_log.timed("section drawing"):
-            pdf = self.s.sections.section_pdf(i)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(pdf)))
-        self.dock.result("INFO", f"Section drawing opened: {pdf.name} (Save as from your PDF viewer to keep it)")
+            pdf = self.s.sections.section_pdf(i, path=path)
+        if self.dock.iface is not None:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(pdf)))
+        self.dock.result("INFO", f"Section drawing saved: {pdf}")
         return pdf
+
+    def export_dxf(self, i, path=None):
+        """Export DXF (0.105.54): the section's lines at their true size, saved where it is chosen."""
+        path = path or self._ask_where(i, "dxf", "Export the section as a DXF")
+        if not path:
+            return None
+        with ridge_log.timed("section DXF"):
+            dxf = self.s.sections.section_dxf(i, path)
+        self.dock.result("INFO", f"Section DXF saved: {dxf}")
+        return dxf
 
     def open_profile(self, i) -> tuple:
         """The section's line in QGIS's own elevation profile canvas, docked under the map (the one

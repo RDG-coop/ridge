@@ -5,7 +5,9 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
-- **Built: 0.105.53** (branch `build/0.105.53`): grading about a third faster on Site E's copy with the same
+- **Built: 0.105.54** (branch `build/0.105.54`): a section's Export PDF saves where it is chosen, on an ANSI or
+  Arch sheet chosen; Export DXF writes its lines at their true size. Not looked at in real windows.
+- **Before it: 0.105.53** (branch `build/0.105.53`): grading about a third faster on Site E's copy with the same
   ground; in QGIS a grading edit is regraded by Refresh's own step (the window answers, the times are shown);
   Edit on hardscape, clearings, buildings and planting areas; Tab in QGIS from anywhere over the map; no vertex
   tool switched on; an existing plant's height and width at the first phase, taken from its size in Blender's view when it is

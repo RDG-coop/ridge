@@ -1,0 +1,49 @@
+# 0.105.54: a section's drawing saved where it is chosen, on a paper chosen, and as a DXF
+
+- **Date**: 2026-12-24
+- **Author**: fenjoh, with Claude Code
+- **Pull request**: (added once opened)
+- **Ridge version it starts from**: 0.105.53
+
+## Asked for
+
+Fen: "Im noticing that under section, the Section Drawing export was never figured out. Can you make the PDF
+export actually work, and also include a button that exports a DXF as well? Can there be a standard paper size
+selector for the PDF too? Say all the Arch and Ansi paper sizes?"
+
+## Done
+
+- **The page's sheet** (`core/src/ridge_core/svgpage.py` `PAPERS`, `paper_px`, `paper_label`, `SvgPage.size`,
+  `_page_stream`, `pdf_of`; `sectionviews.py` `page`, a section's `paper`).
+- **Saved where chosen** (`core/src/ridge_core/sectionservice.py` `drawing_path`, `section_pdf`, `section_dxf`,
+  `DRAWINGS`; `qgis/ridge_qgis/list_providers.py` `_ask_where`, `open_pdf`, `export_dxf`;
+  `blender/ridge_blender/list_ops.py` `section_export`, `RIDGE_OT_section_export`, `_section_action`).
+- **The DXF** (`core/src/ridge_core/cadexport.py` `section_items`, `SECTION_LAYERS`).
+- **The panel** (`core/src/ridge_core/panel/__init__.py` the section's fields, `SECTION_PAPERS`;
+  `panel/texts.py`): Paper, Export PDF…, Export DXF… under Section drawing.
+- The scale bar moved above the drawing (`sectionviews.page`).
+
+## Decisions
+
+- **The sheet's own size, not a 17 x 11 page scaled**: a scale asked for is true on the sheet; text keeps its
+  size in points, as on any drawing.
+- **Asked where, each time**, starting at Ridge Files › Drawings: a file the person can find. The temporary
+  folder and "Save as from your viewer" are gone.
+- **The DXF at true size, lines only**, on its own `RIDGE-SECT-` layers (not the office's plan layers: a
+  section is another drawing).
+- **`section_items` is in `cadexport`**: `sectionviews` is a layer below it (the layers' test).
+
+## Tested
+
+- Added: `core/tests/test_10554.py`, `qgis/tests/test_10554_qgis.py`, `blender/tests/test_10554_blender.py`;
+  `core/tests/test_sectionviews.py` brought to the new fields.
+- Made on a copy of Site E and looked at as a PDF: 17 x 11 in fitted, and Arch D at 1 in = 10 ft.
+- Full runs: core, QGIS and Blender (the results in the pull request).
+- **Not tested**: real windows (QGIS's Save dialog, Blender's file browser, the PDF opening after it is saved);
+  a Mac; the DXF opened in a CAD program (read back by Ridge's own reader only).
+
+## Open
+
+- Which step of the old export failed for Fen was not seen: if this one fails too, the diagnostics will say.
+- Hatches or fills in the DXF; a title block; several sections on one sheet.
+- Point clouds' hidden areas as a list (asked 261224): the next build.

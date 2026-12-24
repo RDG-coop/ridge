@@ -41,6 +41,7 @@ SCALES = (0.0, 5.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 100.0, 200.0)
 TREES = (("profile", "Profile"), ("textured", "Textured"))
 DEFAULTS = {"facing": LEFT, "depth": 30.0, "exaggeration": 1.0, "against": NOT_SHOWN, "scale": 0.0,
             "scale_bar": True, "trees": "profile",
+            "paper": "ANSI B",  # (0.105.54: the sheet its drawing is made on, `svgpage.PAPERS`)
             # 0.34 (Fen 261207): the line's height in the 3D view above the highest ground under it ("so that I can
             # get it up and out of the way"), and a scale bar beside the cut ("default to 0-50-100-500 feet")
             "line_height": 0.5, "view_bar": True, "view_bar_marks": "0, 25, 50, 100",
@@ -153,6 +154,11 @@ class SectionLine:
             if not bar_marks(value):
                 raise SectionError("The scale bar's marks are numbers, such as 0, 25, 50, 100")
             value = ", ".join(f"{x:g}" for x in bar_marks(value))
+        if key == "paper":
+            from . import svgpage
+
+            if value not in [n for n, _w, _h in svgpage.PAPERS]:
+                raise SectionError("The paper is one of " + ", ".join(n for n, _w, _h in svgpage.PAPERS))
         if key == "trees" and value not in dict(TREES):
             raise SectionError("Trees are drawn as a profile or textured")
         prm = self.params
@@ -449,14 +455,16 @@ def _hex(rgb) -> str:
 def page(project, c: Cut, subtitle: str = "", unit: str = "ft"):
     """The section as one drawing (ridge_core.svgpage.SvgPage: an SVG, and a PDF with pdf_of)."""
     from . import svgpage
-    from .svgpage import FAINT, GREY, INK, MARGIN, H, W
+    from .svgpage import FAINT, GREY, INK, MARGIN
 
     sec = c.section
     prm = sec.params
+    paper = prm.get("paper") or svgpage.PAPER
+    W, H = svgpage.paper_px(paper)  # noqa: N806 (0.105.54: the sheet chosen; it was always 17 x 11 in)
     ex = float(prm["exaggeration"])
     facing = dict(FACINGS)[prm["facing"]].lower()
     deep = f"{prm['depth']:g} {unit} beyond it" if float(prm["depth"]) > 0 else "everything beyond it"
-    pg = svgpage.SvgPage(f"Section: {sec.name}", subtitle)
+    pg = svgpage.SvgPage(f"Section: {sec.name}", subtitle, size=(W, H))
     zlo, zhi = c.z_range()
     pad = max((zhi - zlo) * 0.08, 1.0)
     zlo, zhi = zlo - pad, zhi + pad
@@ -629,14 +637,16 @@ def page(project, c: Cut, subtitle: str = "", unit: str = "ft"):
         kx += 27 + svgpage.text_width(label, 10) + 18
     said = [f"Looking to the {facing.split(' ')[0]} of the line, {deep}; {svgpage.station(sec.length)} long"]
     if scale > 0:
-        said.append(f"1 in = {scale:g} {unit} on a 17 x 11 in sheet")
+        said.append(f"1 in = {scale:g} {unit} on {svgpage.paper_label(paper)}")
     elif scale_note:
         said.append(scale_note)
     if prm.get("scale_bar", True):  # a scale bar under the section's right end (0.29)
         bar = _nice(sec.length / 4.0, 1)
         bx1 = left + width
         bx0 = bx1 - bar * hs
-        by = base + 30
+        # (0.105.54: just above the drawing's top right corner. It was under the right end, across the stations'
+        # numbers and the key)
+        by = Y(zhi) - 22
         pg.line(bx0, by, bx1, by, stroke=INK, width=1.6)
         for bx in (bx0, (bx0 + bx1) / 2.0, bx1):
             pg.line(bx, by - 4, bx, by + 4, stroke=INK, width=1.0)
