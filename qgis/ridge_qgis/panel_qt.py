@@ -1575,6 +1575,14 @@ def add_to_box(layout, widget):
     if closed:
         box.setCollapsed(True)
         box.blockSignals(False)
+        # 0.105.40 (failing since 0.105.19's first run on QGIS 4): the box, closing, hides what it shows; a widget
+        # just added is not shown yet, so it was left alone, and Qt showed it a moment later, over the title. It is
+        # hidden here by name, with the mark QGIS puts on what it hides, so opening the section shows it. Only in
+        # a box that is on screen: QGIS neither hides nor shows a box's contents while it is not, so one hidden
+        # then would stay hidden when its section is opened
+        if box.isVisible():
+            widget.setProperty("CollGrpBxHide", True)
+            widget.hide()
 
 
 def tidy_closed_boxes(root) -> int:

@@ -56,7 +56,7 @@ def test_a_linked_building_is_placed_moved_and_its_layers_shown_or_hidden(flat, 
 
 def test_a_file_that_isnt_an_ifc_is_refused_in_words(flat, tmp_path):  # noqa: F811
     bad = tmp_path / "House.dwg"
-    bad.write_text("not an ifc")
+    bad.write_text("not an ifc", encoding="utf-8")
     with pytest.raises(linked.LinkError, match="isn't an IFC"):
         linked.link(flat, bad)
     with pytest.raises(linked.LinkError, match="not a file"):

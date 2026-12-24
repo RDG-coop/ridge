@@ -55,7 +55,7 @@ def test_everything_is_written_as_plain_files_and_the_ifc_is_untouched(proj, tmp
     result = eject.eject(proj, out)
     assert proj.path.read_bytes() == before and proj.model.to_string() == in_memory  # a copy, never a move
     assert result["states"] == ["Existing - Base", "Proposed - Base", "Proposed - Option B"]
-    readme = (out / "README.txt").read_text()
+    readme = (out / "README.txt").read_text(encoding="utf-8")
     assert f"EPSG:{EPSG}" in readme and "WITHOUT Ridge" in readme and "Proposed - Option B" in readme
 
     base = out / "Proposed - Base"
@@ -64,7 +64,7 @@ def test_everything_is_written_as_plain_files_and_the_ifc_is_untouched(proj, tmp
     assert flat.by_type("IfcGeographicElement") and "RidgeDesignState" not in flat.to_string()
 
     def features(name, folder=base):
-        doc = json.loads((folder / "qgis" / f"{name}.geojson").read_text())
+        doc = json.loads((folder / "qgis" / f"{name}.geojson").read_text(encoding="utf-8"))
         assert doc["crs"]["properties"]["name"].endswith(f":{EPSG}")
         return doc["features"]
 
@@ -109,14 +109,14 @@ def test_everything_is_written_as_plain_files_and_the_ifc_is_untouched(proj, tmp
 
 
 def _read_asc(path):
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     header = {k.lower(): float(v) for k, v in (line.split() for line in lines[:7])}
     return header, np.array([[float(v) for v in line.split()] for line in lines[7:]])
 
 
 def _read_obj(path):
     names, verts = [], []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("o "):
             names.append(line[2:])
         elif line.startswith("v "):
@@ -141,4 +141,4 @@ def test_it_runs_on_its_own_from_the_command_line(proj, tmp_path):
         [sys.executable, "-m", "ridge_core.eject", str(proj.path), str(out)], capture_output=True, text=True, env=env
     )
     assert run.returncode == 0, run.stderr
-    assert "3 states" in run.stdout and (out / "Proposed - Base" / "qgis" / "areas.geojson").exists()
+    assert "3 iterations" in run.stdout and (out / "Proposed - Base" / "qgis" / "areas.geojson").exists()

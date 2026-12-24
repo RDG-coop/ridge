@@ -205,7 +205,7 @@ def tabs_by_mouse(dock, at=None):
                 continue
             act = sub.addAction(title)
             act.setObjectName(f"ridge_popup_{sk}")
-            act.triggered.connect(lambda _c=False, k=sk: dock.open_section(k))
+            act.triggered.connect(lambda _c=False, k=sk: dock.show_alone(k))  # (0.105.40: alone in the panel)
     if at is not False:
         m.popup(at or QCursor.pos())
     return m

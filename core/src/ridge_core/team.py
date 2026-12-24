@@ -136,7 +136,7 @@ def my_name() -> str:
     """Your name as the others see it: set in Advanced (Your name), else RIDGE_USER, else your
     login name."""
     try:
-        name = json.loads(_settings_file().read_text()).get("name", "")
+        name = json.loads(_settings_file().read_text(encoding="utf-8")).get("name", "")
     except (OSError, ValueError):
         name = ""
     name = name or os.environ.get("RIDGE_USER", "") or getpass.getuser() or "Someone"
@@ -148,11 +148,11 @@ def set_my_name(name: str) -> None:
     f = _settings_file()
     f.parent.mkdir(parents=True, exist_ok=True)
     try:
-        cur = json.loads(f.read_text())
+        cur = json.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         cur = {}
     cur["name"] = name
-    f.write_text(json.dumps(cur))
+    f.write_text(json.dumps(cur), encoding="utf-8")
 
 
 def computer() -> str:
@@ -233,7 +233,7 @@ class Team:
         before = folder(self.ifc, PEOPLE) / f"{who}.json"  # (its name until 0.33.1)
         try:  # (one's earlier log, from the last time in this app on this computer)
             src = self._file if self._file.exists() else before
-            old = json.loads(src.read_text())
+            old = json.loads(src.read_text(encoding="utf-8"))
             if old.get("file", self.ifc.name) != self.ifc.name:
                 old = {}
             self._log = list(old.get("log", []))[-LOG_KEEP:]

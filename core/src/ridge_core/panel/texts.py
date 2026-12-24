@@ -14,6 +14,7 @@ LABELS = {
     "soils_show_all": "Show soils",  # 0.40: Soils' switch inside its own section (QGIS)
     "lib_assembly": "Edit…",  # 0.40: the pencil beside an Assembly pulldown: to the Lib tab, that one selected
     "lib_back": "Back",  # 0.40: from the Lib tab to where the pencil was
+    "all_sections": "All sections",  # (0.105.40: QGIS too; a section shown alone)
     "top_year": "Year",  # 0.40: the Timeline's years, in the Ridge caret
     "top_section": "Section",  # 0.40: Section Views' switch, in the Ridge caret
     "top_work_area": "Work Area",  # 0.56.3 (Fen 261213): the Work Area's switch, just right of Section
@@ -138,12 +139,12 @@ LABELS = {
     "habitat_effect": "Habitat: before and after",
     "solar_work_out": "Work out again",  # 0.93.0 (Fen 261217: Solar Clearing); 0.105.15: worked out by itself
     "phases": "Phases",  # 0.45: General's list
-    "states": "Design states",  # 0.45: General's list
+    "states": "Iterations",  # 0.45: General's list
     "edit_phase": "Edit phase",  # (Fen 261130: its name and date)
     "delete_phase": "Delete phase",  # (Fen 261201: a trash can right of the edit icon)
-    "delete_state": "Delete state",
+    "delete_state": "Delete iteration",
     "phase_date": "Date",
-    "state": "State",
+    "state": "Iteration",
     "start": "Starting terrain",
     "new": "New project…",
     "open": "Open project…",
@@ -534,7 +535,7 @@ TIPS = {
     "clearing_draw": "Draw the clearing's outline, corner by corner (any shape): double-click, right-click or "
     "Enter to finish. Reshape it after: QGIS, its layer's own editing (Refresh applies it); Blender, Tab on it",
     "vehicle_new": "A new vehicle, a copy of the passenger car: change its name and lengths",
-    "clearing_hardscape": "Experimental. A clearing for each hardscape of this design state that has none yet: its "
+    "clearing_hardscape": "Experimental. A clearing for each hardscape of this iteration that has none yet: its "
     "outline is the hardscape's and 5 ft more (its Buffer, in its options), and follows it at every Refresh. Each is "
     "a row of its own: its checkbox switches it, and made Solar it has its own sun",
     "clearing_from_faces": "A solar clearing on the faces selected in Blender's view (one or more of a roof's, in "
@@ -587,7 +588,8 @@ TIPS = {
     "water_site": "The design storm on the whole site (Terrain Analysis › Wetness Index): every low spot fills from "
     "what runs into it, upstream first, and what it can't hold runs down into the next or off the site. No pond need "
     "be drawn",
-    "water_work_out": "Work out every pond's water on the ground of the state shown: where each spills, the storm's "
+    "water_work_out": "Work out every pond's water on the ground of the iteration shown: where each spills, the "
+    "storm's "
     "level, its storage table, and where the water goes from it",
     "water_swmm": "Write the ponds as an EPA SWMM model and run it: the storm hour by hour through their outlets and "
     "over their banks (its highest water, its peak flows). The model is kept in the project's cache folder for EPA "
@@ -606,7 +608,7 @@ TIPS = {
     "scan_file": "Ridge Points' GeoPackage for this site (<site>_points.gpkg; <site>_pcc.gpkg from before its 0.7): "
     "what it found in the scan",
     "top_new_phase": "Add a phase (it starts from the ending terrain of the phase before it)",
-    "top_new_state": "Add an iteration: a copy of a design state to try changes in. It is based on the Base "
+    "top_new_state": "Add an iteration: a copy of an iteration to try changes in. It is based on the Base "
     "unless you choose another",
     "scan_all": "Everything Ridge Points found, in one go: its buildings, then its trees, each as the settings above "
     "say. Brought in again, what you changed here is left as it is",
@@ -661,7 +663,7 @@ TIPS = {
     "map. Off: only the building itself, so a plan cut through it shows its own lines",
     "search": "Type to find a section or a setting by its name or what it does; choose one to go to it",
     "building_select": "Select every part of this building: its objects in Blender, its outline in QGIS",
-    "building_remove_part": "Take the parts selected in Blender's view out of this building, in the design state "
+    "building_remove_part": "Take the parts selected in Blender's view out of this building, in the iteration "
     "shown. A linked model's file is never changed: the part is left out here, and stays out when the file is read "
     "again. Deleting a part's object in Blender does the same at Refresh",
     "building_restore_parts": "Draw the parts taken out of this linked model again",
@@ -831,6 +833,8 @@ TIPS = {
     "assembly_from_own": "Its layers become an assembly of their own (named after it), which it then follows; "
     "the assembly's layers are edited in Lib > Assemblies",
     "lib_back": "Back to where you were before the Lib tab",
+    "all_sections": "Show every section of this tab again (Esc does the same). One section is shown alone after "
+    "the search, the pop-up menu or a click for options went to it",
     "new": "Make a new Ridge project from a DEM or a point cloud",
     "open": "Open a Ridge project (an IFC file)",
     "save": "Refresh, then write the IFC (merging if another app saved it)",
@@ -842,8 +846,9 @@ TIPS = {
     "layers shown or hidden there). The report says where each category went",
     "cad_export": "Write this phase's finished linework (as of the last Refresh) to a DXF drawing for CAD: "
     "real-world coordinates with heights, on the office's CAD layers (CadLayers.csv in the office library). "
-    "The file is remembered for this phase and state",
-    "cad_refresh": "Write the DXF again to the file this phase and state were last exported to (it is overwritten)",
+    "The file is remembered for this phase and iteration",
+    "cad_refresh": "Write the DXF again to the file this phase and iteration were last exported to (it is "
+    "overwritten)",
     "save_as": "Write the project to a new IFC file and carry on in that one (the DEM and point clouds stay "
     "where they are)",
     "close": "Close the Ridge project (asks first if there are unsaved changes)",
@@ -995,7 +1000,7 @@ TIPS = {
     "it leaves and rejoins it. With a distance here (feet; m in a metric project), a piece is new only if it "
     "strays at least that far from the old one somewhere (0: off)",
     "promote": "Promote to Base: make this iteration the Base of its phase; the old Base is kept as an iteration",
-    "flatten": "Export: write a clean, standalone IFC of this state (no iterations or Ridge data) for "
+    "flatten": "Export: write a clean, standalone IFC of this iteration (no iterations or Ridge data) for "
     "consultants and other software",
     "start": "What this phase's terrain starts from: the DEM, or an earlier phase's ending terrain",
     "update_start": "Rebuild the starting terrain (the phase before, or every earlier phase), then "
@@ -1028,28 +1033,28 @@ TIPS = {
     "them with Bonsai in Blender",
     "link_model": "Link an architect's IFC building: read from their file, never copied or changed; placed where "
     "its map position puts it, moved and turned as one, its layers shown or hidden here",
-    "habitat_work_out": "Work the habitat pattern out again for the state shown (after the design has changed)",
+    "habitat_work_out": "Work the habitat pattern out again for the iteration shown (after the design has changed)",
     "habitat_effect": "Woodland and interior with and without this clearing, and which of Forman's changes it is",
     "clearing_faces": "Take the faces selected in Blender's view (one or more of a roof's, in Edit Mode or marked "
     "selected) as this clearing: what they cover seen from above, on their plane; their building is not its shade",
     "solar_work_out": "Follow the sun over the clearing, month by month, and cut every tree whose crown "
     "is in its path. Ridge does this by itself when "
     "its months, hours or phase change: press this after moving its outline, or after the trees changed",
-    "phase": "Phases hold their own design states; each starts from the DEM or an earlier phase",
+    "phase": "Phases hold their own iterations; each starts from the DEM or an earlier phase",
     "delete_phase": "Delete this phase and everything made in it (it asks first, saying what goes)",
     "delete_state": "Delete this iteration and what was added only there; those made from it stay (it asks "
     "first); a phase's Base goes only with its phase",
     "edit_phase": "This phase's name and date (the date is kept for a time slider later)",
     "phase_date": "The phase's date, YYYYMMDD (empty: none)",
-    "state": "The design state shown and edited: Base, or one of its iterations",
+    "state": "The iteration shown and edited: the Base, or one made from it",
     "new_phase": "Add a phase (it starts from the DEM or an earlier phase's ending terrain)",
-    "new_state": "Add an iteration of this phase: a copy of the state shown, to try changes in",
+    "new_state": "Add an iteration of this phase: a copy of the iteration shown, to try changes in",
     "show_terrain": "Which terrain is shown: the phase's starting terrain or its ending terrain (after its "
     "operations)",
     "show_contours": "Show or hide the contours of the terrain shown",
     "vary_values": "For testing the system: give every plant species its own values near its type's defaults "
     "(sizes and ages within 20%, dates within a couple of weeks, colors at random). An evergreen stays one",
-    "ar_ifc": "The state as it is now as a small standalone IFC, georeferenced as the project is, holding only "
+    "ar_ifc": "The iteration as it is now as a small standalone IFC, georeferenced as the project is, holding only "
     "what is built (the ending terrain, hardscape, plants, objects): for an app that places a model on site by "
     "GPS or markers",
     "ar_size": "Tabletop: a model of what shows that sits on a table or the floor anywhere, at a scale. Full size: "
@@ -1060,7 +1065,7 @@ TIPS = {
     "test_values": "For testing the system: give each plant species its own believable sizes, growth, leaf, bloom "
     "and fruit dates and colors (it changes the plants' values: undo by importing their data again)",
     "property_only": "Show contours in the property only, or everywhere the terrain reaches",
-    "contour_interval": "Applies the next time terrain is shown (Refresh, Reload or a state switch)",
+    "contour_interval": "Applies the next time terrain is shown (Refresh, Reload or an iteration switch)",
     "block_tiles": "Blender shows the terrain in blocks of N × N tiles; an edit rebuilds only the blocks it "
     "touches. Bigger blocks: fewer objects, slower redraw after an edit. Display only",
     "check_project": "Is the file healthy? The IFC schema, Ridge's own properties, the source files, nothing "
@@ -1076,7 +1081,7 @@ TIPS = {
     "the clipboard, for a bug report",
     "list_up": "Move the selected row up",
     "list_down": "Move the selected row down",
-    "list_remove": "Remove the selected row from this design state",
+    "list_remove": "Remove the selected row from this iteration",
     "tin_check": "Compare the TIN's survey points with the terrain it starts from and report how far apart "
     "they are: a survey that sits consistently above or below usually means a different vertical "
     "datum or units. Changes nothing",

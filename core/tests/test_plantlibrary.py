@@ -47,14 +47,16 @@ def test_a_csv_round_trip_through_excel(lib, tmp_path):
     """Fen 261203: "Yes love that round trip option"."""
     lib.merge([{"Botanical": "Acer rubrum", "Type": "Tree"}])
     out = lib.export("species", tmp_path / "out" / "species.csv")
-    text = out.read_text().replace("Acer rubrum,,,Tree,", "Acer rubrum,Red maple,,Tree,55")  # edited in Excel
-    out.write_text(text)
+    text = out.read_text(encoding="utf-8").replace(
+        "Acer rubrum,,,Tree,", "Acer rubrum,Red maple,,Tree,55"
+    )  # edited in Excel
+    out.write_text(text, encoding="utf-8")
     rep = lib.import_csv("species", out)
     assert lib.find("Acer rubrum")["Common"] == "Red maple" and lib.find("Acer rubrum")["MatureHeight"] == "55"
     assert rep.filled
     with pytest.raises(pl.LibraryError):
         bad = tmp_path / "bad.csv"
-        bad.write_text("Size,Width\n5 gal.,2\n")
+        bad.write_text("Size,Width\n5 gal.,2\n", encoding="utf-8")
         lib.import_csv("species", bad)
 
 

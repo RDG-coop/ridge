@@ -76,23 +76,22 @@ def test_the_office_types_the_firm_once_in_the_library_folder(settings, monkeypa
 def test_help_opens_a_manual_whats_new_shortcuts_and_a_report_form(settings):
     """The outside review of 0.102.0: no Help. Every page made from what Ridge holds; the report form carries the
     version, the app and the system, and nothing of the project or the person."""
-    from pathlib import Path
-    from urllib.parse import unquote, urlparse
+    from urllib.parse import unquote
 
     from ridge_core import __version__, helpdocs, panel
 
     help_entries = dict(panel.MENU)["Help"]
     assert all(e in help_entries for e in helpdocs.ENTRIES)
     for app in ("qgis", "blender"):
-        page = Path(unquote(urlparse(helpdocs.url("help_manual", app)).path)).read_text()
+        page = Path_of(helpdocs.url("help_manual", app)).read_text(encoding="utf-8")
         import html
 
         for _tab, label in panel.TABS:  # (every tab, every section, the firm's rows)
             assert f"<h2>{html.escape(label)}</h2>" in page
         assert "Report a problem" in page and html.escape(panel.TIPS["firm_Address"]) in page
-    news = Path(unquote(urlparse(helpdocs.url("help_whats_new", "qgis")).path)).read_text()
+    news = Path_of(helpdocs.url("help_whats_new", "qgis")).read_text(encoding="utf-8")
     assert news.count("<h2>") == helpdocs.VERSIONS_SHOWN and "<h2>0.10" in news
-    keys = Path(unquote(urlparse(helpdocs.url("help_shortcuts", "blender")).path)).read_text()
+    keys = Path_of(helpdocs.url("help_shortcuts", "blender")).read_text(encoding="utf-8")
     assert panel.TABS_KEY in keys and panel.HUD_KEY in keys
     report = unquote(helpdocs.url("help_report", "qgis"))
     assert report.startswith(helpdocs.REPOSITORY + "/issues/new?") and __version__ in report and "qgis" in report
@@ -137,7 +136,7 @@ def test_check_project_says_what_is_wrong_and_fixes_only_what_save_does(settings
     assert got["The source files"].state == checkproject.WARN and "site.tif" in got["The source files"].lines[0]
     assert "shapes and styles nothing used" in checkproject.fix(p)
     assert {c.title: c for c in checkproject.run(p)}["What Save tidies"].state == checkproject.OK
-    assert "Check project" in Path_of(checkproject.page(p, checkproject.run(p), "qgis")).read_text()
+    assert "Check project" in Path_of(checkproject.page(p, checkproject.run(p), "qgis")).read_text(encoding="utf-8")
     monkeypatch.setattr(sources, "missing", lambda project: 1 / 0)  # (a check that fails to run)
     with __import__("ridge_core").log.expecting(ZeroDivisionError):
         got = {c.title: c for c in checkproject.run(p)}
@@ -145,10 +144,12 @@ def test_check_project_says_what_is_wrong_and_fixes_only_what_save_does(settings
 
 
 def Path_of(uri):
+    """A file's address as its path (on Windows too: file:///C:/... is C:\\..., 0.105.40)."""
     from pathlib import Path
-    from urllib.parse import unquote, urlparse
+    from urllib.parse import urlparse
+    from urllib.request import url2pathname
 
-    return Path(unquote(urlparse(uri).path))
+    return Path(url2pathname(urlparse(uri).path))
 
 
 def test_general_tidied_and_every_tab_in_the_order_it_is_written():

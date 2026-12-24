@@ -43,13 +43,21 @@ def test_a_click_brings_up_a_plant_and_a_vertex(session):  # noqa: F811
         def cadDockWidget(self):
             return None
 
+        def layerTreeView(self):  # (0.105.40: the thing clicked is picked in its list, which picks its layer)
+            from types import SimpleNamespace
+
+            return SimpleNamespace(setCurrentLayer=lambda lyr: None)
+
     d.iface = Iface()
     d.set_hud(True)
     assert d.hud_btn.isChecked() and canvas.mapTool() is d.hud_tool
     tool = d.hud_tool
     tg = tool.click(QgsPointXY(x0 + 50, y0 + 40))
     assert tg.key == "plants" and tg.title == "Plant: Acer rubrum"
-    assert tool.box.isVisible() and tool.box.font().pointSizeF() < QApplication.font().pointSizeF()
+    # 0.105.40 (Fen 261223: "would prefer it do what blender does, isolated it in the side panel"): no box by the
+    # cursor; its section alone in the panel, the plant's kind picked in its list
+    assert not tool.box.isVisible() and tool.box.font().pointSizeF() < QApplication.font().pointSizeF()
+    assert d.tab() == "bio" and not d.sections["planting"].isCollapsed() and not d.all_btn.isHidden()
     v = s.hud.hud_options(tg)
     assert v.fields and not any(hud.is_advanced(f) for f, _ in v.fields)
     # a vertex of the Linear (its corner)
@@ -61,7 +69,7 @@ def test_a_click_brings_up_a_plant_and_a_vertex(session):  # noqa: F811
     # the Linear itself, mid-way
     tg = tool.click(QgsPointXY(x0 + 30, y0))
     assert tg.key == "operations" and "L1" in tg.title
-    tool.box._set("Offset", 1.5) if any(f.key == "Offset" for f, _ in s.hud.hud_options(tg).fields) else None
+    assert d.tab() == "geo" and not d.sections["operations"].isCollapsed()
     # nothing there: the box goes
     assert tool.click(QgsPointXY(x0 - 15, y0 + 90)) is None and not tool.box.isVisible()
     d.set_hud(False)
@@ -159,6 +167,11 @@ def test_the_pop_up_picks_a_station_along_its_line_and_esc_or_a_right_click_leav
 
         def cadDockWidget(self):
             return None
+
+        def layerTreeView(self):  # (0.105.40: the thing clicked is picked in its list, which picks its layer)
+            from types import SimpleNamespace
+
+            return SimpleNamespace(setCurrentLayer=lambda lyr: None)
 
     d.iface = Iface()
     d.set_hud(True)

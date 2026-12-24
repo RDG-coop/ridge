@@ -446,7 +446,7 @@ class PhaseOpsMixin:
         n = len(what["elements"])
         bits.append(f"with the {n} thing{'s' if n != 1 else ''} made in it" if n else "(nothing was made in it)")
         if len(what["states"]) > 1:
-            bits.append(f"and its {len(what['states'])} states")
+            bits.append(f"and its {len(what['states'])} iterations")
         text = " ".join(bits) + "?"
         if what["later"]:
             text += f" {', '.join(what['later'])} will start from what “{name}” started from."
@@ -473,7 +473,7 @@ class PhaseOpsMixin:
             return "The Base of a phase can't be deleted: delete the phase instead."
         what = states.state_contents(self.project, sid)
         name = next(s["name"] for s in states.states(self.project) if s["id"] == sid)
-        text = f"Delete the state “{name}”"
+        text = f"Delete the iteration “{name}”"
         n = len(what["added"])
         text += f", with the {n} thing{'s' if n != 1 else ''} added only there?" if n else "?"
         kept = [s["name"] for s in states.states(self.project) if s.get("parent") == sid]
@@ -485,7 +485,7 @@ class PhaseOpsMixin:
         """Delete an iteration and those based on it (Fen 261201); shows the state it was based
         on. Returns that state."""
         if self.has_pending_edits():
-            raise RuntimeError("Refresh (or discard your edits) before deleting a state")
+            raise RuntimeError("Refresh (or discard your edits) before deleting an iteration")
         sid = sid or self.sid
         parent = next(s["parent"] for s in states.states(self.project) if s["id"] == sid)
         states.delete_state(self.project, sid)
@@ -1568,7 +1568,7 @@ class HostSession(
     def set_state(self, sid) -> None:
         """Show another state (refused while the app has edits Refresh hasn't applied)."""
         if self.has_pending_edits():
-            raise RuntimeError("Refresh (or discard your edits) before switching state")
+            raise RuntimeError("Refresh (or discard your edits) before switching iteration")
         self.sid = sid
         self.show()
 
@@ -1990,7 +1990,7 @@ class HostSession(
         folder = folder or eject.default_folder(self.project)
         r = eject.eject(self.project, folder, progress=progress, contour_interval=contour_interval)
         return (
-            f"Emergency export written in {r['seconds']:.0f} s: {len(r['states'])} states, {r['files']} files in "
+            f"Emergency export written in {r['seconds']:.0f} s: {len(r['states'])} iterations, {r['files']} files in "
             f"{r['folder']}. Open its README.txt. The IFC was not changed."
         )
 

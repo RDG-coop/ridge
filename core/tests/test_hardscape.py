@@ -500,7 +500,7 @@ def test_a_paving_whose_alignment_is_not_in_the_state_says_so_on_its_row(flat):
     it = states.create_state(p, "Without the path", parent=states.BASE)
     operations.remove(p, lin, it)
     said = hardscape.lost(p, hs, it)
-    assert said.startswith(f"It follows {grading.tag_of(lin)}, which isn't in this design state")
+    assert said.startswith(f"It follows {grading.tag_of(lin)}, which isn't in this iteration")
     row = next(i for i in panel.hardscape_items(p, it) if i.id == hs.GlobalId)
     assert row.error == said and panel.hardscape_options(p, it, hs.GlobalId).lines[0] == f"⚠ {said}"
     before = len(log.recent()) if hasattr(log, "recent") else None

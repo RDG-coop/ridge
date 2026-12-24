@@ -218,7 +218,7 @@ def remove_part(project, b, part_guid: str, sid) -> str:
         fromscan.remove_products(project, list({e.id(): e for e in (el, *mine, *inside)}.values()))
         return f"{name} removed from {b.Name or 'the building'}"
     states.set_override(project, el, sid, vis=False)
-    return f"{name} removed from {b.Name or 'the building'} in this design state (the others keep it)"
+    return f"{name} removed from {b.Name or 'the building'} in this iteration (the others keep it)"
 
 
 def reshape_in_state(project, el, sid, verts, faces):

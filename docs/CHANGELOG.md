@@ -4,6 +4,39 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.40: Iterations; one section alone in both apps; a solar clearing's Sun by and Secondary
+Fen 261223.
+
+- **Design states are called Iterations** everywhere you read them: the panel, its hover texts and messages, Help's
+  Manual, the emergency export's notes, and the documents ("Lets rename design states 'Iterations' everywhere").
+  Nothing in a project file changes.
+- **One section shown alone, in QGIS too** ("I love this thing you did in blender ... shows only that panel ... with
+  the 'all sections' button ... would it be possible to use that same feature in QGIS?"). What the search and the
+  pop-up menu go to is shown alone in the side panel, with an All sections button; a click on any tab does the
+  same.
+- **Click for options shows the section alone, in both apps** ("in QGIS the click for options mode does a pop up,
+  would prefer it do what blender does"): the thing clicked is picked in its list and its section shown alone; no
+  box by the cursor (a station and a vertex keep their small box).
+- **Esc is All sections** ("Could hitting 'Esc' do the same as the All Section button?"), in both apps, only while
+  one section is shown alone; at any other time Esc is the app's own.
+- **Solar clearing: Sun by** ("there is the 'hours of the sun' and then there is the sun from and to. Are these two
+  separate options that need a toggle between them?"). They were both read at once: so many hours round noon,
+  inside the window. Now a pulldown chooses one, and only its fields are shown: Hours a day (round noon), or From
+  an hour to an hour. A clearing made before is read as whichever was deciding its sun, so what it clears stays
+  the same (but where both were, one cutting into the other: there the window is taken, whole).
+- **Solar clearing: Secondary** ("a 'Secondary' Carrot, that has those same five features... they dont impact the
+  clearing or the solar banana, but they draw a separate second preview line"): its own months, Sun by, hours or
+  window, and Show its line. Drawn in purple in both apps (Interface › Lines: Clearing: Secondary sun's lines);
+  nothing is cleared by it and nothing waits for Refresh.
+- **Windows** (the core suite's first run there, in 0.105.39's check: 983 of 989 passed). Every text file Ridge
+  reads or writes now says UTF-8: on Windows a report's "320–321" was read back as other letters, and a text with
+  a letter the system's own encoding lacks could not be written. Four tests were written for a Mac's paths and
+  are right on Windows now. GitHub had no Mac free to run the suite on: no result there yet.
+- **QGIS 4**: something added to a closed section no longer shows over its title (the one test failing since
+  0.105.19).
+- **Blender**: a project opened after another in the same Blender no longer takes the last one's way of cutting a
+  section (draft or exact).
+
 ## 0.105.39: a round of feedback from two computers
 Fen 261223, over a day of work on two projects with a colleague, each note with its screenshot or diagnostics.
 

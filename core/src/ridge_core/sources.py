@@ -113,7 +113,7 @@ def _memory(project) -> dict:
     if f is None or not f.exists():
         return {}
     try:
-        return json.loads(f.read_text())
+        return json.loads(f.read_text(encoding="utf-8"))
     except ValueError as e:
         log.caught(e, "reading where source files were last found on this computer")
         return {}
@@ -127,7 +127,7 @@ def remember(project, key: str, path) -> None:
     mem = _memory(project)
     if mem.get(key) != str(path):
         mem[key] = str(path)
-        f.write_text(json.dumps(mem, indent=1))
+        f.write_text(json.dumps(mem, indent=1), encoding="utf-8")
 
 
 # ---------- finding ----------

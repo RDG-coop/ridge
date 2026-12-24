@@ -273,7 +273,7 @@ def _sample_dxf(tmp_path) -> str:
     landfx_dwg.place(p, found, states.BASE, grade=flat)
     out = tmp_path / "sample.dxf"
     landfx_dwg.export_dxf(p, out, states.BASE)
-    return out.read_text()
+    return out.read_text(encoding="utf-8")
 
 
 def test_a_broken_listing_is_read_through_dwg2dxf(tmp_path, monkeypatch):
@@ -287,15 +287,15 @@ def test_a_broken_listing_is_read_through_dwg2dxf(tmp_path, monkeypatch):
     fake = tmp_path / "bin"
     fake.mkdir()
     for name in ("dwgread", "dwg2dxf"):
-        (fake / name).write_text("#!/bin/sh\n")
+        (fake / name).write_text("#!/bin/sh\n", encoding="utf-8")
         (fake / name).chmod(0o755)
 
     def run(cmd, **kw):
         out = Path(cmd[cmd.index("-o") + 1])
         if cmd[0].endswith("dwgread"):
-            out.write_text('{"OBJECTS": [ {"a": 1} {"b": 2} ]}')  # broken, as his was
+            out.write_text('{"OBJECTS": [ {"a": 1} {"b": 2} ]}', encoding="utf-8")  # broken, as his was
         else:
-            out.write_text(sample)
+            out.write_text(sample, encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(subprocess, "run", run)
@@ -310,7 +310,7 @@ def test_a_text_broken_over_two_lines_does_not_lose_the_rest_of_the_dxf(tmp_path
     i = next(k for k, line in enumerate(lines) if line.strip() == "ENTITIES")
     broken = lines[: i + 1] + ["  0", "MTEXT", "  1", "first line", "second line"] + lines[i + 1 :]
     f = tmp_path / "broken.dxf"
-    f.write_text("\n".join(broken))
+    f.write_text("\n".join(broken), encoding="utf-8")
     assert len(landfx_dwg.plants_in(landfx_dwg.dxf_data(f))[0]) == 4
 
 
@@ -345,4 +345,4 @@ def test_kinds_by_symbol_are_regrouped_by_species(monkeypatch):
     # each goes back to LandFX as its own symbol
     out = __import__("pathlib").Path(__import__("tempfile").mkdtemp()) / "back.dxf"
     landfx_dwg.export_dxf(p, out, states.BASE)
-    assert out.read_text().count("LAFX-SHRB-ALPH-010-001") >= 3
+    assert out.read_text(encoding="utf-8").count("LAFX-SHRB-ALPH-010-001") >= 3

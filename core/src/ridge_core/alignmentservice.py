@@ -63,7 +63,7 @@ class AlignmentService:
 
         el = self.session._operation(guid)
         if el is None:
-            raise reverse.ReverseError("That Alignment isn't in this state")
+            raise reverse.ReverseError("That Alignment isn't in this iteration")
         self.session.step()  # (what was done before: its own step)
         before = reverse.snapshot(self.project, el, self.sid)
         why = ""

@@ -56,7 +56,7 @@ def _file():
 
 def _read() -> dict:
     try:
-        return json.loads(_file().read_text())
+        return json.loads(_file().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -65,7 +65,7 @@ def _write(data: dict) -> None:
     try:
         path = _file()
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(data, indent=1))
+        path.write_text(json.dumps(data, indent=1), encoding="utf-8")
     except OSError:
         pass  # (a convenience: with nowhere to remember it, it looks again next time)
 

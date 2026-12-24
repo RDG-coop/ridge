@@ -2527,10 +2527,13 @@ class LayersMixin:
 
         rows = []
         for el in found:
-            if clearing.kind_of(el) != clearing.KIND_SOLAR or not clearing.banana_shown(el):
+            if clearing.kind_of(el) != clearing.KIND_SOLAR:
                 continue
             try:
-                rows += [(el, r) for r in solarclearing.banana_plan(self.project, el)]
+                if clearing.banana_shown(el):
+                    rows += [(el, r) for r in solarclearing.banana_plan(self.project, el)]
+                if clearing.secondary_shown(el):  # (0.105.40: the Secondary sun's lines, a color of their own)
+                    rows += [(el, r) for r in solarclearing.banana_plan(self.project, el, secondary=True)]
             except Exception as e:  # never silently: none for this one, said
                 ridge_log.caught(e, f"working out the solar banana of “{el.Name}”")
         if not rows and self.layer("solar_banana") is None:

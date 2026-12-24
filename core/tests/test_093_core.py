@@ -44,7 +44,8 @@ def test_a_solar_clearing_finds_the_tree_in_the_way_and_cuts_it(flat):  # noqa: 
     pid = phases.phases(p)[-1]["id"]
     el = clearing.add(p, shapely.box(0, 0, 20, 20), "Garden sun", pid, types=())
     clearing.set_kind(p, el, clearing.KIND_SOLAR)
-    assert clearing.kind_of(el) == "solar" and clearing.solar_settings(el) == clearing.SOLAR_DEFAULTS
+    assert clearing.kind_of(el) == "solar"
+    assert clearing.solar_settings(el) == {**clearing.SOLAR_DEFAULTS, "SunBy": "hours"}  # (0.105.40: Sun by)
     clearing.set_solar(p, el, "SunHours", 12)
     with pytest.raises(clearing.ClearingError):
         clearing.set_solar(p, el, "FromMonth", 13)

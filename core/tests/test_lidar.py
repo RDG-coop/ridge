@@ -6,10 +6,10 @@ import os
 
 import numpy as np
 import pytest
+from sitecoords import E, N  # (the test site, by distance from its corner)
 
 from ridge_core import lidar
 from ridge_core.pdaltools import PdalFailed, PdalNotFound, PdalTools
-from sitecoords import E, N  # (the test site, by distance from its corner)
 
 STATE = os.environ.get("RIDGE_STATE_LIDAR")  # RDG's 2015 state lidar sample (COPC)
 PDAL_HOME = os.environ.get("RIDGE_PDAL_HOME")  # a folder with bin/pdal, found as an install place would be
@@ -65,6 +65,7 @@ def test_pdal_is_looked_for_without_a_path(tmp_path, monkeypatch):
     """RDG request (0.7.0): find PDAL automatically; when it isn't anywhere, say how to get it."""
     monkeypatch.setenv("PATH", str(tmp_path))
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # (Windows' name for it: 0.105.40, the suite's first run there)
     t = PdalTools(app_prefix=str(tmp_path / "QGIS.app" / "Contents" / "MacOS"))
     t._bindings = False
     assert any("homebrew" in c for c in t.candidates()) and any("OSGeo4W" in c for c in t.candidates())
@@ -75,7 +76,7 @@ def test_pdal_is_looked_for_without_a_path(tmp_path, monkeypatch):
     env = tmp_path / "miniforge3" / "envs" / "lidar" / "bin"
     env.mkdir(parents=True)
     exe = env / "pdal"
-    exe.write_text("#!/bin/sh\nexit 0\n")
+    exe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     exe.chmod(0o755)
     t2 = PdalTools()
     t2._bindings = False

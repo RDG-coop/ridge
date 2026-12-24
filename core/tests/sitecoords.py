@@ -21,7 +21,7 @@ def anchor() -> tuple[float, float]:
     data = os.environ.get("RIDGE_SITE_DATA")
     f = Path(data) / "SITE_ANCHOR.txt" if data else None
     if f is not None and f.exists():
-        e, n = f.read_text().split()[:2]
+        e, n = f.read_text(encoding="utf-8").split()[:2]
         return float(e), float(n)
     return MADE_UP
 

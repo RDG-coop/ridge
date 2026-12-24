@@ -17,6 +17,12 @@ from . import panel
 VERTEX = "vertex"
 
 
+# The panel section that holds each kind of thing a click picks (0.105.40, Fen 261223: click for options shows the
+# thing's section alone in the panel, in both apps). A station and a vertex have none of their own.
+SECTION_OF = {"plants": "planting", "operations": "operations", "stations": "operations", "hardscape": "hardscape",
+              "planting_areas": "planting_areas"}  # fmt: skip
+
+
 @dataclass(frozen=True)
 class Target:
     """What a click picked: the list it belongs to (panel list keys, or "vertex") and its id there

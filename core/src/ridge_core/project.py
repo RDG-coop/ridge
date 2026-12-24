@@ -84,7 +84,9 @@ def write_in_place(src, dst, note=None) -> None:
 
     src, dst = Path(src), Path(dst)
     if note is not None:
-        Path(note).write_text(json.dumps({"target": str(dst), "copy": str(src), "hash": file_hash(src)}))
+        Path(note).write_text(
+            json.dumps({"target": str(dst), "copy": str(src), "hash": file_hash(src)}), encoding="utf-8"
+        )
     mode = "r+b" if dst.exists() else "wb"
     with open(src, "rb") as a, open(dst, mode) as b:
         shutil.copyfileobj(a, b, 4 * 1024 * 1024)
@@ -423,7 +425,7 @@ class RidgeProject:
         if not note.exists():
             return False
         try:
-            info = json.loads(note.read_text())
+            info = json.loads(note.read_text(encoding="utf-8"))
             done = Path(info["copy"])
         except (ValueError, KeyError):
             note.unlink(missing_ok=True)
@@ -519,7 +521,7 @@ class RidgeProject:
             tmp.unlink(missing_ok=True)
         based_on = self.snapshot if self.snapshot and Path(self.snapshot).exists() else self.path
         note = {"based_on": file_hash(based_on) if Path(based_on).exists() else None, "time": time.time()}
-        target.with_suffix(".json").write_text(json.dumps(note))
+        target.with_suffix(".json").write_text(json.dumps(note), encoding="utf-8")
         return target
 
     def clear_recovery(self) -> None:
@@ -548,7 +550,7 @@ class RidgeProject:
         if not note_file.exists():
             return None
         try:
-            note = json.loads(note_file.read_text())
+            note = json.loads(note_file.read_text(encoding="utf-8"))
         except ValueError:
             note = {}
         return {

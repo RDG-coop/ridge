@@ -37,7 +37,7 @@ def test_a_failed_save_leaves_the_project_file_as_it_was(saved, monkeypatch):
     states.create_state(p, "Iteration 1")
 
     def broken_write(path):
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write("ISO-10303-21; half a fi")
         raise OSError("disk full")
 

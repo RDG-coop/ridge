@@ -60,9 +60,9 @@ Coordinate system: EPSG:{epsg} ({unit}); project origin E {oe:,.3f}, N {on:,.3f}
 This folder is a plain copy of everything in the Ridge project, for use WITHOUT Ridge.
 The project's own IFC file was not changed.
 
-One folder per phase and design state:
+One folder per phase and iteration:
 
-  <name>.ifc           A clean IFC of that state. Opens in Bonsai (Blender), or any IFC software.
+  <name>.ifc           A clean IFC of that iteration. Opens in Bonsai (Blender), or any IFC software.
   qgis/                Drag the .geojson files and terrain.asc into QGIS. They are in EPSG:{epsg}.
                          context - <layer>.geojson   imported GIS layers, with their attributes
                          plants.geojson              species, elevation
@@ -80,7 +80,7 @@ One folder per phase and design state:
 
 {dem}
 
-States written:
+Iterations written:
 {states}
 """
 
@@ -105,7 +105,7 @@ def _write_geojson(path: Path, epsg: int, features: list) -> None:
         ],
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, default=str))
+    path.write_text(json.dumps(doc, default=str), encoding="utf-8")
 
 
 def footprint_geometry(project, el):
@@ -192,7 +192,8 @@ class Eject:
                 interval=self.interval,
                 dem=dem_note,
                 states="\n".join(f"  {n}" for n in names),
-            )
+            ),
+            encoding="utf-8",
         )
         progress.done("Emergency export written")
         files = sum(1 for f in self.folder.rglob("*") if f.is_file())
@@ -212,7 +213,9 @@ class Eject:
             states.flatten(p, sid).save(folder / f"{name}.ifc")
         except Exception as e:  # the plain files below are still worth having
             log.caught(e, f"writing the standalone IFC of {name}")
-            (folder / "IFC NOT WRITTEN.txt").write_text(f"The standalone IFC could not be written: {e}\n")
+            (folder / "IFC NOT WRITTEN.txt").write_text(
+                f"The standalone IFC could not be written: {e}\n", encoding="utf-8"
+            )
         self._gis(sid, folder / "qgis")
         self._blender(sid, folder / "blender")
 
@@ -357,13 +360,15 @@ class Eject:
             f"dx {dx * s:.8f}\ndy {dy * s:.8f}\nNODATA_value -9999\n"
         )
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write(header)
             np.savetxt(f, grid, fmt="%.3f")
         try:
             import pyproj
 
-            path.with_suffix(".prj").write_text(pyproj.CRS.from_epsg(self.project.epsg).to_wkt("WKT1_ESRI"))
+            path.with_suffix(".prj").write_text(
+                pyproj.CRS.from_epsg(self.project.epsg).to_wkt("WKT1_ESRI"), encoding="utf-8"
+            )
         except ImportError:  # Blender has no pyproj: the README names the EPSG code to choose in QGIS
             pass
 
@@ -393,13 +398,13 @@ class Eject:
                 [species.Name if species else el.Name, round(x * k, 4), round(y * k, 4), round((z + oh) * k, 4)]
             )
         if rows:
-            with open(folder / "plants.csv", "w", newline="") as f:
+            with open(folder / "plants.csv", "w", newline="", encoding="utf-8") as f:
                 csv.writer(f).writerows([["species", "x_m", "y_m", "z_m"], *rows])
 
     @staticmethod
     def _obj(path: Path, meshes) -> None:
         """Wavefront OBJ: [(name, vertices (n, 3), triangles (m, 3) zero-based)], one object each."""
-        with open(path, "w") as f:
+        with open(path, "w", encoding="utf-8") as f:
             f.write("# Ridge emergency export: meters; X, Y from the project origin; Z true elevation\n")
             base = 1
             for name, v, t in meshes:
@@ -431,6 +436,6 @@ if __name__ == "__main__":
         RidgeProject.open(sys.argv[1]), sys.argv[2], progress=lambda pct, text: print(f"{pct:5.1f}%  {text}")
     )
     print(
-        f"Written to {result['folder']}: {len(result['states'])} states, {result['files']} files, "
+        f"Written to {result['folder']}: {len(result['states'])} iterations, {result['files']} files, "
         f"{result['seconds']} s"
     )

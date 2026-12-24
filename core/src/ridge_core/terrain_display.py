@@ -68,7 +68,7 @@ def user_defaults() -> dict:
     """{"tolerances": {...}, "buffer": float, "display": {zone: {mode, spacing}}} saved on this
     computer, or {} (then Ridge's own defaults apply)."""
     try:
-        data = json.loads(defaults_path().read_text())
+        data = json.loads(defaults_path().read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -512,7 +512,7 @@ def _save(data: dict) -> Path:
     path = defaults_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2))
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     tmp.replace(path)
     return path
 

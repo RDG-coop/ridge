@@ -219,6 +219,10 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
         camera) is not the next file's: "Cut in viewport" showed on with nothing cut, and ticking it did nothing."""
         self.sections.section_cutting = ""
         self.sections.section_camera = ""
+        # (0.105.40: nor is its way of cutting: a project closed with the draft cut chosen left the next one opened
+        # in this Blender on the draft cut too, unless its own file said otherwise. Two test files run in one
+        # Blender showed it)
+        self.sections.section_exact = True
         try:
             from . import section_solid, section_view
 

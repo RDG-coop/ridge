@@ -366,7 +366,7 @@ SECTIONS = (
         "Habitat Pattern",
         ("habitat",),
         hint="Woodland patches, their interior and shape, and vernal pools with Calhoun & Klemens's checks, for the "
-        "state shown some years on. New England figures, each with its source. It reports; it does not score.",
+        "iteration shown some years on. New England figures, each with its source. It reports; it does not score.",
     ),
     Section("objects", "Entourage and Objects", ("objects",)),
     Section("context", "Context", ("context", "slot:rasters", "cad")),  # CAD: linked drawings (0.19, Fen 261201)
@@ -404,7 +404,7 @@ SECTIONS = (
 )
 # General's lists under carets of their own, open at first (0.56), and Exports' rows under theirs, closed at first:
 # {row: the caret's label}
-GENERAL_CARETS = {"phases": "Phases", "states": "Design states"}
+GENERAL_CARETS = {"phases": "Phases", "states": "Iterations"}
 EXPORT_CARETS = {"cad_export": "Linework (DXF)", "ar": "AR"}
 IMPORT_CARETS = {"ifc_import": "IFC"}  # (0.94.0)
 
@@ -449,7 +449,7 @@ LIB_OF = {
     "lib_species": "plant_species",
 }  # fmt: skip  (a field's pencil -> its Lib section)
 TAB_TIPS = {
-    "general": "The project itself: its phases and states, point clouds, people, the interface and settings",
+    "general": "The project itself: its phases and iterations, point clouds, people, the interface and settings",
     "views": "How you look at the project: point clouds, the GIS context, sections, plans, the work area and labels",
     "geo": "The ground: terrain, grading, cross-sections, analysis and soils",
     "bio": "Living things: plants, planting areas and clearing",
@@ -466,59 +466,71 @@ TOP_TITLE = "Ridge"
 # state"; on what describes the site or the view: "keep the state independent"; "some kind of list of these ...
 # Maybe there could be a table in the Manual"): what each section holds, by whether it follows the design state.
 # The Manual prints it (`helpdocs.manual`); a section added to a tab without a line here fails the tests.
-BY_STATE = "By design state"
-EVERY_STATE = "The same in every state"
-LIBRARY = "Library: the same in every state"
+BY_STATE = "By iteration"
+EVERY_STATE = "The same in every iteration"
+LIBRARY = "Library: the same in every iteration"
 STATE_SCOPE = {
     # General
-    "general": (EVERY_STATE, "The project, its phases and its design states themselves"),
+    "general": (EVERY_STATE, "The project, its phases and its iterations themselves"),
     "team": (EVERY_STATE, "Who works on the project"),
     "firm": (EVERY_STATE, "The firm and the author"),
     "interface": (EVERY_STATE, "How Ridge looks and behaves on this computer and in this project"),
-    "tools": (EVERY_STATE, "Tools; what they make follows the state it is made in"),
-    "exports": (BY_STATE, "What is exported is the state shown"),
-    "imports": (EVERY_STATE, "What is brought in (a scan's trees and buildings come into the state shown's phase)"),
+    "tools": (EVERY_STATE, "Tools; what they make follows the iteration it is made in"),
+    "exports": (BY_STATE, "What is exported is the iteration shown"),
+    "imports": (
+        EVERY_STATE,
+        "What is brought in (a scan's trees and buildings come into the iteration shown's phase)",
+    ),
     "advanced": (EVERY_STATE, "Settings of the project and of this computer"),
     # Views: the site as surveyed, and tools for looking
-    "point_clouds": (EVERY_STATE, "A fact of the site: the scans (what clearings hide of them is by state)"),
+    "point_clouds": (EVERY_STATE, "A fact of the site: the scans (what clearings hide of them is by iteration)"),
     "context": (EVERY_STATE, "A fact of the site: GIS layers and linked drawings, and how they are drawn"),
-    "sections": (EVERY_STATE, "A tool for looking: the lines are the project's; what they cut is the state shown"),
+    "sections": (
+        EVERY_STATE,
+        "A tool for looking: the lines are the project's; what they cut is the iteration shown",
+    ),
     "plans": (EVERY_STATE, "A tool for looking: as Sections"),
     "work_area": (EVERY_STATE, "A tool for looking"),
-    "labels": (EVERY_STATE, "A tool for looking: the labels are the project's; their heights are the state's"),
+    "labels": (EVERY_STATE, "A tool for looking: the labels are the project's; their heights are the iteration's"),
     "dimensions": (
         EVERY_STATE,
-        "A tool for looking: the dimensions are the project's; what they measure is the state's",
+        "A tool for looking: the dimensions are the project's; what they measure is the iteration's",
     ),  # fmt: skip
-    "leaders": (EVERY_STATE, "A tool for looking: the leaders are the project's; where they point is the state's"),
+    "leaders": (
+        EVERY_STATE,
+        "A tool for looking: the leaders are the project's; where they point is the iteration's",
+    ),
     # Geo
     "terrain": (
         EVERY_STATE,
-        "A fact of the site: the DEM, its zones and Terrain Precision (the graded ground is each state's)",
+        "A fact of the site: the DEM, its zones and Terrain Precision (the graded ground is each iteration's)",
     ),  # fmt: skip
     "operations": (BY_STATE, "Areas, Alignments, TINs and their settings and order (a name is one name everywhere)"),
-    "grading": (EVERY_STATE, "The analyses' set-up is the project's; their results are each state's"),
+    "grading": (EVERY_STATE, "The analyses' set-up is the project's; their results are each iteration's"),
     "soils": (EVERY_STATE, "A fact of the site: soil units and test pits"),
     "water": (BY_STATE, "Ponds and their water; the storm and its settings are the project's"),
-    "wind": (EVERY_STATE, "The studies' set-up is the project's; a study's results are of the state it was run in"),
+    "wind": (
+        EVERY_STATE,
+        "The studies' set-up is the project's; a study's results are of the iteration it was run in",
+    ),
     # Bio
     "timeline": (EVERY_STATE, "The year and the day shown"),
-    "seasons": (EVERY_STATE, "The weather and the season's looks; snow lies on the state shown"),
+    "seasons": (EVERY_STATE, "The weather and the season's looks; snow lies on the iteration shown"),
     "planting": (BY_STATE, "Each plant: where it is, whether it is there, its species and its own size"),
     "planting_areas": (BY_STATE, "Each area: its outline, mix and settings"),
     "clearing": (BY_STATE, "Each clearing, its switch and its place in the list; the section's switch"),
-    "habitat": (EVERY_STATE, "The pattern's settings are the project's; what it reports is the state shown"),
+    "habitat": (EVERY_STATE, "The pattern's settings are the project's; what it reports is the iteration shown"),
     # Anthro
     "hardscape": (BY_STATE, "Each hardscape: its line, settings, layers and stations"),
     "structures": (
         BY_STATE,
         "Each building: whether it is there, where it is, its parts' shapes (a linked "
-        "architect's building is a linked file: placed once, for every state)",
+        "architect's building is a linked file: placed once, for every iteration)",
     ),
     "objects": (
         BY_STATE,
         "Each object: where it is, its shape, whether it is there, whether it follows the ground "
-        "(its Kind is the object's own: the same in every state)",
+        "(its Kind is the object's own: the same in every iteration)",
     ),
     # Lib
     "xsections": (LIBRARY, "Cross-sections"),
@@ -623,6 +635,7 @@ SECTIONS_KEY = ""  # Ridge's sections by the mouse, numbered: no key since 0.105
 # Click for options (0.91.0, Fen 261217: "Ctrl Shift H available? Or Ctrl Shift T would be better"; until 0.91
 # Ctrl+Alt+H, a switch): the key starts it; right click, Esc or any other key ends it
 HUD_KEY = "Alt+`"  # (Ctrl+Shift+T until 0.105.30; the key under Esc)
+ALL_SECTIONS_KEY = "Esc"  # (0.105.40: every section again, while one is shown alone)
 STATE_TOOLS = ("new_state", "promote", "delete_state")  # icons to the right of the State dropdown
 # A new iteration based on nothing of its phase (Fen 261201: "[Empty] in brackets so its clear its not
 # a state"): the last choice of "Based on"

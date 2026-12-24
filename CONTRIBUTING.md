@@ -13,7 +13,7 @@ This file holds **the one list of rules** that protect the user's data, and wher
    objects) and core calls, and draw the interface.
 2. **Lossless IFC.** Edit elements in place; never rebuild a file. Preserve what you don't
    understand.
-3. **Every edit happens in a design state.** Use `ridge_core.states` and `ridge_core.edits`; Base is
+3. **Every edit happens in an iteration.** Use `ridge_core.states` and `ridge_core.edits`; Base is
    only changed when the active state is Base.
 4. **The DEM is the terrain truth; derived data flows one way.** Everything downstream (IFC terrain
    tiles and zone surfaces, rasters, contours, display meshes) is regenerable from it and never

@@ -532,7 +532,7 @@ def settings_path() -> Path:
 
 def _settings() -> dict:
     try:
-        return json.loads(settings_path().read_text())
+        return json.loads(settings_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -556,7 +556,7 @@ def set_symbols_setting(path) -> None:
     s = _settings()
     s["plan_symbols"] = str(path or "")
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(s, indent=1))
+    file.write_text(json.dumps(s, indent=1), encoding="utf-8")
 
 
 def set_folder_setting(folder) -> None:
@@ -564,4 +564,4 @@ def set_folder_setting(folder) -> None:
     s = _settings()
     s["plant_library"] = str(folder or "")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(s, indent=1))
+    path.write_text(json.dumps(s, indent=1), encoding="utf-8")

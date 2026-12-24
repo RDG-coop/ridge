@@ -19,6 +19,7 @@ from ..naming import NAME_LENGTH, Names  # layer names are shared with both apps
 from ..objectkinds import object_kinds
 from ..pset_cache import cached_pset
 from .layout import (  # noqa: F401 (the layout: sections, tabs, menu, keys; every name, as panel.X)
+    ALL_SECTIONS_KEY,
     ANALYSIS_SWITCHES,
     BAR_LEFT,
     BAR_RIGHT,
@@ -318,7 +319,7 @@ LIST_TOOLS = {
     },  # fmt: skip
     "leaders": {"add": "Add a leader: click what it points at, then where its text goes", "open": None},
     "phases": {"add": "Add a phase (it starts from the ending terrain of the phase before it)", "open": None},
-    "states": {"add": "Add an iteration: a copy of the design state ticked, to try changes in", "open": None},
+    "states": {"add": "Add an iteration: a copy of the iteration ticked, to try changes in", "open": None},
     "operations": {"add": "Add a terrain operation: a TIN, an Area or an Alignment", "open": None},
     "stations": {"add": "Add a station: by typing its number or vertex, or by clicking on the line", "open": None},
     "point_clouds": {
@@ -2041,6 +2042,9 @@ _MONTH_CHOICES = tuple((str(i + 1), m) for i, m in enumerate(
      "December")))  # fmt: skip
 CLEARED_GROUP = "Trees cleared"
 CLEARING_ADVANCED = "Advanced (Clearing)"  # (0.105.20)
+SECONDARY_GROUP = "Secondary"  # (0.105.40: a solar clearing's second sun, looked at only)
+# (0.105.40: how a solar clearing's sun is asked for; `clearing.SUN_BY`, said here as the panel loads before it)
+SUN_BY = (("hours", "Hours a day (round noon)"), ("window", "From an hour to an hour"))
 # 0.105.23 (Fen 261222: "have a carrot menu at the bottom with its legend and what the colors mean, and important
 # settings"): the hours-of-sun map's settings, its legend and its numbers, under one caret
 SUN_MAP_GROUP = "Hours of sun map"
@@ -2092,15 +2096,40 @@ FIELDS["Clearing"] = (
           depends="Kind=solar"),
     Field("ToMonth", "To", "choice", "The last month the sun is wanted there (to before from: over the new year)",
           choices=_MONTH_CHOICES, depends="Kind=solar"),
-    Field("SunHours", "Hours of sun", "float", "The hours of direct sun a day wanted there, on average over those "
-          "months, over all of it", min=0.0, max=24.0, step=0.5, decimals=1, unit="h a day",
+    # 0.105.40 (Fen 261223: "there is the 'hours of the sun' and then there is the sun from and to. Are these two
+    # separate options that need a toggle between them? If so, can you add that?"): one or the other
+    Field("SunBy", "Sun by", "choice", "How the sun wanted is said: so many hours a day, taken round solar noon "
+          "(when the sun is highest), or from one hour of the day to another", choices=SUN_BY,
           depends="Kind=solar"),
+    Field("SunHours", "Hours of sun", "float", "The hours of direct sun a day wanted there, on average over those "
+          "months, over all of it; taken round solar noon (6 h: 9 to 3)", min=0.0, max=24.0, step=0.5,
+          decimals=1, unit="h a day", depends="Kind=solar&SunBy=hours"),
     # 0.105.15 (Fen 261222: "an option for a time of day window")
-    Field("FromHour", "Sun from", "float", "Only the sun from this hour of the day counts (0: from sunrise). Solar "
+    Field("FromHour", "Sun from", "float", "The sun is wanted from this hour of the day (0: from sunrise). Solar "
           "time: 12 is the sun due south, up to about an hour from the clock's", min=0.0, max=24.0, step=0.5,
-          decimals=1, unit="h", depends="Kind=solar"),
-    Field("ToHour", "Sun to", "float", "Only the sun to this hour of the day counts (24: to sunset). Solar time",
-          min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar"),
+          decimals=1, unit="h", depends="Kind=solar&SunBy=window"),
+    Field("ToHour", "Sun to", "float", "The sun is wanted to this hour of the day (24: to sunset). Solar time",
+          min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar&SunBy=window"),
+    # 0.105.40 (Fen 261223: "under can there be a 'Secondary' Carrot, that has those same five features... and they
+    # dont impact the clearing or the solar banana, but they draw a separate second preview line"): looked at only
+    Field("ShowSecondary", "Show its line", "bool", "Draw the sun's path for these months and hours as a second "
+          "line, beside the clearing's own. Looked at only: nothing is cleared by it, and the solar banana stays "
+          "the clearing's", depends="Kind=solar", group=SECONDARY_GROUP),
+    Field("SecFromMonth", "From", "choice", "The Secondary line's first month", choices=_MONTH_CHOICES,
+          depends="Kind=solar", group=SECONDARY_GROUP),
+    Field("SecToMonth", "To", "choice", "The Secondary line's last month (to before from: over the new year)",
+          choices=_MONTH_CHOICES, depends="Kind=solar", group=SECONDARY_GROUP),
+    Field("SecSunBy", "Sun by", "choice", "The Secondary line's sun: so many hours a day round solar noon, or from "
+          "one hour of the day to another", choices=SUN_BY, depends="Kind=solar", group=SECONDARY_GROUP),
+    Field("SecSunHours", "Hours of sun", "float", "The Secondary line's hours of sun a day, round solar noon",
+          min=0.0, max=24.0, step=0.5, decimals=1, unit="h a day", depends="Kind=solar&SecSunBy=hours",
+          group=SECONDARY_GROUP),
+    Field("SecFromHour", "Sun from", "float", "The Secondary line's sun from this hour of the day (solar time)",
+          min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar&SecSunBy=window",
+          group=SECONDARY_GROUP),
+    Field("SecToHour", "Sun to", "float", "The Secondary line's sun to this hour of the day (solar time)",
+          min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar&SecSunBy=window",
+          group=SECONDARY_GROUP),
     # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
     # just above the solar banana checkbox")
     # (0.105.23, Fen 261222: "the 'trees limit' toggles have no actual information": one row, each box named)
@@ -2248,8 +2277,8 @@ FIELDS["ClearingBuffer"] = (
           min=0.0, max=1000.0, step=1.0, decimals=1, unit="L"),
 )  # fmt: skip
 FIELDS["ClearingOn"] = (
-    Field("SwitchedOn", "On", "bool", "Off: it clears nothing in this design state (its outline, settings and trees "
-          "worked out are kept). Each design state has its own clearings, switches and order. From the next "
+    Field("SwitchedOn", "On", "bool", "Off: it clears nothing in this iteration (its outline, settings and trees "
+          "worked out are kept). Each iteration has its own clearings, switches and order. From the next "
           "Refresh"),
 )  # fmt: skip
 
@@ -2330,6 +2359,9 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "ShowCrowns": clearing.crowns_shown(el),
         "SunMapHow": "exact" if clearing.sun_map_exact(el) else "quick",
         "SunMapOver": clearing.sun_map_over(el),
+        # (0.105.40: the Secondary sun: its own months and hours, looked at only)
+        "ShowSecondary": clearing.secondary_shown(el),
+        **{clearing.SEC + k: val for k, val in clearing.secondary_settings(el).items()},
     }
     s["BananaSummer"], s["BananaWinter"] = s.pop("Summer"), s.pop("Winter")
     s["LabelSize"] = round(float(s["LabelSize"]) * 100.0)  # (0.105.23: shown as a percentage)
@@ -2567,7 +2599,7 @@ def phase_options(project, pid) -> OptionsView:
     v.fields.append((replace(start, choices=tuple(start_choices(project, pid)), tip=TIPS["start"]),
                      phases.phase(project, pid)["start"]))  # fmt: skip
     n = len(phases.states_of(project, pid))
-    v.lines.append(f"{n} design state{'s' if n != 1 else ''} (the list below)")
+    v.lines.append(f"{n} iteration{'s' if n != 1 else ''} (the list below)")
     return v
 
 

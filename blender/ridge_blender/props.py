@@ -1374,7 +1374,7 @@ def register():
         name="Phase",
         items=phase_items,
         update=undo.marks(_on_phase),
-        description="Phases hold their own design states; each starts from the survey or an earlier phase",
+        description="Phases hold their own iterations; each starts from the survey or an earlier phase",
     )
     bpy.types.Scene.ridge_start = bpy.props.EnumProperty(
         name="Starting terrain",

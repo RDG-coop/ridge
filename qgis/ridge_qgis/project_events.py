@@ -412,7 +412,7 @@ class ProjectEventsMixin:
             QMessageBox.question(
                 self,
                 "Ridge",
-                f"Remove “{name}” from the Ridge project (state "
+                f"Remove “{name}” from the Ridge project (iteration "
                 f"“{s.state_name()}”)? The QGIS layer is removed too; Save writes it to the IFC.",
             )
             != QMessageBox.StandardButton.Yes

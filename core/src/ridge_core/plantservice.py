@@ -732,11 +732,11 @@ class PlantService:
         if lvl == "type":
             return ""
         if lvl == "plant":
-            return "Remove this plant in this state?"
+            return "Remove this plant in this iteration?"
         t = self.session._element(guid)
         name = str(PlantData(self.project).values(t).get("Botanical") or t.Name or "this plant")
         n = len(self.plants_of_type(guid))
-        return f"Remove {name} and its {n} plant{'s' if n != 1 else ''} in this state?"
+        return f"Remove {name} and its {n} plant{'s' if n != 1 else ''} in this iteration?"
 
     def remove_plant_kind(self, guid) -> str:
         """The plants list's bin (Fen 261202: "the delete plants doesn't work when pressing that trash
@@ -771,7 +771,7 @@ class PlantService:
         if mixes:
             return said + f"; the plant stays in the list (it is in {', '.join(sorted(set(mixes)))}'s mix)"
         if left:
-            return said + f"; the plant stays in the list ({len(left)} of its plants are in other states)"
+            return said + f"; the plant stays in the list ({len(left)} of its plants are in other iterations)"
         for p in mine:  # (removed in every state: kept only for iterations, and there are none)
             ifcopenshell.api.run("root.remove_product", self.project.model, product=p)
         ifcopenshell.api.run("root.remove_product", self.project.model, product=t)

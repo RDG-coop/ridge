@@ -57,7 +57,7 @@ PSETS = (
         "What Ridge needs to know about the file itself.",
         (
             _p("RidgeVersion", "str", DERIVED, "The Ridge version that last wrote the file"),
-            _p("ClearingsOff", "str", AUTHORED, "0.105.23: JSON, the design states in which no clearing clears"),
+            _p("ClearingsOff", "str", AUTHORED, "0.105.23: JSON, the iterations in which no clearing clears"),
             _p("DrawOrder", "str", AUTHORED, "0.105.26: JSON, the major elements' draw order, bottom to top"),
             _p("Vehicles", "str", AUTHORED, "0.105.29: JSON, Lib › Vehicles: each one's name and lengths"),
             _p(
@@ -372,7 +372,7 @@ PSETS = (
         "A phase: an IfcTask in the 'Ridge phases' work schedule.",
         (
             _p("Start", "id", AUTHORED, "'survey' (the project DEM) or the id of the earlier phase it starts from"),
-            _p("Base", "id", DERIVED, "Id of the phase's Base design state"),
+            _p("Base", "id", DERIVED, "Id of the phase's Base iteration"),
             _p("Order", "float", AUTHORED, "Place in the phase list"),
         ),
     ),
@@ -385,12 +385,12 @@ PSETS = (
     Pset(
         "Ridge_State",
         ("IfcGroup",),
-        "A design state: an IfcGroup with ObjectType RidgeDesignState.",
+        "An iteration: an IfcGroup with ObjectType RidgeDesignState.",
         (
-            _p("Id", "id", DERIVED, "Permanent id (renaming a state never changes it)"),
-            _p("Parent", "id", AUTHORED, "Id of the state this iteration builds on ('' for a Base)"),
-            _p("Phase", "id", DERIVED, "Id of the phase the state belongs to"),
-            _p("Order", "float", AUTHORED, "Place in the state list"),
+            _p("Id", "id", DERIVED, "Permanent id (renaming an iteration never changes it)"),
+            _p("Parent", "id", AUTHORED, "Id of the iteration this iteration builds on ('' for a Base)"),
+            _p("Phase", "id", DERIVED, "Id of the phase the iteration belongs to"),
+            _p("Order", "float", AUTHORED, "Place in the iteration list"),
             _p("Empty", "bool", AUTHORED, "Started [Empty]: none of its phase's own elements unless added in it"),
             _p("Signature", "str", DERIVED, "Fingerprint of the inputs its terrain was last built from"),
         ),
@@ -430,7 +430,7 @@ PSETS = (
                 "Where a later operation graded over it: 'wall' (its ground put back, a retaining wall along the "
                 "step; 0.105.16), 'holds' (put back, a step; 0.89.0) or 'bends'. True and False from before",
             ),
-            _p("GradedOver", "str", DERIVED, "What graded over it at each state's last regrade, JSON (0.89.0)"),
+            _p("GradedOver", "str", DERIVED, "What graded over it at each iteration's last regrade, JSON (0.89.0)"),
             _p("Stations", "str", AUTHORED, "JSON [{key, station ft, width ft, offset in}] along its line (0.18)"),
             _p("Rise", "float", AUTHORED, "Stairs (0.46): the highest riser, inches"),
             _p("Run", "float", AUTHORED, "Stairs: the shortest run, inches"),
@@ -478,8 +478,8 @@ PSETS = (
     Pset(
         "Ridge_StateOverrides",
         ("IfcProduct",),
-        "What design states say about an element.",
-        open="One property per design state, named by the state's id, holding that state's small JSON entry "
+        "What iterations say about an element.",
+        open="One property per iteration, named by the iteration's id, holding that iteration's small JSON entry "
         "(vis, pos; for operations order, enabled, params). Authored.",
     ),
     Pset(
@@ -983,7 +983,7 @@ PSETS = (
     Pset(
         "Ridge_Earthworks",
         ("IfcEarthworksCut", "IfcEarthworksFill"),
-        "Cut or fill of one grading source in one state (beside the standard quantity sets).",
+        "Cut or fill of one grading source in one iteration (beside the standard quantity sets).",
         (
             _p("RidgeKind", "id", DERIVED, "'Earthworks'"),
             _p("Kind", "id", DERIVED, "'CUT' or 'FILL'"),
@@ -1241,6 +1241,19 @@ PSETS = (
             _p("ToMonth", "int", AUTHORED, "Solar: the last month the sun is wanted (1 to 12)"),
             _p("SunHours", "float", AUTHORED, "Solar: the hours of direct sun a day wanted"),
             _p("FromHour", "float", AUTHORED, "0.105.15, Solar: only the sun from this hour counts (solar time)"),
+            _p(
+                "SunBy",
+                "str",
+                AUTHORED,
+                "0.105.40, Solar: 'hours' (so many a day round noon) or 'window' (from an hour to an hour)",
+            ),
+            _p("ShowSecondary", "bool", AUTHORED, "0.105.40, Solar: its Secondary sun's line is drawn"),
+            _p("SecFromMonth", "int", AUTHORED, "0.105.40, Solar: the Secondary sun's first month (drawn only)"),
+            _p("SecToMonth", "int", AUTHORED, "0.105.40, Solar: the Secondary sun's last month"),
+            _p("SecSunBy", "str", AUTHORED, "0.105.40, Solar: the Secondary sun's 'hours' or 'window'"),
+            _p("SecSunHours", "float", AUTHORED, "0.105.40, Solar: the Secondary sun's hours a day"),
+            _p("SecFromHour", "float", AUTHORED, "0.105.40, Solar: the Secondary sun from this hour"),
+            _p("SecToHour", "float", AUTHORED, "0.105.40, Solar: the Secondary sun to this hour"),
             _p("TreeHeight", "float", AUTHORED, "0.105.15, Solar: the flat banana's tree height (0: its reach)"),
             _p("KeepOff", "bool", AUTHORED, "0.105.19, Solar: the trees off the property are left standing"),
             _p("Follows", "id", AUTHORED, "0.105.28, experimental: the hardscape (GlobalId) its outline follows"),

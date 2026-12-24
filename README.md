@@ -4,7 +4,7 @@
 
 Landscape design with IFC, by Regenerative Design Group. One IFC 4.3 file holds the
 design (terrain, grading, plants, hardscape, objects, GIS context, surveys and
-design states), and QGIS and Blender are two editors of it.
+iterations), and QGIS and Blender are two editors of it.
 
 | Package | What it is |
 |---|---|

@@ -61,13 +61,13 @@ def manual(app: str) -> str:
         out.append(f"<li><b>{html.escape(heading)}</b>: {names}</li>")
     out.append("</ul>")
     # (0.105.24, Fen 261222: "some kind of list of these ... a table in the Manual")
-    out.append("<h2>Design states: what follows them</h2>")
+    out.append("<h2>Iterations: what follows them</h2>")
     out.append(
-        "<p>What is in Lib is the same in every design state. What describes the site (its ground, soils, "
+        "<p>What is in Lib is the same in every iteration. What describes the site (its ground, soils, "
         "scans, context) and the tools for looking at it are the project's. Everything else is the design, "
         "and a change made in an iteration is made there only.</p>"
     )
-    out.append("<table><tr><th>Tab</th><th>Section</th><th>Design states</th><th>What</th></tr>")
+    out.append("<table><tr><th>Tab</th><th>Section</th><th>Iterations</th><th>What</th></tr>")
     for tab, tab_label in panel.TABS:
         for key in panel.TAB_SECTIONS.get(tab, ()):
             scope, what = panel.STATE_SCOPE[key]

@@ -15,7 +15,7 @@ def bl_info_version():
     import os
     import re
 
-    text = open(os.path.join(os.path.dirname(__file__), "blender_manifest.toml")).read()
+    text = open(os.path.join(os.path.dirname(__file__), "blender_manifest.toml"), encoding="utf-8").read()
     m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M)
     return m.group(1) if m else "?"
 
@@ -172,7 +172,14 @@ def ridge_keys() -> list:
         ("Refresh", "ridge.refresh", panel.REFRESH_KEY, ""),
         ("Pop-up menu", "wm.call_menu", panel.TABS_KEY, "RIDGE_MT_tabs"),
         ("Click for options", "ridge.hud_toggle", panel.HUD_KEY, ""),
+        # (0.105.40, Fen 261223: "Could hitting 'Esc' do the same as the All Section button?": only while a section
+        # is shown alone, by the operator's own poll)
+        ("All sections (while one is shown alone)", "ridge.focus_clear", panel.ALL_SECTIONS_KEY, ""),
     ]
+
+
+# the keymap each key is in: the 3D View's, but one that must work with the mouse over the Ridge panel too
+KEYMAP_OF = {"ridge.focus_clear": "3D View Generic"}
 
 
 def draw_keys(layout, ctx) -> None:
@@ -180,10 +187,10 @@ def draw_keys(layout, ctx) -> None:
     import rna_keymap_ui
 
     kc = ctx.window_manager.keyconfigs.user
-    km = kc.keymaps.get("3D View") if kc else None
     col = layout.column()
     col.label(text="Keys (in the 3D View; click one to change it)")
     for what, idname, text, menu in ridge_keys():
+        km = kc.keymaps.get(KEYMAP_OF.get(idname, "3D View")) if kc else None
         kmi = next((k for k in km.keymap_items if k.idname == idname
                     and (not menu or getattr(k.properties, "name", "") == menu)), None) if km else None  # fmt: skip
         if kmi is None:
@@ -731,10 +738,10 @@ def register():
     load_extensions()
 
     bpy.types.Scene.ridge_state = bpy.props.EnumProperty(
-        name="State",
+        name="Iteration",
         items=state_items,
         update=undo.marks(on_state_prop),
-        description="Design state shown in the Ridge tree",
+        description="Iteration shown in the Ridge tree",
     )
     props.register()
     from . import switches
@@ -762,8 +769,8 @@ def register():
     bpy.app.handlers.render_post.append(_lod_after_render)
     kc = bpy.context.window_manager.keyconfigs.addon if bpy.context.window_manager else None
     if kc:
-        km = kc.keymaps.new(name="3D View", space_type="VIEW_3D")
         for _what, idname, text, menu in ridge_keys():
+            km = kc.keymaps.new(name=KEYMAP_OF.get(idname, "3D View"), space_type="VIEW_3D")
             key, mods = blender_key(text)
             kmi = km.keymap_items.new(idname, key, "PRESS", **mods)
             if menu:

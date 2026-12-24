@@ -37,7 +37,7 @@ def test_a_file_remembered_by_another_computers_path_is_found_from_this_ones_fol
     (root / "3D").mkdir(parents=True)
     (root / "Blender").mkdir()
     ifc = root / "3D" / "Site.ifc"
-    ifc.write_text("ISO")
+    ifc.write_text("ISO", encoding="utf-8")
     theirs = "H:\\Shared drives\\Team\\Site A\\3D\\Site.ifc"
     assert util.find_moved(str(ifc), "") == str(ifc)  # (there as kept: nothing looked for)
     assert util.find_moved(theirs, root / "3D") == str(ifc)  # (its name, beside)
@@ -63,7 +63,7 @@ def test_a_linked_model_and_a_cloud_kept_with_backslashes_are_found(flat, tmp_pa
     (tmp_path / "3D").mkdir()
     (tmp_path / "Imports" / "Arch").mkdir(parents=True)
     house = tmp_path / "Imports" / "Arch" / "House.ifc"
-    house.write_text("ISO")
+    house.write_text("ISO", encoding="utf-8")
     b = structures.new_building(p, "House")
     p.set_pset(b, linked.PSET, {"RelativePath": "..\\Imports\\Arch\\House.ifc", "FileName": "House.ifc"})
     assert linked.locate(p, b) == house

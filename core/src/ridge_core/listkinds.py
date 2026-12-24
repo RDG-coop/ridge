@@ -721,7 +721,7 @@ class Clearings(KeptList):
 
             made = s.clearings.add_over_hardscape()
             if not made:
-                raise clearing.ClearingError("Every hardscape of this design state has its clearing already (or "
+                raise clearing.ClearingError("Every hardscape of this iteration has its clearing already (or "
                                              "there is no hardscape yet)")  # fmt: skip
             return made[0]
         if how == "clearing_from_faces":
@@ -899,7 +899,7 @@ class Habitat(KeptList):
     def action(self, s, ident, action):
         if action == "habitat_work_out":
             s.habitat.work_out_habitat()
-            return "Habitat pattern worked out for the state shown"
+            return "Habitat pattern worked out for the iteration shown"
         raise KeyError(action)
 
 

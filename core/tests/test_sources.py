@@ -36,7 +36,9 @@ def test_the_ifc_holds_no_path_from_this_computer(proj, tmp_path):
     ref = survey.reference(proj)
     assert ref["RelativePath"].replace("\\", "/") == "Lidar/dem.tif" and ref["FileName"] == "dem.tif"
     assert "Path" not in ref
-    assert str(tmp_path) not in proj.path.read_text()  # not in the property set, not in the document reference
+    assert str(tmp_path) not in proj.path.read_text(
+        encoding="utf-8"
+    )  # not in the property set, not in the document reference
     assert survey.locate_dem(proj) == tmp_path / "Project" / "Lidar" / "dem.tif"
 
 
@@ -119,13 +121,14 @@ def test_full_paths_in_older_files_are_removed_when_opened_but_still_work_here(p
     doc.Location = str(dem)
     proj.set_pset(proj.ifc_project, "Ridge_Project", {"FormatVersion": 1})
     proj.save()
-    assert str(drive) in proj.path.read_text()
+    # (an IFC writes a backslash twice: on Windows the folder is read with them single again; 0.105.40)
+    assert str(drive) in proj.path.read_text(encoding="utf-8").replace("\\\\", "\\")
 
     q = RidgeProject.open(proj.path)
     assert "Path" not in survey.reference(q)
     assert ifcopenshell.util.element.get_pset(q.ifc_project, "Ridge_Project")["FormatVersion"] == FORMAT_VERSION
     q.save()
-    assert str(drive) not in q.path.read_text()
+    assert str(drive) not in q.path.read_text(encoding="utf-8")
     assert survey.locate_dem(RidgeProject.open(q.path)) == dem
 
 

@@ -9,6 +9,9 @@ from __future__ import annotations
 
 from . import phases
 
+# (0.105.40) a solar clearing's Secondary sun: its settings' names
+SECONDARY_KEYS = ("SecFromMonth", "SecToMonth", "SecSunBy", "SecSunHours", "SecFromHour", "SecToHour")
+
 
 class ClearingService:
     """Clearings's part of the session."""
@@ -112,7 +115,7 @@ class ClearingService:
         el = self.project.model.by_guid(guid)
         if clearing.kind_of(el) == clearing.KIND_SOLAR:  # (0.105.23: the map's legend and numbers, in its caret)
             hours = next((m["hours"] for e, m in self.sun_maps() if e.GlobalId == guid), None)
-            notes = panel.sun_map_notes(clearing.solar_settings(el)["SunHours"], hours)
+            notes = panel.sun_map_notes(clearing.hours_wanted(el), hours)
             at = max(k for k, (f, _v) in enumerate(v.fields) if f.group == panel.SUN_MAP_GROUP) + 1
             v.fields[at:at] = notes
         said = (getattr(self.session.habitat, "_habitat_effects", None) or {}).get((guid, self.session.sid))
@@ -177,7 +180,7 @@ class ClearingService:
                 continue
             want = clearing.followed_outline(p, el, sid)
             if want is None:
-                log.note(f"{el.Name}: the hardscape it follows is not in this design state (or has no outline); "
+                log.note(f"{el.Name}: the hardscape it follows is not in this iteration (or has no outline); "
                          "its outline is left as it is")  # fmt: skip
                 continue
             if workarea.same(want, clearing.outline(el)):
@@ -279,8 +282,12 @@ class ClearingService:
                 clearing.set_outline(self.project, el, want)
         elif key == "Kind":  # 0.93.0 (Fen 261217): Area or Solar
             clearing.set_kind(self.project, el, str(value))
-        elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Reach"):
+        elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Reach", "SunBy"):
             clearing.set_solar(self.project, el, key, value)
+        elif key in SECONDARY_KEYS:  # (0.105.40: the Secondary sun: drawn only, nothing to work out)
+            clearing.set_solar(self.project, el, key, value)
+        elif key == "ShowSecondary":
+            self.project.set_pset(el, clearing.PSET, {key: bool(value)})
         elif key == "Placed":  # (0.105.22: on the ground, free floating, or from faces)
             clearing.set_placed(self.project, el, str(value))
         elif key == "Elevation":
@@ -326,6 +333,8 @@ class ClearingService:
         # do any actual clearing operations until I hit refresh"): worked out by Refresh (work_out_stale), and what
         # it clears drawn by Refresh
         looks = (
+            *SECONDARY_KEYS,  # (0.105.40: looked at only)
+            "ShowSecondary",
             "ShowTrees",
             "ShowBanana",
             "ShowCrowns",
