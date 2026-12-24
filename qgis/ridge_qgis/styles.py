@@ -1421,11 +1421,16 @@ def style_plan_cut(layer):
     )
 
     cats = []
-    looks = (("building", "0,0,0", "0.25", "45,45,45,230", "Buildings cut"),
+    # (0.105.46, Fen 261224: "anywhere thats cut by a plan have a white background to block out the terrain
+    # below": the inside of each building, white, no line of its own, under the rest: the layer's first features)
+    looks = (("inside", "", "", "255,255,255,255", "Inside the buildings"),
+             ("building", "0,0,0", "0.25", "45,45,45,230", "Buildings cut"),
              ("hardscape", "70,70,70", "0.25", "120,120,120,110", "Hardscape cut"),
              ("ground", "120,84,40", "0.35", "", "The ground at the cut"))  # fmt: skip
     for kind, colour, width, fill, label in looks:
-        sym = QgsLineSymbol.createSimple({"line_color": colour, "line_width": width})
+        sym = QgsLineSymbol.createSimple(
+            {"line_color": colour, "line_width": width} if colour else {"line_style": "no"}
+        )
         if fill:
             gen = QgsGeometryGeneratorSymbolLayer.create({"geometryModifier": PLAN_FILL})
             try:
@@ -1440,7 +1445,7 @@ def style_plan_cut(layer):
     layer.setRenderer(QgsCategorizedSymbolRenderer("kind", cats))
 
 
-style_plan_cut.version = 3
+style_plan_cut.version = 4
 
 
 def style_panel_lines(layer):

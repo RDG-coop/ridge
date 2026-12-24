@@ -201,7 +201,9 @@ def triangles_of(faces) -> np.ndarray:
 
 def cut_lines(project, sid, p, session=None) -> list:
     """What the plan's level passes through, inside its outline: [(kind, shapely geometry, local)], kind "ground"
-    (the terrain's line at that height), "building" or "hardscape". The geometry is a LineString, or (0.105.45) a
+    (the terrain's line at that height), "building" or "hardscape", and (0.105.46, first) "inside": the area inside
+    each building the plan cuts or sees below its cut (`_inside`), for a white ground under its plan.
+    The geometry is a LineString, or (0.105.45) a
     MultiLineString: one area a part is cut through, its outline first and then the holes in it (a ring of walls
     built as one part has the rooms as its hole; a slab, its stair opening). Fen 261223: "In QGIS, turning on the
     plan no longer shows the floor plan of the building": what is cut through is filled since 0.105.39, and every
@@ -212,6 +214,8 @@ def cut_lines(project, sid, p, session=None) -> list:
         return []
     z = float(p["elevation"]) - project.origin[2]
     out = []
+    covered = []  # (0.105.46: what each building covers under the cut, and its cut's own segments)
+    low = z - float(p.get("depth") or 0.0) if float(p.get("depth") or 0.0) > 0 else -np.inf
     pts, tris = terrain.merged_view(terrain.terrain_view(project, sid))
     if len(tris):
         out.append(("ground", plane_segments(pts, tris, z)))
@@ -222,7 +226,11 @@ def cut_lines(project, sid, p, session=None) -> list:
             if part["kind"] == "opening":
                 continue
             tri = triangles_of(part["faces"])
-            out.append(("building", plane_segments(part["verts"], tri, z)))
+            segs = plane_segments(part["verts"], tri, z)
+            out.append(("building", segs))
+            zs = np.asarray(part["verts"], float)[:, 2] if len(part["verts"]) else np.zeros(0)
+            if len(zs) and zs.min() <= z and zs.max() >= low:  # (at the cut or seen below it: not what is above)
+                covered.append((b.GlobalId, fromscan.plan_shape(part["verts"], part["faces"]), segs))
     if session is not None:
         try:
             ok, _bad = session.hardscape.hardscape_solids()
@@ -233,8 +241,8 @@ def cut_lines(project, sid, p, session=None) -> list:
             from . import log
 
             log.caught(e, "the plan's cut through the hardscape")
-    lines = []
     inner = p["geom"]
+    lines = [("inside", g) for g in _inside(covered, inner)]  # (first: drawn under the rest)
     for kind, segs in out:
         if not len(segs):
             continue
@@ -252,6 +260,45 @@ def cut_lines(project, sid, p, session=None) -> list:
                         lines.append((kind, piece))
         lines += [(kind, g) for g in _areas(closed)]
     return lines
+
+
+def _inside(covered, inner) -> list:
+    """The inside of each building a plan cuts or sees below its cut (0.105.46, Fen 261224: "is it possible that
+    when buildings are cut with a plan, that anywhere inside the building has the area below it blocked out? ... My
+    goal is to have anywhere thats cut by a plan have a white background to block out the terrain below"): what its
+    parts at the cut and below it cover seen from above (its floors and slabs: not the roof or the storeys above,
+    whose eaves would reach past the walls), and what the lines of its cut close round (the rooms inside its
+    walls, where a building has no floor: one from a scan, brought in light). A courtyard stays open. Each area a
+    LineString (no hole) or a MultiLineString (its outline, then its holes), inside the plan's outline."""
+    by = {}
+    for gid, shape, segs in covered:
+        shapes, lines = by.setdefault(gid, ([], []))
+        if shape is not None and not shape.is_empty:
+            shapes.append(shape)
+        lines += [shapely.LineString(sg) for sg in segs if not np.allclose(sg[0], sg[1])]
+    out = []
+    for shapes, lines in by.values():
+        try:
+            if lines:
+                # (snapped to a grid so walls that meet at a corner close: each part is cut by itself)
+                noded = shapely.unary_union(shapely.set_precision(np.array(lines, dtype=object), 1e-4))
+                rooms = shapely.get_parts(shapely.polygonize(list(shapely.get_parts(noded))))
+                shapes = shapes + [q for q in rooms if q.geom_type == "Polygon" and q.area > 0]
+            if not shapes:
+                continue
+            got = shapely.union_all(shapely.make_valid(np.array(shapes, dtype=object))).intersection(inner)
+        except Exception as e:  # noqa: BLE001 (said: that building has no white under it, the cut still drawn)
+            from . import log
+
+            log.caught(e, "the inside of a building under a plan's cut")
+            continue
+        for poly in shapely.get_parts(got):
+            if poly.geom_type != "Polygon" or poly.is_empty or poly.area <= 1e-9:
+                continue
+            rings = [shapely.LineString(poly.exterior.coords)]
+            rings += [shapely.LineString(r.coords) for r in poly.interiors]
+            out.append(rings[0] if len(rings) == 1 else shapely.MultiLineString(rings))
+    return out
 
 
 def _areas(closed) -> list:
