@@ -1652,6 +1652,14 @@ class HostSession(
         from .refresh import refresh
 
         _log.started("Refresh")
+        try:  # (0.105.42: Ridge's standard assemblies, given once to a project that has not had them)
+            from . import assemblies
+
+            given = assemblies.ensure_standard(self.project)
+            if given:
+                _log.note(f"Ridge's standard assemblies added to the project ({given}): Lib › Assemblies")
+        except Exception as e:  # never in the way of the Refresh
+            _log.caught(e, "giving the project Ridge's standard assemblies")
         pending_before = (
             self.precision.precision_pending or self.hardscape.hardscape_pending or self.plants.plants_pending
             or self.clearings.clearings_pending

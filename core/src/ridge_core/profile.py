@@ -68,6 +68,13 @@ PSETS = (
                 "each one's name, its picture's file in Ridge Files and the rectangle it covers",
             ),
             _p("FormatVersion", "int", DERIVED, "The Ridge file format (see project.FORMAT_VERSION)"),
+            _p(
+                "StandardAssemblies",
+                "str",
+                DERIVED,
+                "0.105.42: which of Ridge's standard sets of assemblies the "
+                "project has been given (once: one deleted since stays deleted)",
+            ),
             _p("EPSG", "int", AUTHORED, "EPSG code of the project CRS (also on the IfcProjectedCRS)"),
             _p(
                 "OfficeCrs",
