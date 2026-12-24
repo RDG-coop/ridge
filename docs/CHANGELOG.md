@@ -17,7 +17,8 @@ control in QGIS, that's native and already available there."
 - **QGIS line styles in Blender** ("When context is imported with QGIS line styles ... They dont seem to come in
   looking right in Blender"). Blender drew a context layer with its first symbol only. Now:
   - a layer styled by **categories or rules** is drawn class by class, each in its own color, width and dashes;
-  - a symbol made of **several lines** (a road's casing under its fill) is drawn as all of them, one on another;
+  - a symbol made of **several lines** (a road's casing under its fill) is drawn as all of them: the fill, with
+    the casing as a band along each side;
   - **marks or hash strokes along a line** are drawn as dots of their size at their spacing;
   - polygon layers' outlines are read the same way.
   The looks are kept when QGIS saves, as before. A look set for the layer in Blender is still that layer's own.

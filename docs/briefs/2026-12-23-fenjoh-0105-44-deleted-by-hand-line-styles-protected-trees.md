@@ -40,6 +40,8 @@ rest can hold for now!" The items, in his earlier words:
   cuts ticked by hand, or made before the tree was marked, cannot remove it either.
 - **The cost of a protected tree** is what the clearing would gain were it cut with the rest (not its shade
   alone, which other trees may share).
+- **A casing is two bands, not a wide line under the fill**: overlapping line objects in Blender are drawn in
+  an order that depends on the view; bands side by side are not.
 - **Line styles: lines only.** Each part of a symbol is one line with a color, a width and dashes; a marker line
   is dots. Fills, labels and point markers are not carried: Blender's context is outlines.
 - **A class's parts are styles named "<layer>#<class>~<part>"**, beside the layer's own: the layer's own look is
@@ -52,8 +54,13 @@ rest can hold for now!" The items, in his earlier words:
 
 - Added: `core/tests/test_10544.py` (2), `blender/tests/test_10544_blender.py` (3),
   `qgis/tests/test_10544_qgis.py` (2).
-- Full runs: TESTRESULTS
-- **Not tested**: LOOKRESULT a real QGIS window; a Mac. Rule-based and graduated styles (the same reading as
+- Full runs on this build's code: core all passed (467 s); QGIS all passed (222 s); Blender all passed (271 s,
+  on the last commit, with the casing drawn as bands).
+- **In a real Blender 5.3 window**: a context layer with two classes: one feature cased (a light line with a dark
+  band each side), the other red; a protected tree's gold ring. The look changed the build: a fill drawn on its
+  casing came out in patches (lines one on another are drawn in an order that changes with the view), so a
+  casing is now the two bands beside its fill.
+- **Not tested**: a real QGIS window (none here); a Mac. Rule-based and graduated styles (the same reading as
   categories, by the legend's entries, but only categories are in the test). A real project's context layers.
 
 ## Open

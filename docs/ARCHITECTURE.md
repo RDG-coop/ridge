@@ -1857,8 +1857,9 @@ line, a fill's stroke, marks or hashes along a line as dots at their spacing), a
 drawn with (`legendKeysForFeature`); `reconcile.store_layer_styles` keeps the parts as the styles
 "<layer>#<class>~<part>", each feature's class with it, and takes out parts no class has any more. A single
 symbol of one plain line has no classes: as before. Blender's `display._context_objects` groups a layer's
-features by class and draws an object a part, each a hair above the one under it (a road's fill over its
-casing); a look set for the layer in Blender is still the layer's own. **Protected trees** (`clearing.protected`,
+features by class and draws an object a part; a wider line under a narrower one (a road's casing under its
+fill) as the two bands that show either side of it (`_bands`: lines drawn one on another come out in an order
+that changes with the view); a look set for the layer in Blender is still the layer's own. **Protected trees** (`clearing.protected`,
 `protected_plants`): a plant's Never cut (0.105.17) is asked in `clearing.removals` and its batch form, where
 every clearing's removals are worked out, so no clearing of either kind removes it, whatever a list of cuts
 says; an Area clearing's lines and rows say Protected; a solar clearing's result carries what keeping its
