@@ -70,10 +70,11 @@ def test_a_parts_shape_seen_from_above():
     assert fromscan.plan_shape(v, many).area == pytest.approx(100.0)
 
 
-def test_an_area_says_when_its_cross_section_has_a_wall_it_does_not_build(flat):  # noqa: F811
+def test_an_area_says_what_it_builds_of_its_cross_section(flat):  # noqa: F811
     """Fen 261223: "I have an Area that has a cross section called Retaining wall patio assigned to it. That cross
     section has a two foot retaining wall. But that retaining wall doesnt show up in the actual grading after
-    refresh?" An Area takes its cross-section's slopes alone; it never said so."""
+    refresh?" 0.105.39 said so (an Area took its cross-section's slopes alone); 0.105.41 builds the pieces round
+    its edge (test_10541.py), and its options say which."""
     from test_grading import _session
 
     from ridge_core import grading, panel, profiles, xsections
@@ -82,19 +83,16 @@ def test_an_area_says_when_its_cross_section_has_a_wall_it_does_not_build(flat):
     s = _session(p)
     area = grading.add_area(p, np.array([[20, 20], [40, 20], [40, 35], [20, 35]], float), 0.0, sid=s.sid)
     v = panel.operation_options(p, s.sid, area.GlobalId)
-    assert not any("does not build" in x for x in v.lines)  # (a plain cross-section: nothing to say)
+    assert not any("Round its edge" in x for x in v.lines)  # (a plain cross-section: nothing to say)
     r = xsections.recipe(p, profiles.get(p, grading.params(area)["Profile"]) or profiles.preset("Daylight 1:3", p))
     r.pieces.append(dict(xsections.PIECE_DEFAULTS["wall"], kind="wall", side="both", where="both", at_next="stop"))
     profiles.save(p, xsections.profile_of(p, "Retaining Wall Patio", r))
     grading.edit(p, area, s.sid, Profile="Retaining Wall Patio")
     area = grading.elements(p, grading.AREA, sid=s.sid)[0]
     v = panel.operation_options(p, s.sid, area.GlobalId)
-    (said,) = [x for x in v.lines if "does not build" in x]
-    assert "retaining wall" in said and "Retaining Wall operation" in said and said.startswith("⚠ ")
-    line = grading.add_linear(p, np.array([[60, 0, 0], [120, 0, 0]], float), name="Drive", sid=s.sid)
-    grading.edit(p, line, s.sid, Profile="Retaining Wall Patio")
-    line = grading.elements(p, grading.LINEAR, sid=s.sid)[0]
-    assert not any("does not build" in x for x in panel.operation_options(p, s.sid, line.GlobalId).lines)
+    (said,) = [x for x in v.lines if "Round its edge" in x]
+    assert "retaining wall" in said and "Retaining Wall Patio" in said
+    assert not any("does not build" in x for x in v.lines)
 
 
 def test_traced_trunks_do_not_come_in_unless_asked_for(tmp_path):

@@ -241,12 +241,11 @@ def _graded(project) -> list:
     return found
 
 
-def area_pieces_unused(project, prm) -> str:
-    """What an Area does not build of its cross-section, said ("" when it builds all of it). 0.105.39 (Fen 261223:
-    "I have an Area that has a cross section called Retaining wall patio assigned to it. That cross section has a
-    two foot retaining wall. But that retaining wall doesnt show up in the actual grading after refresh?"): an
-    Area takes its cross-section's cut and fill slopes for its sides and nothing else; the pieces of a
-    cross-section (a retaining wall, a curb, a shoulder) are built along an Alignment only. It was never said."""
+def area_pieces_built(project, prm) -> str:
+    """What an Area builds of its cross-section round its edge, said ("" when it has no pieces). 0.105.41 (Fen
+    261223: "that retaining wall doesnt show up in the actual grading after refresh?"; 0.105.39 said they were not
+    built): the pieces of its cross-section (a retaining wall, a curb, a shoulder, a swale) are built on the
+    outside of its edge, as along an Alignment, and its side slopes start beyond them."""
     from . import profiles, xsections
 
     name = prm.get("Profile") or ""
@@ -255,17 +254,12 @@ def area_pieces_unused(project, prm) -> str:
         return ""
     try:
         pieces = list(xsections.recipe(project, prof).pieces)
-    except Exception:  # noqa: BLE001 (a cross-section with no recipe: a base and slopes, nothing to leave out)
+    except Exception:  # noqa: BLE001 (a cross-section with no recipe: a base and slopes, nothing to say)
         pieces = []
-    if not pieces and not prof.walls:
+    kinds = list(dict.fromkeys(xsections.KIND_NAMES.get(str(q.get("kind") or ""), "piece") for q in pieces))
+    if not kinds:
         return ""
-    kinds = sorted(
-        {xsections.KIND_NAMES.get(str(q.get("kind") or ""), str(q.get("kind") or "piece")) for q in pieces}
-    )
-    what = ", ".join(kinds) if kinds else "retaining wall"
-    return (f"“{name}” has pieces ({what.lower()}) that an Area does not build: an Area uses its cross-section's "
-            "cut and fill slopes only. For a wall round it, add a Retaining Wall operation along its edge, or give "
-            "its paving Where graded over: Held by a retaining wall")  # fmt: skip
+    return f"Round its edge, from “{name}”: {', '.join(k.lower() for k in kinds)} (on the outside; its slopes beyond)"
 
 
 def current_in(project, el, sid):
@@ -619,6 +613,45 @@ class Design:
             self._plane = area_plane(prm, self.arm.line.centroid)
         else:
             self._plane = None
+        self.edge, self.ring, self.core = None, None, self.region
+        if closed:
+            self._edge_pieces(project, el)
+
+    def _edge_pieces(self, project, el) -> None:
+        """An Area builds the pieces of its cross-section (a retaining wall, a curb, a shoulder, a swale) round its
+        edge, on the outside, as an Alignment builds them along its line (0.105.41, Fen 261223: "I have an Area that
+        has a cross section called Retaining wall patio assigned to it. That cross section has a two foot retaining
+        wall. But that retaining wall doesnt show up in the actual grading after refresh?"; "please build").
+
+        The Area's base edge is taken as a line that closes on itself (`ring`, counter-clockwise, so the outside is
+        its right), and the cross-section's points beyond its base edge as that line's right side (`edge`, a
+        `sections.Sections`): what locates a point across an Alignment, shapes its base and sets out its lines does
+        the same here. The base grows by the pieces' width (`region`; `core` is the Area itself), and the side
+        slopes start beyond them. The ring starts in the middle of its longest side, where its two ends meet in a
+        straight line."""
+        from . import sections
+
+        sec = sections.Section.of(self.profile)
+        pieces = max((tuple(sec.left[1:]), tuple(sec.right[1:])), key=len)
+        if not pieces or self.region.is_empty or self.region.geom_type != "Polygon":
+            return
+        side = "left" if pieces == tuple(sec.left[1:]) else "right"
+        ring = np.asarray(shapely.geometry.polygon.orient(self.region, 1.0).exterior.coords, float)[:-1, :2]
+        seg = np.roll(ring, -1, axis=0) - ring
+        k = int(np.argmax(np.hypot(*seg.T)))
+        mid = ring[k] + seg[k] / 2.0
+        self.ring = np.vstack([mid, np.roll(ring, -(k + 1), axis=0), mid])
+        walls = tuple(("right", t, where, i) for sd, t, where, i in sec.walls if sd == side)
+        tiny = 1e-3 * self._unit_ft
+        own = sections.Section(((sections.EDGE, tiny, 0.0),), pieces, sec.cut_run, sec.fill_run, frozenset(), walls)
+        length = float(np.hypot(*np.diff(self.ring, axis=0).T).sum())
+        self.edge = sections.Sections(length, [(0.0, own, "the Area's edge")])
+        if any(w[2] == "both" for w in walls):
+            self.edge.signer = self._wall_signer
+        self.edge_piece_index = {t: i for _sd, t, _where, i in walls}
+        grown = shapely.union(self.core, sections.region(self.ring, self.edge))
+        if grown.geom_type == "Polygon":
+            self.region = shapely.Polygon(grown.exterior)
 
     def _wall_signer(self, side, d, beyond, dz):
         """A wall in Cut and fill: -1 where the ground just beyond it is below its top (fill: it steps down and holds
@@ -628,15 +661,18 @@ class Design:
         line; dz: its top's height above the line's (0.34)."""
         from . import sections
 
-        line = self.arm.points[:, :2]
+        line = self.ring if self.edge is not None else self.arm.points[:, :2]  # (an Area: its edge, 0.105.41)
         cum, u = sections._frame(line)
         k = np.clip(np.searchsorted(cum, d, side="right") - 1, 0, len(u) - 1)
         foot = line[k] + u[k] * (d - cum[k])[:, None]
         n = np.column_stack([-u[k, 1], u[k, 0]]) * (1.0 if side == "left" else -1.0)
         q = foot + n * (beyond + 1.0)[:, None]  # (a little beyond its face)
         g = np.asarray(self._ground(q), float)
-        zl = np.interp(d, np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(self.arm.points[:, :2], axis=0).T))]),
-                       self.arm.points[:, 2])  # fmt: skip
+        if self.edge is not None:
+            zl = self._core_z(foot)
+        else:
+            zl = np.interp(d, np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))]),
+                           self.arm.points[:, 2])  # fmt: skip
         return np.where(np.isfinite(g) & (g < zl + dz), -1.0, 0.0)
 
     def side_offsets(self, rails):
@@ -670,7 +706,27 @@ class Design:
         return None if self._offsets.empty else self._offsets
 
     def base_z(self, xy) -> np.ndarray:
-        """Heights of the base at points (inside or on its edge); an Area's raised by its inside (0.59.0)."""
+        """Heights of the base at points (inside or on its edge); an Area's raised by its inside (0.59.0), and
+        beyond its own edge shaped by its cross-section's pieces (0.105.41)."""
+        if self.edge is None:
+            return self._core_z(xy)
+        from . import sections
+
+        xy = np.asarray(xy, float)[:, :2]
+        z = np.empty(len(xy))
+        own = shapely.contains_xy(self.core, xy[:, 0], xy[:, 1])
+        if own.any():
+            z[own] = self._core_z(xy[own])
+        if (~own).any():
+            d, o = sections.locate(self.ring, xy[~own])
+            cum, u = sections._frame(self.ring)
+            k = np.clip(np.searchsorted(cum, d, side="right") - 1, 0, len(u) - 1)
+            foot = self.ring[k] + u[k] * (d - cum[k])[:, None]
+            z[~own] = self._core_z(foot) + self.edge.cross(d, np.minimum(o, -1e-12))
+        return z
+
+    def _core_z(self, xy) -> np.ndarray:
+        """The base's own heights (an Area's: inside it and on its edge)."""
         z = self._base_z(xy)
         off = self.offsets()
         return z if off is None else z + off(np.asarray(xy, float)[:, :2])
@@ -709,10 +765,13 @@ class Design:
 
     def section_lines(self, spacing: float) -> dict:
         """The cross-section's inner points as lines along the Alignment ({name: (n, 3)}), when it has any."""
-        if self.sections is None:
-            return {}
         from . import sections
 
+        if self.edge is not None:  # (0.105.41) an Area's pieces: its own edge, and each piece's line round it
+            ring = np.column_stack([self.ring, self._core_z(self.ring)])
+            return {"EdgeOfBase (edge)": ring, **sections.lines(self.ring, self.base_z, self.edge, spacing)}
+        if self.sections is None:
+            return {}
         return sections.lines(self.arm.points[:, :2], self.base_z, self.sections, spacing)
 
     def _interior_z(self, xy):
@@ -1226,9 +1285,9 @@ class _GradingOperation(kinds.OperationKind):
                 n_s = sum(1 for e in ins if tin_role(e) == "spot")
                 n_b = len(ins) - n_s
                 v.lines.append(f"Inside: {n_s} spot{'s' * (n_s != 1)}, {n_b} break line{'s' * (n_b != 1)}")
-            said = area_pieces_unused(project, prm)
+            said = area_pieces_built(project, prm)
             if said:
-                v.lines.append(f"⚠ {said}")
+                v.lines.append(said)
             v.sublist = "inside_list"  # (0.68.0: a list of its own, its + adding a spot or a break line)
             v.more_sublists = ("sides_list",)  # (0.80.0: TIN Outside Area)
         problem = anchor_problem(prm) if self.kind == AREA and prm.get("ZMode") == "plane" else ""
