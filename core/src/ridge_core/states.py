@@ -521,6 +521,15 @@ def visible(project, el, sid) -> bool:
         ps = phases.phase_of_state(project, sid)
         if pe != ps:
             if phases.carries_forward(el) and pe in phases.start_chain(project, ps):
+                # (0.105.52: an iteration of a later phase that took it out, `edits.delete`, does not have it. It
+                # was read as its own phase's Base left it whatever the iteration said, so a tree of the Existing
+                # phase deleted in an iteration of Proposed stayed, in the view and in its list)
+                ov = _overrides(el)
+                for s in chain(project, sid):
+                    if is_base(project, s):
+                        break
+                    if "vis" in ov.get(s, {}):
+                        return ov[s]["vis"]
                 return is_standard(project, el)  # as that phase's Base left it
             return False
     ov = _overrides(el)

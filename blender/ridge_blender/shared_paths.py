@@ -15,6 +15,16 @@ somewhere else. Two halves:
   from the .blend ("//..."), which is the same on every computer that has the folder.
 
 Only paths in this .blend change: no file is moved, copied or written.
+
+0.105.52 (Fen 261224: "my trees lost their texture again. Can you debug why this is happening?"; the log: "11
+files this Blender file reads not found on this computer: bq_Bark_..."). A plant's Complex model taken from
+another library (Botaniq's) reads its pictures from that library's own folder on the computer that took it: not
+under the project, so neither half above reached them, and on another computer the trees were pink. Two more:
+
+* `found_again` also looks for what is still missing, by its file's name, in this computer's own asset libraries
+  (Preferences › File Paths › Asset Libraries: a library both computers have keeps the same file names).
+* `kept_with_models`, before the .blend is saved: the pictures of Ridge's plant models that lie outside the
+  project's folder are packed into the .blend, so they go wherever it goes.
 """
 
 from __future__ import annotations
@@ -43,6 +53,36 @@ def _file_of(block) -> str:
 def _blocks():
     yield from bpy.data.images
     yield from bpy.data.libraries
+
+
+def library_folders() -> list:
+    """The folders of this computer's own asset libraries (Botaniq's is one, once it is installed)."""
+    out = []
+    try:
+        for lib in bpy.context.preferences.filepaths.asset_libraries:
+            path = bpy.path.abspath(lib.path or "")
+            if path and os.path.isdir(path) and path not in out:
+                out.append(path)
+    except Exception as e:  # noqa: BLE001 (said: none looked in)
+        ridge_log.caught(e, "reading this computer's asset libraries")
+    return out
+
+
+LOOKED_AT_MOST = 300_000  # files looked at in the libraries before giving up (a library is tens of thousands)
+
+
+def find_by_name(names, folders=None) -> dict:
+    """{file name: where it is} for the first file of each name under the folders (the asset libraries)."""
+    want, found, seen = set(names), {}, 0
+    for folder in library_folders() if folders is None else folders:
+        for root, _dirs, files in os.walk(folder):
+            seen += len(files)
+            for name in want.intersection(files):
+                found[name] = os.path.join(root, name)
+            want -= set(found)
+            if not want or seen > LOOKED_AT_MOST:
+                return found
+    return found
 
 
 def missing() -> list:
@@ -86,6 +126,24 @@ def found_again(session) -> int:
     if n:
         ridge_log.note(f"{n} picture{'' if n == 1 else 's'} or linked file{'' if n == 1 else 's'} this Blender file "
                        "looked for on another computer found from the project's folder")  # fmt: skip
+    if still:  # (0.105.52) by name, in this computer's own asset libraries: another person's library, here too
+        by_name, m = find_by_name(set(still)), 0
+        for b in list(bpy.data.images) if by_name else ():
+            f = _file_of(b)
+            got = by_name.get(util.file_name(b.filepath)) if f and not os.path.isfile(f) else None
+            if not got:
+                continue
+            try:
+                b.filepath = got
+                b.reload()
+                m += 1
+            except Exception as e:  # never silently
+                ridge_log.caught(e, f"reading {util.file_name(got)} from this computer's asset libraries")
+        if m:
+            still = [x for x in still if x not in by_name]
+            n += m
+            ridge_log.note(f"{m} picture{'' if m == 1 else 's'} this Blender file looked for in another computer's "
+                           "library found by name in this computer's asset libraries")  # fmt: skip
     if still:
         names = sorted(set(still))
         ridge_log.note(f"{len(names)} file{'' if len(names) == 1 else 's'} this Blender file reads not found on this "
@@ -119,4 +177,44 @@ def kept_relative(session) -> int:
         if rel.startswith("//"):
             b.filepath = rel
             n += 1
+    return n
+
+
+def kept_with_models(session) -> int:
+    """Before the .blend is saved: the pictures of Ridge's plant models whose files are outside the project's
+    folder (another library's own: Botaniq's) packed into this .blend, so the next computer has them. Returns how
+    many were packed. One whose file is not on this computer can't be packed: left, and said by `found_again`."""
+    from . import model_share
+
+    project = getattr(session, "project", None)
+    root = ""
+    if project is not None and getattr(project, "path", None):
+        root = os.path.realpath(os.path.dirname(str(project.path)))
+    n = 0
+    seen = set()
+    for me in bpy.data.meshes:
+        if me.library is not None or not model_share.is_model_mesh(me):
+            continue
+        for mat in me.materials:
+            for node in mat.node_tree.nodes if mat is not None and mat.node_tree else ():
+                img = getattr(node, "image", None)
+                if img is None or img.name in seen or img.library is not None:
+                    continue
+                seen.add(img.name)
+                f = _file_of(img)  # ("" when packed already, or not a file's picture)
+                if not f or not os.path.isfile(f):
+                    continue
+                real = os.path.realpath(f)
+                if root and (real == root or real.startswith(root + os.sep)):
+                    continue  # (under the project: kept by its path from the .blend, `kept_relative`)
+                try:
+                    img.pack()
+                    n += 1
+                except RuntimeError as e:  # never silently
+                    ridge_log.caught(e, f"packing {img.name} with the plant models")
+    if n:
+        ridge_log.note(
+            f"{n} picture{'' if n == 1 else 's'} of the plant models kept inside the Blender file (they "
+            "were read from a library outside the project: another computer would not have found them)"
+        )
     return n

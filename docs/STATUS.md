@@ -5,7 +5,11 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
-- **Built: 0.105.51** (branch `build/0.105.51`): an edit made by hand is applied before the view is drawn again
+- **Built: 0.105.52** (branch `build/0.105.52`): the pictures of plant models taken from another library are
+  packed into the .blend at saving and looked for in this computer's asset libraries at opening (the trees were
+  pink on another computer); trees from Ridge Points are in the first phase; a plant object with no id no longer
+  stops the plants being shown in another style. Not looked at in real windows.
+- **Before it: 0.105.51** (branch `build/0.105.51`): an edit made by hand is applied before the view is drawn again
   in Blender (a move went back, and Refresh then did nothing), and before another iteration is shown or made in
   both apps (it was refused, or went into the new iteration). **Asked for, next (Fen 261224):** an Edit button
   on every list. **Not seen:** real windows, a Mac. **Not looked at in Blender one by one:** a TIN's inputs, a
