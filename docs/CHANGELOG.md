@@ -4,6 +4,42 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.54: a section's drawing saved where it is chosen, on a paper chosen, and as a DXF
+Fen 261224: "under section, the Section Drawing export was never figured out. Can you make the PDF export actually
+work, and also include a button that exports a DXF as well? Can there be a standard paper size selector for the PDF
+too? Say all the Arch and Ansi paper sizes?"
+
+- **What it did.** The drawing itself was made (tried on a copy of Site E). It was written into a temporary
+  folder and handed to the system to open as a link, "Save as from your PDF viewer to keep it", always on a
+  17 x 11 in page. Which step failed on Fen's Mac was not seen here.
+- **Export PDF…** (`sectionservice.section_pdf(path=)`, `drawing_path`): saved where it is chosen, in QGIS's
+  Save dialog and Blender's file browser (`ridge.section_export`), each starting at the project's Ridge Files ›
+  Drawings, named "Section - <its name>.pdf"; then opened. What is said is the file's whole path.
+- **Paper** (`svgpage.PAPERS`, a section's `paper`): ANSI A to E and Arch A to E (and E1), wide side across;
+  ANSI B, 17 x 11 in, is what it was and what a section starts with. The page is that sheet (`SvgPage.size`,
+  `pdf_of`): a scale asked for (1 in = so many feet) is true on it, and a drawing with no scale is fitted to it.
+- **Export DXF…** (`cadexport.section_items`, `sectionservice.section_dxf`): the section's lines at their true
+  size in the project's units, the distance along the line across and the elevation up (times the vertical
+  exaggeration): the terrains, each hardscape's and treated ground's layers, the soil's horizons, the water
+  table, the plants' outlines, a datum line with the stations, the names; on layers `RIDGE-SECT-…`. No fills.
+- **The scale bar** stands just above the drawing's top right corner: it lay across the stations' numbers.
+
+Fen 261224: "there is no good way for many things to change their phase. So for example I drew a hardscape in
+Proposed that was supposed to be existing. Is there a way to change that now?"
+
+- **A hardscape's Phase** (`HostSession.phase_field`, `set_phase_of`; in its options, last): the phase it is
+  built or found in, to choose; it is there from that phase on. One that is an iteration's own goes with its
+  iteration. There was no way but to delete it and draw it again in the other phase.
+- As they were: a plant by its status (Existing: the first phase, 0.105.53), a clearing by its Phase, a
+  building by Built in. Not yet: an entourage object, an Area or an Alignment (an operation is its phase's).
+
+- **Bringing in a scan's trees was two thirds slower from 0.105.53** (1,500 made-up trees: 3.7 s on 0.105.52,
+  6.1 s on 0.105.53; GitHub's own run of the speed test went over its limit). Sizing each tree at the first
+  phase read the phases' dates and its species' values again for every tree, and wrote each tree four times.
+  Read once for the whole scan and written once a tree (`plantbrowser.set_sizes_now`, `fromscan._sized`): 3.9 s.
+
+Not tested: real windows (the Save dialog, the file browser, the PDF opening); a Mac; the DXF opened in CAD.
+
 ## 0.105.53: grading faster, Edit on more lists, Tab, an existing tree's size, models linked from Ridge Files
 Fen 261224, of Site E: "I just ran a grading operation on this site that took what felt like minutes", and of
 0.105.51: "IM still getting very long grading refresh times in that file".

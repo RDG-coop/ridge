@@ -1794,16 +1794,67 @@ def _draw_socma(layout, ctx):
                 lists.info_line(box, line, icon="NONE")
 
 
+def section_export(guid, kind, path) -> str:
+    """A section's drawing written where it was chosen: a PDF on its paper, or a DXF at its true size."""
+    if kind == "dxf":
+        out = SESSION.sections.section_dxf(guid, path)
+        return f"Section DXF saved: {out}"
+    out = SESSION.sections.section_pdf(guid, path=path)
+    if not bpy.app.background:
+        try:
+            bpy.ops.wm.path_open(filepath=str(out))
+        except Exception as e:  # noqa: BLE001 (saved all the same: said)
+            from .ridge_core import log as ridge_log
+
+            ridge_log.caught(e, "opening the section's PDF")
+    return f"Section drawing saved: {out}"
+
+
+class RIDGE_OT_section_export(bpy.types.Operator):
+    """Save the section's drawing: choose its folder and name"""
+
+    bl_idname = "ridge.section_export"
+    bl_label = "Export section"
+    bl_options = {"INTERNAL"}
+    guid: StringProperty()
+    kind: StringProperty(default="pdf")
+    filepath: StringProperty(subtype="FILE_PATH")
+    filter_glob: StringProperty(default="*.pdf;*.dxf", options={"HIDDEN"})
+
+    def invoke(self, ctx, event):
+        ctx.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, ctx):
+        import time
+
+        from .ops import _fail
+
+        try:
+            said = section_export(self.guid, self.kind, bpy.path.abspath(self.filepath))
+        except Exception as e:  # never silently
+            return _fail(self, e)
+        SESSION.last_result = ("INFO", said, time.time())
+        self.report({"INFO"}, said)
+        return {"FINISHED"}
+
+
 def _section_action(action, ident) -> str:
     """A section's buttons (0.26): its drawing, the other side, the cut view, its camera."""
     from . import section_view
 
     section_view.take_edits(SESSION)  # (its line as it lies in the view now)
-    if action == "section_pdf":
-        pdf = SESSION.sections.section_pdf(ident)
-        if not bpy.app.background:
-            bpy.ops.wm.url_open(url=pdf.as_uri())
-        return f"Section drawing opened: {pdf.name} (Save as from your PDF viewer to keep it)"
+    if action in ("section_pdf", "section_dxf"):
+        # 0.105.54 (Fen 261224: "Can you make the PDF export actually work, and also include a button that exports a
+        # DXF as well?"): saved where it is chosen in Blender's own file browser, starting at the project's Ridge
+        # Files › Drawings. It was written to a temporary folder and handed to the system to open.
+        kind = action.rsplit("_", 1)[1]
+        start = SESSION.sections.drawing_path(ident, kind)
+        if bpy.app.background:  # (no window to ask in: there)
+            return section_export(ident, kind, str(start))
+        start.parent.mkdir(parents=True, exist_ok=True)
+        bpy.ops.ridge.section_export("INVOKE_DEFAULT", guid=ident, kind=kind, filepath=str(start))
+        return f"Choose where to save the section's {kind.upper()}"
     if action == "section_flip":
         said = SESSION.sections.flip_section(ident)
         section_view.build(SESSION)

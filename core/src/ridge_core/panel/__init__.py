@@ -2974,7 +2974,11 @@ def section_options(project, guid, sid=None, app="qgis", cutting=False, camera=F
         (scale, f"{float(prm.get('scale') or 0.0):g}"),
         (bar, bool(prm.get("scale_bar", True))),
         (replace(trees, choices=TREES), prm.get("trees") or "profile"),
+        # (0.105.54, Fen 261224: the sheet it is made on; a PDF and a DXF, each saved where it is chosen)
+        (Field("paper", LABELS["section_paper"], "choice", TIPS["section_paper"], choices=SECTION_PAPERS,
+               group=SECTION_DRAWING), prm.get("paper") or SECTION_PAPERS[1][0]),
         (Field("section_pdf", LABELS["section_pdf"], "button", TIPS["section_pdf"], group=SECTION_DRAWING), None),
+        (Field("section_dxf", LABELS["section_dxf"], "button", TIPS["section_dxf"], group=SECTION_DRAWING), None),
     ]  # fmt: skip
     v.buttons = [(b, LABELS[b]) for b in SECTION_APP_BUTTONS.get(app, ())]
     return v
@@ -2991,7 +2995,12 @@ FIELDS["SectionGhost"] = (  # 0.96.0 (Fen 261219): as a plan's (Blender)
           "line's two ends); nothing past it", 0.0, 1e5, 5.0, 1, depends="ghost", unit="L"),
 )  # fmt: skip
 
+PHASE_KEY = "ItsPhase"  # (0.105.54) the option, in an item's settings, for the phase it is in
 SECTION_DRAWING = "Section drawing"
+from ..svgpage import PAPERS as _PAPERS  # noqa: E402
+from ..svgpage import paper_label as _paper_label  # noqa: E402
+
+SECTION_PAPERS = tuple((n, _paper_label(n)) for n, _w, _h in _PAPERS)  # (0.105.54) the sheets a section's PDF takes
 SECTION_ADVANCED = "Advanced (Section)"  # (0.34) Blender's view: the line's height and its scale bar
 FIELDS["Section"] = (
     Field("depth", "Depth", "float", "How much of the site beyond the line is shown: a band this wide. The plants "

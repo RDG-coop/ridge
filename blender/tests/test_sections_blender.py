@@ -55,7 +55,7 @@ def test_a_section_line_cuts_the_view_follows_its_object_and_has_a_camera(opened
     # 0.29 (Fen 261205): Depth, then Flip section and View section camera as switches (0.58.0, Fen 261213: no Cut
     # in viewport, "it should just always be on when the main section is toggled on"; Exact cut always shown)
     assert [f.key for f, _v in v.fields][:4] == ["depth", "flip", "camera", "exact"] and v.buttons == []
-    assert [f.key for f, _v in v.fields][-1] == "section_pdf"
+    assert [f.key for f, _v in v.fields][-3:] == ["paper", "section_pdf", "section_dxf"]  # (0.105.54)
     log = []
     ui.RIDGE_PT_sections.draw(type("P", (), {"layout": _Layout(log)})(), bpy.context)
     assert (

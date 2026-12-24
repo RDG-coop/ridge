@@ -389,7 +389,9 @@ LABELS = {
     "plan_work_area": "From the work area",
     "plan_selected": "From what is selected",
     "plan_camera": "Look down on it",
-    "section_pdf": "Section drawing (PDF)",
+    "section_pdf": "Export PDF…",
+    "section_dxf": "Export DXF…",
+    "section_paper": "Paper",
     "section_flip": "Face the other side",
     "section_redraw": "Draw its line again",
     "section_profile": "Open in Elevation Profile",
@@ -965,7 +967,13 @@ TIPS = {
     "soil_pit_here": "A test pit dug on site: its horizons replace the survey's for the soil unit it stands in "
     "(with several pits in one unit, each place takes the nearest). It starts as the survey's there, to correct",
     "section_pdf": "The section as a drawing: both terrains, cut and fill, hardscape with its layers, the "
-    "plants within its depth. Opens as a PDF.",
+    "plants within its depth. Saved as a PDF where you choose (it starts in the project's Ridge Files › Drawings), "
+    "on the paper chosen above, then opened",
+    "section_dxf": "The section's lines as a DXF for CAD, at their true size in the project's units (heights times "
+    "the vertical exaggeration): the terrains, each hardscape's layers, the soil's horizons, the plants' outlines, "
+    "a datum line with the stations. Saved where you choose",
+    "section_paper": "The sheet the PDF is made on, wide side across: the ANSI and Arch sizes. A scale asked for "
+    "(1 in = so many feet) is true on that sheet",
     "section_flip": "Look at the cut from the other side of the line",
     "section_redraw": "Click the line's two ends on the map again",
     "section_profile": "The line in QGIS's own Elevation Profile panel, with the section's depth as its tolerance",

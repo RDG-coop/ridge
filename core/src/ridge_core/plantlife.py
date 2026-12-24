@@ -418,11 +418,13 @@ def age_for_height(v: dict, kind_age: float, height: float) -> float | None:
     return (lo + hi) / 2.0
 
 
-def prepare(project, els, dates=None) -> list[dict]:
+def prepare(project, els, dates=None, kinds=None) -> list[dict]:
     """What the plants' sizes over time need, read once (the IFC isn't read again while a slider
-    moves): per plant its kind's values, when it was planted (and whether existing) and killed."""
+    moves): per plant its kind's values, when it was planted (and whether existing) and killed. kinds: the
+    species' values already read, kept by the caller across calls (0.105.54: thousands of scanned trees, one
+    call a tree, each read its species' thirty values again)."""
     dates = dates if dates is not None else phase_dates(project)
-    kinds, out = {}, []
+    kinds, out = ({} if kinds is None else kinds), []
     for el in els:
         t = ifcopenshell.util.element.get_type(el)
         key = t.GlobalId if t is not None else ""

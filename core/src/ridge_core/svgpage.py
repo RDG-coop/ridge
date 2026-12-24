@@ -13,6 +13,34 @@ from .cutfill_colours import hex_of
 
 W, H = 1632, 1056  # 17 x 11 in at 96 px per inch
 MARGIN = 48
+PX_PER_INCH = 96.0
+# 0.105.54 (Fen 261224: "Can there be a standard paper size selector for the PDF too? Say all the Arch and Ansi
+# paper sizes?"): the sheets a drawing can be made on, wide side across, in inches. ANSI B is what every page was.
+PAPERS = (
+    ("ANSI A", 11.0, 8.5), ("ANSI B", 17.0, 11.0), ("ANSI C", 22.0, 17.0), ("ANSI D", 34.0, 22.0),
+    ("ANSI E", 44.0, 34.0), ("Arch A", 12.0, 9.0), ("Arch B", 18.0, 12.0), ("Arch C", 24.0, 18.0),
+    ("Arch D", 36.0, 24.0), ("Arch E1", 42.0, 30.0), ("Arch E", 48.0, 36.0),
+)  # fmt: skip
+PAPER = "ANSI B"
+
+
+def paper_label(name: str) -> str:
+    w, h = paper_inches(name)
+    return f"{name} ({w:g} x {h:g} in)"
+
+
+def paper_inches(name: str) -> tuple:
+    """A sheet's (width, height) in inches; one not known is ANSI B."""
+    by = {n: (w, h) for n, w, h in PAPERS}
+    return by.get(str(name or ""), by[PAPER])
+
+
+def paper_px(name: str) -> tuple:
+    """A sheet's (width, height) in page pixels (96 to the inch)."""
+    w, h = paper_inches(name)
+    return round(w * PX_PER_INCH), round(h * PX_PER_INCH)
+
+
 SHADES = 5  # steps from pale to full colour
 CUT_LIGHT, FILL_LIGHT = hex_of(_CL), hex_of(_FL)
 
@@ -35,7 +63,8 @@ def text_width(s: str, size: float, bold: bool = False) -> float:
 class SvgPage:
     """One SVG page: drawing primitives in page pixels (kept too, so the page can be a PDF: pdf_of)."""
 
-    def __init__(self, title: str, subtitle: str = ""):
+    def __init__(self, title: str, subtitle: str = "", size=None):
+        self.size = tuple(size) if size else (W, H)  # (0.105.54: its sheet, in page pixels; 17 x 11 in when not said)
         self.parts: list[str] = []
         self.ops: list[tuple] = []  # (kind, args): what pdf_of draws
         self.text(MARGIN, MARGIN, title, size=22, weight="bold")
@@ -89,9 +118,10 @@ class SvgPage:
         )
 
     def svg(self) -> str:
+        w, h = self.size
         return (
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
-            f'<rect width="{W}" height="{H}" fill="white"/>' + "".join(self.parts) + "</svg>"
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<rect width="{w}" height="{h}" fill="white"/>' + "".join(self.parts) + "</svg>"
         )
 
 
@@ -134,7 +164,8 @@ def _path_ops(d: str) -> str:
 
 def _page_stream(page: SvgPage) -> bytes:
     k = 72 / 96  # page pixels to points
-    out = [f"{k:.4f} 0 0 {-k:.4f} 0 {H * k:.2f} cm", "1 1 1 rg", f"0 0 {W} {H} re f", "1 j 1 J"]
+    pw, ph = getattr(page, "size", (W, H))
+    out = [f"{k:.4f} 0 0 {-k:.4f} 0 {ph * k:.2f} cm", "1 1 1 rg", f"0 0 {pw} {ph} re f", "1 j 1 J"]
     for kind, a in page.ops:
         if kind == "path":
             d, fill, stroke, width = a
@@ -177,7 +208,7 @@ def _page_stream(page: SvgPage) -> bytes:
 
 
 def pdf_of(pages) -> bytes:
-    """A PDF of report pages (SvgPage), one page each, 17 x 11 in."""
+    """A PDF of report pages (SvgPage), one page each, each on its own sheet (17 x 11 in unless it says)."""
     k = 72 / 96
     objs = [b"<< /Type /Catalog /Pages 2 0 R >>", None,
             b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
@@ -187,8 +218,9 @@ def pdf_of(pages) -> bytes:
         stream = _page_stream(page)
         objs.append(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
         content = len(objs)
+        pw, ph = getattr(page, "size", (W, H))
         objs.append(
-            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {W * k:.2f} {H * k:.2f}] /Contents {content} 0 R "
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw * k:.2f} {ph * k:.2f}] /Contents {content} 0 R "
             "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>".encode()
         )
         kids.append(len(objs))

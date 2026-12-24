@@ -14,6 +14,8 @@ import numpy as np  # noqa: F401
 from . import log, phases, states  # noqa: F401
 from .pset_cache import cached_pset  # noqa: F401
 
+DRAWINGS = "Drawings"  # in Ridge Files: where a section's PDF and DXF go when nowhere is said (0.105.54)
+
 
 class SectionService:
     """Section views (0.26, Fen 261204; ridge_core.sectionviews) for both apps' sessions: the list
@@ -156,17 +158,51 @@ class SectionService:
 
         return "ft" if abs(hardscape._ft(self.project) - 1.0) < 0.01 else "m"
 
-    def section_pdf(self, guid, folder=None):
-        """The section drawing written as a PDF (in a temporary folder unless one is given)."""
+    def drawing_path(self, guid, kind: str = "pdf"):
+        """Where a section's drawing goes when nowhere is said (0.105.54): "Section - <its name>.pdf" (or .dxf) in
+        the project's Ridge Files › Drawings, beside the IFC; a project not saved yet, a temporary folder. The
+        folder is not made here."""
         import tempfile
         from pathlib import Path
 
-        from . import report, sectionviews
+        from . import sectionviews, team
+
+        name = sectionviews.SectionLine.get(self.project, guid).name
+        safe = "".join(ch if ch.isalnum() or ch in " -_." else "_" for ch in name).strip() or "Section"
+        if getattr(self.project, "path", None):
+            folder = team.folder(Path(self.project.path), DRAWINGS, make=False)
+        else:
+            folder = Path(tempfile.mkdtemp(prefix="ridge-section-"))
+        return folder / f"Section - {safe}.{kind}"
+
+    def section_pdf(self, guid, folder=None, path=None):
+        """The section drawing written as a PDF on the sheet the section says (0.105.54: at `path`, the file
+        chosen; else in `folder`; else where `drawing_path` says). Returns the file written."""
+        from pathlib import Path
+
+        from . import report
 
         page = self.section_page(guid)
-        name = sectionviews.SectionLine.get(self.project, guid).name
-        folder = Path(folder) if folder else Path(tempfile.mkdtemp(prefix="ridge-section-"))
-        safe = "".join(ch if ch.isalnum() or ch in " -_." else "_" for ch in name).strip() or "Section"
-        pdf = folder / f"Section - {safe}.pdf"
+        pdf = Path(path) if path else (Path(folder) / self.drawing_path(guid).name if folder else
+                                       self.drawing_path(guid))  # fmt: skip
+        if pdf.suffix.lower() != ".pdf":
+            pdf = pdf.with_name(pdf.name + ".pdf")
+        pdf.parent.mkdir(parents=True, exist_ok=True)
         pdf.write_bytes(report.pdf_of([page]))
+        log.did(f"Section drawing written as a PDF ({pdf.name})")
         return pdf
+
+    def section_dxf(self, guid, path=None):
+        """The section written as a DXF, at its true size (0.105.54; `cadexport.section_items`). Returns the file."""
+        from pathlib import Path
+
+        from . import cadexport
+
+        c = self.section_cut(guid)
+        layers, entities = cadexport.section_items(self.project, c, self.section_unit())
+        dxf = Path(path) if path else self.drawing_path(guid, "dxf")
+        if dxf.suffix.lower() != ".dxf":
+            dxf = dxf.with_name(dxf.name + ".dxf")
+        cadexport.write_dxf(dxf, layers, entities)
+        log.did(f"Section written as a DXF ({dxf.name})")
+        return dxf

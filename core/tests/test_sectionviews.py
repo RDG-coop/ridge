@@ -133,7 +133,7 @@ def test_section_views_in_the_shared_panel(proj, tmp_path):
     # and its button under their caret; Cut/Fill is "Not shown" unless chosen
     v = s.sections.section_options(g)
     assert [f.key for f, _v in v.fields] == ["depth", "flip", "against", "exaggeration", "scale", "scale_bar",
-                                             "trees", "section_pdf"]  # fmt: skip
+                                             "trees", "paper", "section_pdf", "section_dxf"]  # fmt: skip
     vals = {f.key: val for f, val in v.fields}
     assert vals["against"] == "none" and vals["flip"] is False and vals["scale"] == "0" and vals["scale_bar"]
     drawing = [f for f, _v in v.fields if f.group == panel.SECTION_DRAWING]

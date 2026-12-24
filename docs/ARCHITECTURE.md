@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.53 | 24 Dec 2026 (261224) | covers Ridge 0.105.53
+Regenerative Design Group | v0.105.54 | 24 Dec 2026 (261224) | covers Ridge 0.105.54
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.53, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.54, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1958,6 +1958,14 @@ is listed by `edits._diff` as "resized", and `_take_sizes` sets its height and w
 scanned tree's size goes the same way (`fromscan._sized`). **QGIS's Hardscape layer** is read as edits only
 while an Area hardscape with its own outline is drawn (`hardscape.own_outline`; else `loaded` forgets it and
 the layer is read-only, as before): `reconcile._apply_hardscape_edits`.
+
+**0.105.54** (Fen 261224). **A section's drawing.** `SvgPage` has a `size` (page pixels, 96 to the inch;
+`svgpage.PAPERS`, `paper_px`), which `svg()` and `pdf_of` take in place of the module's 17 x 11 in;
+`sectionviews.page` lays out on the section's `paper`. `SectionService.section_pdf(guid, path=)` writes where
+it is told (`drawing_path`: Ridge Files › Drawings when not), and `section_dxf` writes
+`cadexport.section_items` (in `cadexport`, a layer above `sectionviews`): the cut's lines with x the station
+and y the elevation times the exaggeration, through Ridge's own R12 writer. The apps only ask where: QGIS
+`_Sections._ask_where`, Blender `ridge.section_export`.
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

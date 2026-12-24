@@ -882,6 +882,101 @@ def write_dxf(path, layers: dict, entities: list) -> None:
     os.replace(tmp, path)  # (the old drawing stays whole until the new one is)
 
 
+SECTION_LAYERS = {  # the section's own layers in its DXF: name: (pen, linetype)
+    "RIDGE-SECT-TERRAIN": (7, "CONTINUOUS"),
+    "RIDGE-SECT-TERRAIN-COMPARED": (8, "DASHED"),
+    "RIDGE-SECT-HARDSCAPE": (1, "CONTINUOUS"),
+    "RIDGE-SECT-GROUND-TREATMENT": (30, "CONTINUOUS"),
+    "RIDGE-SECT-SOIL": (32, "HIDDEN"),
+    "RIDGE-SECT-WATER": (5, "DASHED"),
+    "RIDGE-SECT-PLANTS": (3, "CONTINUOUS"),
+    "RIDGE-SECT-DATUM": (8, "CONTINUOUS"),
+    "RIDGE-SECT-TEXT": (7, "CONTINUOUS"),
+}
+
+
+def section_items(project, c, unit: str = "ft") -> tuple:
+    """The section as lines for a DXF (0.105.54, Fen 261224: "include a button that exports a DXF as well"):
+    (layers, entities) for `write_dxf`. Here, not in `sectionviews`, which is a layer below. Drawn at its true
+    size in the project's units: across, the distance along the line from its start; up, the elevation, times the
+    section's vertical exaggeration. The terrains, each hardscape's and treated ground's layers, the soil's
+    horizons, the water table, the plants' outlines, a datum line with the stations, and the names. No fills: a
+    DXF's lines are what CAD works with."""
+    from . import svgpage
+    from .sectionviews import _nice
+
+    sec = c.section
+    ex = float(sec.params["exaggeration"])
+    datum = float(project.origin[2])
+    out = []
+
+    def pts(dd, zz):
+        return np.column_stack([np.asarray(dd, float), (np.asarray(zz, float) + datum) * ex, np.zeros(len(dd))])
+
+    def runs(layer, zz, **more):  # (a line where it has heights: broken where it has none)
+        good = np.isfinite(zz)
+        start = None
+        for k in range(len(zz) + 1):
+            if k < len(zz) and good[k]:
+                start = k if start is None else start
+            elif start is not None:
+                if k - start >= 2:
+                    out.append((layer, Item("", "line", pts(c.d[start:k], zz[start:k]), **more)))
+                start = None
+
+    def text(d, z, s, height, layer="RIDGE-SECT-TEXT", halign=1):
+        out.append((layer, Item("", "text", pts([d], [z]), text=str(s), radius=height, halign=halign)))
+
+    ok = np.isfinite(c.z)
+    zlo, zhi = c.z_range()
+    size = max((zhi - zlo) * ex, c.d[-1] - c.d[0]) / 120.0  # (text a little under a hundredth of the drawing)
+    runs("RIDGE-SECT-TERRAIN", c.z)
+    if c.z_before is not None:
+        runs("RIDGE-SECT-TERRAIN-COMPARED", c.z_before)
+    inch = 1.0 / 12.0 if unit == "ft" else 0.0254
+    for layer, rows_in in (("RIDGE-SECT-GROUND-TREATMENT", c.ground), ("RIDGE-SECT-HARDSCAPE", c.hardscape)):
+        for h in rows_in:
+            inside = (c.d >= h["d0"]) & (c.d <= h["d1"]) & ok
+            if inside.sum() < 2:
+                continue
+            dd, top = c.d[inside], c.z[inside]
+            depth = 0.0
+            for _m, inches, _rgb in h["layers"]:  # (each layer's underside, and the two ends down to it)
+                depth += inches * inch
+                out.append((layer, Item("", "line", pts(dd, top - depth))))
+            for k in (0, -1):
+                out.append((layer, Item("", "line", pts([dd[k], dd[k]], [top[k], top[k] - depth]))))
+            if layer == "RIDGE-SECT-HARDSCAPE":
+                text((h["d0"] + h["d1"]) / 2.0, float(np.nanmax(top)) + size / ex, h["name"], size)
+    under = c.z if c.z_before is None else np.where(np.isfinite(c.z_before), np.fmin(c.z, c.z_before), c.z)
+    for s in c.strata:  # (each horizon's top where it is still in the ground)
+        top = np.where(np.isfinite(s["top"]) & (s["top"] <= under + 1e-6) & (np.abs(s["top"] - under) > 1e-6),
+                       s["top"], np.nan)  # fmt: skip
+        runs("RIDGE-SECT-SOIL", top)
+    for ln in c.lines:
+        runs("RIDGE-SECT-WATER", ln["z"])
+    for p in c.plants:
+        ring = p.get("profile")
+        if ring is None or len(ring) < 3:
+            continue
+        r = np.asarray(ring, float)
+        out.append(("RIDGE-SECT-PLANTS", Item("", "line", pts(p["d"] + r[:, 0], p["z"] + r[:, 1]), closed=True)))
+    # the datum under it, a tick and its number at each station, and what it is
+    foot = zlo - max((zhi - zlo) * 0.08, 1.0)
+    out.append(("RIDGE-SECT-DATUM", Item("", "line", pts([c.d[0], c.d[-1]], [foot, foot]))))
+    for dd in np.arange(0.0, sec.length + 1e-9, _nice(sec.length, 12)):
+        out.append(("RIDGE-SECT-DATUM", Item("", "line", pts([dd, dd], [foot, foot - size / ex]))))
+        text(dd, foot - 2.6 * size / ex, svgpage.station(dd), size)
+    for bd in c.bends:
+        out.append(("RIDGE-SECT-DATUM", Item("", "line", pts([bd, bd], [foot, zhi]), linetype="DASHED")))
+    said = f"Section: {sec.name}; datum elevation {foot + datum:g} {unit}"
+    if abs(ex - 1.0) > 1e-6:
+        said += f"; heights drawn {ex:g} times the lengths"
+    text(c.d[0], foot - 5.5 * size / ex, said, size, halign=0)
+    used = {layer for layer, _it in out}
+    return {k: v for k, v in SECTION_LAYERS.items() if k in used}, out
+
+
 def read_dxf(path) -> dict:
     """What a DXF holds, read back (the tests' and the report's check): {"layers": {name: (pen, linetype)},
     "entities": [{"type", "layer", "points": [(x, y, z)], "closed", "radius", "text"}]}."""
