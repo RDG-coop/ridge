@@ -1,6 +1,6 @@
 """QGIS Rasters in Blender (0.105.28, Fen 261222: "raster context ... draped on the terrain"): each raster kept in
 the project (`ridge_core.ctxrasters`: QGIS's picture of a raster layer, in Ridge Files › Rasters) as a mesh that
-follows the ground a little above it, the picture on it, in the QGIS Rasters collection under Context. Drawn again
+follows the ground a little above it, the picture on it, in the Rasters collection under Context. Drawn again
 only when the picture, its rectangle or the ground under it changed. Display only: never read as an element."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from .ridge_core import log as ridge_log
 KIND = "ridge_kind"
 RASTER = "context_raster"
 ID = "ridge_raster"
-FOLDER = ("rasters", "QGIS Rasters")
+FOLDER = ("rasters", "Rasters")  # (named QGIS Rasters until 0.105.42: one from its own file is no QGIS layer)
 LIFT_FT = 0.1  # above the ground, so the terrain does not show through it
 MAT = "Ridge raster: "
 
@@ -25,8 +25,9 @@ def _objects() -> dict:
     return {o.get(ID): o for o in bpy.data.objects if o.get(KIND) == RASTER}
 
 
-def _material(name, path):
-    """The picture as a material (made once a raster; its picture read again when its file changed)."""
+def _material(name, path, opacity: float = 1.0):
+    """The picture as a material (made once a raster; its picture read again when its file changed). opacity
+    (0.105.42): how much of it shows, times the picture's own alpha."""
     mat = bpy.data.materials.get(MAT + name)
     if mat is None:
         mat = bpy.data.materials.new(MAT + name)
@@ -38,11 +39,20 @@ def _material(name, path):
         bsdf = nt.nodes.get("Principled BSDF")
         if bsdf is not None:
             nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-            nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
             bsdf.inputs["Roughness"].default_value = 1.0
         if hasattr(mat, "blend_method"):
             mat.blend_method = "BLEND"
-    tex = mat.node_tree.nodes.get("ridge_picture")
+    nt = mat.node_tree
+    tex = nt.nodes.get("ridge_picture")
+    bsdf = nt.nodes.get("Principled BSDF")
+    fade = nt.nodes.get("ridge_opacity")
+    if fade is None and tex is not None and bsdf is not None:  # (0.105.42: the picture's alpha times its opacity)
+        fade = nt.nodes.new("ShaderNodeMath")
+        fade.name, fade.operation = "ridge_opacity", "MULTIPLY"
+        nt.links.new(tex.outputs["Alpha"], fade.inputs[0])
+        nt.links.new(fade.outputs[0], bsdf.inputs["Alpha"])
+    if fade is not None and abs(fade.inputs[1].default_value - float(opacity)) > 1e-6:
+        fade.inputs[1].default_value = float(opacity)
     if tex is not None:
         img = bpy.data.images.load(str(path), check_existing=True)
         img.reload()
@@ -91,6 +101,7 @@ def build(session) -> int:
             obj = have.get(r["id"])
             if obj is not None and obj.get("ridge_view_key") == key:
                 obj.name = name
+                _material(r["name"], path, r.get("opacity", 1.0))  # (its opacity alone: nothing drawn again)
                 n += 1
                 continue
             me = bpy.data.meshes.new(name)
@@ -98,7 +109,7 @@ def build(session) -> int:
             layer = me.uv_layers.new(name="UVMap")
             corner = np.array([v for f in me.polygons for v in f.vertices], int)
             layer.data.foreach_set("uv", uv[corner].astype(np.float32).ravel())
-            me.materials.append(_material(r["name"], path))
+            me.materials.append(_material(r["name"], path, r.get("opacity", 1.0)))
             if obj is None:
                 obj = bpy.data.objects.new(name, me)
                 obj[KIND], obj[ID] = RASTER, r["id"]

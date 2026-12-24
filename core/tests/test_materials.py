@@ -22,22 +22,20 @@ def test_a_materials_look_kept_with_the_project_and_offered_to_layers(p):
     assert "Pavers" in materials.names(p) and not materials.look(p, "Pavers")["own"]
     lk = materials.set_look(p, "Pavers", color="#aa5533", size=0.5, pattern="brick")
     assert lk["own"] and lk["rgb"] == pytest.approx((0xAA / 255, 0x55 / 255, 0x33 / 255)) and lk["size"] == 0.5
-    new = materials.add(p, "Bluestone", like="Pavers")
-    assert new == "Bluestone" and materials.look(p, new)["size"] == 0.5
+    new = materials.add(p, "Slate", like="Pavers")
+    assert new == "Slate" and materials.look(p, new)["size"] == 0.5
     items = {it.name: it for it in panel.material_items(p)}
-    assert items["Pavers"].info == "Project" and items["Concrete"].info == "Ridge" and items["Bluestone"].renamable
+    assert items["Pavers"].info == "Project" and items["Concrete"].info == "Ridge" and items["Slate"].renamable
     # the assemblies' layers offer it, with the pencil to Lib › Materials
-    t = asm.create(p, asm.HARDSCAPE, "Bluestone walk", [("Bluestone", 2.0), ("Gravel base", 6.0)])
+    t = asm.create(p, asm.HARDSCAPE, "Slate walk", [("Slate", 2.0), ("Gravel base", 6.0)])
     v = panel.assembly_layer_options(p, t, 0)
     f, val = v.fields[0]
-    assert val == "Bluestone" and ("Bluestone", "Bluestone") in f.choices and f.buttons[0][0] == "lib_material"
+    assert val == "Slate" and ("Slate", "Slate") in f.choices and f.buttons[0][0] == "lib_material"
     assert panel.LIB_OF["lib_material"] == "materials" and "materials" in panel.TAB_SECTIONS["lib"]
-    assert materials.users(p, "Bluestone") == 1
+    assert materials.users(p, "Slate") == 1
     # renamed: the layers follow
-    assert materials.rename(p, "Bluestone", "Blue stone")
-    assert (
-        asm.layers(p, t)[0][0] == "Blue stone" or asm.layers(p, asm.find(p, "Bluestone walk"))[0][0] == "Blue stone"
-    )
+    assert materials.rename(p, "Slate", "Welsh slate")
+    assert asm.layers(p, t)[0][0] == "Welsh slate" or asm.layers(p, asm.find(p, "Slate walk"))[0][0] == "Welsh slate"
     # a picture: its options say where it is missing
     materials.set_look(p, "Blue stone", pattern="picture", picture="bluestone.jpg")
     v = panel.material_options(p, "Blue stone")
@@ -93,9 +91,9 @@ def test_materials_are_a_standard_list(p):
     assert new == "Pavers (copy)" and new in [it.id for it in s.kept_items("materials")]
     s.kept_set_option("materials", new, "size", 1.5)
     assert materials.look(p, new)["size"] == 1.5 and s.kept_options("materials", new) is not None
-    assert s.kept_rename("materials", new, "Granite") and "Granite" in materials.names(p)
+    assert s.kept_rename("materials", new, "Basalt") and "Basalt" in materials.names(p)
     with pytest.raises(ValueError, match="nothing to take away"):  # (Ridge's own, untouched: said, never silently)
         s.kept_remove("materials", "Gravel")
     s.ifc_dirty = False
-    assert s.kept_remove("materials", "Granite") == "“Granite” removed" and s.ifc_dirty
-    assert "Granite" not in materials.names(p)
+    assert s.kept_remove("materials", "Basalt") == "“Basalt” removed" and s.ifc_dirty
+    assert "Basalt" not in materials.names(p)

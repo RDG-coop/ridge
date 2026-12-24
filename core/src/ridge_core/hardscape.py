@@ -83,6 +83,18 @@ MATERIALS = {
     "Bedding sand": {"category": "Aggregate", "rgb": (0.82, 0.74, 0.58), "pattern": "noise", "size": 0.03},
     "Wood decking": {"category": "Wood", "rgb": (0.55, 0.40, 0.26), "pattern": "boards", "size": 5.5 / 12.0},
     "Steel": {"category": "Steel", "rgb": (0.35, 0.33, 0.31), "pattern": "noise", "size": 0.5},
+    # 0.105.42 (Fen 261223: "just propose a starter set and starter materials for now, and we can refine"): what
+    # the standard assemblies are built of, beyond the above
+    "Bluestone": {"category": "Stone", "rgb": (0.42, 0.47, 0.52), "pattern": "brick", "size": 2.0},
+    "Granite": {"category": "Stone", "rgb": (0.66, 0.65, 0.64), "pattern": "noise", "size": 0.3},
+    "Fieldstone": {"category": "Stone", "rgb": (0.56, 0.53, 0.48), "pattern": "voronoi", "size": 1.0},
+    "Brick": {"category": "Masonry", "rgb": (0.60, 0.30, 0.24), "pattern": "brick", "size": 8.0 / 12.0},
+    "Concrete block": {"category": "Concrete", "rgb": (0.68, 0.68, 0.66), "pattern": "brick", "size": 16.0 / 12.0},
+    "Segmental block": {"category": "Concrete", "rgb": (0.62, 0.58, 0.52), "pattern": "brick", "size": 1.5},
+    "Timber": {"category": "Wood", "rgb": (0.45, 0.33, 0.22), "pattern": "boards", "size": 6.0 / 12.0},
+    "Crushed stone": {"category": "Aggregate", "rgb": (0.60, 0.59, 0.57), "pattern": "voronoi", "size": 0.06},
+    "Permeable pavers": {"category": "Concrete", "rgb": (0.58, 0.55, 0.50), "pattern": "brick", "size": 8.0 / 12.0},
+    "Open-graded base": {"category": "Aggregate", "rgb": (0.52, 0.51, 0.49), "pattern": "voronoi", "size": 0.12},
     # 0.32: buildings (Fen 261206: an existing building's walls and roof, plain defaults)
     "Wood frame": {"category": "Wood", "rgb": (0.86, 0.84, 0.80), "pattern": "boards", "size": 0.5},
     "Roofing": {"category": "Asphalt", "rgb": (0.36, 0.34, 0.33), "pattern": "noise", "size": 0.1},

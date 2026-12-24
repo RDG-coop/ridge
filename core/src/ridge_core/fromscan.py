@@ -1526,7 +1526,8 @@ def bring_in_buildings(project, run, within=None, as_=None, progress=None) -> Br
 
 # ---------------------------------------------------------------------------- light buildings (0.100.0)
 
-LIGHT_WALLS, LIGHT_ROOF = "Ridge light walls", "Ridge light roof"  # the two elements' ObjectType
+LIGHT_WALLS, LIGHT_ROOF = "Ridge light walls", "Ridge light roof"  # the two elements' ObjectType (until 0.105.42)
+LIGHT_SHELL = "Ridge light shell"  # (0.105.42) the one element of a light building: its outside, no thickness
 
 
 def is_light(b) -> bool:
@@ -1573,8 +1574,38 @@ def _roof_slab(f, thick):
     return np.vstack([pts, low]), faces
 
 
-def _face_set(m, parts):
-    """Closed parts [(verts, faces)] as one IfcPolygonalFaceSet (written directly: thousands are made at once)."""
+def _wall_face(w, lift: float = 0.0):
+    """A wall's outside face alone (0.105.42): its outline in elevation (its face, else base to top) as one flat
+    polygon along a to b, no thickness. lift: its top raised this much (a wall's outline stops at the roof's
+    underside; the shell's roof is its top surface alone, so the two meet in one edge). (verts, faces), local."""
+    a, b = np.asarray(w["a"], float), np.asarray(w["b"], float)
+    length = float(np.hypot(*(b - a)))
+    if length < 1e-6:
+        return None
+    u = (b - a) / length
+    prof = w.get("face") or [(0.0, 0.0), (length, 0.0), (length, float(w["top"]) - float(w["base"])),
+                             (0.0, float(w["top"]) - float(w["base"]))]  # fmt: skip
+    prof = np.asarray(prof, float)
+    if len(prof) < 3:
+        return None
+    up = prof[:, 1] + np.where(prof[:, 1] > prof[:, 1].min() + 1e-6, float(lift), 0.0)
+    verts = np.column_stack([a[0] + u[0] * prof[:, 0], a[1] + u[1] * prof[:, 0], float(w["base"]) + up])
+    return verts, [list(range(len(verts)))]
+
+
+def _roof_face(f):
+    """A roof face's top surface alone (0.105.42): one polygon, no thickness. (verts, faces), local."""
+    pts = np.asarray(f["points"], float)
+    if len(pts) < 3:
+        return None
+    if shapely.Polygon(pts[:, :2]).exterior.is_ccw is False:
+        pts = pts[::-1]
+    return pts, [list(range(len(pts)))]
+
+
+def _face_set(m, parts, closed: bool = True):
+    """Parts [(verts, faces)] as one IfcPolygonalFaceSet (written directly: thousands are made at once); closed:
+    whether they are closed solids (a light building's shell is not: its outside alone)."""
     vs, fs, off = [], [], 0
     for v, f in parts:
         vs.append(np.asarray(v, float))
@@ -1582,41 +1613,40 @@ def _face_set(m, parts):
         off += len(v)
     co = np.round(np.vstack(vs), 4).tolist()
     return m.createIfcPolygonalFaceSet(
-        m.createIfcCartesianPointList3D([tuple(p) for p in co]), True,
+        m.createIfcCartesianPointList3D([tuple(p) for p in co]), bool(closed),
         [m.createIfcIndexedPolygonalFace(tuple(face)) for face in fs], None,
     )  # fmt: skip
 
 
 def build_light(project, name, walls, roofs=(), openings=(), ground_z=0.0):
     """A building brought in light (0.100.0, Fen 261220: "they could just come in as a mesh"; "light elements"): an
-    IfcBuilding holding two elements, its walls (each wall a closed prism, as build_building's) and its roof (each
-    face a slab), each one IfcPolygonalFaceSet; what it was made from kept with it (Ridge_Building.Light), so
-    Make IFC can build it whole later (`make_ifc`). About a tenth of the elements of a full building, and drawn
-    as two objects."""
+    IfcBuilding holding one element, its shell: each wall's outside face and each roof face's top, no thickness, one
+    IfcPolygonalFaceSet. 0.105.42 (Fen 261223: "when I imported I selected simple mesh, but ... it seems to be
+    creating complex thick walls and roofs with different materials. In the 'simple' setting, it can just be one
+    simple exterior mesh with no thickness, and the walls and roofs merged at a clean edge"): until then two
+    elements, its walls as closed prisms and its roof as slabs, in two colors. A wall's outline stops at the roof's
+    underside, so its top is raised by the roof's thickness: wall and roof meet in one edge. What it was made from
+    is kept with it (Ridge_Building.Light), so Make IFC can build it whole later (`make_ifc`)."""
     m = project.model
     body = project.context("Body")
     b = ifcopenshell.api.run("root.create_entity", m, ifc_class="IfcBuilding", name=name)
     ifcopenshell.api.run("aggregate.assign_object", m, products=[b], relating_object=project.site)
     ifcopenshell.api.run("geometry.edit_object_placement", m, product=b)
     ft_in = project.length_unit.metres / 0.0254
-    made = []
-    wall_parts = [p for p in (_wall_prism(w) for w in walls) if p is not None]
-    roof_parts = [p for p in (_roof_slab(f, DEFAULT_ROOF_IN / ft_in) for f in roofs) if p is not None]
-    for parts, label, kind in ((wall_parts, "Walls", LIGHT_WALLS), (roof_parts, "Roof", LIGHT_ROOF)):
-        if not parts:
-            continue
-        el = ifcopenshell.api.run("root.create_entity", m, ifc_class="IfcBuildingElementProxy", name=label)
-        el.ObjectType = kind
+    thick = [float(f.get("thickness") or DEFAULT_ROOF_IN / ft_in) for f in roofs]
+    lift = float(np.mean(thick)) if thick else 0.0
+    parts = [q for q in (_wall_face(w, lift) for w in walls) if q is not None]
+    parts += [q for q in (_roof_face(f) for f in roofs) if q is not None]
+    if parts:
+        el = ifcopenshell.api.run("root.create_entity", m, ifc_class="IfcBuildingElementProxy", name="Shell")
+        el.ObjectType = LIGHT_SHELL
         el.ObjectPlacement = m.createIfcLocalPlacement(
             b.ObjectPlacement, m.createIfcAxis2Placement3D(m.createIfcCartesianPoint((0.0, 0.0, 0.0)), None, None)
         )
-        rep = m.createIfcShapeRepresentation(body, "Body", "Tessellation", [_face_set(m, parts)])
+        rep = m.createIfcShapeRepresentation(body, "Body", "Tessellation", [_face_set(m, parts, closed=False)])
         el.Representation = m.createIfcProductDefinitionShape(None, None, [rep])
-        made.append(el)
-    if made:
-        ifcopenshell.api.run("spatial.assign_container", m, products=made, relating_structure=b)
-        for el in made:
-            project.set_pset(el, "Pset_BuildingElementProxyCommon", {"Status": "EXISTING"})
+        ifcopenshell.api.run("spatial.assign_container", m, products=[el], relating_structure=b)
+        project.set_pset(el, "Pset_BuildingElementProxyCommon", {"Status": "EXISTING"})
     keep = {"walls": list(walls), "roofs": list(roofs), "openings": list(openings), "ground": float(ground_z)}
     project.set_pset(b, BUILDING_PSET, {"Light": json.dumps(keep, default=float)})
     return b
@@ -1867,6 +1897,8 @@ def shapes(project, b, sid=None) -> list[dict]:
         kind = "step" if is_roof_step(el) else next((k for c, k in PART_KINDS.items() if el.is_a(c)), "other")
         if el.is_a("IfcBuildingElementProxy") and el.ObjectType in (LIGHT_WALLS, LIGHT_ROOF):
             kind = "wall" if el.ObjectType == LIGHT_WALLS else "roof"  # (0.100.0: a light building's)
+        elif el.is_a("IfcBuildingElementProxy") and el.ObjectType == LIGHT_SHELL:
+            kind = "shell"  # (0.105.42: its outside alone, one part)
         if el.ObjectPlacement is None:
             continue
         if sid is None:

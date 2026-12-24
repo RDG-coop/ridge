@@ -21,8 +21,15 @@ def test_a_rasters_picture_is_kept_shown_hidden_and_taken_off(flat, tmp_path):  
     f.write_bytes(b"png")
     ident = ctxrasters.add(p, "Aerial 2024: north/south", f, (0, 0, 400, 300))
     (r,) = ctxrasters.rasters(p)
-    assert r == {"id": ident, "name": "Aerial 2024: north/south", "file": "Ridge Files/Rasters/" + f.name,
-                 "bounds": [0.0, 0.0, 400.0, 300.0], "hidden": False}  # fmt: skip
+    assert r == {
+        "id": ident,
+        "name": "Aerial 2024: north/south",
+        "file": "Ridge Files/Rasters/" + f.name,
+        "bounds": [0.0, 0.0, 400.0, 300.0],
+        "hidden": False,
+        "opacity": 1.0,
+        "source": "qgis",
+    }  # fmt: skip  (0.105.42: its opacity, and where it came from)
     assert ctxrasters.path_of(p, r) == f and ctxrasters.get(p, ident) == r
     assert ctxrasters.add(p, "Aerial 2024: north/south", f, (10, 10, 200, 100)) == ident  # (again: the same one)
     assert len(ctxrasters.rasters(p)) == 1 and ctxrasters.get(p, ident)["bounds"] == [10.0, 10.0, 200.0, 100.0]

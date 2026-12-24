@@ -66,6 +66,18 @@ SOURCE_ROW = {
     # volume as milled softwood would be several times too much) and shingles are not paving asphalt
     "Wood frame": None,
     "Roofing": None,
+    # 0.105.42: the standard assemblies' materials. Precast concrete units as pavers; timber as milled softwood;
+    # stone and brick have rows of their own in the source table that are not carried here yet: not counted, said
+    "Concrete block": "6.01",
+    "Segmental block": "6.01",
+    "Permeable pavers": "6.01",
+    "Timber": "23.01",
+    "Crushed stone": "9.01",
+    "Open-graded base": "9.01",
+    "Bluestone": None,
+    "Granite": None,
+    "Fieldstone": None,
+    "Brick": None,
 }
 # Moving earth (its row 44.02, "Earthwork (assume balanced cut/fill) 1.0 CM"): kg CO2e a cubic metre
 # moved, low (sandy soil, efficient machines), typical, high

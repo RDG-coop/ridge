@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.41 | 23 Dec 2026 (261223) | covers Ridge 0.105.41
+Regenerative Design Group | v0.105.42 | 23 Dec 2026 (261223) | covers Ridge 0.105.42
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.41, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.42, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1843,6 +1843,25 @@ shown or one that phase builds on (`phases.start_chain`) is not drawn in either 
 with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
 taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
 from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
+
+**0.105.42** (Fen 261223). **A light building is one shell** (`fromscan.build_light`, `LIGHT_SHELL`,
+`_wall_face`, `_roof_face`): one element, an open IfcPolygonalFaceSet of each wall's outside face and each roof
+face's top surface, with no thickness and one color (kind "shell" in `shapes`). It was two elements, the walls
+as closed prisms and the roof as slabs. A wall's outline stops at the roof's underside, so the shell raises its
+top by the roof's thickness and wall and roof meet in one edge. What it was made from is kept as before
+(`Ridge_Building.Light`), so Make IFC builds it whole. A building already in a project becomes a shell when it is
+brought in again unchanged. **Standard assemblies** (`assemblies.STARTER`, `ensure_standard`,
+`Ridge_Project.StandardAssemblies`): thirty-odd build-ups for paving, walls and planting, of materials Ridge
+knows (`hardscape.MATERIALS`, each with its row in `carbon.SOURCE_ROW` or None), added to a project that has not
+been given them at the start of a Refresh (`HostSession.core_refresh`), once: the project remembers, so one
+deleted stays deleted, and one it already has by name is left as it is. No office folder is needed. **A raster
+from its own file** (`ctxrasters.add_file`, `picture_frame`, `_tiff_tags`): a GeoTIFF's pixel scale and tie point
+(or its matrix), its size and its EPSG are read from its tags with Python's `struct` alone, classic TIFF and
+BigTIFF, or a world file beside a TIFF, PNG or JPEG; so Blender, which has no GDAL, can add one
+(`ridge.raster_add`). It must be in the project's coordinate system and square to the map: otherwise it is
+refused in words that say to add it in QGIS. The file is named by its path from the project (`util.portable_rel`)
+and never copied. **Opacity** (`set_opacity`; the row's "opacity"): the material's alpha is the picture's own
+times it (`raster_view._material`, a Math node), changed without the mesh being made again.
 
 **0.105.41** (Fen 261223). **An Area builds its cross-section's pieces.** Until now an Area took its
 cross-section's cut and fill slopes and nothing else; a retaining wall, a curb, a shoulder or a swale in it was

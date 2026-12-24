@@ -73,7 +73,33 @@ STARTER = {
     "Mulch over compost": (PLANTING, (("Mulch", 3.0), ("Compost", 2.0))),
     "Planting bed": (PLANTING, (("Mulch", 3.0), ("Amended soil", 12.0))),
     "Wood chip ring": (PLANTING, (("Wood chips", 4.0),)),
+    # 0.105.42 (Fen 261223: "can ridge have it come preloaded with standard assemblies, even if its not connected to
+    # an office folder? ... just propose a starter set and starter materials for now, and we can refine")
+    "Bluestone on stone dust": (HARDSCAPE, (("Bluestone", 1.5), ("Stone dust", 1.0), ("Gravel base", 6.0))),
+    "Bluestone on concrete": (
+        HARDSCAPE,
+        (("Bluestone", 1.5), ("Bedding sand", 1.0), ("Concrete", 4.0), ("Gravel base", 4.0)),
+    ),  # fmt: skip
+    "Brick on sand": (HARDSCAPE, (("Brick", 2.25), ("Bedding sand", 1.0), ("Gravel base", 6.0))),
+    "Permeable pavers": (
+        HARDSCAPE,
+        (("Permeable pavers", 3.125), ("Crushed stone", 2.0), ("Open-graded base", 12.0)),
+    ),
+    "Crushed stone path": (HARDSCAPE, (("Crushed stone", 3.0), ("Gravel base", 4.0))),
+    "Wood deck": (HARDSCAPE, (("Wood decking", 1.5),)),
+    "Concrete steps": (HARDSCAPE, (("Concrete", 6.0), ("Gravel base", 6.0))),
+    "Concrete wall 8 in": (WALL, (("Concrete", 8.0),)),
+    "Concrete wall 12 in": (WALL, (("Concrete", 12.0),)),
+    "Concrete block wall 8 in": (WALL, (("Concrete block", 8.0),)),
+    "Segmental block wall": (WALL, (("Segmental block", 12.0), ("Crushed stone", 12.0))),
+    "Dry-laid stone wall": (WALL, (("Fieldstone", 18.0), ("Crushed stone", 6.0))),
+    "Mortared stone wall": (WALL, (("Fieldstone", 8.0), ("Concrete", 8.0))),
+    "Granite block wall": (WALL, (("Granite", 12.0),)),
+    "Timber wall": (WALL, (("Timber", 6.0),)),
+    "Topsoil 6 in": (PLANTING, (("Topsoil", 6.0),)),
+    "Lawn on topsoil": (PLANTING, (("Topsoil", 4.0),)),
 }
+STANDARD = "1"  # (0.105.42) which standard set a project has been given (Ridge_Project.StandardAssemblies)
 
 
 class AssemblyError(ValueError):
@@ -265,6 +291,19 @@ def add_starter(project) -> int:
         if find(project, name) is None:
             create(project, use, name, lay)
             n += 1
+    return n
+
+
+def ensure_standard(project) -> int:
+    """Ridge's standard assemblies given to a project that has not been given them (0.105.42, Fen 261223: "can
+    ridge have it come preloaded with standard assemblies, even if its not connected to an office folder?"): those
+    it does not have by name are added, once (the project remembers: one deleted since stays deleted). No office
+    folder is needed. Returns how many were added (0: given before, or it had them all)."""
+    root = project.model.by_type("IfcProject")[0]
+    if str((cached_pset(root, "Ridge_Project") or {}).get("StandardAssemblies") or "") == STANDARD:
+        return 0
+    n = add_starter(project)
+    project.set_pset(root, "Ridge_Project", {"StandardAssemblies": STANDARD})
     return n
 
 

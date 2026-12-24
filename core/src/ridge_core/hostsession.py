@@ -136,6 +136,26 @@ class PhaseOpsMixin:
         self.ifc_dirty = True
         return ident
 
+    def add_raster_file(self, path) -> str:
+        """A GeoTIFF (or a picture with a world file) draped from its own file (0.105.42). Returns its id."""
+        from pathlib import Path
+
+        from . import ctxrasters
+
+        ident = ctxrasters.add_file(self.project, path)
+        self.step(f"Drape {Path(path).name}")
+        self.ifc_dirty = True
+        return ident
+
+    def set_raster_opacity(self, ident, opacity: float) -> bool:
+        from . import ctxrasters
+
+        changed = ctxrasters.set_opacity(self.project, ident, opacity)
+        if changed:
+            self.step("A draped raster's opacity")
+            self.ifc_dirty = True
+        return changed
+
     def remove_raster(self, ident) -> str:
         from . import ctxrasters
 
@@ -1652,6 +1672,14 @@ class HostSession(
         from .refresh import refresh
 
         _log.started("Refresh")
+        try:  # (0.105.42: Ridge's standard assemblies, given once to a project that has not had them)
+            from . import assemblies
+
+            given = assemblies.ensure_standard(self.project)
+            if given:
+                _log.note(f"Ridge's standard assemblies added to the project ({given}): Lib › Assemblies")
+        except Exception as e:  # never in the way of the Refresh
+            _log.caught(e, "giving the project Ridge's standard assemblies")
         pending_before = (
             self.precision.precision_pending or self.hardscape.hardscape_pending or self.plants.plants_pending
             or self.clearings.clearings_pending

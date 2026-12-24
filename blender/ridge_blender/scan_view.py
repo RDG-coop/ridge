@@ -28,6 +28,7 @@ COLOURS = {  # the viewport's solid colours (Object colour)
     "door": (0.46, 0.31, 0.19, 1.0),
     "opening": (0.2, 0.2, 0.2, 1.0),
     "step": (0.86, 0.83, 0.77, 1.0),  # 0.33: a step between roof levels, a wall
+    "shell": (0.82, 0.80, 0.76, 1.0),  # 0.105.42: a light building's outside, one mesh, one color
     "other": (0.70, 0.70, 0.70, 1.0),  # 0.33: a part of another kind (an architect's, Bonsai's)
 }
 
