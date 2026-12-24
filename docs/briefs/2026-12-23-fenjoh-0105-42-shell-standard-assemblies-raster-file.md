@@ -54,8 +54,13 @@ Fen 261223:
   BigTIFF, another coordinate system and a rotated one refused, a world file, the opacity),
   `blender/tests/test_10542_blender.py` (1). Changed: `core/tests/test_100_core.py` (the shell: no thickness, wall
   tops on the roof's surface), `test_ctxrasters.py`.
-- Full runs: TESTRESULTS
-- **Not tested**: LOOKRESULT a real QGIS window; a Mac. A real aerial photo of a site (the test's pictures are
+- Full runs on this build's code: QGIS all passed (217 s); Blender all passed (260 s); core all passed, after two
+  materials tests that used "Bluestone" and "Granite" as made-up new names (now in the standard set) were given
+  other names and the whole suite run again.
+- **In a real Blender 5.3 window**: a building from a made-up scan brought in Light: one object, one color; a
+  picture with a world file added from its file, draped on the ground, then faded to 40 %; the project given 30
+  standard assemblies at its Refresh.
+- **Not tested**: a real QGIS window (none here); a Mac. A real aerial photo of a site (the test's pictures are
   made up); a very large GeoTIFF in Blender (Blender reads the whole picture: not timed). The standard
   assemblies' build-ups are typical ones written from general practice, not checked against RDG's details.
 
