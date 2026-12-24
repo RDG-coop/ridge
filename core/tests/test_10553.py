@@ -81,3 +81,62 @@ def test_the_grounds_heights_are_what_each_triangle_gives():
     assert np.array_equal(np.isnan(got), np.isnan(want)) and np.isnan(got).any() and np.isfinite(got).sum() > 3000
     assert np.array_equal(got[np.isfinite(got)], want[np.isfinite(want)])  # (to the last bit)
     assert len(TinSampler(Tin(pts, tris[:0], None)).sample(xy[:5])) == 5  # (no triangles: nothing, no error)
+
+
+def test_an_existing_tree_of_unknown_age_is_sized_at_the_first_phase_and_grows_on(site, tmp_path):  # noqa: F811
+    """Fen 261224: "If Im building a new existing site, often I dont know the age of the trees. Id like to be able
+    to place a tree and scale it to the size shown in the Lidar Scan ... can it remember that and just age the tree
+    to the relative proportion of its mature size? ... they should still work with the time based system." Its
+    height at the first phase is typed; its age is worked out along its species' growth; it grows on. As tall as
+    its species' mature height or taller: full grown at that height."""
+    import datetime
+
+    import ifcopenshell.util.element
+    import pytest
+    from test_fromscan import E0, H0, N0
+
+    from ridge_core import fromscan, plantbrowser, plantlife
+    from ridge_core.fromscan_sample import sample
+
+    p = site
+    run = fromscan.open_run(sample(tmp_path / "site_points.gpkg", E0, N0, H0, version=5))
+    fromscan.bring_in_trees(p, run)
+    el = fromscan.scanned(p, "tree")[0]
+    t = ifcopenshell.util.element.get_type(el)
+    assert plantlife.planted_on(p, el)[1]  # (an existing plant)
+    mature = plantlife.value(p, t, "MatureHeight")[0]
+    planted = plantlife.value(p, t, "PlantedHeight")[0]
+    first = plantlife.phase_dates(p)[0][2]
+
+    def size(years=0.0):
+        prep = plantlife.prepare(p, [el])[0]
+        return plantlife.at(prep, first + datetime.timedelta(days=round(365.25 * years)))
+
+    keys = [f.key for f, _v in plantbrowser.plant_fields(p, el, None)]
+    assert "HeightNow" in keys and "WidthNow" in keys
+    h = planted + 0.4 * (mature - planted)
+    plantbrowser.set_plant_value(p, el, "HeightNow", h)
+    assert size()["height"] == pytest.approx(h, abs=0.01)
+    assert 0 < plantbrowser.own_values(el)["PlantedAge"] < plantlife.value(p, t, "MatureAge")[0]
+    assert h + 0.1 < size(10)["height"] <= mature + 1e-6  # (it grows on, toward its species' mature height)
+    assert size(500)["height"] == pytest.approx(mature, abs=0.01)
+    shown = dict((f.key, v) for f, v in plantbrowser.plant_fields(p, el, None))
+    assert shown["HeightNow"] == pytest.approx(h, abs=0.01)
+    # its width now: kept as its own proportion as it grows
+    plantbrowser.set_plant_value(p, el, "WidthNow", 7.5)
+    assert size()["spread"] == pytest.approx(7.5, abs=0.01) and size(10)["spread"] > 7.5
+    assert size()["height"] == pytest.approx(h, abs=0.01)  # (its height is as typed)
+    # taller than its species grows: full grown, at that height, now and later
+    plantbrowser.set_plant_value(p, el, "HeightNow", mature * 1.5)
+    assert size()["height"] == pytest.approx(mature * 1.5, abs=0.01)
+    assert size(10)["height"] == pytest.approx(mature * 1.5, abs=0.01)
+    assert "PlantedAge" not in plantbrowser.own_values(el)
+    # emptied: its species' again (an existing plant: full grown)
+    plantbrowser.set_plant_value(p, el, "HeightNow", 0)
+    plantbrowser.set_plant_value(p, el, "WidthNow", 0)
+    assert size()["height"] == pytest.approx(mature, abs=0.01) and not plantbrowser.own_values(el)
+    # the rule itself
+    v = {"PlantedHeight": 5.0, "MatureHeight": 50.0, "MatureAge": 40.0, "PlantedAge": 3.0}
+    assert plantlife.age_for_height(v, 3.0, 60.0) is None and plantlife.age_for_height(v, 3.0, 4.0) == 3.0
+    a = plantlife.age_for_height(v, 3.0, 27.5)
+    assert 5.0 + plantlife.growth(a, 3.0, 40.0) * 45.0 == pytest.approx(27.5, abs=1e-6)

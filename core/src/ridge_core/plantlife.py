@@ -396,6 +396,28 @@ def leaves_out(project, t, day: int) -> bool:
     return _evergreen(a, b) or (a <= day < b if a <= b else (day >= a or day < b))
 
 
+def age_for_height(v: dict, kind_age: float, height: float) -> float | None:
+    """The age at which an existing plant of these values stands `height` tall: `at`'s growth, read backwards
+    (0.105.53, Fen 261224: "often I dont know the age of the trees. Id like to be able to place a tree and scale it
+    to the size shown in the Lidar Scan ... age the tree to the relative proportion of its mature size"). None
+    when it is as tall as its Mature height or taller: full grown. No taller than its Planted height: its
+    species' planted age."""
+    ph, mh, ma = float(v["PlantedHeight"]), float(v["MatureHeight"]), float(v["MatureAge"])
+    if ma <= 0 or mh <= ph or height >= mh - 1e-9:
+        return None
+    if height <= ph:
+        return float(kind_age)
+    want = (float(height) - ph) / (mh - ph)
+    lo, hi = float(kind_age), ma
+    for _ in range(60):
+        mid = (lo + hi) / 2.0
+        if growth(mid, kind_age, ma) < want:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2.0
+
+
 def prepare(project, els, dates=None) -> list[dict]:
     """What the plants' sizes over time need, read once (the IFC isn't read again while a slider
     moves): per plant its kind's values, when it was planted (and whether existing) and killed."""
