@@ -237,3 +237,49 @@ def test_a_lists_bin_follows_the_same_rule(site, tmp_path):  # noqa: F811
     guid = pad.GlobalId
     s.hardscape.remove_hardscape(guid)
     assert guid not in [e.GlobalId for e in hardscape.all_elements(p)]  # (in its own phase: removed)
+
+
+def test_a_forests_trees_are_drawn_in_a_section_as_the_species_the_view_draws_them_as(site, tmp_path):  # noqa: F811
+    """Fen 261224, of the stand-in trees in a section: "thats odd because they are assigned a model and working
+    properly in my 3d view". They were a Forest's trees: the view draws each as one of the Forest's species
+    (`plants.forest_pick`); the section asked the Forest, which has no model. Each has its picked species'
+    outline and name."""
+    import numpy as np
+    from test_fromscan import E0, H0, N0
+
+    from ridge_core import fromscan, plantmodels, plants, terrain
+    from ridge_core.fromscan_sample import sample
+
+    p = site
+    z, gt = np.full((40, 40), 300.0), (E0 - 200.0, 10.0, 0.0, N0 + 200.0, 0.0, -10.0)
+    for key, tin in terrain.dem_to_tiles(z, gt, p, 100.0, nodata=-9999.0).items():
+        terrain.write_tile(p, key, tin, "EXISTING", 100.0)
+    fromscan.bring_in_trees(p, fromscan.open_run(sample(tmp_path / "site_points.gpkg", E0, N0, H0, version=5)))
+    trees = fromscan.scanned(p, "tree")
+    import ifcopenshell.util.element
+
+    forest = ifcopenshell.util.element.get_type(trees[0])
+    if not plants.is_forest(forest):
+        pytest.skip("the made-up scan's trees are not a Forest's here")
+    for name in ("Red oak", "White pine"):  # (the Forest's mix: two species of its own)
+        plants.set_plant_type(p, plants.add_species(p, name), "Tree")
+    plants.set_forest_mix(p, forest, "Red oak 60, White pine 40")
+    picked = {plants.forest_pick(p, forest, t.GlobalId) for t in trees}
+    picked.discard(None)
+    assert picked  # (the Forest has a mix: its trees are drawn as its species)
+    rng = np.random.default_rng(2)
+    zz = rng.uniform(0.0, 20.0, 3000)
+    r = (20.0 - zz) / 4.0 * np.sqrt(rng.uniform(0, 1, 3000))
+    a = rng.uniform(0, 2 * np.pi, 3000)
+    cone = np.column_stack([r * np.cos(a), r * np.sin(a), zz])
+    for sp in picked:  # (each of its species given a model: a cone)
+        plantmodels.set_model(p, sp, 20.0, 10.0, points=cone)
+    xy = np.array([states.position(p, t, states.BASE)[:2] for t in trees])
+    s = _session(p)
+    g = s.sections.add_section((xy[:, 0].min() - 5, xy[:, 1].min() - 5), (xy[:, 0].max() + 5, xy[:, 1].min() - 5))
+    s.sections.set_section_option(g, "depth", 500.0)
+    c = s.sections.section_cut(g)
+    assert c.plants and {q["name"] for q in c.plants} <= {sp.Name for sp in picked}  # (never the Forest's own name)
+    stock = plantmodels.profile_for(None, "Tree", 1.0, 1.0)
+    for q in c.plants:  # (a cone's outline, not the stand-in's)
+        assert len(q["profile"]) != len(stock) or not np.allclose(q["profile"] / (q["spread"], q["height"]), stock)

@@ -421,6 +421,7 @@ def cut(project, sid, sec: SectionLine, grid=None, life=None, samples: int = 600
         pts = np.array([states.position(project, el, sid) for el in els], float)
         st, behind = sec.locate(pts[:, :2])
         mature = None
+        forest = plants.is_forest(t)
         for k, el in enumerate(els):
             if not (0.0 <= st[k] <= sec.length and 0.0 <= behind[k] <= reach):
                 continue
@@ -435,10 +436,15 @@ def cut(project, sid, sec: SectionLine, grid=None, life=None, samples: int = 600
                     mature = (float(plantlife.value(project, t, "MatureHeight")[0]),
                               float(plantlife.value(project, t, "MatureSpread")[0]))  # fmt: skip
                 h, w = mature
+            # 0.105.55 (Fen 261224: trees "assigned a model and working properly in my 3d view" drawn as stand-ins:
+            # 690 of them a Forest's): a Forest's tree is drawn as the one of its species the view draws it as
+            # (`plants.forest_pick`), with that species' outline. The Forest itself has no model.
+            as_ = (plants.forest_pick(project, t, el.GlobalId) or t) if forest else t
+            kind = plants.plant_type(as_)
             out.plants.append({"d": float(st[k]), "z": float(pts[k, 2]), "height": h, "spread": w,
-                               "name": t.Name or "", "type": plants.plant_type(t),
+                               "name": as_.Name or "", "type": kind,
                                "behind": float(behind[k]),
-                               "profile": plantmodels.profile_for(t, plants.plant_type(t), h, w, turn)})  # fmt: skip
+                               "profile": plantmodels.profile_for(as_, kind, h, w, turn)})  # fmt: skip
     out.plants.sort(key=lambda p: -p["behind"])  # (the farthest drawn first, the nearest over them)
     try:
         out.buildings = _buildings(project, sid, sec, hidden)

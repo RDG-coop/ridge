@@ -43,7 +43,9 @@ And the building doesnt show up at all. Could you give this one more round".
   undone from a phase it still stands in. Listing it greyed is open.
 - **Buildings in a section from their parts' faces**, unioned: no hidden-line removal between buildings (the
   farthest is drawn first and palest, as the plants are).
-- **The stand-in tree** stays a stand-in: it does not use Blender's model of a species the IFC has no model for.
+- **A Forest's tree is its picked species' outline**, by the same pick as the view (`plants.forest_pick`): the
+  stand-ins Fen saw were a Forest's 690 trees, not species without models (found from the project's file).
+- **The stand-in tree** stays a stand-in for a species the IFC has no model for.
 
 ## Tested
 

@@ -40,10 +40,12 @@ And the building doesnt show up at all."
   them are laid onto the section's plane: what stands beyond the line within its depth is drawn as it is seen,
   the farthest palest, under the plants; where the line passes through one, its cut is drawn heavy; its name
   over it.
-- **A tree with no model** (`plantmodels._stock_profile`): 692 of that project's 694 trees have a species with
-  no model in the IFC, so each was the stand-in, a circle on a stick. The stand-in is an uneven crown on a trunk
-  that widens to the ground, turned by where the tree stands. A species with a model draws its own outline, as
-  before.
+- **A Forest's trees** (`sectionviews.cut`): Fen, of the stand-ins: "thats odd because they are assigned a model
+  and working properly in my 3d view". 690 of that project's trees are a Forest's. The view draws each as one of
+  the Forest's species (`plants.forest_pick`), which have models; the section asked the Forest itself, which has
+  none, and drew the stand-in. Each is drawn with the outline of the species the view draws it as.
+- **A tree with no model at all** (`plantmodels._stock_profile`): the stand-in is an uneven crown on a trunk
+  that widens to the ground, turned by where the tree stands, not a circle on a stick.
 
 Not tested: real windows; a Mac.
 
