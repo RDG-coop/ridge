@@ -1495,6 +1495,12 @@ PSETS = (
         ),
     ),
     Pset(
+        "Ridge_Life",
+        ("IfcProduct",),
+        "When a built thing stops being there (0.105.55). When it starts is the phase it is assigned to.",
+        (_p("DemolishedIn", "id", AUTHORED, "The phase from which it is gone (it stands in the phases before)"),),
+    ),
+    Pset(
         "Ridge_Attributes",
         ("IfcProduct",),
         "The attribute values of an imported GIS feature (or plant).",

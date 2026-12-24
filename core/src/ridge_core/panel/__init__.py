@@ -2089,7 +2089,7 @@ def sun_map_notes(wanted: float, hours=None) -> list:
 
 
 FIELDS["Clearing"] = (
-    Field("ClearingPhase", "Phase", "choice", "The phase it is cleared in: what it clears is gone from then on"),
+    Field("ClearingPhase", "Created in", "choice", "The phase it is cleared in: what it clears is gone from then on"),
     # 0.93.0 (Fen 261217): Solar Clearing, the trees cut to let the sun in
     Field("Kind", "Kind", "choice", "Area: the plants of the types ticked whose trunk is inside are removed. "
           "Solar: Ridge works out the trees, inside or out, that keep the sun off it, and the ones ticked are cut",
@@ -2995,7 +2995,12 @@ FIELDS["SectionGhost"] = (  # 0.96.0 (Fen 261219): as a plan's (Blender)
           "line's two ends); nothing past it", 0.0, 1e5, 5.0, 1, depends="ghost", unit="L"),
 )  # fmt: skip
 
-PHASE_KEY = "ItsPhase"  # (0.105.54) the option, in an item's settings, for the phase it is in
+PHASE_KEY = "ItsPhase"  # (0.105.54) the option, in an item's settings, for the phase it is in ("Created in")
+# 0.105.55 (Fen 261224: every list of built things has "their first input be name, second be 'Created in', and
+# third be 'Demolished In'"): the three options' keys, the same in every list (`HostSession.life_fields`)
+NAME_KEY, DEMOLISHED_KEY = "ItsName", "ItsDemolished"
+NEVER = "never"  # Demolished in: never
+LIFE_KEYS = (NAME_KEY, PHASE_KEY, DEMOLISHED_KEY)
 SECTION_DRAWING = "Section drawing"
 from ..svgpage import PAPERS as _PAPERS  # noqa: E402
 from ..svgpage import paper_label as _paper_label  # noqa: E402
@@ -5205,7 +5210,7 @@ EXISTING_BUILDING = "start"  # the Built in choice of a building that stands fro
 FIELDS["Building"] = (
     # 0.105.30 (Fen 261223: "there needs to be a phase created pulldown. Right now a building created in proposed
     # phase, shows up in existing too")
-    Field("BuildingBuilt", "Built in", "choice",
+    Field("BuildingBuilt", "Created in", "choice",
           "The phase that builds it: not there before it (not drawn, no shade, no outline cut into the ground). A "
           "scanned building stands from the start; one made or linked here is built in the phase it was added in"),
     Field("BuildingDemolished", "Demolished in", "choice",

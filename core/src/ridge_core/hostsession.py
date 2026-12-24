@@ -541,29 +541,185 @@ class PhaseOpsMixin:
 
     PHASE_KEY = "ItsPhase"  # the option, in an item's settings, for the phase it is in (`panel.PHASE_KEY`)
 
-    def phase_field(self, el):
-        """(Field, value) for the phase a built thing is in (0.105.54, Fen 261224: "there is no good way for many
-        things to change their phase ... I drew a hardscape in Proposed that was supposed to be existing"), or
-        None where there is nothing to choose (one phase; one that is an iteration's own). The lists whose items
-        carry on from their phase into the later ones show it; `set_phase_of` takes the choice."""
+    # 0.105.55 (Fen 261224: "Could additive objects (such as terrain operations, hardscapes, plantings, planting
+    # areas, clearings, ... structures, and entourage/objects), all have under the list their first input be name,
+    # second be 'Created in', and third be 'Demolished In'"): the lists of built things, and whether each one's
+    # things can be demolished. Plants and planting areas keep their Status in its place (Fen: "their status can
+    # stay"); a clearing is itself a taking away and an operation's ground is what the next phase starts from:
+    # neither is demolished. A building has had its own Built in and Demolished in since 0.105.30: its name alone
+    # is added. Each app asks `list_life` once, where it reads any list's options, and `set_list_life` where it
+    # sets one: no list's own code knows of it.
+    LIFE_LISTS = {"operations": False, "hardscape": True, "objects": True, "plants": False, "planting_areas": False,
+                  "clearing": False, "buildings": False}  # fmt: skip
+
+    def _life_of(self, key, ident):
+        """(the element a list's row stands for, its own way of being named or None), or (None, None) for a row
+        that is not a built thing of its own (a retaining wall worked out from an Alignment, a species' row)."""
+        if key not in self.LIFE_LISTS or not ident or self.project is None:
+            return None, None
+        if key == "operations":
+            return self._operation(ident), lambda n: self.rename_operation(ident, n)
+        el = self._element(ident)
+        if el is None:
+            return None, None
+        if key == "hardscape":
+            if self.hardscape.wall_row(ident) is not None:
+                return None, None
+            return el, lambda n: self.hardscape.rename_hardscape(ident, n)
+        if key == "plants":
+            return (el, None) if self.plants.plant_row_level(ident) == "plant" else (None, None)
+        if key == "planting_areas":
+            return el, lambda n: self.planting.rename_planting_area(ident, n)
+        if key == "clearing":
+            return el, lambda n: self.clearings.rename_clearing(ident, n)
+        if key == "buildings":
+            return el, lambda n: self.structures.rename_building(ident, n)
+        return el, None
+
+    def list_life(self, key, ident, view):
+        """A list's row's options with its Name, Created in and Demolished in first (`life_fields`). The view is
+        given back as it came for a list or a row that has none."""
+        from . import panel
+
+        if view is None:
+            return view
+        try:
+            el, _rename = self._life_of(key, ident)
+        except Exception as e:  # noqa: BLE001 (never in the way of a row's options: said)
+            from . import log
+
+            log.caught(e, f"the name and phases of a row of {key}")
+            return view
+        if el is None:
+            return view
+        rest = [fv for fv in view.fields if fv[0].key not in panel.LIFE_KEYS]
+        if key in ("clearing", "buildings"):  # (each has its own phase fields already: its name, then those)
+            first = self.life_fields(el, demolished=False)[:1]
+            own = ("ClearingPhase",) if key == "clearing" else ("BuildingBuilt", "BuildingDemolished")
+            mine = [fv for k in own for fv in rest if fv[0].key == k]
+            rest = [fv for fv in rest if fv[0].key not in own]
+            view.fields = [*first, *mine, *rest]
+        else:
+            view.fields = [*self.life_fields(el, demolished=self.LIFE_LISTS[key]), *rest]
+        return view
+
+    def set_list_life(self, key, ident, field, value) -> bool:
+        """One of a row's first three options set (`list_life`). False when field is not one of them, or the row
+        has none: the list's own setting then. A ValueError says why not."""
+        from . import panel
+
+        if field not in panel.LIFE_KEYS:
+            return False
+        el, rename = self._life_of(key, ident)
+        if el is None:
+            return False
+        if key in ("clearing", "buildings") and field != panel.NAME_KEY:
+            return False
+        said = self.set_life(el, field, value, rename=rename)
+        if said:
+            self.ifc_dirty = True
+            if key == "hardscape":
+                self.hardscape.hardscape_pending = True
+            if key in ("plants", "planting_areas"):
+                self.timeline.forget_life()
+            self.last_life_said = said
+        return True
+
+    def life_fields(self, el, demolished: bool = True, name: bool = True) -> list:
+        """The first options of a built thing, the same in every list (0.105.55, Fen 261224): its Name, the phase
+        it was Created in, and (demolished) the phase it is Demolished in, "Never" unless chosen. Created in is
+        the phase shown when it was made; one that is an iteration's own shows it and cannot change it (the
+        iteration belongs to its phase). With one phase in the project only the name is there. `set_life` takes
+        what is chosen."""
         from . import panel, phases, states
 
+        if el is None:
+            return []
+        out = []
+        if name:
+            out.append((panel.Field(panel.NAME_KEY, "Name", "str", "Its name, in its list and in the drawings"),
+                        str(el.Name or "")))  # fmt: skip
         all_ = phases.phases(self.project)
-        if el is None or len(all_) < 2 or not states.is_standard(self.project, el):
-            return None
-        now = phases.phase_of(self.project, el)
-        if now is None:
-            return None
-        f = panel.Field(
-            self.PHASE_KEY, "Phase", "choice",
-            "The phase it is built or found in: it is there from that phase on. Something that was drawn in a later "
-            "phase and is really there already goes in the first phase",
-            choices=tuple((p["id"], p["name"]) for p in all_),
-        )  # fmt: skip
-        return f, now
+        made = phases.phase_of(self.project, el)
+        if len(all_) < 2 or made is None:
+            return out
+        names = {p["id"]: p["name"] for p in all_}
+        own = not states.is_standard(self.project, el)
+        out.append((
+            panel.Field(
+                panel.PHASE_KEY, "Created in", "choice",
+                "The phase it is built or found in: it is there from that phase on. Something drawn in a later "
+                "phase that is really there already goes in the first phase"
+                + (". This one is an iteration's own: it is its iteration's phase" if own else ""),
+                choices=((made, names[made]),) if own else tuple((p["id"], p["name"]) for p in all_),
+            ),
+            made,
+        ))  # fmt: skip
+        if demolished and not own:
+            can = phases.can_demolish_in(self.project, el)
+            gone = phases.demolished_in(el)
+            out.append((
+                panel.Field(
+                    panel.DEMOLISHED_KEY, "Demolished in", "choice",
+                    "The phase it is taken away in: it stands in the phases before and is gone from that one on. "
+                    "Never: it stays. Deleting it by hand in a later phase sets this; in the phase it was created "
+                    "in, deleting removes it",
+                    choices=((panel.NEVER, "Never"), *((p, names[p]) for p in can)),
+                ),
+                gone if gone in can else panel.NEVER,
+            ))  # fmt: skip
+        return out
+
+    def set_life(self, el, key, value, rename=None):
+        """One of `life_fields`' options chosen. Returns None when key is not one of them; else what was done, said
+        ("" when nothing changed). rename: the list's own way of naming it, fn(name), when it has one. A ValueError
+        says why not."""
+        from . import log, panel, phases, states
+
+        if key == panel.NAME_KEY:
+            new = str(value or "").strip()
+            if not new:
+                raise ValueError("It needs a name")
+            if new == (el.Name or ""):
+                return ""
+            if rename is not None:
+                rename(new)
+            else:
+                el.Name = new
+            self.ifc_dirty = True
+            return f"Renamed to “{new}”"
+        if key == panel.PHASE_KEY:
+            said = self.set_phase_of(el, str(value))
+            gone = phases.demolished_in(el)
+            if said and gone and gone not in phases.can_demolish_in(self.project, el):
+                phases.set_demolished(self.project, el, "")  # (it would be gone before it was there)
+                said += "; it is no longer demolished (that phase is not after this one)"
+            return said
+        if key == panel.DEMOLISHED_KEY:
+            if not states.is_standard(self.project, el):
+                raise ValueError("It belongs to an iteration: delete it there to take it out of that iteration")
+            pid = "" if str(value or "") in ("", panel.NEVER) else str(value)
+            if pid == phases.demolished_in(el):
+                return ""
+            phases.set_demolished(self.project, el, pid)
+            self.ifc_dirty = True
+            names = {p["id"]: p["name"] for p in phases.phases(self.project)}
+            said = (f"“{el.Name}” is demolished in the {names[pid]} phase (it stands in the phases before): Refresh"
+                    if pid else f"“{el.Name}” is never demolished: Refresh")  # fmt: skip
+            log.did(said)
+            return said
+        return None
+
+    def phase_field(self, el):
+        """(Field, value) for the phase a built thing was created in, or None where there is nothing to choose
+        (0.105.54; 0.105.55: one of `life_fields`)."""
+        from . import panel
+
+        got = [fv for fv in self.life_fields(el, demolished=False, name=False) if fv[0].key == panel.PHASE_KEY]
+        return got[0] if got and len(got[0][0].choices) > 1 else None
 
     def set_phase_of(self, el, pid) -> str:
-        """An item put in another phase (`phase_field`). Returns what was done, said; a ValueError says why not."""
+        """An item put in another phase (`life_fields`). Returns what was done, said; a ValueError says why not."""
         from . import log, phases, states
 
         names = {p["id"]: p["name"] for p in phases.phases(self.project)}
@@ -576,7 +732,7 @@ class PhaseOpsMixin:
             return ""
         phases.assign(self.project, el, pid)
         self.ifc_dirty = True
-        said = f"“{el.Name}” is in the {names[pid]} phase now (there from that phase on): Refresh"
+        said = f"“{el.Name}” is created in the {names[pid]} phase now (there from that phase on): Refresh"
         log.did(said)
         return said
 

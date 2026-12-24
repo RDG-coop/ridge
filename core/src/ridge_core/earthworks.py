@@ -351,11 +351,11 @@ def summary(project, sid=states.BASE) -> list[dict]:
 def _hardscape_rows(project, sid) -> list[dict]:
     """The ground dug out for hardscape with Cut the terrain on (0.12): one row each, worked out
     from its outline and layers (the terrain itself stays the finished grade)."""
-    from . import hardscape
+    from . import hardscape, phases
     from .sampling import GradeSampler
 
     els = hardscape.elements(project, sid)
-    if not els:
+    if not els and not any(phases.demolished_in(e) for e in hardscape.all_elements(project)):
         return []
     grade = GradeSampler(project, sid)
     out = []
@@ -366,6 +366,20 @@ def _hardscape_rows(project, sid) -> list[dict]:
             continue
         if v > 0:
             out.append({"source": el.GlobalId, "name": f"{el.Name} (dug out for it)", "cut": v, "fill": 0.0})
+    # 0.105.55 (Fen 261224, of a hardscape demolished in a later phase: "Put it back"): the ground under it is the
+    # finished grade all along (only its dig-out was counted), so what goes back in is that same volume, as fill,
+    # in the phase it is demolished in
+    pid = phases.phase_of_state(project, sid)
+    for el in hardscape.all_elements(project):
+        if phases.demolished_in(el) != pid or not states.is_standard(project, el):
+            continue
+        try:
+            v = hardscape.excavation(project, el, phases.base_of(project, phases.phase_of(project, el)), grade)
+        except (hardscape.HardscapeError, StopIteration):
+            continue
+        if v > 0:
+            out.append({"source": el.GlobalId, "name": f"{el.Name} (demolished: the ground put back)", "cut": 0.0,
+                        "fill": v})  # fmt: skip
     return out
 
 

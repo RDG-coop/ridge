@@ -30,6 +30,12 @@ def delete(project, element, sid: str):
         # (what a kind does instead is its own module's, a layer above this one: `CARRIED`)
         if any(taken(project, element, ps) for taken in CARRIED):
             return
+        # 0.105.55 (Fen 261224: "if you manually delete ... an object in a phase after it was created ... it becomes
+        # demolished in that phase, and still exists in prior phases it was created in, but if you manually delete
+        # in the phase it was created in, it outright deleted"): every other built thing is demolished from here on
+        if states.is_standard(project, element) and ps in phases.can_demolish_in(project, element):
+            phases.set_demolished(project, element, ps)
+            return
     if states.is_base(project, sid) and not states._overrides(element):
         phases.remove_element(project, element)
     elif states.is_base(project, sid):
