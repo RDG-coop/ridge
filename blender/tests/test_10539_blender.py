@@ -182,8 +182,8 @@ def test_a_building_under_a_sections_cut_is_selected_and_moved_whole(tmp_path):
         assert bpy.ops.ridge.add_section(how="CURSOR", length=80.0) == {"FINISHED"}
         sec = lists.current("sections")
         s.sections.section_exact = True
-        if s.sections.section_cutting != sec:
-            section_view.cut(s, sec)
+        section_view.cut(s, "")  # (cut again, exactly: it may be cutting already, as a draft)
+        section_view.cut(s, sec)
         parts = _parts(guid)
         cut_off = [o for o in parts if o.get(section_solid.OFF)]
         assert cut_off, "the test means nothing: the cut slices none of the building"

@@ -222,17 +222,14 @@ def _same_place(now, was) -> bool:
     return bool(np.abs(a - b).max() <= 1e-6 * max(1.0, float(np.abs(b).max())))
 
 
-_LATER = {"waiting": False}
-
-
 def _carry_later() -> None:
     """`carry_moves` once more, as soon as Blender is not drawing (one call waiting at a time)."""
-    if _LATER["waiting"]:
+    if getattr(_carry_later, "waiting", False):  # (kept on the function: nothing of a project is remembered)
         return
-    _LATER["waiting"] = True
+    _carry_later.waiting = True
 
     def run():
-        _LATER["waiting"] = False
+        _carry_later.waiting = False
         try:
             carry_moves()
         except Exception as ridge_error:  # never silently, never in the way

@@ -33,8 +33,8 @@ def test_a_cut_copy_nobody_touched_never_moves_its_original(addon, tmp_path):  #
         assert bpy.ops.ridge.add_section(how="CURSOR", length=80.0) == {"FINISHED"}
         sec = lists.current("sections")
         s.sections.section_exact = True
-        if s.sections.section_cutting != sec:
-            section_view.cut(s, sec)
+        section_view.cut(s, "")  # (cut again, exactly: it may be cutting already, as a draft)
+        section_view.cut(s, sec)
         o = next(bpy.data.objects[c[section_solid.SOURCE]] for c in section_solid._copies()
                  if not str(c.get("ridge_section_kind")).startswith("terrain"))  # fmt: skip
         # skewed, as a turned child of an unevenly scaled parent is: no place, turn and size say this matrix
@@ -93,8 +93,8 @@ def test_what_is_switched_off_in_the_view_is_never_read_as_moved_after_the_blend
         assert bpy.ops.ridge.add_section(how="CURSOR", length=80.0) == {"FINISHED"}
         sec = lists.current("sections")
         s.sections.section_exact = True
-        if s.sections.section_cutting != sec:
-            section_view.cut(s, sec)
+        section_view.cut(s, "")  # (cut again, exactly: it may be cutting already, as a draft)
+        section_view.cut(s, sec)
         off = [o for o in _parts(guid) if o.get(section_solid.OFF) and o.get(scan_view.AT) is not None]
         assert off, "the test means nothing: the cut switched off no part that has a place of its own"
         assert not s.pending_edits()
