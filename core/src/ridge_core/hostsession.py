@@ -136,6 +136,26 @@ class PhaseOpsMixin:
         self.ifc_dirty = True
         return ident
 
+    def add_raster_file(self, path) -> str:
+        """A GeoTIFF (or a picture with a world file) draped from its own file (0.105.42). Returns its id."""
+        from pathlib import Path
+
+        from . import ctxrasters
+
+        ident = ctxrasters.add_file(self.project, path)
+        self.step(f"Drape {Path(path).name}")
+        self.ifc_dirty = True
+        return ident
+
+    def set_raster_opacity(self, ident, opacity: float) -> bool:
+        from . import ctxrasters
+
+        changed = ctxrasters.set_opacity(self.project, ident, opacity)
+        if changed:
+            self.step("A draped raster's opacity")
+            self.ifc_dirty = True
+        return changed
+
     def remove_raster(self, ident) -> str:
         from . import ctxrasters
 

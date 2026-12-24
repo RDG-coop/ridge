@@ -2036,10 +2036,18 @@ class RIDGE_PT_context(_RidgeSection, bpy.types.Panel):
             op = row.operator("ridge.raster", text="", emboss=False,
                               icon="HIDE_ON" if r["hidden"] else "HIDE_OFF")  # fmt: skip
             op.ident, op.what = r["id"], "eye"
+            # (0.105.42, Fen 261223: "could this have transparency": its opacity, asked for in a small box)
+            op = row.operator("ridge.raster", text="" if r.get("opacity", 1.0) >= 0.999 else
+                              f"{round(r['opacity'] * 100)}%", emboss=False,
+                              icon=lists._icon("MOD_OPACITY", "IMAGE_ALPHA"))  # fmt: skip
+            op.ident, op.what = r["id"], "opacity"
             op = row.operator("ridge.raster", text="", emboss=False, icon="TRASH")
             op.ident, op.what = r["id"], "remove"
         if not rows and box is not None:
-            lists.info_line(box, "None yet: tick a raster layer in QGIS (Context › Rasters)", icon="BLANK1")
+            lists.info_line(box, "None yet: add a GeoTIFF below, or tick a raster layer in QGIS (Context › Rasters)",
+                            icon="BLANK1")  # fmt: skip
+        if box is not None:  # (0.105.42: a GeoTIFF, or a picture with a world file, from its own file)
+            box.operator("ridge.raster_add", icon="ADD")
         # linked CAD drawings, under their own caret (0.19, Fen 261201)
         lists.draw(col, ctx, "cad", caret=panel.LABELS["cad"], move=True)
         for msg in [m for m in getattr(getattr(SESSION, "cad", None), "cad_messages", ()) if m][:3]:

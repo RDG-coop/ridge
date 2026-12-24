@@ -1491,7 +1491,22 @@ class RIDGE_OT_raster(bpy.types.Operator):
     bl_idname = "ridge.raster"
     bl_label = "A draped raster"
     ident: StringProperty()
-    what: StringProperty(default="eye")  # "eye": shown or hidden; "remove": taken off the project
+    # "eye": shown or hidden; "remove": taken off the project; "opacity" (0.105.42): asked for, then set
+    what: StringProperty(default="eye")
+    opacity: bpy.props.FloatProperty(name="Opacity", description="How much of the raster shows: 100 all of it, 0 "
+                                     "none (the ground shows through)", min=0.0, max=100.0, default=100.0,
+                                     subtype="PERCENTAGE", options={"SKIP_SAVE"})  # fmt: skip
+
+    def invoke(self, ctx, event):
+        if self.what != "opacity":
+            return self.execute(ctx)
+        row = next((r for r in SESSION.raster_rows() if r["id"] == self.ident), None)
+        if row is not None:
+            self.opacity = round(float(row.get("opacity", 1.0)) * 100.0, 1)
+        return ctx.window_manager.invoke_props_dialog(self, title=f"{row['name'] if row else 'Raster'}: opacity")
+
+    def draw(self, ctx):
+        self.layout.prop(self, "opacity", slider=True)
 
     @classmethod
     def poll(cls, ctx):
@@ -1503,6 +1518,8 @@ class RIDGE_OT_raster(bpy.types.Operator):
         try:
             if self.what == "remove":
                 self.report({"INFO"}, SESSION.remove_raster(self.ident))
+            elif self.what == "opacity":
+                SESSION.set_raster_opacity(self.ident, self.opacity / 100.0)
             else:
                 row = next((r for r in SESSION.raster_rows() if r["id"] == self.ident), None)
                 if row is None:
@@ -1512,6 +1529,40 @@ class RIDGE_OT_raster(bpy.types.Operator):
             ui.changed()
             return {"FINISHED"}
         except (ValueError, KeyError) as e:
+            return _fail(self, e)
+
+
+class RIDGE_OT_raster_add(bpy.types.Operator):
+    """Drape a georeferenced picture on the ground from its own file (a GeoTIFF, or one with a world file)"""
+
+    bl_description = (
+        "Drape a georeferenced picture on the ground from its own file: a GeoTIFF, or a picture with a world file "
+        "beside it, in the project's coordinate system. The file stays where it is"
+    )
+
+    # 0.105.42 (Fen 261223: "could this also just be rasters, and allow you to open a raster from a tif file?")
+    bl_idname = "ridge.raster_add"
+    bl_label = "Add a raster from a file…"
+    filepath: StringProperty(subtype="FILE_PATH")
+    filter_glob: StringProperty(default="*.tif;*.tiff;*.png;*.jpg;*.jpeg", options={"HIDDEN"})
+
+    @classmethod
+    def poll(cls, ctx):
+        return SESSION.project is not None
+
+    def invoke(self, ctx, event):
+        ctx.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, ctx):
+        from . import ui
+
+        try:
+            SESSION.add_raster_file(bpy.path.abspath(self.filepath))
+            SESSION.build_view()
+            ui.changed()
+            return _ok(self, f"{os.path.basename(self.filepath)} draped on the ground (Context › Rasters)")
+        except (ValueError, OSError) as e:
             return _fail(self, e)
 
 
@@ -1929,5 +1980,6 @@ CLASSES = [
     RIDGE_OT_replace_dem,
     RIDGE_OT_draw_order_move,
     RIDGE_OT_raster,
+    RIDGE_OT_raster_add,
     RIDGE_OT_collect_sources,
 ]
