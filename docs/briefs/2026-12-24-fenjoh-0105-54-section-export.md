@@ -22,6 +22,9 @@ selector for the PDF too? Say all the Arch and Ansi paper sizes?"
 - **The panel** (`core/src/ridge_core/panel/__init__.py` the section's fields, `SECTION_PAPERS`;
   `panel/texts.py`): Paper, Export PDF…, Export DXF… under Section drawing.
 - The scale bar moved above the drawing (`sectionviews.page`).
+- **A hardscape's Phase** (asked while this was built: "I drew a hardscape in Proposed that was supposed to be
+  existing"; `core/src/ridge_core/hostsession.py` `phase_field`, `set_phase_of`, `PHASE_KEY`;
+  `hardscapeservice.py` `hardscape_options`, `set_hardscape_option`).
 
 ## Decisions
 
@@ -48,5 +51,6 @@ selector for the PDF too? Say all the Arch and Ansi paper sizes?"
 ## Open
 
 - Which step of the old export failed for Fen was not seen: if this one fails too, the diagnostics will say.
+- The Phase choice for entourage objects; moving an Area or an Alignment to another phase.
 - Hatches or fills in the DXF; a title block; several sections on one sheet.
 - Point clouds' hidden areas as a list (asked 261224): the next build.

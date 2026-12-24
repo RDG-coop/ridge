@@ -99,3 +99,39 @@ def test_a_section_as_a_dxf_at_its_true_size(proj, tmp_path):  # noqa: F811
     again = cadexport.read_dxf(s.sections.section_dxf(g, tmp_path / "b.dxf"))
     t2 = max((e for e in again["entities"] if e["layer"] == "RIDGE-SECT-TERRAIN"), key=lambda e: len(e["points"]))
     assert np.allclose(np.array(t2["points"])[:, 1], 2.0 * (c.z[ok] + p.origin[2]), atol=1e-3)
+
+
+def test_a_hardscape_drawn_in_the_wrong_phase_is_put_in_the_right_one(proj):  # noqa: F811
+    """Fen 261224: "there is no good way for many things to change their phase. So for example I drew a hardscape
+    in Proposed that was supposed to be existing. Is there a way to change that now?" Its options have its Phase;
+    chosen, it is in that phase and there from then on. One that is an iteration's own goes with its iteration."""
+    from ridge_core import phases
+
+    p = proj
+    s = _session(p)
+    court = hardscape.add(p, hardscape.AREA, "Court", coords=[(0.0, 0.0), (20.0, 0.0), (20.0, 12.0), (0.0, 12.0)])
+    if len(phases.phases(p)) < 2:
+        assert s.phase_field(court) is None  # (one phase: nothing to choose)
+        phases.add_phase(p, "Proposed")
+    first, last = phases.phases(p)[0]["id"], phases.phases(p)[-1]["id"]
+    s.sid = phases.base_of(p, last)
+    drive = hardscape.add(p, hardscape.AREA, "Old drive", sid=s.sid,
+                          coords=[(30.0, 0.0), (50.0, 0.0), (50.0, 12.0), (30.0, 12.0)])  # fmt: skip
+    phases.assign(p, drive, last)
+    assert not states.visible(p, drive, phases.base_of(p, first))  # (drawn in Proposed: not in Existing)
+    fields = {f.key: (f, v) for f, v in s.hardscape.hardscape_options(drive.GlobalId).fields}
+    f, now = fields[s.PHASE_KEY]
+    assert now == last and [c for c, _l in f.choices] == [x["id"] for x in phases.phases(p)]
+    assert s.hardscape.set_hardscape_option(drive.GlobalId, s.PHASE_KEY, first) == drive.GlobalId
+    assert phases.phase_of(p, drive) == first and s.ifc_dirty and s.hardscape.hardscape_pending
+    assert states.visible(p, drive, phases.base_of(p, first)) and states.visible(
+        p, drive, s.sid
+    )  # (and from then on)
+    assert dict((f.key, v) for f, v in s.hardscape.hardscape_options(drive.GlobalId).fields)[s.PHASE_KEY] == first
+    with pytest.raises(ValueError, match="not in this project"):
+        s.set_phase_of(drive, "nowhere")
+    it = states.create_state(p, "Try", parent=s.sid)
+    mine = hardscape.add(p, hardscape.AREA, "Trial", sid=it, coords=[(0.0, 30.0), (9.0, 30.0), (9.0, 39.0)])
+    assert s.phase_field(mine) is None
+    with pytest.raises(ValueError, match="iteration"):
+        s.set_phase_of(mine, first)

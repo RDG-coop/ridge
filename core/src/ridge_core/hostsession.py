@@ -539,6 +539,47 @@ class PhaseOpsMixin:
         except RuntimeError:
             return None
 
+    PHASE_KEY = "ItsPhase"  # the option, in a list's item's settings, that says which phase the item is in
+
+    def phase_field(self, el):
+        """(Field, value) for the phase a built thing is in (0.105.54, Fen 261224: "there is no good way for many
+        things to change their phase ... I drew a hardscape in Proposed that was supposed to be existing"), or
+        None where there is nothing to choose (one phase; one that is an iteration's own). The lists whose items
+        carry on from their phase into the later ones show it; `set_phase_of` takes the choice."""
+        from . import panel, phases, states
+
+        all_ = phases.phases(self.project)
+        if el is None or len(all_) < 2 or not states.is_standard(self.project, el):
+            return None
+        now = phases.phase_of(self.project, el)
+        if now is None:
+            return None
+        f = panel.Field(
+            self.PHASE_KEY, "Phase", "choice",
+            "The phase it is built or found in: it is there from that phase on. Something that was drawn in a later "
+            "phase and is really there already goes in the first phase",
+            choices=tuple((p["id"], p["name"]) for p in all_),
+        )  # fmt: skip
+        return f, now
+
+    def set_phase_of(self, el, pid) -> str:
+        """An item put in another phase (`phase_field`). Returns what was done, said; a ValueError says why not."""
+        from . import log, phases, states
+
+        names = {p["id"]: p["name"] for p in phases.phases(self.project)}
+        if pid not in names:
+            raise ValueError("That phase is not in this project")
+        if not states.is_standard(self.project, el):
+            raise ValueError("It belongs to an iteration, which belongs to its phase: make it in the other phase, "
+                             "or promote the iteration first")  # fmt: skip
+        if phases.phase_of(self.project, el) == pid:
+            return ""
+        phases.assign(self.project, el, pid)
+        self.ifc_dirty = True
+        said = f"“{el.Name}” is in the {names[pid]} phase now (there from that phase on): Refresh"
+        log.did(said)
+        return said
+
     def edit_target(self, key: str, ident: str) -> tuple:
         """What the Edit button of list `key` edits for the item `ident` (0.105.53): (the id of the thing whose
         shape is the person's, what to say or ""). An item worked out from another is not edited itself: a

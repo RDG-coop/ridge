@@ -24,6 +24,15 @@ too? Say all the Arch and Ansi paper sizes?"
   table, the plants' outlines, a datum line with the stations, the names; on layers `RIDGE-SECT-…`. No fills.
 - **The scale bar** stands just above the drawing's top right corner: it lay across the stations' numbers.
 
+Fen 261224: "there is no good way for many things to change their phase. So for example I drew a hardscape in
+Proposed that was supposed to be existing. Is there a way to change that now?"
+
+- **A hardscape's Phase** (`HostSession.phase_field`, `set_phase_of`; in its options, last): the phase it is
+  built or found in, to choose; it is there from that phase on. One that is an iteration's own goes with its
+  iteration. There was no way but to delete it and draw it again in the other phase.
+- As they were: a plant by its status (Existing: the first phase, 0.105.53), a clearing by its Phase, a
+  building by Built in. Not yet: an entourage object, an Area or an Alignment (an operation is its phase's).
+
 Not tested: real windows (the Save dialog, the file browser, the PDF opening); a Mac; the DXF opened in CAD.
 
 ## 0.105.53: grading faster, Edit on more lists, Tab, an existing tree's size, models linked from Ridge Files

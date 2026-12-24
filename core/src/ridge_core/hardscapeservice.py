@@ -123,6 +123,9 @@ class HardscapeService:
         from . import textures  # (0.95.0: its texture, last)
 
         v.fields.append((panel.FIELDS["Texture"][0], textures.of(self.project, "Hardscape", guid)))
+        phase = self.session.phase_field(self.session._element(guid))  # (0.105.54: the phase it is in, to change)
+        if phase is not None:
+            v.fields.append(phase)
         return v
 
     def wall_row(self, ident):
@@ -231,6 +234,10 @@ class HardscapeService:
         if self.wall_row(guid) is not None:  # (0.39) a retaining wall's row: its cross-section's piece
             return self.set_wall_option(guid, key, value)
         el = self.project.model.by_guid(guid)
+        if key == self.session.PHASE_KEY:  # (0.105.54) put in another phase: there from that phase on
+            if self.session.set_phase_of(el, str(value)):
+                self.hardscape_pending = True
+            return guid
         if key == "Assembly":  # 0.26: an assembly (it follows it), or layers of its own (what it showed)
             from . import assemblies
 
