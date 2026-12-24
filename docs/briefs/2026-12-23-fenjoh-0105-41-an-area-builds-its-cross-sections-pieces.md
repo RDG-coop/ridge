@@ -44,8 +44,12 @@ options): "ok please build, fine for that to be a separate build".
   only; the terrain written and the rails; a curb and a shoulder, and a second Refresh writing nothing),
   `blender/tests/test_10541_blender.py` (1), `qgis/tests/test_10541_qgis.py` (1). Changed:
   `core/tests/test_10539.py` (the note).
-- Full runs: TESTRESULTS
-- **Not tested**: LOOKRESULT a real QGIS window; a Mac. Not measured on a real site: no project here has an Area
+- Full runs on this build's code: core all passed (the wall row's wording put back for an Alignment after the first
+  run, then the whole suite again); QGIS all passed (214 s); Blender all passed (254 s).
+- **In a real Blender 5.3 window**: a patio 3 ft above the ground with a 4 ft wall in its cross-section, after
+  Refresh: level to its edge, the wall standing round it with its cap, sharp corners, the ground beyond; its row
+  "A2 Retaining wall 1 (edge)" in the Hardscape list.
+- **Not tested**: a real QGIS window (none here); a Mac. Not measured on a real site: no project here has an Area
   with a walled cross-section. `tools/wall_bench.py` measures the Retaining Wall operation, which this does not
   touch, and was not run. An Area whose outline has a hole, or that crosses itself, was not tried.
 
