@@ -344,8 +344,14 @@ def above(project, el) -> str:
 
 
 def stale(el) -> bool:
-    """Whether a solar clearing has changed since its trees were worked out (or never was)."""
-    return kind_of(el) == KIND_SOLAR and (cached_pset(el, PSET) or {}).get("WorkedFor") != asks(el)
+    """Whether a solar clearing has changed since its trees were worked out (or never was). 0.105.51: also one
+    whose steps were kept without where their trees stand (worked out before then): its 100% line is drawn wrong
+    until it is worked out again."""
+    if kind_of(el) != KIND_SOLAR:
+        return False
+    if (cached_pset(el, PSET) or {}).get("WorkedFor") != asks(el):
+        return True
+    return steps_shown(el) and any(v.get("xy") is None for v in steps_kept(el).values())
 
 
 def stale_in(project, el) -> bool:
@@ -623,7 +629,10 @@ def step_limits(project, el) -> list:
     at = {f.get("key"): f.get("xy") for f in found if isinstance(f, dict)}
     out = []
     for pct in sorted(kept_, reverse=True):
-        pts = [(float(at[k][0]), float(at[k][1])) for k in kept_[pct].get("cut", ()) if at.get(k) is not None]
+        if kept_[pct].get("xy") is not None:  # (0.105.51: where each of its trees stands, kept with the step)
+            pts = [(float(x), float(y)) for x, y in kept_[pct]["xy"]]
+        else:  # (worked out before: only the trees the clearing lists)
+            pts = [(float(at[k][0]), float(at[k][1])) for k in kept_[pct].get("cut", ()) if at.get(k) is not None]
         g = limit_round(project, el, pts)
         if g is not None:
             out.append((pct, g))

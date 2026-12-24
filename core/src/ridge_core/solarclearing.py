@@ -1732,12 +1732,16 @@ def _work_out(project, el, sid, secondary: bool = False) -> Result:
 def _steps(share_of, taken, trees, keep_off, nt) -> dict:
     """What each step of solar access (`clearing.STEPS`) would cut: the trees taken one by one as the clearing's
     own share takes them (the one that takes the most first; never one protected, or off the property when those
-    are kept), and where each step's share is reached. {percent: {"cut": [keys], "share": the share then}}; a step
-    that can't be reached has every tree that takes anything, and the share that gives."""
+    are kept), and where each step's share is reached. {percent: {"cut": [keys], "share": the share then, "xy":
+    where each of them stands}}; a step that can't be reached has every tree that takes anything, and the share
+    that gives. 0.105.51 (Site E, Fen 261224: "One of the solar studies isnt showing the maroon red line for the
+    100%"): where they stand is kept with each step. The clearing itself lists only the trees that take a
+    thousandth or more; the last few percent are had from very many that each take less, so the 100% line was
+    drawn round the listed ones alone, and lay exactly under the 90% line."""
     from . import clearing
 
     mask = np.zeros(nt, bool)
-    order, shares = [], [share_of(mask)]
+    order, at, shares = [], [], [share_of(mask)]
     top = max(clearing.STEPS) / 100.0
     for n in np.argsort(-taken):
         if shares[-1] >= top - 1e-9:
@@ -1746,11 +1750,13 @@ def _steps(share_of, taken, trees, keep_off, nt) -> dict:
             continue
         mask[n] = True
         order.append(trees[n].key)
+        xy = getattr(trees[n], "xy", None)
+        at.append(None if xy is None else [round(float(xy[0]), 1), round(float(xy[1]), 1)])
         shares.append(share_of(mask))
     out = {}
     for pct in clearing.STEPS:
         k = next((i for i, v in enumerate(shares) if v >= pct / 100.0 - 1e-9), len(shares) - 1)
-        out[pct] = {"cut": order[:k], "share": round(float(shares[k]), 4)}
+        out[pct] = {"cut": order[:k], "share": round(float(shares[k]), 4), "xy": [q for q in at[:k] if q is not None]}
     return out
 
 

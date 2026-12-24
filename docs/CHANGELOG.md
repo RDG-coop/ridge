@@ -29,6 +29,13 @@ move something, and if I dont refresh, itll revert the move. Or sometimes refres
   second move; and with the layers loaded again, the panel refreshed, the layer's own edits saved, Save, and
   other lists' options changed between the move and the Refresh: the move stayed in the layer, was applied to
   that iteration alone, and a paving followed its Area there.
+- **A solar clearing's 100% line missing** ("One of the solar studies isnt showing the maroon red line for the
+  100%, the others are, just not this one. Am I missing a settings?"). No setting: a clearing lists only the
+  trees that each take a thousandth or more of its sun, and the last few percent are had from very many that
+  take less. The 100% line was drawn round the listed trees alone: the same as the 90% line's, exactly under it.
+  Each step now keeps where every one of its trees stands (`solarclearing._steps`, "xy"), and its line is drawn
+  from them (`clearing.step_limits`); a clearing whose steps were kept without is worked out again at Refresh
+  (`clearing.stale`). On a copy of Site E the 100% line takes in about ten times the ground of the 90% line.
 - **Not in this build**: the Edit button on every list (asked 261224): the next.
 
 ## 0.105.50: iterations: a roof's clearing and its building; buildings by iteration in QGIS; the latitude; Arial

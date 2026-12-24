@@ -12,6 +12,9 @@ systems to make sure its really resilient? I really need to be able to rely on i
 an issue when I move something, and if I dont refresh, itll revert the move. Or sometimes refreshing seems to
 reset the move. Theres still some kinks to work out there."
 
+And, of a solar clearing measured by solar access: "One of the solar studies isnt showing the maroon red line for
+the 100%, the others are, just not this one. Am I missing a settings?"
+
 Also asked, not in this build: an Edit button beside each list's bin ("I cant seem to edit hardscapes").
 
 ## Done
@@ -23,6 +26,9 @@ Also asked, not in this build: an Edit button beside each list's bin ("I cant se
   waits is applied to the iteration shown before another is shown or made.
 - **QGIS** (`qgis/ridge_qgis/session.py` `keep_edits`; `dock.py` `_keep_edits_before`, `_state_chosen`,
   `_phase_chosen`): the same, in place of the refusal.
+
+- **The steps of solar access** (`core/src/ridge_core/solarclearing.py` `_steps`; `clearing.py` `step_limits`,
+  `stale`): each step keeps where every one of its trees stands; its line is drawn from them.
 
 ## Decisions
 
@@ -43,6 +49,8 @@ Also asked, not in this build: an Edit button beside each list's bin ("I cant se
   the view drawn again: still moved, in the project, in that iteration only; a move, then another iteration
   shown; a move in Base, then an iteration made; what is dragged out of the tree is not removed);
   `qgis/tests/test_10551_qgis.py` (a move, then Base shown; a move in Base, then an iteration made).
+- Added: `core/tests/test_10551.py` (a step's line is the same whatever the clearing lists; steps kept without
+  places are worked out again).
 - Changed to the new rule: `blender/tests/test_10547_blender.py`, `test_090_blender.py`, `test_blender.py`
   (switching iteration with an edit waiting), `test_10539_blender.py`.
 - Tried in QGIS without a window, as described in the changelog: every editable kind moved in an iteration,
