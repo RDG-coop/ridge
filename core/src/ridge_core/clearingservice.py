@@ -282,8 +282,26 @@ class ClearingService:
                 clearing.set_outline(self.project, el, want)
         elif key == "Kind":  # 0.93.0 (Fen 261217): Area or Solar
             clearing.set_kind(self.project, el, str(value))
-        elif key in ("FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight", "Reach", "SunBy"):
+        elif key in (
+            "FromMonth",
+            "ToMonth",
+            "SunHours",
+            "FromHour",
+            "ToHour",
+            "TreeHeight",
+            "Reach",
+            "SunBy",
+            "Measure",
+            "AccessTarget",
+            "AccessSurface",
+            "Weather",
+        ):  # fmt: skip  (0.105.43: its measure)
             clearing.set_solar(self.project, el, key, value)
+        elif key == "NrelKey":  # (0.105.43: the person's own key: on this computer, never in the project)
+            from . import sunenergy
+
+            sunenergy.set_nrel_key(str(value))
+            return None
         elif key in SECONDARY_KEYS:  # (0.105.40: the Secondary sun: drawn only, nothing to work out)
             clearing.set_solar(self.project, el, key, value)
         elif key == "ShowSecondary":
@@ -334,6 +352,7 @@ class ClearingService:
         # it clears drawn by Refresh
         looks = (
             *SECONDARY_KEYS,  # (0.105.40: looked at only)
+            "NrelKey",
             "ShowSecondary",
             "ShowTrees",
             "ShowBanana",
@@ -348,6 +367,26 @@ class ClearingService:
             self.clearings_pending = True
             self._preview(el)
         return el.GlobalId if el.GlobalId != guid else None  # (0.105.17: its copy in this design state)
+
+    def fetch_weather(self, guid) -> str:
+        """The site's weather fetched for a solar clearing that reckons its energy with it (0.105.43): NASA POWER,
+        or NREL's typical year with the person's key; kept in the cache folder. The clearing is worked out with it
+        at the next Refresh. Returns what to say."""
+        from . import clearing, sunenergy
+
+        el = self._own(guid)
+        source = clearing.energy_settings(el)["Weather"]
+        if source == sunenergy.CLEAR:
+            return "A clear sky needs no weather"
+        try:
+            w = sunenergy.fetch(self.project, source, key=sunenergy.nrel_key())
+        except ValueError as e:
+            raise clearing.ClearingError(str(e)) from None
+        self.project.set_pset(el, clearing.PSET, {"WorkedFor": None})  # (another sky: worked out again at Refresh)
+        clearing._CACHE.clear()
+        self.session.ifc_dirty = True
+        self.clearings_pending = True
+        return f"{w.said}: kept on this computer. Refresh works the clearing out with it"
 
     def _preview(self, el) -> None:
         """What follows a change to a solar clearing at once: its outline and its banana, drawn by the app from what
