@@ -60,6 +60,47 @@ def _world_of(obj):
 class EditsMixin:
     """Applies Ridge-tree changes to the IFC (mixed into RidgeBlenderSession)."""
 
+    def keep_edits(self) -> bool:
+        """What was moved, reshaped, added or deleted by hand and not applied yet, applied now (0.105.51, Fen
+        261224: "if I dont refresh, itll revert the move. Or sometimes refreshing seems to reset the move"). Every
+        drawing of the view puts each object where the project has it; a move made since the last Refresh was put
+        back, and Refresh then had nothing to apply. Called before the view is drawn again and before another
+        iteration is shown: the edit is in the project, in the iteration it was made in. The terrain is graded
+        again, and plants put on it, at Refresh as before. What was dragged out of Ridge's tree waits for Refresh,
+        which asks. Returns whether anything was applied; never in the way of the drawing."""
+        from .ridge_core import log as ridge_log
+
+        if self.project is None or getattr(self, "keeping_edits", False) or getattr(self, "building_view", False):
+            return False
+        if getattr(self, "view_incomplete", False):  # (a view not drawn whole is no record of what was done)
+            return False
+        if getattr(self, "applied_undrawn", False):
+            # (edits were applied and the view not drawn since, as inside Refresh: what the objects stand for is
+            # not settled until it is, and an object just added read as new once more, and was added twice)
+            return False
+        try:
+            waiting = {k: v for k, v in self.pending_edits().items()
+                       if v and k not in ("moved_out", "deleted in the view")}  # fmt: skip
+        except Exception as e:  # never silently
+            ridge_log.caught(e, "reading the edits waiting before the view is drawn again")
+            return False
+        if not waiting:
+            return False
+        self.keeping_edits = True
+        try:
+            ridge_log.started(f"keeping edits made by hand: {waiting}")
+            self.apply_edits("wait")
+            self.ifc_dirty = True
+            self.edits_kept = dict(waiting)
+            ridge_log.note(f"Edits made by hand kept before the view was drawn again ({waiting}): Refresh grades "
+                           "and settles them")  # fmt: skip
+            return True
+        except Exception as e:  # never silently: the view is still drawn
+            ridge_log.caught(e, "keeping the edits made by hand")
+            return False
+        finally:
+            self.keeping_edits = False
+
     def pending_edits(self) -> dict:
         """Counts of changes not yet applied, or {} if none."""
         if not self.project:
@@ -377,8 +418,10 @@ class EditsMixin:
 
     def apply_edits(self, moved_out: str = "delete") -> dict:
         """Apply the Ridge tree's changes to the IFC in the active state.
-        moved_out: 'delete' (remove from IFC) or 'keep' (keep in IFC; object goes back)."""
+        moved_out: 'delete' (remove from IFC), 'keep' (keep in IFC; object goes back) or (0.105.51) 'wait': what
+        was dragged out of the tree is left as it is, for Refresh to ask about."""
         p, sid, sc = self.project, self.sid, self.scale
+        self.applied_undrawn = True  # (0.105.51: until the view is drawn again, nothing more is read as an edit)
         from . import planting_view
 
         planting_view.take_outline_edits(self)  # (a Planting Area's boundary reshaped: Fen 261130)
@@ -390,7 +433,11 @@ class EditsMixin:
         scan_view.take_edits(self)  # (0.71.0: a linked building moved or turned in the view)
         from . import deleted_view
 
-        deleted_view.take(self)  # (0.105.39: a list's item whose drawing was deleted by hand)
+        if moved_out != "wait":
+            # (0.105.39: a list's item whose drawing was deleted by hand. 0.105.51: not when edits are only being
+            # kept before a redraw: a row of a list is removed at Refresh, and its drawing is held out of the view
+            # until then, `display._keep_deleted`: what Ridge itself took away must never be read as deleted here)
+            deleted_view.take(self)
         from . import plan_view
 
         plan_view.take_edits(self)  # (0.72.0: a plan's outline reshaped in the view)
@@ -478,7 +525,7 @@ class EditsMixin:
                 for k in (GUID, KIND):
                     if k in o:
                         del o[k]  # it is a plain Blender object now
-        else:
+        elif moved_out != "wait":
             for o in d["moved_out"]:
                 st = self.loaded[o[GUID]]
                 for c in list(o.users_collection):  # take it back out of wherever it was dragged

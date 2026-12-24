@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.50 | 24 Dec 2026 (261224) | covers Ridge 0.105.50
+Regenerative Design Group | v0.105.51 | 24 Dec 2026 (261224) | covers Ridge 0.105.51
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.50, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.51, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1912,6 +1912,17 @@ and lets go of the latitude and longitude it worked out wherever a file is loade
 them out for the project being saved when it has none (`_write_site_latlon`). **Labels' font**: QGIS
 `styles.label_font` (called by `StyleBook.apply` and, for a layer whose style is current, `refresh`), Blender
 `labels.label_font`.
+
+**0.105.51** (Fen 261224). **Edits made by hand are kept** (`HostSession.keep_edits`, each app's own). An edit
+by hand is known only by the app's objects or features differing from what Ridge drew; until 0.105.51 it was
+applied at Refresh alone. In Blender `build_view` draws every element where the project has it, so it now calls
+`keep_edits` first (`EditsMixin.keep_edits`: `apply_edits("wait")`, which leaves what was dragged out of the tree
+and the lists' rows deleted in the view for Refresh), when it draws for the iteration and phase it last drew for,
+the view was drawn whole, and nothing was applied since the last drawing (`applied_undrawn`: inside a Refresh
+the objects do not yet stand for what was just applied). `HostSession.set_state`, `new_state` and `promote`
+call `keep_edits` before the iteration shown changes, so the edit is in the iteration it was made in; QGIS's is
+`RidgeSession.keep_edits` (`apply_edits` on its layers), called also by the panel before it switches iteration
+or phase (`dock._keep_edits_before`).
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

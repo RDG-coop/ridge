@@ -210,11 +210,14 @@ def test_states_in_blender(opened):
     assert {st["name"] for st in s.state_list()} == {"Base", "Former Base"}
 
 
-def test_switching_state_with_pending_edits_is_refused(opened):
+def test_switching_state_with_pending_edits_applies_them_first(opened):
+    """0.105.51 (Fen 261224: "if I dont refresh, itll revert the move"): it was refused ("Refresh before switching
+    iteration"); what waits is applied to the iteration it was made in, then the other is shown."""
     s = opened
     plant(s, "Oak").location.x += 1.0
-    with pytest.raises(RuntimeError):
-        s.set_state("base")
+    assert s.pending_edits().get("moved") == 1
+    s.set_state("base")
+    assert not s.pending_edits() and s.ifc_dirty
 
 
 def test_terrain_toggle_and_reload(opened):

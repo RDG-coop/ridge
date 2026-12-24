@@ -12,7 +12,7 @@ def test_what_is_deleted_by_hand_stays_deleted_when_the_view_is_drawn_again_befo
     in Ridge. Can you make sure all items that are deleted in Blender or QGIS interface are deleted from Ridge too";
     it "stayed after Refresh". A deletion by hand waits for Refresh. Anything that drew the view again before it
     (the season, an eye, a switch) drew the object again, and nothing was left to say it had been deleted: Refresh
-    removed nothing. Now it is kept out of the view, still counted as waiting, and removed at Refresh: an
+    removed nothing. Now (0.105.51) it is applied when the view is next drawn, or at Refresh, whichever is first: an
     entourage object, a plant, an Area, and what stands for a list's item (a section's line)."""
     from ridge_blender import lists, section_view
     from ridge_blender.ridge_core import panel
@@ -59,16 +59,17 @@ def test_what_is_deleted_by_hand_stays_deleted_when_the_view_is_drawn_again_befo
         for name in (s.mapping[gs[0]], s.mapping[plant], lines()[0].name, areas[area]):
             bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
         assert waiting() == {"deleted": 2, "areas": 1, "deleted in the view": 1}
+        gone = (s.mapping[gs[0]], s.mapping[plant])
         s.build_view()  # (as the season, an eye or a switch draws it again), and once more
         s.build_view()
-        assert waiting() == {
-            "deleted": 2,
-            "areas": 1,
-            "deleted in the view": 1,
-        }  # (it failed here: nothing was waiting)
-        assert not lines() and s.mapping[gs[0]] not in bpy.data.objects and s.mapping[plant] not in bpy.data.objects
+        # 0.105.51: what was edited by hand is applied when the view is next drawn, deletions too (0.105.47 kept
+        # them waiting and out of the view until Refresh; it failed before that: drawn again, nothing waiting)
+        # (a list's row is removed at Refresh: its line is held out of the view until then)
+        assert waiting() == {"deleted in the view": 1}
+        assert not lines() and not any(n in bpy.data.objects for n in gone)
         assert s.mapping[gs[1]] in bpy.data.objects  # (what was not deleted is drawn)
-        assert gs[0] in rows()  # (nothing removed before Refresh)
+        assert gs[0] not in rows() and gs[0] not in s.mapping and plant not in s.mapping
+        assert sec in [str(r.id) for r in s.kept_items("sections")]
         assert bpy.ops.ridge.refresh() == {"FINISHED"}
         assert rows() == [gs[1]] and gs[0] not in s.mapping and plant not in s.mapping
         assert sec not in [str(r.id) for r in s.kept_items("sections")]
@@ -76,12 +77,14 @@ def test_what_is_deleted_by_hand_stays_deleted_when_the_view_is_drawn_again_befo
         assert not waiting() and area not in s.loaded["bundle:areas"]["objects"]
         s.build_view()
         assert not waiting() and s.mapping[gs[1]] in bpy.data.objects
-        # another iteration shown before Refresh: the deletion was in the one it was made in; nothing is carried
-        # over to this one, and nothing is removed from it
+        # another iteration shown before Refresh (0.105.51): the deletion is applied first, in the iteration it was
+        # made in; it was dropped, and the object drawn again
+        base = s.sid
         bpy.data.objects.remove(bpy.data.objects[s.mapping[gs[1]]], do_unlink=True)
         sid = s.new_state("Proposed")
-        s.set_state(sid)
-        s.build_view()
-        assert not waiting() and gs[1] in rows() and s.mapping[gs[1]] in bpy.data.objects
+        assert not waiting() and gs[1] not in rows()  # (made from the iteration as it was left: without it)
+        s.set_state(base)
+        assert gs[1] not in rows()
+        assert sid != base
     finally:
         SESSION.close()

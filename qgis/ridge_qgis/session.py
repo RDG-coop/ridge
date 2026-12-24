@@ -141,6 +141,25 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
         self.load_layers()
         return self.project
 
+    def keep_edits(self) -> bool:
+        """The layers' edits that Refresh has not applied, applied now to the iteration shown (0.105.51): before
+        another iteration or phase is shown, or an iteration is made. Returns whether anything was applied."""
+        from .ridge_core.hostsession import _any
+
+        if self.project is None:
+            return False
+        if getattr(self, "_edits_applied", False):
+            # (edits were applied and the layers not drawn from the project since: they still show what was
+            # applied, and it would be read as waiting and applied twice. Found by the suite: a TIN's break)
+            return False
+        waiting = self.pending_edits()
+        if not _any(waiting):
+            return False
+        ridge_log.started(f"keeping the layers' edits before another iteration is shown: {waiting}")
+        self.apply_edits()
+        self.ifc_dirty = True
+        return True
+
     last_saved = None  # time of the last save (or the file's time when opened)
     eject_note = ""  # what the emergency export at the last Save said ("" when that preference is off)
 
