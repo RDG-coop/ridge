@@ -63,10 +63,17 @@ Fen 261223:
 ## Tested
 
 - Added: `core/tests/test_10540.py` (3), `blender/tests/test_10540_blender.py` (4),
-  `qgis/tests/test_10540_qgis.py` (3). Changed: `test_10530_blender.py` (the keys), `test_093_core.py`,
+  `qgis/tests/test_10540_qgis.py` (4). Changed: `test_10530_blender.py` (the keys), `test_093_core.py`,
   `test_1042_core.py`, `test_sources.py`, `test_lidar.py`.
-- Full runs: TESTRESULTS
-- **Not tested**: LOOKRESULT a real QGIS window; a Mac; Windows beyond GitHub's run of the core suite.
+- Full runs on this build's code: core all passed (466 s); Blender all passed (301 s); QGIS all passed but
+  `test_hud.py::test_a_click_brings_up_a_plant_and_a_vertex`, which expected the box by the cursor: brought up to
+  what was asked (the section alone) and passing, with its file, after. The QGIS test failing since 0.105.19
+  passes. Tests that only checked the old wording ("design state") were brought up to the new name.
+- **In a real Blender 5.3 window**: General's Iterations; a solar clearing's Sun by with only its own field, the
+  Secondary caret, and the Secondary's purple lines inside the banana; click for options on a hardscape showing
+  Hardscape alone; a real Esc key press, over the 3D view and over the Ridge panel, showing every section again.
+- **Not tested**: a real QGIS window (none here: its tests run QGIS without one; Esc there is tested as the
+  shortcut's own signal, not as a key press); a Mac; Windows beyond GitHub's run of the core suite.
 
 ## Open
 
