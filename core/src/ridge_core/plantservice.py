@@ -796,6 +796,31 @@ class PlantService:
             self.project, self.project.model.by_guid(guid), self.session.DRAWS_CLOUD_OPTIONS
         )
 
+    def hide_cloud_area(self, guid, outline) -> str:
+        """An area of a point cloud hidden (0.105.49): its points inside the outline (local) are not drawn. Returns
+        what to say; the app draws the cloud again."""
+        from . import pointclouds
+
+        n = pointclouds.hide_area(self.project, self.project.model.by_guid(guid), outline)
+        self.session.ifc_dirty = True
+        return f"Hidden: {n} area{'s' if n != 1 else ''} of this point cloud (its file is as it was)"
+
+    def show_cloud_areas(self, guid, every: bool = True) -> str:
+        """The area hidden last, or every one, shown again (0.105.49). Returns what to say."""
+        from . import pointclouds
+
+        el = self.project.model.by_guid(guid)
+        if every:
+            n = pointclouds.show_all(self.project, el)
+            said = f"All of it shown again ({n} hidden area{'s' if n != 1 else ''} let go)" if n else ""
+        else:
+            left = pointclouds.show_last(self.project, el)
+            said = f"The last hidden area is shown again; {left} still hidden"
+        if not said:
+            raise ValueError("No area of this point cloud is hidden")
+        self.session.ifc_dirty = True
+        return said
+
     def set_point_cloud_option(self, guid, key, value) -> None:
         """How a point cloud is shown (0.18.6), kept in the IFC; the app redraws it."""
         from . import pointclouds

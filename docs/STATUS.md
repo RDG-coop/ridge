@@ -5,9 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
+- **Built: 0.105.49** (branch `build/0.105.49`): areas of a point cloud hidden by outlines kept with it, drawn
+  or from the selected shape, in both apps. **Not tested:** PDAL's own run of the filter in QGIS (no PDAL on the
+  build computer: the pipeline is checked, as the clearings' is); real windows; a Mac.
 - **Built: 0.105.48** (branch `build/0.105.48`): point clouds are a kind in the draw order, over the terrain and
   under the hardscape; the draw order is a standard list; QGIS can leave the order to its Layers panel;
-  Clearing has a Labels checkbox. **Asked for, next:** polygons that hide parts of a point cloud. **Open:** a
+  Clearing has a Labels checkbox. **Open:** a
   92 second hang saving in QGIS (Fen 261224): not found; Refresh's late steps and a save's are now said one by
   one in the diagnostics file, and a hang is written after 30 seconds. **Not seen:** a real QGIS or Blender window, a Mac.
 - **Built: 0.105.47** (branch `build/0.105.47`): in Blender what is deleted by hand stays out of the view, and

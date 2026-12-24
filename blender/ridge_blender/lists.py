@@ -370,6 +370,57 @@ ONE_AT_A_TIME = ridge_panel.ONE_AT_A_TIME
 KEPT_SWITCH = {"work_areas": "ridge_work_area_on", "plans": "ridge_plans_on"}
 
 
+def _clouds_again() -> None:
+    """The point clouds drawn again after what they leave out changed (the clouds alone), and the list's options."""
+    from . import switches
+
+    SESSION.reload_point_clouds()
+    apply_saved()
+    switches.apply()  # (0.105.18: the sections' own switches have the last word, as after a whole redraw)
+    sync_options("point_clouds")
+
+
+def cloud_hide(ident, outline) -> str:
+    """An area of the picked point cloud hidden (0.105.49): its points inside the outline (local) not drawn."""
+    if not ident:
+        raise ValueError("Pick a point cloud in its list first")
+    said = SESSION.plants.hide_cloud_area(ident, outline)
+    _clouds_again()
+    return said
+
+
+def cloud_hide_selected(ctx, ident) -> str:
+    """The same, from the selected object's outline: a closed curve's first spline, or a mesh's hull."""
+    import shapely
+
+    obj = ctx.active_object
+    if obj is None or obj.type not in ("CURVE", "MESH") or obj.get("ridge_kind") or obj.get("ridge_guid"):
+        raise ValueError("Select a closed curve or a mesh of yours first: the points inside its outline are hidden")
+    from . import view
+
+    sc, world = SESSION.scale, view.world_of(obj)
+    if obj.type == "CURVE":
+        if not obj.data.splines:
+            raise ValueError("The curve has no points")
+        sp = obj.data.splines[0]
+        pts = [world @ (q.co.xyz if hasattr(q.co, "xyz") else q.co) for q in
+               (sp.points if len(sp.points) else sp.bezier_points)]  # fmt: skip
+        if len(pts) < 3:
+            raise ValueError("The curve has fewer than three points")
+        outline = shapely.Polygon([(v.x / sc, v.y / sc) for v in pts])
+    else:
+        outline = shapely.MultiPoint(
+            [((world @ v.co).x / sc, (world @ v.co).y / sc) for v in obj.data.vertices]
+        ).convex_hull
+    return cloud_hide(ident, outline)
+
+
+def cloud_show(ident, every: bool) -> str:
+    said = SESSION.plants.show_cloud_areas(ident, every=every)
+    _clouds_again()
+    return said
+
+
 def _kept(key):
     """The standard list of this key (listkinds), or None: one not moved there yet (0.71.0)."""
     from .ridge_core import listkinds
@@ -2010,7 +2061,7 @@ def options(key, ident):
         return panel.object_options(p, ident, SESSION.sid)  # described once for both apps
     if key == "point_clouds":  # how it's shown, kept in the IFC (0.18.6, Fen 261130)
         v = SESSION.plants.point_cloud_options(ident)
-        v.buttons = [("detail_here", "Full detail around the 3D cursor")]
+        v.buttons = [("detail_here", "Full detail around the 3D cursor"), *v.buttons]  # (0.105.49: and Hide an area)
     return v
 
 

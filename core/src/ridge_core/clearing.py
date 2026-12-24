@@ -1648,9 +1648,11 @@ def key(project, pid, cloud_guid="") -> str:
     return hashlib.sha1(repr(sorted(parts)).encode()).hexdigest()[:12]
 
 
-def pdal_pipeline(project, pid, src, out, workdir, cloud_guid="") -> list | None:
+def pdal_pipeline(project, pid, src, out, workdir, cloud_guid="", hidden=()) -> list | None:
     """The PDAL pipeline writing `out` (COPC) from the scan `src` without what the clearings of phase pid
-    take out; None when they take nothing. Its outlines go in a GeoJSON in workdir (the map's CRS)."""
+    take out; None when they take nothing. Its outlines go in a GeoJSON in workdir (the map's CRS). hidden
+    (0.105.49): the cloud's own hidden areas (local polygons, `pointclouds.hidden_areas`): every point inside one
+    is left out, whatever it is."""
     from pathlib import Path
 
     from . import phases
@@ -1669,10 +1671,15 @@ def pdal_pipeline(project, pid, src, out, workdir, cloud_guid="") -> list | None
                  "low": int("Forb" in kinds or "Grass" in kinds)}  # fmt: skip
         feats.append({"type": "Feature", "properties": props, "geometry": shapely.geometry.mapping(g)})
     trees = sorted(tree_ids(project, pid, cloud_guid)) if cloud_guid else []
-    if not feats and not trees and not suns:
+    hidden = [g for g in hidden if g is not None and not g.is_empty]
+    if not feats and not trees and not suns and not hidden:
         return None
     crs = project.crs_string() if hasattr(project, "crs_string") else f"EPSG:{project.epsg}"
     k = key(project, pid)
+    if hidden:
+        import hashlib
+
+        k += "h" + hashlib.sha1("".join(g.wkt for g in hidden).encode()).hexdigest()[:10]
 
     def written(name, features):
         gj = Path(workdir) / f"clearings_{k}_{name}.geojson"
@@ -1681,6 +1688,13 @@ def pdal_pipeline(project, pid, src, out, workdir, cloud_guid="") -> list | None
         return str(gj)
 
     stages, gone = [str(src)], []
+    if hidden:
+        hf = [{"type": "Feature", "properties": {"v": 1},
+               "geometry": shapely.geometry.mapping(project.geom_to_map(g))} for g in hidden]  # fmt: skip
+        stages.append({"type": "filters.ferry", "dimensions": "=>HiddenByHand"})
+        stages.append({"type": "filters.overlay", "dimension": "HiddenByHand", "datasource": written("hidden", hf),
+                       "column": "v"})  # fmt: skip
+        gone.append("(HiddenByHand == 1)")
     if feats:
         # 0.105.15 (Fen 261222: "all points in a normal point cloud that are in the clearing"): everything inside
         # but the ground, buildings and the vegetation of the types not ticked (kept_classes)

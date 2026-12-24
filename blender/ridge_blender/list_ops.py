@@ -759,6 +759,17 @@ class RIDGE_OT_list_action(bpy.types.Operator):
                 return _ok(self, "Draw breaks (curves) and spots (vertices of 'Spots') in the TIN's collection")
             if self.action == "detail_here":
                 return bpy.ops.ridge.detail_here()
+            # 0.105.49 (Fen 261224: "an option under point clouds to add polygon(s) that hide areas of the point
+            # cloud"): drawn corner by corner, or the selected shape's outline; the last or all shown again
+            if self.action == "cloud_hide_draw":
+                try:
+                    return bpy.ops.ridge.draw_dims("INVOKE_DEFAULT", into="CLOUD_HIDE", shape="LINE")
+                except RuntimeError:  # (no 3D view to draw in: said)
+                    return _fail(self, ValueError("Draw the area in the 3D view, or select a closed curve"))
+            if self.action == "cloud_hide_selected":
+                return _ok(self, lists.cloud_hide_selected(ctx, ident))
+            if self.action in ("cloud_show_last", "cloud_show_all"):
+                return _ok(self, lists.cloud_show(ident, self.action == "cloud_show_all"))
             if self.action == "cad_reread":  # (0.19) the linked drawing read again now
                 said = SESSION.cad.reread_cad(ident)
                 SESSION.build_view()
