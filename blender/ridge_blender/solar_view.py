@@ -416,6 +416,10 @@ def labels_to_draw() -> list:
     """[(text, (x, y, z) in the view, size: times the other labels')] of every banana shown (0.105.20, Fen 261222:
     "Can you have an input that makes the labels bigger?": each clearing's Label size)."""
     out = []
+    from .session import SESSION
+
+    if SESSION.project is None or not SESSION.clearings.labels_shown():  # (0.105.48: Clearing's Labels, off)
+        return out
     for o in bpy.data.objects:
         if o.get(KIND) != BANANA or o.hide_get() or o.hide_viewport:
             continue

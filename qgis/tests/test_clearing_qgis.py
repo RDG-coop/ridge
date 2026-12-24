@@ -119,6 +119,21 @@ def test_a_solar_clearings_lines_on_the_map(session):  # noqa: F811
     except AttributeError:  # QGIS 3.34
         along = QgsPalLayerSettings.Line
     assert s.layer("solar_banana").labeling().settings().placement == along
+    # 0.105.48 (Fen 261224: "a toggle for clearing labels ... at the top of the clearing panel above the list"):
+    # off, the banana's lines stay and none of them is labelled, however often it is drawn again
+    from test_session import _panel
+
+    d = _panel(s)
+    d.refresh_ui()
+    assert d.clearing_labels.isChecked() and s.layer("solar_banana").labelsEnabled()
+    d.clearing_labels.setChecked(False)
+    assert not s.clearings.labels_shown() and not s.layer("solar_banana").labelsEnabled()
+    s.load_clearings()
+    assert not s.layer("solar_banana").labelsEnabled() and s.layer("solar_banana").featureCount() > 0
+    d.refresh_ui()
+    assert not d.clearing_labels.isChecked()
+    d.clearing_labels.setChecked(True)
+    assert s.clearings.labels_shown() and s.layer("solar_banana").labelsEnabled()
     limits = s.layer("clearing_limits")
     # 0.105.19: each limit in its own color, as wide as Interface › Lines says
     from ridge_qgis.ridge_core import linework

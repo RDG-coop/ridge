@@ -69,7 +69,9 @@ def did(what: str) -> None:
 _DID = {"what": "", "at": 0.0}
 
 
-HANG_S = 120.0  # a step still running after this long writes where it is in the code to the diagnostics file
+# a step still running after this long writes where it is in the code to the diagnostics file (0.105.48: 30 s; it
+# was two minutes, and a Save that hung for 92 seconds, Fen 261224, wrote nothing)
+HANG_S = 30.0
 _HANG = {"depth": 0, "file": None}
 
 

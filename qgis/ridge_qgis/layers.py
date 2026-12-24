@@ -84,6 +84,19 @@ def _role_key(role: str) -> str:
     return "".join(c if c.isalnum() else "_" for c in role)
 
 
+FOLLOW_ENTRY = "draw_order_follow_layers"
+
+
+def follows_layers_panel() -> bool:
+    """Whether QGIS draws in its Layers panel's order, not Ridge's draw order (0.105.48; kept with the QGIS
+    project)."""
+    return bool(QgsProject.instance().readBoolEntry("ridge", FOLLOW_ENTRY, False)[0])
+
+
+def set_follows_layers_panel(on: bool) -> None:
+    QgsProject.instance().writeEntryBool("ridge", FOLLOW_ENTRY, bool(on))
+
+
 _ORDER_HOOK: dict = {}  # {"root": the layer tree hooked, "session": a weak reference to the session open}
 
 
@@ -616,6 +629,12 @@ class LayersMixin:
         from . import work_area
 
         root = QgsProject.instance().layerTreeRoot()
+        if follows_layers_panel():
+            # 0.105.48 (Fen 261224: "a toggle to just have the QGIS layer order drive the draw order"): no order of
+            # Ridge's: QGIS draws as its Layers panel lists them
+            if root.hasCustomLayerOrder():
+                root.setHasCustomLayerOrder(False)
+            return
         _ORDER_HOOK["session"] = weakref.ref(self)  # (one hook for the project's tree, to whichever session is open)
         if _ORDER_HOOK.get("root") is not root:
             root.addedChildren.connect(_order_again)
@@ -666,15 +685,19 @@ class LayersMixin:
 
         contours = [lyr for lyr in lines if role_of(lyr) in draworder.ROLES["contours"]]
         lines = [lyr for lyr in lines if lyr not in contours]
+        # (0.105.48, Fen 261224: "add the point clouds to the draw order, and put them between hardscape and
+        # terrain": they were of no kind, over everything)
+        clouds = [lyr for lyr in rest if draworder.kind_of_role(role_of(lyr)) == "pointclouds"]
+        rest = [lyr for lyr in rest if lyr not in clouds]
         at = next((k for k, lyr in enumerate(rest) if role_of(lyr).startswith("terrain:")), len(rest))
-        of = {"terrain": under + rest[at:], "hardscape": paving, "contours": contours}
+        of = {"terrain": under + rest[at:], "hardscape": paving, "contours": contours, "pointclouds": clouds}
         upper = rest[:at]
         for kind in ("planting", "objects", "structures"):
             of[kind] = [lyr for lyr in upper if draworder.kind_of_role(role_of(lyr)) == kind]
         other = [lyr for lyr in upper if not any(lyr in of[k] for k in ("planting", "objects", "structures"))]
         ranked = [lyr for kind in reversed(draworder.order(self.project)) for lyr in of[kind]]
         order = mask + above + lines + other + ranked + beneath_all
-        if not lines and not under and not paving and not above and not contours:
+        if not lines and not under and not paving and not above and not contours and not clouds:
             return
         if not root.hasCustomLayerOrder() or [x.id() for x in root.customLayerOrder()] != [x.id() for x in order]:
             root.setCustomLayerOrder(order)
@@ -2602,7 +2625,18 @@ class LayersMixin:
         from .ridge_core import linework
 
         styles.line_weight(self.layer("solar_banana"), linework.kind(self.project, "solar_banana").mm)
+        self.clearing_labels_now()
         return {"solar_banana"}
+
+    def clearing_labels_now(self) -> None:
+        """The banana's months and hours labelled or not, as Clearing's Labels says (0.105.48)."""
+        lyr = self.layer("solar_banana")
+        if lyr is None:
+            return
+        on = self.clearings.labels_shown()
+        if bool(lyr.labelsEnabled()) != on:
+            lyr.setLabelsEnabled(on)
+            lyr.triggerRepaint()
 
     def load_buildings(self, group=None) -> set:
         """The buildings (0.32, Fen 261206; 0.33 every building, Structures), standing in this state's phase and

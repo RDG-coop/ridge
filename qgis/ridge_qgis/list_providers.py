@@ -2695,6 +2695,22 @@ class _ForestMix(_Provider):
         self._changed()
 
 
+class _DrawOrder(_Kept):
+    """Interface › Draw order (the standard list, 0.105.48): a row moved, and the layers are in the new order."""
+
+    def __init__(self, dock):
+        super().__init__(dock, "draw_order")
+
+    def move(self, i, step):
+        try:
+            if self.s.kept_move(self.key, i, step):
+                self.s.lines_on_top()
+                self._changed()
+        except Exception as e:
+            return self.dock._report(e)
+        return None
+
+
 class _Clearings(_Kept):
     """Clearing (0.31, Fen 261205; the standard list 0.105.9): areas cleared at a phase. + makes one over the
     selected polygon (any layer); its phase and the plant types it clears in its options. QGIS's own: its +, and

@@ -298,6 +298,10 @@ class RIDGE_OT_list_move(bpy.types.Operator):
             if not SESSION.kept_move("clearing", ident, self.step):
                 return {"CANCELLED"}
             _clearing_redraw()
+        elif self.key == "draw_order":  # (0.105.48: the standard list; what hides the contours follows the order)
+            if not SESSION.kept_move("draw_order", ident, self.step):
+                return {"CANCELLED"}
+            SESSION.build_view()
         elif not SESSION.move_in_list(self.key, ident, self.step):
             return {"CANCELLED"}
         lists.sync()

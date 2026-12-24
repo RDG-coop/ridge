@@ -150,6 +150,16 @@ def test_the_solar_banana_is_drawn_when_asked_for(opened):  # noqa: F811
     s.build_view()  # (again: the same mesh, the same labels)
     (again,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
     assert again.data.name == data and solar_view.label_points() == points
+    # 0.105.48 (Fen 261224: "a toggle for clearing labels ... at the top of the clearing panel above the list"):
+    # off, none of the months and hours is drawn, and the banana stays; kept with the project
+    assert s.clearings.labels_shown()
+    assert bpy.ops.ridge.clearing_labels() == {"FINISHED"}
+    assert not s.clearings.labels_shown() and solar_view.label_points() == [] and s.ifc_dirty
+    s.build_view()
+    assert solar_view.label_points() == []
+    assert [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    assert bpy.ops.ridge.clearing_labels() == {"FINISHED"}
+    assert s.clearings.labels_shown() and solar_view.label_points() == points
     lists.set_option("clearing", guid, "ShowBanana", False)
     assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
     assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA_LINES]

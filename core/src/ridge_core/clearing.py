@@ -1149,6 +1149,17 @@ def all_on(project, sid=None) -> bool:
         return True
 
 
+def labels_shown(project) -> bool:
+    """Whether the clearings' labels are drawn: a solar banana's months and hours (0.105.48, Fen 261224: "add a
+    toggle for clearing labels ... at the top of the clearing panel above the list"). The project's, the same in
+    every iteration and both apps. Display only."""
+    return not bool((cached_pset(project.ifc_project, "Ridge_Project") or {}).get("ClearingLabelsOff"))
+
+
+def set_labels_shown(project, on: bool) -> None:
+    project._set_pset(project.ifc_project, "Ridge_Project", {"ClearingLabelsOff": not bool(on)})
+
+
 def set_all_on(project, on: bool, sid=None) -> None:
     sid = sid or state_of(project)
     try:

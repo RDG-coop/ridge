@@ -24,6 +24,8 @@ from .pset_cache import cached_pset
 
 KINDS = (  # (key, what the list shows), bottom to top: Ridge's own order
     ("terrain", "Terrain"),
+    # (0.105.48, Fen 261224: "add the point clouds to the draw order, and put them between hardscape and terrain")
+    ("pointclouds", "Point clouds"),
     ("hardscape", "Hardscape"),
     ("contours", "Contours"),
     ("planting", "Plants and planting areas"),
@@ -61,6 +63,8 @@ def kind_of_role(role: str) -> str:
         return "objects"
     if role.startswith("terrain:"):
         return "terrain"
+    if role.startswith("survey:"):  # (0.105.48: a point cloud's layer)
+        return "pointclouds"
     return ""
 
 
@@ -116,6 +120,19 @@ def over(project, a: str, b: str) -> bool:
     """Whether kind a is drawn over kind b."""
     now = order(project)
     return a in now and b in now and now.index(a) > now.index(b)
+
+
+def said(project, kind: str) -> str:
+    """What a kind is drawn over and under, in words (the list's line for the row picked)."""
+    now = order(project)
+    if kind not in now:
+        return ""
+    i = now.index(kind)
+    if i == 0:
+        return f"{LABELS[kind]}: drawn under everything else in the list"
+    if i == len(now) - 1:
+        return f"{LABELS[kind]}: drawn over everything else in the list"
+    return f"{LABELS[kind]}: drawn over {LABELS[now[i - 1]]}, under {LABELS[now[i + 1]]}"
 
 
 def rows(project) -> list:

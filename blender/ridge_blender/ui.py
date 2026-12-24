@@ -1702,6 +1702,10 @@ class RIDGE_PT_clearing(_RidgeSection, bpy.types.Panel):
 
     def draw(self, ctx):
         col = self.layout.column()
+        # 0.105.48 (Fen 261224: "a toggle for clearing labels ... at the top of the clearing panel above the list")
+        on = SESSION.project is not None and SESSION.clearings.labels_shown()
+        col.operator("ridge.clearing_labels", text=panel.LABELS["clearing_labels"],
+                     icon="CHECKBOX_HLT" if on else "CHECKBOX_DEHLT", emboss=False)  # fmt: skip
         lists.draw(col, ctx, "clearing", add_operator="ridge.add_clearing", move=True)  # (0.105.17: their order)
 
 
@@ -1981,7 +1985,7 @@ class RIDGE_PT_lines(_RidgeSection, bpy.types.Panel):
 
 class RIDGE_PT_draw_order(_RidgeSection, bpy.types.Panel):
     """Draw order (0.105.26, Fen 261222: "a draw order list for major elements where the order matters"): the top of
-    the list over everything below it; each row moved up or down."""
+    the list over everything below it; each row moved up or down (0.105.48: the standard list)."""
 
     bl_label = panel.section("draw_order").title
     bl_parent_id = "RIDGE_PT_interface"
@@ -1991,18 +1995,8 @@ class RIDGE_PT_draw_order(_RidgeSection, bpy.types.Panel):
     def draw(self, ctx):
         col = self.layout.column(align=True)
         lists.info_line(col, panel.about("about:draw_order"))
-        rows = SESSION.draw_order_rows() if SESSION.project is not None else []
-        for k, (key, label) in enumerate(rows):
-            row = col.row(align=True)
-            row.label(text=label)
-            up = row.row(align=True)
-            up.enabled = k > 0
-            op = up.operator("ridge.draw_order_move", text="", icon="TRIA_UP")
-            op.kind, op.up = key, True
-            down = row.row(align=True)
-            down.enabled = k < len(rows) - 1
-            op = down.operator("ridge.draw_order_move", text="", icon="TRIA_DOWN")
-            op.kind, op.up = key, False
+        # (0.105.48, Fen 261224: "this draw order panel should just be a standard list too": its arrows only)
+        lists.draw(col, ctx, "draw_order", move=True, remove=False, rows=7)
 
 
 class RIDGE_PT_readout(_RidgeSection, bpy.types.Panel):

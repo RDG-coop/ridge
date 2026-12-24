@@ -568,6 +568,7 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
         core_refresh(project, sid=self.sid, progress=Progress(progress, 2, 40))
         self._write_site_latlon(project)  # (0.42: its centre, for Blender's Sun Position)
         progress(40, "Saving IFC")
+        ridge_log.started("Save: writing the IFC")  # (0.105.48: each of a save's steps in the diagnostics file)
         if keep_mine:
             merge.overwrite(project)
             result = "kept"
@@ -577,6 +578,7 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
         self.ifc_dirty = False
         self.last_saved = time.time()
         self.saved_over_recovery()  # (Fen 261213: the unsaved-work note stayed after saving)
+        ridge_log.started("Save: preparing what QGIS draws")
         self.prepared = self.prepare_display(progress)
         from . import contours
 

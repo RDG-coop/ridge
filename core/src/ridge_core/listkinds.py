@@ -1160,3 +1160,37 @@ class XSections(KeptList):
         if str(action).startswith("xsection_"):
             return s.xsections.xsection_action(ident, action)
         raise KeyError(action)
+
+
+@register
+class DrawOrder(KeptList):
+    """Interface › Draw order (0.105.26; the standard list 0.105.48, Fen 261224: "Seems like this draw order panel
+    should just be a standard list too"): the major kinds of element, the top of the list drawn over what is below
+    it. Its rows are Ridge's own: moved with the arrows, never added, renamed or removed."""
+
+    key = "draw_order"
+    moves = True
+    renamable = False
+
+    def items(self, s):
+        from . import draworder
+
+        if s.project is None:
+            return []
+        return [Item(k, label, kind="draw_order") for k, label in draworder.rows(s.project)]
+
+    def options(self, s, ident):
+        from . import draworder
+
+        if s.project is None or ident not in draworder.LABELS:
+            return None
+        v = OptionsView(length=unit_text(s.project))
+        v.lines = [draworder.said(s.project, ident)]
+        return v
+
+    def remove(self, s, ident):
+        raise ValueError("The draw order's rows are Ridge's own: move one with the arrows")
+
+    def move(self, s, ident, step):
+        """Up the list (-1) is drawn over one more kind."""
+        return s.move_draw_order(ident, step < 0)

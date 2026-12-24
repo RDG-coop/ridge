@@ -207,6 +207,21 @@ class ClearingService:
 
         return self.project is None or clearing.all_on(self.project, self.session.sid)
 
+    def labels_shown(self) -> bool:
+        from . import clearing
+
+        return self.project is None or clearing.labels_shown(self.project)
+
+    def set_labels_shown(self, on: bool) -> bool:
+        """The clearings' labels drawn or not (0.105.48). Returns whether it changed; the app draws again."""
+        from . import clearing
+
+        if self.project is None or clearing.labels_shown(self.project) == bool(on):
+            return False
+        clearing.set_labels_shown(self.project, bool(on))
+        self.session.ifc_dirty = True
+        return True
+
     def set_all_on(self, on: bool) -> bool:
         """The Clearing section's own switch (0.105.23): off, no clearing clears in this design state from the next
         Refresh (its trees back, its point clouds whole); on, each that is itself on clears again. Returns whether

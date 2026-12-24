@@ -4,6 +4,34 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.48: point clouds in the draw order; the draw order a standard list; QGIS can follow its Layers panel; Clearing's Labels
+Fen 261224.
+
+- **Point clouds in the draw order** ("add the point clouds to the draw order, and put them between hardscape and
+  terrain"). A new kind, Point clouds, just over Terrain in Ridge's own order (`draworder.KINDS`). In QGIS a point
+  cloud's layer was of no kind and drawn over everything; it is now where its row is. A project that kept an
+  order before has Point clouds put in just under Hardscape. Blender draws in three dimensions: nothing changes
+  there.
+- **The draw order is a standard list** ("Seems like this draw order panel should just be a standard list too"):
+  `listkinds.DrawOrder`, the twenty-first: the same list as every other in both apps, with its arrows only (no +,
+  no bin, no rename: its rows are Ridge's own), and a line under it saying what the picked row is drawn over and
+  under. Each app's own rows of labels and arrows, and Blender's `ridge.draw_order_move`, are gone.
+- **QGIS: Follow the Layers panel** ("in QGIS, could there be a toggle to just have the QGIS layer order drive the
+  draw order"). A checkbox over the list, kept with the QGIS project: on, Ridge sets no layer order (QGIS draws
+  as its Layers panel lists them, grading lines and the work area's mask included) and the list is greyed; off,
+  Ridge's order is back.
+- **Clearing: Labels** ("CAn you also add a toggle for clearing labels? That can be at the top of the clearing
+  panel above the list"). A checkbox over the Clearing list in both apps, kept with the project
+  (Ridge_Project.ClearingLabelsOff): off, a solar banana's months and hours are not drawn; its lines stay.
+- **A long hang saving in QGIS, not found yet; the file now says where** ("I just had a long hang when saving a
+  QGIS file"). The diagnostics file had "Started: Save" at 10:38:28 and "Saved" at 10:40:00, with the bar at
+  "Putting plants and objects on the terrain" and nothing written between: 92 seconds, under the two minutes at
+  which a hang was written. Everything Refresh does after the terrain (objects and plants put on the ground,
+  the alignments, the hardscape's bodies, the retaining walls' bodies) was one step. Each is now said before it
+  starts and timed when it takes over a second (`refresh._step`), a save's own steps are said in QGIS, and where
+  the code is is written after 30 seconds, not 120 (`log.HANG_S`). The cause is not known: a hardscape's options
+  had been changed just before the save, so its bodies are the first guess.
+
 ## 0.105.47: what is deleted by hand in Blender stays deleted when the view is drawn again
 Fen 261224, of 0.105.46's open question: the entourage object's row "Stayed after Refresh".
 

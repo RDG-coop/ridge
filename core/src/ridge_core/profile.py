@@ -58,6 +58,12 @@ PSETS = (
         (
             _p("RidgeVersion", "str", DERIVED, "The Ridge version that last wrote the file"),
             _p("ClearingsOff", "str", AUTHORED, "0.105.23: JSON, the iterations in which no clearing clears"),
+            _p(
+                "ClearingLabelsOff",
+                "bool",
+                AUTHORED,
+                "0.105.48: the clearings' labels (a banana's months and hours) not drawn",
+            ),
             _p("DrawOrder", "str", AUTHORED, "0.105.26: JSON, the major elements' draw order, bottom to top"),
             _p("Vehicles", "str", AUTHORED, "0.105.29: JSON, Lib › Vehicles: each one's name and lengths"),
             _p(
