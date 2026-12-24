@@ -410,7 +410,9 @@ def _own_footprint(project, el, sid, grade, prm):
         if prm["Shape"] == LINEAR and _widths(prm):  # its own stations' widths (0.18)
             return shapely.make_valid(_varying_strip(d.arm.line, prm, width or float(d.profile.base_width), side, ft))
         if prm["Shape"] == AREA or (width <= 0 and side == "centre"):
-            region = d.region  # the cross-section's base width at each station (it changes with them)
+            # the cross-section's base width at each station (it changes with them); an Area's own outline, not the
+            # pieces built round its edge (0.105.41: a patio's paving stops at its wall)
+            region = d.core
         else:
             line = d.arm.line
             if width <= 0:

@@ -383,6 +383,8 @@ def exact_tile(before, box, design, rails: Rails, ground_before):
     lines += [shapely.LineString(seg[:, :2]) for seg in rails.creases]  # Mitred corners: the creases
     if rails.closed is False:  # a Linear's own line: its crown, a breakline too (and its cross-section's points)
         lines.append(shapely.LineString(rails.armature[:, :2]))
+    # (0.105.41: and an Area's own edge and its pieces' lines round it, when its cross-section has pieces)
+    if rails.closed is False or getattr(design, "edge", None) is not None:
         inner = [shapely.LineString(q[:, :2]) for q in rails.inner if len(q) > 1]
         if inner:  # kept just inside the base edge (0.10.0)
             within = shapely.Polygon(rails.base_edge[:, :2]).buffer(-0.05)  # (not "inside": the points' mask)

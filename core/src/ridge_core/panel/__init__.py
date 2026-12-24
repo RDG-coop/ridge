@@ -4004,9 +4004,14 @@ def wall_options(project, sid, ident, grade=None) -> OptionsView | None:
             v.fields.append((replace(f, depends=""), w.values.get(f.key, defaults.get(f.key))))
     n = len(xsections.users(project, w.section))
     both = " (both sides: one piece)" if str(w.values.get("side") or "both") == "both" else ""
-    v.lines.append(f"On {grading.tag_of(w.linear)} {w.linear.Name or ''}".rstrip() + f", {w.side} side{both}")
+    on = f"{grading.tag_of(w.linear)} {w.linear.Name or ''}".rstrip()
+    if w.side == retaining.AREA_SIDE:  # (0.105.41: an Area's wall, round its edge)
+        v.lines.append(f"Round the edge of {on}, on the outside")
+    else:
+        v.lines.append(f"On {on}, {w.side} side{both}")
     v.lines.append(f"These are cross-section “{w.section}”'s: a change here changes "
-                   + ("only this Alignment (nothing else uses it)" if n <= 1 else f"all {n} that use it")
+                   + (f"only this {'Area' if w.side == retaining.AREA_SIDE else 'Alignment'} (nothing else uses it)"
+                      if n <= 1 else f"all {n} that use it")
                    + ". Its place, side and taper: Cross-sections ▸ Pieces")  # fmt: skip
     if w.others:
         v.lines.append("Further along, " + ", ".join(f"“{o}”" for o in w.others) + " has this wall with its own "

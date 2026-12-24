@@ -88,6 +88,9 @@ class Row:
         return guid_of(self.key())
 
 
+AREA_SIDE = "edge"  # (0.105.41) the side an Area's wall is on: round its edge
+
+
 def _name(el, tag, side) -> str:
     from . import grading, xsections
 
@@ -104,6 +107,12 @@ def _found(project, el, prof=None, secs=None) -> dict:
         prof = profiles.get(project, prm["Profile"]) or profiles.preset(prm["Profile"], project)
     if prof is None:
         return {}
+    if grading.kind_of(el) == grading.AREA:  # (0.105.41) an Area: the walls of its own cross-section, round its edge
+        sec = sections.Section.of(prof)
+        side = "left" if len(sec.left) >= len(sec.right) else "right"
+        r = xsections.recipe(project, prof)
+        return {(AREA_SIDE, tag): [(0.0, r.pieces[i] if i < len(r.pieces) else {}, prof.name, i)]
+                for sd, tag, _where, i in sec.walls if sd == side}  # fmt: skip
     secs = secs or sections.of(project, el, prof)
     found = {}
     for d0, sec, _label in secs.entries:
@@ -116,11 +125,15 @@ def _found(project, el, prof=None, secs=None) -> dict:
 
 
 def rows(project, sid) -> list[Row]:
-    """Every wall of the state's Alignments, a row each (a wall on both sides: two rows, one piece)."""
+    """Every wall of the state's Alignments, a row each (a wall on both sides: two rows, one piece), and of its
+    Areas (0.105.41: round an Area's edge, one row)."""
     from . import grading, log, wallop
 
     out = []
-    for el in grading.elements(project, grading.LINEAR, sid=sid):
+    for el in [
+        *grading.elements(project, grading.LINEAR, sid=sid),
+        *grading.elements(project, grading.AREA, sid=sid),
+    ]:
         if wallop.is_wall(el):
             # 0.56.4 (Fen 261213: "when the retaining wall was made, the wall itself would show up in the hardscape
             # list, so that its settings could be tweaked"): a Retaining Wall operation's wall, a row of its own
@@ -304,10 +317,12 @@ def _one_wall(el, side, tag, piece, run, inner, outer, zi, zo, near, far, cap, b
 
 
 def walls(project, el, sid, grade=None, spacing=None) -> list[Wall]:
-    """An Alignment's retaining walls (none when its cross-sections have none)."""
+    """An Alignment's retaining walls (none when its cross-sections have none); an Area's, round its edge
+    (0.105.41: its edge is the line, the outside its right)."""
     from . import grading, profiles, sections, xsections
 
-    if grading.kind_of(el) != grading.LINEAR:
+    area = grading.kind_of(el) == grading.AREA
+    if grading.kind_of(el) != grading.LINEAR and not area:
         return []
     if grade is None:
         from .sampling import GradeSampler
@@ -317,14 +332,23 @@ def walls(project, el, sid, grade=None, spacing=None) -> list[Wall]:
     prof = profiles.get(project, prm["Profile"]) or profiles.preset(prm["Profile"], project)
     if prof is None:
         return []
-    secs = sections.of(project, el, prof)
-    found = _found(project, el, prof, secs)
-    if not found:
-        return []
-    design = grading.Design(project, el, grade.sample)
-    if design.sections is None:
-        return []
-    line = design.arm.points[:, :2]
+    if area:
+        found = {("right", tag): at for (_side, tag), at in _found(project, el, prof).items()}
+        if not found:
+            return []
+        design = grading.Design(project, el, grade.sample, sid=sid)
+        if design.edge is None:
+            return []
+        secs, line = design.edge, design.ring
+    else:
+        secs = sections.of(project, el, prof)
+        found = _found(project, el, prof, secs)
+        if not found:
+            return []
+        design = grading.Design(project, el, grade.sample)
+        if design.sections is None:
+            return []
+        line = design.arm.points[:, :2]
     cum, u = sections._frame(line)
     ft = 0.3048 / project.length_unit.metres
     step = float(spacing or ft * 1.0)
@@ -335,10 +359,11 @@ def walls(project, el, sid, grade=None, spacing=None) -> list[Wall]:
     out = []
     for (side, tag), at in sorted(found.items()):
         sign = 1.0 if side == "left" else -1.0
-        ws, _ss, masks = design.sections._points(d, side)
+        ws, _ss, masks = secs._points(d, side)
         before = np.full(len(d), np.nan)
         width = np.zeros(len(d))
-        for w, m, tags in zip(ws, masks, design.sections._tags(side)):
+        shown = AREA_SIDE if area else side  # (the side its name and key say)
+        for w, m, tags in zip(ws, masks, secs._tags(side)):
             if tag in tags:
                 j = tags.index(tag)
                 before[m] = w[:, :j].sum(axis=1)
@@ -389,7 +414,7 @@ def walls(project, el, sid, grade=None, spacing=None) -> list[Wall]:
                 blocks = [b for b in np.split(np.arange(len(run)), np.nonzero(np.diff(holds.astype(int)))[0] + 1)
                           if len(b) >= 2 and holds[b[0]]]  # fmt: skip
             for b in blocks:
-                w = _one_wall(el, side, tag, piece, run[b], inner[b], outer[b], zi[b], zo[b], near_k[b], far_k[b],
+                w = _one_wall(el, shown, tag, piece, run[b], inner[b], outer[b], zi[b], zo[b], near_k[b], far_k[b],
                               cap, batter, kind, len(runs) + len(blocks) - 1, len(out) + 1,
                               below)  # fmt: skip
                 if w is not None:
@@ -424,7 +449,10 @@ def all_walls(project, sid, grade=None) -> list[Wall]:
     from . import grading, log, operations
 
     out = []
-    for el in grading.elements(project, grading.LINEAR, sid=sid):
+    for el in [
+        *grading.elements(project, grading.LINEAR, sid=sid),
+        *grading.elements(project, grading.AREA, sid=sid),
+    ]:
         if not operations.enabled(project, el, sid):
             continue
         try:

@@ -4,6 +4,27 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.41: an Area builds the retaining wall (and the other pieces) of its cross-section
+Fen 261223: "I have an Area that has a cross section called 'Retaining wall patio' assigned to it. That cross
+section has a two foot retaining wall. But that retaining wall doesnt show up in the actual grading after refresh?"
+(0.105.39 said why; "please build, fine for that to be a separate build".)
+
+- **Built round the Area's edge, on the outside**, as along an Alignment: a retaining wall, a curb, a shoulder, a
+  swale, in the cross-section's order; the Area's cut and fill slopes start beyond them. The Area itself keeps its
+  size: the pieces are added outside its outline.
+- **A retaining wall** takes up its height at the edge: a patio 2 ft above the ground with a 2 ft wall is level to
+  its edge, drops at the wall, and meets the ground at the wall's foot with no slope. A wall lower than the fill is
+  followed by the fill slope from its foot. Where it is built is the piece's own setting, as on an Alignment: Cut
+  and fill (only where it holds fill: in cut there is no wall and the cut slope starts at the edge), Cut only, Fill
+  only.
+- **The wall itself** is drawn as a solid in both apps and is a row of the Hardscape list ("A1 Retaining wall 1
+  (edge)"), with its eye and its settings (height, thickness, cap, batter, footing, assembly), which are the
+  cross-section's piece's.
+- **A paving that follows the Area** stops at the Area's own outline, inside the wall.
+- **An Area already using a cross-section with pieces changes at its next Refresh**: it gets them. Its options say
+  what it builds ("Round its edge, from ..."), where 0.105.39 said it built none.
+- Corners are sharp unless the Area's base edge has a fillet, as an Alignment's are.
+
 ## 0.105.40: Iterations; one section alone in both apps; a solar clearing's Sun by and Secondary
 Fen 261223.
 
