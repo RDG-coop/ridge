@@ -108,6 +108,7 @@ class EditsMixin:
         d = self._diff()
         counts = {
             "moved": len(d["moved"]),
+            "resized": len(d["resized"]),
             "added": len(d["added"]),
             "deleted": len(d["deleted"]),
             "areas": sum(1 for c in d["grading"] if c[1] == grading.AREA),
@@ -149,6 +150,7 @@ class EditsMixin:
         bpy.context.view_layer.update()  # world matrices must be current before comparing
         out = {
             "moved": [],
+            "resized": [],  # (0.105.53) existing plants sized by hand in the view
             "added": [],
             "deleted": [],
             "reshaped": [],
@@ -206,6 +208,10 @@ class EditsMixin:
                     x, y = plant_where(obj)
                     if not obj.hide_viewport and (abs(x - st["matrix"][3]) > 1e-5 or abs(y - st["matrix"][7]) > 1e-5):
                         out["moved"].append(obj)
+                    from . import plant_looks
+
+                    if plant_looks.resized_by_hand(self, obj):  # (0.105.53: its size at the first phase)
+                        out["resized"].append(obj)
                 elif any(abs(a - b) > 1e-5 for a, b in zip(mat, st["matrix"])):
                     out["moved"].append(obj)
                 if kind == "object" and not obj.hide_viewport:
@@ -249,6 +255,38 @@ class EditsMixin:
             else:
                 out["deleted"].append(guid)
         return out
+
+    def _take_sizes(self, objs) -> int:
+        """Existing plants sized by hand in the view (0.105.53, Fen 261224: "If I scaled it to a size, I would want
+        the existing tree to retain that exact size"): each is that tall and that wide on the date shown, its age
+        at the first phase worked out from the height (`plantbrowser.set_size_now`); it grows on from there. In an
+        iteration it is that iteration's plant. Ridge draws it at that size itself from here."""
+        from . import plant_looks
+        from .ridge_core import log as ridge_log
+        from .ridge_core import plantbrowser
+
+        p, n = self.project, 0
+        when = self.timeline.timeline_date() if self.timeline.timeline_on else None
+        for obj in objs:
+            r = plant_looks.resized(obj)
+            if r is None:
+                continue
+            try:
+                el = plants.own(p, p.model.by_guid(obj[GUID]), self.sid)
+                seen = plantbrowser._size_now(p, el, when)
+                if seen is None:
+                    continue
+                plantbrowser.set_size_now(p, el, "HeightNow", float(seen["height"]) * r[1], when)
+                plantbrowser.set_size_now(p, el, "WidthNow", float(seen["spread"]) * r[0], when)
+                obj[plant_looks.DRAWN] = [float(q) for q in obj.scale]  # (taken: Ridge's to draw from here)
+                n += 1
+            except Exception as e:  # never silently: that one is put back as it was drawn
+                ridge_log.caught(e, f"taking {obj.name}'s size from the view")
+        if n:
+            self.timeline.forget_life()
+            ridge_log.did(f"{n} existing plant{'' if n == 1 else 's'} sized by hand in the view: kept as "
+                          f"{'its' if n == 1 else 'their'} size at the first phase")  # fmt: skip
+        return n
 
     # ------------------------------------------------------------------ Areas and Linears
 
@@ -464,6 +502,8 @@ class EditsMixin:
                 ridge_objects.set_matrix(p, el, view.placement_from_blender(obj, sc, p.origin[2]))
             else:
                 states.move(p, el, sid, list(np.array(obj.location) / sc - (0.0, 0.0, p.origin[2])))
+        if d["resized"]:
+            self._take_sizes(d["resized"])
         for obj in d["reshaped"]:
             el = p.model.by_guid(obj[GUID])
             verts, tris = view.mesh_from_blender(obj, sc)
@@ -554,6 +594,7 @@ class EditsMixin:
         return {
             "TIN inputs": tin_changes,
             "moved": len(d["moved"]),
+            "resized": len(d["resized"]),
             "added": len(d["added"]),
             "deleted": len(gone),
             "areas": sum(1 for c in d["grading"] if c[1] == grading.AREA),

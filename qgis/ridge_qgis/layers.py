@@ -1534,8 +1534,12 @@ class LayersMixin:
         return lyr
 
     def load_hardscape(self, group=None):
-        """Each hardscape's outline (0.12), colored by its top layer. Display only: a hardscape is
-        changed from its options (and its Linear or Area, which it follows)."""
+        """Each hardscape's outline (0.12), colored by its top layer. A hardscape that follows an Area or an
+        Alignment, or is a line with a width, is changed from its options and from what it follows. 0.105.53 (Fen
+        261224: "Still not seeing the hardscape edit options for items that arent attached to an alignment/area"):
+        an Area hardscape with its own outline is the person's shape: the layer can be edited when there is one,
+        and its reshaped outline is taken at Refresh (`reconcile._apply_hardscape_edits`); a change to any other
+        is said and drawn again as it was."""
         from .ridge_core import hardscape
         from .ridge_core.sampling import GradeSampler
 
@@ -1572,8 +1576,10 @@ class LayersMixin:
                   make_field("material", "str"), make_field("colour", "str")]  # fmt: skip
         lyr = self._sync_vector("hardscape", "MultiPolygon", Names.layer("hardscape"), fields, feats,
                                 styles.style_hardscape, group)  # fmt: skip
-        self.loaded.pop("hardscape", None)  # display only: never read as an edit
-        lyr.setReadOnly(True)
+        own = any(hardscape.own_outline(e) for e in els)
+        if not own:
+            self.loaded.pop("hardscape", None)  # all worked out: never read as an edit
+        lyr.setReadOnly(not own)
         self.load_seams(group)
         self.load_panel_lines(group, els, grade)
         return lyr

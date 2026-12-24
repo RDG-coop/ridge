@@ -29,6 +29,11 @@ comes with each project". "Under 'where graded over', the default should be 'hol
   `toggle_editing`; `list_providers.py` the operations' `edit`).
 - **An existing plant's size** (`core/src/ridge_core/plantlife.py` `age_for_height`; `plantbrowser.py`
   `plant_fields`, `set_size_now`, `set_plant_value`).
+- **Sized by hand** (`blender/ridge_blender/plant_looks.py` `DRAWN`, `resized`, `resized_by_hand`, `apply_life`;
+  `edits.py` `_diff`, `_take_sizes`), **scanned trees** (`core/src/ridge_core/fromscan.py` `_sized`), **marked
+  Existing** (`plantservice.py` `set_plant_status`).
+- **A hardscape's own outline in QGIS** (`core/src/ridge_core/hardscape.py` `own_outline`;
+  `qgis/ridge_qgis/layers.py` `load_hardscape`; `reconcile.py` `_apply_hardscape_edits`).
 - **Models** (`blender/ridge_blender/props.py` `ridge_models_offload`; `__init__.py` the save step; the hover
   text in `panel/texts.py`).
 - **A new paving** (`core/src/ridge_core/hardscape.py` `NEW_HOLD`, `add`).
@@ -41,11 +46,15 @@ comes with each project". "Under 'where graded over', the default should be 'hol
 - **A paving that follows something edits that thing**, with a line saying so, in place of a lock that says
   nothing.
 - **Tab is passed on** when the mouse is not over the map or a field is being typed in.
-- **Height typed, not a scale read from Blender**: Ridge sizes plant objects itself (growth, the season).
-- **Scanned trees left as they were**: their measured size is used by the solar clearings.
+- **A scale made by hand is told from Ridge's own** by the size Ridge wrote on the object when it drew it; only
+  an existing plant's is taken (Fen: an existing phase's plants are "not planted but inherited").
+- **Exact on the date shown**, not at the first phase: what is on screen is what was sized.
+- **Scanned trees grow** (Fen's answer): at the first phase they are the scan's size, as before; later they are
+  taller, which later phases' clearings and solar access will see.
 - **The models' default** also applies to a .blend that never had it switched.
-- **Not unlocked**: a hardscape with its own outline, soil units and test pits are the only locked QGIS layers
-  that are the person's own shapes; nothing applies an edit of them yet. Every other locked layer is worked out.
+- **The Hardscape layer is unlocked only while an own-outline Area hardscape is drawn**; a change to any other
+  feature in it is said and undone by the redraw. Soil units and test pits stay locked: nothing applies an edit
+  of them yet. Every other locked layer is worked out.
 
 ## Tested
 
@@ -60,5 +69,5 @@ comes with each project". "Under 'where graded over', the default should be 'hol
 ## Open
 
 - More grading speed needs changes to what is worked out, each measured on Site A, Site E and the wall bench.
-- Editing a hardscape's own outline, soil units and test pits in QGIS.
-- A size scaled by hand in Blender ("Take its size from the view").
+- Editing soil units and test pits in QGIS; a line hardscape's own line.
+- Point clouds' hidden areas as a list (asked for 261224, for the next build).

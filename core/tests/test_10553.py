@@ -140,3 +140,55 @@ def test_an_existing_tree_of_unknown_age_is_sized_at_the_first_phase_and_grows_o
     assert plantlife.age_for_height(v, 3.0, 60.0) is None and plantlife.age_for_height(v, 3.0, 4.0) == 3.0
     a = plantlife.age_for_height(v, 3.0, 27.5)
     assert 5.0 + plantlife.growth(a, 3.0, 40.0) * 45.0 == pytest.approx(27.5, abs=1e-6)
+
+
+def test_scanned_trees_grow_and_a_plant_marked_existing_is_the_first_phases(site, tmp_path):  # noqa: F811
+    """Fen 261224, of trees from Ridge Points: "they can grow relative to the mature height and width of the species
+    assigned to them" (they were full grown at the scan's size, whatever their species); and "if the tree is marked
+    existing, it goes into the Existing phase and follows these rules"."""
+    import datetime
+
+    import ifcopenshell.util.element
+    from test_fromscan import E0, H0, N0
+
+    from ridge_core import fromscan, phases, plantbrowser, plantlife, plants, states
+    from ridge_core.fromscan_sample import sample
+    from ridge_core.hostsession import HostSession
+
+    p = site
+    if len(phases.phases(p)) < 2:
+        phases.add_phase(p, "Proposed")
+    first, last = phases.phases(p)[0]["id"], phases.phases(p)[-1]["id"]
+    run = fromscan.open_run(sample(tmp_path / "site_points.gpkg", E0, N0, H0, version=5))
+    fromscan.bring_in_trees(p, run)
+    day0 = plantlife.phase_dates(p)[0][2]
+    grows = 0
+    for el in fromscan.scanned(p, "tree"):
+        t = ifcopenshell.util.element.get_type(el)
+        over = plantbrowser.own_values(el)
+        mature = plantlife.value(p, t, "MatureHeight")[0]
+        prep = plantlife.prepare(p, [el])[0]
+        now = plantlife.at(prep, day0)["height"]
+        later = plantlife.at(prep, day0 + datetime.timedelta(days=3653))["height"]
+        if "MatureHeight" in over:  # (taller than its species grows: full grown at the scan's height)
+            assert over["MatureHeight"] >= mature - 1e-6 and later == now
+        else:  # (smaller: it is the scan's height now, and grows toward its species')
+            assert "PlantedAge" in over and now < mature and later > now
+            grows += 1
+    assert grows  # (the made-up scan has trees smaller than their species grows)
+    # a plant placed in the Proposed phase, then marked Existing: the first phase's
+    s = HostSession()
+    s.project = p
+    s.sid = phases.base_of(p, last)
+    t = next(iter(plants.species_types(p).values()))
+    x, y, _z = states.position(p, fromscan.scanned(p, "tree")[0], s.sid)  # (on the ground: beside a tree)
+
+    class Level:  # (the made-up site has no ground here: any height does)
+        def sample(self, xy):
+            return [float(_z)] * len(xy)
+
+    new = plants.place_plant(p, t, x + 2.0, y + 2.0, Level(), sid=s.sid)
+    assert phases.phase_of(p, new) == last and not plantlife.planted_on(p, new)[1]
+    s.plants.set_plant_status([new.GlobalId], "Existing")
+    assert phases.phase_of(p, new) == first and plantlife.planted_on(p, new)[1]
+    assert states.visible(p, new, phases.base_of(p, first)) and states.visible(p, new, s.sid)

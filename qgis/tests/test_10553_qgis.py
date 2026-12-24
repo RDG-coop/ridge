@@ -106,3 +106,57 @@ def test_a_grading_edit_is_regraded_by_refreshs_own_step_not_while_edits_are_app
 
     new = max(plants.plants(s.project), key=lambda e: e.id())
     assert states.position(s.project, new, s.sid)[2] > z0 + 4.9 - 0.2
+
+
+def test_a_hardscape_with_its_own_outline_is_edited_in_its_layer(session):  # noqa: F811
+    """Fen 261224, three times: "I cant seem to edit hardscapes ... the Edit options are greyed out"; "Still not
+    seeing the hardscape edit options for items that arent attached to an alignment/area". An Area hardscape with
+    its own outline is the person's shape: the Hardscape layer can be edited when there is one, Edit puts it into
+    editing, its reshaped outline is taken at Refresh, and one deleted there is removed. One that follows an Area is
+    drawn from it: changed in the layer, it is said and drawn again as it was."""
+    import numpy as np
+
+    from ridge_qgis.ridge_core import grading, hardscape
+
+    s = session
+    _draw_pad(s)
+    p = s.project
+    area = grading.elements(p, grading.AREA, s.sid)[0]
+    x0, y0 = p.to_local_xy(PAD[0] - 90.0, PAD[1])
+    own = s.hardscape.add_hardscape(hardscape.AREA, "Court", coords=[(x0, y0), (x0 + 30, y0), (x0 + 30, y0 + 20),
+                                                                     (x0, y0 + 20)])  # fmt: skip
+    tied = s.hardscape.add_hardscape(hardscape.AREA, "Terrace", follows=grading.tag_of(area))
+    s.refresh()
+    lyr = s.layer("hardscape")
+    assert not lyr.readOnly() and hardscape.own_outline(p.model.by_guid(own))
+    assert not hardscape.own_outline(p.model.by_guid(tied))
+    d = _panel(s)
+    lst = d.lists["hardscape"]
+    lst.tree.setCurrentItem(None)
+    lst.tree.setCurrentItem(_row(lst, own))
+    assert lst.edit_current() is lyr and lyr.isEditable()  # (Edit: its own layer, in editing)
+    assert [f["ridge_guid"] for f in lyr.selectedFeatures()] == [own]
+
+    def feat(guid):
+        return next(f for f in s.layer("hardscape").getFeatures() if f["ridge_guid"] == guid)
+
+    before = np.asarray(hardscape.params(p.model.by_guid(own))["points"], float)[:, :2]
+    tied_before = feat(tied).geometry().asWkt(3)
+    for guid in (own, tied):  # (both moved 5 east in the layer)
+        f = feat(guid)
+        g = f.geometry()
+        g.translate(5.0, 0.0)
+        lyr.changeGeometry(f.id(), g)
+    assert s.pending_edits().get("hardscape")
+    s.refresh()
+    after = np.asarray(hardscape.params(p.model.by_guid(own))["points"], float)[:, :2]
+    assert sorted(map(tuple, np.round(after - (5.0, 0.0), 2))) == sorted(map(tuple, np.round(before, 2)))
+    assert feat(tied).geometry().asWkt(3) == tied_before  # (drawn again from its Area: as it was)
+    assert not s.pending_edits().get("hardscape")
+    # deleted in the layer: removed
+    lyr = s.layer("hardscape")
+    lyr.startEditing()
+    lyr.deleteFeature(feat(own).id())
+    s.refresh()
+    assert own not in [e.GlobalId for e in hardscape.elements(p, s.sid)]
+    assert s.layer("hardscape").readOnly()  # (only the one that follows its Area is left: worked out)

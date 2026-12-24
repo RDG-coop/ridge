@@ -1950,7 +1950,14 @@ phase is regraded the first time a height is asked of it, else by `core_refresh`
 widget that has it), and with no editable layer current edits the item of `panel_qt.LAST_EDITABLE`. **An
 existing plant's size at the first phase** (`plantbrowser.set_size_now`): `plantlife.age_for_height` reads
 `at`'s growth backwards (a bisection); the age is its own `PlantedAge`, a height past its species' its own
-`MatureHeight`, its width its own `MatureSpread` scaled so that it is that wide now.
+`MatureHeight`, its width its own `MatureSpread` scaled so that it is that wide now. **Sized by hand in
+Blender**: `plant_looks.apply_life` writes the scale it gives a plant's object on the object (`DRAWN`); one
+whose scale is off that by more than `BY_HAND`, of an existing plant, is not sized again (`resized_by_hand`),
+is listed by `edits._diff` as "resized", and `_take_sizes` sets its height and width on the timeline's date
+(`set_size_now(..., when)`: the age at the first phase is the age for that height less the years since). A
+scanned tree's size goes the same way (`fromscan._sized`). **QGIS's Hardscape layer** is read as edits only
+while an Area hardscape with its own outline is drawn (`hardscape.own_outline`; else `loaded` forgets it and
+the layer is read-only, as before): `reconcile._apply_hardscape_edits`.
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

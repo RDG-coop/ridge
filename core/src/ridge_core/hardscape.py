@@ -308,6 +308,14 @@ def remove(project, el, sid=states.BASE):
 # ---------- geometry ----------
 
 
+def own_outline(el) -> bool:
+    """Whether a hardscape's shape is the person's own outline (an Area hardscape that follows nothing): the one
+    kind whose shape is edited where it is drawn (0.105.53). One that follows an Area or an Alignment is drawn
+    from it; a line's outline is worked out from its line and width."""
+    prm = cached_pset(el, PSET) or {}
+    return prm.get("Shape") == AREA and not prm.get("Follows")
+
+
 def armature_of(project, ref: str, sid):
     """The Alignment or Area with id ref (L1, A1) visible in sid, or None."""
     from . import grading

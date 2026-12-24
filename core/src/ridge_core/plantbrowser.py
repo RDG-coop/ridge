@@ -517,26 +517,28 @@ def parse_date(text) -> str:
     return d.strftime("%Y%m%d")
 
 
-def _size_now(project, el):
-    """An existing plant on the first phase's date (`plantlife.at`), or None when it has no species or no date."""
+def _size_now(project, el, when=None):
+    """An existing plant on the first phase's date, or on `when` (`plantlife.at`), or None when it has no species or
+    no date."""
     from . import plantlife
 
     dates = plantlife.phase_dates(project)
     prep = plantlife.prepare(project, [el], dates)[0]
     if prep is None or not dates:
         return None
-    return {**plantlife.at(prep, prep["planted"] or dates[0][2]), "_prep": prep}
+    return {**plantlife.at(prep, when or prep["planted"] or dates[0][2]), "_prep": prep}
 
 
-def set_size_now(project, el, key, value) -> None:
-    """An existing plant's height or width at the first phase (0.105.53). Height: its age there is worked out
-    along its species' growth (`plantlife.age_for_height`) and kept as its own age; as tall as its Mature height
-    or taller, it is full grown and that height is its own Mature height. Width: kept as its own proportion (its
-    own Mature spread, so that it is this wide now); a plant that has not grown yet takes it as its planted
-    width. Empty or 0: its species' values again."""
+def set_size_now(project, el, key, value, when=None) -> None:
+    """An existing plant's height or width at the first phase (0.105.53), or on the date `when` (as it was sized by
+    hand in the view on the date shown: it is exactly that size on that date). Height: its age is worked out along
+    its species' growth (`plantlife.age_for_height`) and kept as its own age at the first phase; as tall as its
+    Mature height or taller, it is full grown and that height is its own Mature height. Width: kept as its own
+    proportion (its own Mature spread, so that it is this wide then); a plant that has not grown yet takes it as
+    its planted width. Empty or 0: its species' values again."""
     from . import plantlife
 
-    now = _size_now(project, el)
+    now = _size_now(project, el, when)
     if now is None:
         raise ValueError("This plant has no species or no phase date to work its size out from")
     prep, over = now["_prep"], own_values(el)
@@ -547,14 +549,15 @@ def set_size_now(project, el, key, value) -> None:
         if not empty:
             v = {**prep["v"]}
             t = ifcopenshell.util.element.get_type(el)
-            v["MatureHeight"] = plantlife.value(project, t, "MatureHeight")[
-                0
-            ]  # (its species': not a height typed before)
-            age = plantlife.age_for_height(v, prep.get("kind_age", v["PlantedAge"]), float(value))
+            v["MatureHeight"] = plantlife.value(project, t, "MatureHeight")[0]  # (its species': not one typed before)
+            kind_age = prep.get("kind_age", v["PlantedAge"])
+            age = plantlife.age_for_height(v, kind_age, float(value))
             if age is None:
                 over["MatureHeight"] = float(value)
             else:
-                over["PlantedAge"] = round(age, 3)
+                first = prep["planted"] or plantlife.phase_dates(project)[0][2]
+                since = plantlife.years_between(first, when) if when is not None else 0.0
+                over["PlantedAge"] = round(max(age - since, 0.0), 3)  # (its age at the first phase)
         project._set_pset(el, "Ridge_Plant", {OWN: json.dumps(over, sort_keys=True) if over else None})
         return
     over.pop("MatureSpread", None)

@@ -43,8 +43,19 @@ shown in the Lidar Scan ... age the tree to the relative proportion of its matur
 - **An existing plant's Height and Width at the first phase** (`plantbrowser.set_size_now`,
   `plantlife.age_for_height`): its age there is worked out along its species' growth and kept as its own, so it
   grows on with the years. As tall as its species' mature height or taller: full grown at that height. Its
-  width is kept as its own proportion. Trees from Ridge Points are as they were (their measured size is their
-  mature size); a size scaled by hand in Blender is still not read.
+  width is kept as its own proportion.
+- **An existing tree scaled by hand in Blender keeps that size** (Fen: "for existing trees, I may be adding a lot
+  of them quickly and custom, so it would be great if I could use blenders scale without a lot of data entry";
+  "If I scaled it to a size, I would want the existing tree to retain that exact size"). Ridge remembers the size
+  it drew each plant at (`plant_looks.DRAWN`); an existing plant whose size differs is read as an edit, as a
+  move is (`edits._diff` "resized", `_take_sizes`): it is that tall and that wide on the date shown, and Ridge
+  draws it so from then on. A drawing before the edit is applied leaves it as it was put. A planted (new) one
+  is put back: its size is how it was planted.
+- **Trees from Ridge Points grow** (Fen: "they can grow relative to the mature height and width of the species
+  assigned to them"): the scan's height and width are the tree's at the first phase (`fromscan._sized`), not its
+  own mature size. Trees already brought in change when they are brought in again.
+- **A plant marked Existing is the first phase's** (Fen: "if the tree is marked existing, it goes into the
+  Existing phase and follows these rules"; `plantservice.set_plant_status`).
 
 Fen 261224: "I think linked from disk is the move, and by disk I mean the Ridge Files folder that comes with
 each project"; "Under 'where graded over', the default should be 'hold its ground (a step)'".
@@ -53,8 +64,15 @@ each project"; "Under 'where graded over', the default should be 'hold its groun
   a .blend that never had it switched moves its models there at its next save.
 - **A new paving holds its ground with a step.** Those in a file already are as they were.
 
-Not done: the QGIS layers asked to be unlocked. Every locked layer is one Ridge works out, except a hardscape
-with its own outline, soil units and test pits, whose edits nothing applies yet.
+Fen 261224: "can you unlock all the layers in QGIS that dont need to be locked?"; "Still not seeing the hardscape
+edit options for items that arent attached to an alignment/area".
+
+- **An Area hardscape with its own outline is edited in QGIS's Hardscape layer** (`layers.load_hardscape`,
+  `reconcile._apply_hardscape_edits`, `hardscape.own_outline`): the layer can be edited when there is one; its
+  reshaped outline is taken at Refresh; one deleted there is removed. A change there to one that follows an
+  Area or an Alignment, or to a line with a width, is said and drawn again as it was.
+- Every other locked layer is one Ridge works out, except soil units and test pits, whose edits nothing applies
+  yet: not unlocked.
 
 Not tested: real windows other than what the pull request says; a Mac; Tab's focus on a Mac.
 
