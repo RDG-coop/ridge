@@ -3,7 +3,7 @@
 from test_session import _panel, session, site_layers  # noqa: F401 (the fixtures)
 
 
-def test_a_sections_pdf_and_dxf_are_saved_from_its_buttons(session, tmp_path):  # noqa: F811
+def test_a_sections_pdf_and_dxf_are_saved_from_its_buttons(session, tmp_path, monkeypatch):  # noqa: F811
     """Fen 261224: "Can you make the PDF export actually work, and also include a button that exports a DXF as
     well?" Each is saved where it is chosen (with no window to ask in: the project's Ridge Files > Drawings), on
     the section's paper, and said by its whole path."""
@@ -19,9 +19,13 @@ def test_a_sections_pdf_and_dxf_are_saved_from_its_buttons(session, tmp_path):  
     said = []
     d.result = lambda *a: said.append(a)
     prov = d.lists["sections"].provider
+    opened = []
+    from qgis.PyQt.QtGui import QDesktopServices
+
+    monkeypatch.setattr(QDesktopServices, "openUrl", staticmethod(lambda url: opened.append(url.toLocalFile()) or 1))
     pdf = prov.open_pdf(g)
     assert pdf == Path(p.path).parent / "Ridge Files" / "Drawings" / "Section - A-A.pdf" and pdf.is_file()
-    assert str(pdf) in said[-1][1]
+    assert str(pdf) in said[-1][1] and opened == [str(pdf)]  # (saved, said by its path, and opened)
     s.sections.set_section_option(g, "paper", "Arch C")
     chosen = prov.open_pdf(g, tmp_path / "out" / "mine.pdf")  # (as the Save dialog gives it)
     box = re.search(rb"/MediaBox \[([^\]]+)\]", chosen.read_bytes()).group(1).split()

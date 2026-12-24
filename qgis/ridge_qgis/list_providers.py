@@ -2387,8 +2387,7 @@ class _Sections(_Kept):
             return None
         with ridge_log.timed("section drawing"):
             pdf = self.s.sections.section_pdf(i, path=path)
-        if self.dock.iface is not None:
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(pdf)))
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(pdf)))
         self.dock.result("INFO", f"Section drawing saved: {pdf}")
         return pdf
 

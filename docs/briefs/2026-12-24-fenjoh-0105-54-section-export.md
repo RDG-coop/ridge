@@ -38,7 +38,10 @@ selector for the PDF too? Say all the Arch and Ansi paper sizes?"
 - Added: `core/tests/test_10554.py`, `qgis/tests/test_10554_qgis.py`, `blender/tests/test_10554_blender.py`;
   `core/tests/test_sectionviews.py` brought to the new fields.
 - Made on a copy of Site E and looked at as a PDF: 17 x 11 in fitted, and Arch D at 1 in = 10 ft.
-- Full runs: core, QGIS and Blender (the results in the pull request).
+- Full runs: core, QGIS and Blender (the results in the pull request). The first full run failed two older
+  section tests that held the earlier buttons (and that the PDF is opened with no window): brought up to date.
+  `test_099_qgis.py`'s crop test failed once in that run (a layer's coordinate system not read) and passed
+  alone and in the next full run: not from this change, as far as could be told.
 - **Not tested**: real windows (QGIS's Save dialog, Blender's file browser, the PDF opening after it is saved);
   a Mac; the DXF opened in a CAD program (read back by Ridge's own reader only).
 
