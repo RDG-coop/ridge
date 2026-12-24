@@ -1,6 +1,6 @@
 """QGIS Rasters in Blender (0.105.28, Fen 261222: "raster context ... draped on the terrain"): each raster kept in
 the project (`ridge_core.ctxrasters`: QGIS's picture of a raster layer, in Ridge Files › Rasters) as a mesh that
-follows the ground a little above it, the picture on it, in the QGIS Rasters collection under Context. Drawn again
+follows the ground a little above it, the picture on it, in the Rasters collection under Context. Drawn again
 only when the picture, its rectangle or the ground under it changed. Display only: never read as an element."""
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from .ridge_core import log as ridge_log
 KIND = "ridge_kind"
 RASTER = "context_raster"
 ID = "ridge_raster"
-FOLDER = ("rasters", "QGIS Rasters")
+FOLDER = ("rasters", "Rasters")  # (named QGIS Rasters until 0.105.42: one from its own file is no QGIS layer)
 LIFT_FT = 0.1  # above the ground, so the terrain does not show through it
 MAT = "Ridge raster: "
 
