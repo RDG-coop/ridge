@@ -90,3 +90,31 @@ def test_a_context_layers_categories_cased_lines_and_marker_lines_are_kept_for_b
     lyr.setRenderer(QgsSingleSymbolRenderer(plain()))
     s.store_layer_styles()
     assert all(layerstyles.feature_look(e) == "" for e in context.features(p, name))
+
+
+def test_a_protected_tree_is_marked_on_the_map(session):  # noqa: F811
+    """Fen 261222: protected trees "easy to spot in both apps". A plant marked Protected (never cut) has a gold
+    disc under it in its own layer; unmarked, the disc goes."""
+    from ridge_qgis.ridge_core import clearing, plants
+    from ridge_qgis.ridge_core.sampling import GradeSampler
+
+    s = session
+    p = s.project
+    t = plants.add_species(p, "Quercus alba", "White oak", 60.0, 30.0)
+    plants.set_plant_type(p, t, "Tree")
+    tree = plants.place_plant(p, t, 10.0, 12.0, GradeSampler(p, s.sid))
+    s.load_layers()
+    assert s.layer("protected_trees") is None
+    p.set_pset(tree, "Ridge_Plant", {"NeverCut": True})
+    clearing._CACHE.clear()
+    s.load_layers()
+    lyr = s.layer("protected_trees")
+    (f,) = list(lyr.getFeatures())
+    assert f["is"] == "Protected (never cut)" and lyr.readOnly() and lyr.name() == "Protected trees"
+    c = f.geometry().centroid().asPoint()
+    x, y = p.to_local_xy(c.x(), c.y())
+    assert abs(x - 10.0) < 0.1 and abs(y - 12.0) < 0.1 and f.geometry().area() > 0
+    p.set_pset(tree, "Ridge_Plant", {"NeverCut": False})
+    clearing._CACHE.clear()
+    s.load_layers()
+    assert s.layer("protected_trees").featureCount() == 0

@@ -2361,7 +2361,12 @@ def clearing_options(project, guid) -> OptionsView:
                f"over {area:,.0f} sq {u}",
                "Point clouds: the vegetation inside is not drawn from its phase on"]  # fmt: skip
     v.buttons.append(("habitat_effect", LABELS["habitat_effect"]))  # (0.47)
-    v.fields += _cleared_fields(el, [(f"clear_keep:{p.GlobalId}", f"{'Kept' if keep else 'Cut'}: {p.Name}")
+    guarded = sum(1 for p, _k in clearing.plants_inside(project, el) if clearing.protected(p))
+    if guarded:  # (0.105.44: its protected plants: left standing whatever its lists say)
+        v.lines.append(f"{guarded} protected plant{'s' if guarded != 1 else ''} inside it (never cut): left standing")
+    v.fields += _cleared_fields(el, [(f"clear_keep:{p.GlobalId}",
+                                      f"Protected: {p.Name}" if clearing.protected(p)
+                                      else f"{'Kept' if keep else 'Cut'}: {p.Name}")
                                      for p, keep in clearing.plants_inside(project, el)])  # fmt: skip
     return v
 
@@ -3303,8 +3308,9 @@ FIELDS["PlantOwn"] = (
           "“2 in. cal.”): sets this plant's planted height and width. Empty: its species'"),
     Field("PlantedDate", "Planted on", "str", "The date this plant was planted, YYYY-MM-DD (empty: its phase's)"),
     # 0.105.17 (Fen 261222: "Protected trees. A 'never cut' mark on a plant")
-    Field("NeverCut", "Never cut", "bool", "A solar clearing lists this plant among those in the sun's way and never "
-          "chooses it to cut (an Area clearing keeps a plant by its own Kept button)"),
+    Field("NeverCut", "Protected (never cut)", "bool", "No clearing ever removes this plant: an Area clearing "
+          "leaves it standing, a solar clearing lists it among those in the sun's way, says what keeping it costs "
+          "and never cuts it. Marked in both apps by a ring round it"),
 )  # fmt: skip
 FIELDS["OfficeLibrary"] = (
     Field("LibraryFolder", "Folder", "str", "The office plant library's folder on the shared drive (its four "

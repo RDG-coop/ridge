@@ -1268,11 +1268,45 @@ def _solar_cuts(project) -> dict:
     return got
 
 
+# 0.105.44 (Fen 261222: "Protected trees ... a tree no clearing ever cuts, even worked out again; how many hours of
+# sun keeping it costs; easy to spot in both apps. We're using this to save oaks that are hundreds of years old";
+# 261223: "Can you build all the items in the 'asked for by you but not built yet'"). A plant's Never cut mark
+# (0.105.17) held for solar clearings' choosing alone: an Area clearing still removed it, and so did a solar
+# clearing whose list had it ticked by hand or from before it was marked. Now no clearing removes it, whatever
+# its lists say: asked here, where every clearing's removals are worked out.
+PROTECTED_RING_FT = 4.0  # the least radius of the ring drawn round a protected tree (feet)
+
+
+def protected(plant) -> bool:
+    """Whether a plant is protected: marked Never cut, so no clearing of any kind removes it."""
+    return bool((cached_pset(plant, "Ridge_Plant") or {}).get("NeverCut"))
+
+
+def protected_plants(project, sid) -> list:
+    """The protected plants shown in a design state: [(plant, x, y, the radius of its ring)] (local): its crown
+    at maturity, or PROTECTED_RING_FT if that is smaller. For both apps to mark them."""
+    from . import plantlife, plants, states
+
+    ft = 0.3048 / project.length_unit.metres
+    out = []
+    for el in plants.plants(project):
+        if not protected(el) or not states.visible(project, el, sid):
+            continue
+        x, y, _z = states.position(project, el, sid)
+        t = _species(el)
+        try:
+            spread = float(plantlife.value(project, t, "MatureSpread")[0]) if t is not None else 0.0
+        except Exception:  # noqa: BLE001 (a species with no size: the least ring)
+            spread = 0.0
+        out.append((el, float(x), float(y), max(spread / 2.0, PROTECTED_RING_FT * ft)))
+    return out
+
+
 def removals(project, plant, events) -> dict:
     """{phase id: "Remove"} the clearings put on a plant (only in phases where it has no event of its own).
     plants.status_in merges these with the plant's own events."""
     found = _counted(project)
-    if not found:
+    if not found or protected(plant):  # (0.105.44: a protected plant: none)
         return {}
     from . import phases, plants, states
 
@@ -1322,10 +1356,11 @@ def removals_all(project, els, events: dict) -> dict:
         return own in chains[pid]
 
     own = {el.GlobalId: phases.phase_of(project, el) for el in els}
+    safe = {el.GlobalId for el in els if protected(el)}  # (0.105.44: no clearing removes a protected plant)
     for pid, keys in _solar_cuts(project).items():
         for el in els:
             g = el.GlobalId
-            if pid not in events[g] and f"plant:{g}" in keys and before(own[g], pid):
+            if g not in safe and pid not in events[g] and f"plant:{g}" in keys and before(own[g], pid):
                 out[g][pid] = "Remove"
     if not any(kinds for _el, _poly, _pid, kinds in found):
         return out
@@ -1341,7 +1376,7 @@ def removals_all(project, els, events: dict) -> dict:
         inside = shapely.contains_xy(poly, xy[:, 0], xy[:, 1])
         for k in np.flatnonzero(inside):
             g = els[k].GlobalId
-            if g in keep:
+            if g in keep or g in safe:
                 continue
             if kind[g] in kinds and pid not in events[g] and pid not in out[g] and before(own[g], pid):
                 out[g][pid] = "Remove"

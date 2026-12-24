@@ -725,6 +725,12 @@ class LayersMixin:
             roles.add("retaining_walls")
         roles |= self.load_planting_areas(sub["group:planting"])
         roles |= self.load_clearings(sub["group:planting"])  # 0.31
+        try:  # (0.105.44: protected trees, marked whether or not there is any clearing)
+            roles |= self._load_protected(sub["group:planting"])
+        except Exception as e:  # never silently, never in the way of the rest
+            from .ridge_core import log
+
+            log.caught(e, "marking the protected trees")
         roles |= self.load_buildings(sub["group:hardscape"])  # 0.32
         roles |= self.load_ground_rings(sub["group:planting"])
         roles |= self.load_section_lines(sub["group:terrain"])
@@ -2462,6 +2468,31 @@ class LayersMixin:
         styles.weigh_clearing_limits(self.layer("clearing_limits"), self.project)
         return roles | {"clearing_limits"}
 
+    def _load_protected(self, group) -> set:
+        """A gold disc under each protected tree of the state shown (0.105.44, Fen 261222: protected trees "easy to
+        spot in both apps"), as wide as its crown at maturity. Display only."""
+        from .ridge_core import clearing
+
+        rows = clearing.protected_plants(self.project, self.sid)
+        if not rows and self.layer("protected_trees") is None:
+            return set()
+
+        def discs(lyr):
+            out = []
+            for el, x, y, r in rows:
+                f = QgsFeature(lyr.fields())
+                g = self.project.geom_to_map(shapely.Point(x, y).buffer(r, 16))
+                f.setGeometry(geom_from_wkb(shapely.to_wkb(g)))
+                f.setAttributes([el.Name or "", "Protected (never cut)", "242,184,13,150"])
+                out.append(f)
+            return out
+
+        lyr = self._sync_vector("protected_trees", "Polygon", Names.layer("protected_trees"),
+                                [make_field("name", "str"), make_field("is", "str"), make_field("colour", "str")],
+                                discs, styles.style_wind, group)  # fmt: skip
+        lyr.setReadOnly(True)
+        return {"protected_trees"}
+
     def _load_crowns(self, found, group) -> set:
         """The trees as the sun sees them (0.105.17): each crown a circle as wide as the work-out takes it, red the
         ones cut, green the ones kept. Display only."""
@@ -2611,6 +2642,7 @@ class LayersMixin:
         "solar_banana",  # (0.105.15: many lines of one clearing, never an edit)
         "solar_sun",  # (0.105.17: its hours-of-sun map)
         "solar_crowns",
+        "protected_trees",  # (0.105.44: a disc under each protected tree, never an edit)
         "clearing_limits",
         "plant_canopy",  # (0.105.26: the trees' crowns as one shape, never an edit)
         "dimensions",  # (0.105.36: several lines of one dimension, never an edit)

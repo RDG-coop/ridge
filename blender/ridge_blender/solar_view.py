@@ -208,6 +208,36 @@ def build_crowns(session) -> int:
     return n
 
 
+PROTECTED = "protected_trees"
+
+
+def build_protected(session) -> int:
+    """A ring on the ground round each protected tree of the state shown (0.105.44, Fen 261222: protected trees
+    "easy to spot in both apps"): one object of lines, of the lines' kind "protected_tree" (Interface › Lines), in
+    Planting; taken away when there is none. Returns how many trees are ringed."""
+    import math
+
+    from . import linestyle
+    from .ridge_core import clearing
+
+    old = next((o for o in bpy.data.objects if o.get(KIND) == PROTECTED), None)
+    project = session.project
+    rows = clearing.protected_plants(project, session.sid) if project is not None else []
+    parent = view.collection("group:planting") if rows else None
+    if not rows or parent is None:
+        if old is not None:
+            linestyle.remove(old)
+        return 0
+    a = np.linspace(0.0, 2.0 * math.pi, 37)
+    rings = [np.column_stack([x + r * np.cos(a), y + r * np.sin(a)]) for _el, x, y, r in rows]
+    obj = linestyle.lines(session, "Protected trees", "protected_tree", parent, polylines=rings, old=old,
+                          ground=session.grade().sample, dash=(), tag={KIND: PROTECTED})  # fmt: skip
+    if obj is not None:
+        obj.hide_select = True
+        obj.show_in_front = True
+    return len(rows)
+
+
 SUN_MAP = "solar_sun_map"
 SUN_ATTR = "ridge_sun"
 

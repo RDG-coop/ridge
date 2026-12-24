@@ -65,6 +65,8 @@ KINDS = {
         # (0.105.17) the trees as the sun sees them: the crowns of those cut, and of those kept
         Kind("clearing_crown_cut", "Solar clearing: crowns cut", (0.85, 0.12, 0.10), 0.25, 1.0, None, False),
         Kind("clearing_crown_kept", "Solar clearing: crowns kept", (0.15, 0.55, 0.20), 0.25, 1.0, None, False),
+        # (0.105.44, Fen 261222: protected trees "easy to spot in both apps": a ring on the ground round each)
+        Kind("protected_tree", "Planting: protected trees' rings", (0.95, 0.72, 0.05), 0.6, 2.5, None, True),
         Kind("clearing_limit_cloud", "Clearing: limit, point cloud", (0.10, 0.50, 0.85), 1.75, 5.0),
         Kind("solar_banana", "Clearing: solar banana's lines", (0.95, 0.70, 0.05), 0.5, 2.0, None, False),
         # (0.105.40, Fen 261223: the Secondary sun's "separate second preview line")

@@ -460,6 +460,7 @@ class DisplayMixin:
             solar_view.build(self)
             solar_view.build_sun_maps(self)  # (0.105.17)
             solar_view.build_crowns(self)
+            solar_view.build_protected(self)  # (0.105.44: a ring round each protected tree)
         except Exception as e:  # never silently
             ridge_log.caught(e, "drawing the solar banana")
         try:  # (0.105.23) the Clearing section's switch as the file has it for this design state

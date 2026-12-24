@@ -131,3 +131,30 @@ def test_a_context_layers_classes_are_drawn_each_with_its_own_lines(opened):  # 
     layerstyles.drop_parts(p, role, set())
     s.build_view()
     assert set(drawn()) == {""}
+
+
+def test_a_protected_tree_has_a_ring_round_it(opened):  # noqa: F811
+    """Fen 261222: protected trees "easy to spot in both apps". A plant marked Protected (never cut) has a ring on
+    the ground round it, of a line kind of its own; unmarked, the ring goes."""
+    from ridge_blender import linestyle, solar_view, view
+    from ridge_blender.ridge_core import clearing, plants
+
+    s = opened
+    p = s.project
+    s.build_view()
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.PROTECTED]
+    tree = next(e for e in plants.plants(p) if "Oak" in (e.Name or "")) if any(
+        "Oak" in (e.Name or "") for e in plants.plants(p)) else plants.plants(p)[0]  # fmt: skip
+    p.set_pset(tree, "Ridge_Plant", {"NeverCut": True})
+    clearing._CACHE.clear()
+    s.build_view()
+    (ring,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.PROTECTED]
+    assert ring.get(linestyle.LINE_KIND) == "protected_tree" and ring.hide_select
+    assert solar_view.PROTECTED not in view.ELEMENT_KINDS and len(ring.data.vertices) >= 36
+    ((_el, x, y, r),) = clearing.protected_plants(p, s.sid)
+    xs = [v.co.x / s.scale for v in ring.data.vertices]
+    assert min(xs) < x - 0.8 * r and max(xs) > x + 0.8 * r  # (round the tree, as wide as its crown)
+    p.set_pset(tree, "Ridge_Plant", {"NeverCut": False})
+    clearing._CACHE.clear()
+    s.build_view()
+    assert not [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.PROTECTED]
