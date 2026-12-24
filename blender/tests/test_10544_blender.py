@@ -121,6 +121,9 @@ def test_a_context_layers_classes_are_drawn_each_with_its_own_lines(opened):  # 
         return float(np.mean([v.co.z for v in o.data.vertices])) / s.scale
 
     assert top(got["0~1"]) - top(got["0~0"]) > 0.3 * linework.lift(p)  # (the fill over its casing)
+    # the casing is the two bands either side of the fill (twice the fill's line), never under it: seen in a real
+    # window, a fill drawn on its casing showed in patches
+    assert len(got["0~0"].data.vertices) > 1.6 * len(got["0~1"].data.vertices)
     # the eye of the layer's row hides every one of them (they are all the layer's)
     from ridge_blender import lists
 
