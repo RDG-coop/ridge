@@ -185,6 +185,14 @@ AT = "ridge_at"  # on a building's object: where Ridge put its origin, in the wo
 DRAWN_AS = "ridge_drawn_as"  # on a building's object: its own name as Ridge drew it (0.105.39: a copy has another)
 
 
+def _at(obj):
+    """A building object's world matrix, right for one switched off in the view too (a section's cut switches off
+    what it slices; `view.world_of`, 0.105.45)."""
+    from . import view
+
+    return view.world_of(obj)
+
+
 def is_copy(obj) -> bool:
     """Whether a building's object is a copy made by hand of one Ridge drew (0.105.39, Fen 261223: "if I want to
     duplicate that object and do so by copying that object and pasting, then adding to the structure, it gets
@@ -217,7 +225,7 @@ def take_copies(session) -> int:
     n = 0
     for o in copies():
         try:
-            m = np.array(o.matrix_world)
+            m = np.array(_at(o))
             co = np.array([tuple(v.co) for v in o.data.vertices], float)
             world = (np.column_stack([co, np.ones(len(co))]) @ m.T)[:, :3]
             shape = (o.name, world / sc - (0.0, 0.0, oh), [list(p.vertices) for p in o.data.polygons])
@@ -363,7 +371,7 @@ def _world(obj) -> np.ndarray:
     """A mesh object's own vertices where they are in the view ((n, 3)); not what its modifiers make of them."""
     co = np.empty(len(obj.data.vertices) * 3, np.float32)
     obj.data.vertices.foreach_get("co", co)
-    m = np.array(obj.matrix_world, float)
+    m = np.array(_at(obj), float)
     return co.reshape(-1, 3).astype(float) @ m[:3, :3].T + m[:3, 3]
 
 
@@ -436,7 +444,7 @@ def carry_unseen() -> int:
             continue
 
         def delta(o):
-            return o.matrix_world @ Matrix.Translation([-float(v) for v in o[AT]])
+            return _at(o) @ Matrix.Translation([-float(v) for v in o[AT]])
 
         d0 = delta(seen[0])
         same = all(np.allclose(np.array(delta(o)), np.array(d0), atol=1e-5) for o in seen[1:])
@@ -444,7 +452,7 @@ def carry_unseen() -> int:
             continue  # (not moved, or its parts moved each their own way: nothing to follow)
         for o in unseen:
             if np.allclose(np.array(delta(o)), np.eye(4), atol=1e-6):
-                o.matrix_world = d0 @ o.matrix_world
+                o.matrix_world = d0 @ _at(o)
                 n += 1
     return n
 
@@ -458,7 +466,7 @@ def moved(session) -> dict:
             continue
         if o.get(KIND) != PART or not o.get(BUILDING) or o.get(BUILDING) in out or o.get(SHAPE):
             continue  # (0.105.24: a part made here is read by its own shape, `reshaped`)
-        m = np.array(o.matrix_world)
+        m = np.array(_at(o))
         at = o.get(AT)
         if at is not None:  # (0.105.35: its origin is under the building, not the world's zero: from there)
             back = np.eye(4)

@@ -360,7 +360,7 @@ class SunPath:
         k = int(round(i / PATH_BETWEEN))
         return self.months[min(max(k, 0), len(self.months) - 1)]
 
-    def surface(self) -> dict:
+    def surface(self, weights=None) -> dict:
         """The path as a shape to draw (0.105.23, Fen 261222: "It almost seems like it should have the boundary on the
         ground, and the arc of the banana at the outside, and loft between the two boundaries ... Right now the
         geometry is oddly formed and crossing itself. And still has those weird fins"): {"points", "tris", "months",
@@ -371,7 +371,10 @@ class SunPath:
         their convex hull (`_hull`), less its floor. A hull has no fins and cannot cross itself, whatever the
         outline's shape. It is a picture of the path: an outline with a notch is wrapped as though it had none, and
         what is cut is still every ray from the outline itself (`holds`, `catches`). Each triangle has its month.
-        (0.105.20 to 0.105.22 drew the exact outside of the swept outline: it folded and stood fins.)"""
+        (0.105.20 to 0.105.22 drew the exact outside of the swept outline: it folded and stood fins.)
+
+        weights (0.105.45): how much each of the sun's directions counts, 0 to 1, as `dirs` is laid out: each
+        triangle then has its "energy" too, the mean over its corners on the dome."""
         empty = {"points": [], "tris": [], "months": [], "ground": 0}
         if not self.dirs.size:
             return empty
@@ -392,8 +395,13 @@ class SunPath:
         mean = np.where(tris >= g, of_row[row], np.nan)
         months = [self.months[int(np.argmin(np.abs(of_month - np.nanmean(r))))] for r in mean]
         used, inv = np.unique(tris, return_inverse=True)
-        return {"points": pts[used].tolist(), "tris": inv.reshape(-1, 3).tolist(), "months": months,
-                "ground": int((used < g).sum())}  # fmt: skip
+        out = {"points": pts[used].tolist(), "tris": inv.reshape(-1, 3).tolist(), "months": months,
+               "ground": int((used < g).sum())}  # fmt: skip
+        if weights is not None:
+            w = np.asarray(weights, float).reshape(-1)
+            of = np.where(tris >= g, w[np.clip(tris - g, 0, len(w) - 1)], np.nan)
+            out["energy"] = [round(float(v), 3) for v in np.nanmean(of, axis=1)]
+        return out
 
     def _between(self, xy) -> tuple:
         """(lowest, highest) height a ray to the clearing passes over each point; nan where none does."""
@@ -767,6 +775,22 @@ def banana(project, el, ground=None, secondary: bool = False) -> dict:
         out["arcs"].append({"month": m, "name": SHORT_MONTHS[m - 1], "hours": hours.tolist(),
                             "points": cap[k * PATH_BETWEEN].tolist()})  # fmt: skip
         noon_alt[m] = float(sun_at(at[0], m, [12.0])[1][0])
+    if s.get("Measure") == "access" and not secondary:
+        # 0.105.45 (Fen 261223, a clearing measured by solar access, whose banana is the whole day's: "that would be
+        # amazing, it helps visualize whats going on in this different setting"): each part of the shape says how
+        # much of the sun's energy comes to the clearing from there, 1 where it is most (`surface`'s "energy"): the
+        # apps draw it strong there and faint where the sun gives little (early, late, low in winter)
+        from . import sunenergy
+
+        weather = None if s.get("Weather") == sunenergy.CLEAR else sunenergy.kept(project, s.get("Weather"))
+        normal = sunenergy.normal_of(s.get("AccessSurface"), path.plane)
+        w = np.zeros((rows, cols))
+        for i in range(rows):
+            m = path.month_of_row(i)
+            a, b = spans[m]
+            w[i] = sunenergy.energy(d[i], np.full(cols, m), np.linspace(a, b, cols), normal, weather)
+        if w.max() > 0:
+            out["surface"] = path.surface(w / w.max())
     for h in range(1, 24):
         pts, ms = [], []
         for m in path.months:
@@ -1155,6 +1179,8 @@ class Result:
     peak_hours: tuple = (0.0, 0.0)  # peak sun hours a day (kWh/m2 of beam): with the trees cut, with no shade at all
     # 0.105.44: (the protected trees in the sun's way, what keeping them costs: hours a day, or a share of the energy)
     protected: tuple = (0, 0.0)
+    # 0.105.45: {percent: {"cut": [keys], "share": reached}}: what each step of solar access would cut (when shown)
+    steps: dict = field(default_factory=dict)
 
 
 class _Grid:
@@ -1460,16 +1486,29 @@ def _march(grid, starts, dirs, top):
     return hidden, pairs
 
 
-def work_out(project, el, sid) -> Result:
+def work_out(project, el, sid, secondary: bool = False) -> Result:
     """The trees in the way of the sun wanted over a solar clearing, and the fewest to cut (see the module). Its own
-    cuts are not counted: the trees it cut are in the way again until it is worked out."""
+    cuts are not counted: the trees it cut are in the way again until it is worked out. secondary (0.105.45): for
+    its Secondary sun instead (its months and hours, in hours of sun): what that would cut, to be looked at."""
     from . import clearing
 
     with clearing.without(el, project):
-        return _work_out(project, el, sid)
+        return _work_out(project, el, sid, secondary)
 
 
-def _work_out(project, el, sid) -> Result:
+def secondary_limit_now(project, el, sid):
+    """The Secondary sun's limit of clearing, worked out now (0.105.45, Fen 261223: "a second rail preview type line
+    on the ground showing the second option"): the line round the clearing and the trees its Secondary sun would
+    cut. A Polygon, or None when it would cut nothing outside the clearing."""
+    from . import clearing
+
+    res = work_out(project, el, sid, secondary=True)
+    cut = set(res.cut)
+    pts = [(float(t.xy[0]), float(t.xy[1])) for t in res.trees if t.key in cut and t.xy is not None]
+    return clearing.limit_round(project, el, pts)
+
+
+def _work_out(project, el, sid, secondary: bool = False) -> Result:
     from . import clearing, phases
 
     ft = _ft(project)
@@ -1477,7 +1516,7 @@ def _work_out(project, el, sid) -> Result:
     if at is None:
         raise clearing.ClearingError("The site's latitude isn't known yet: open the project in QGIS once (it is "
                                      "worked out from the map) and save")  # fmt: skip
-    s = clearing.solar_asked(el)
+    s = clearing.solar_asked(el, secondary)
     poly = clearing.outline(el)
     pid = clearing.phase_of(el) or phases.phase_of_state(project, sid)
     psid = next((x["id"] for x in phases.states_of(project, pid)), sid)
@@ -1485,7 +1524,7 @@ def _work_out(project, el, sid) -> Result:
     from .sampling import GradeSampler
 
     grade = GradeSampler(project, psid)
-    path = SunPath(project, el, grade.sample)
+    path = SunPath(project, el, grade.sample, secondary=secondary)
     # (what can shade it at any hour, for its hours of sun; and all the trees its path reaches)
     area = shapely.union_all([poly.buffer(REACH_FT * ft), path.footprint().buffer(40.0 * ft)])
     trees = []
@@ -1596,6 +1635,7 @@ def _work_out(project, el, sid) -> Result:
         taken = np.bincount(t, gain_ray, minlength=nt) / (float(denom.sum()) if access else nm * npts)
     cut = cut0.copy()
     chosen = []
+    steps = {}
     if access and want > 0 and nt:
         # by energy the trees are cut one by one, the one that takes the most first, until the clearing as a whole
         # has the access wanted: a tree that only shades it early or late may stand
@@ -1606,6 +1646,8 @@ def _work_out(project, el, sid) -> Result:
                 continue
             cut[n] = True
             chosen.append(trees[n].key)
+        if clearing.steps_shown(el) and not secondary:
+            steps = _steps(lambda mask: float(hours(mask)[0].mean()), taken, trees, keep_off, nt)
         now = float(hours(cut)[0].mean())
         if now < want - 1e-9:
             notes.append(f"{want * 100:.0f}% can't be had there in those months: {now * 100:.0f}% with every "
@@ -1662,21 +1704,22 @@ def _work_out(project, el, sid) -> Result:
     order = np.argsort(-taken)
     listed = [trees[n] for n in order if keep[n]]
     # (0.105.17) what the hours-of-sun map is made from, kept for this session: each ray's sun, before and after
-    _MAPS.clear()
-    _MAPS[(id(project.model), el.GlobalId)] = {
-        "asks": clearing.asks(el), "points": pts, "step": max(math.sqrt(poly.area / MOST_SAMPLES), 2.0 * ft),
-        "point": point, "month": mon, "months": list(months),
-        # (the map is of hours of sun whichever way it is measured: by energy a ray's share of its beam, times its
-        # half hour)
-        "before": ray0 / np.maximum(wgt, 1e-9) * STEP_H if access else ray0,
-        "after": ray1 / np.maximum(wgt, 1e-9) * STEP_H if access else ray1}  # fmt: skip
+    if not secondary:  # (the Secondary's is looked at only: the map is the clearing's own)
+        _MAPS.clear()
+        _MAPS[(id(project.model), el.GlobalId)] = {
+            "asks": clearing.asks(el), "points": pts, "step": max(math.sqrt(poly.area / MOST_SAMPLES), 2.0 * ft),
+            "point": point, "month": mon, "months": list(months),
+            # (the map is of hours of sun whichever way it is measured: by energy a ray's share of its beam, times its
+            # half hour)
+            "before": ray0 / np.maximum(wgt, 1e-9) * STEP_H if access else ray0,
+            "after": ray1 / np.maximum(wgt, 1e-9) * STEP_H if access else ray1}  # fmt: skip
     if access:
         return Result(listed, np.array([taken[n] for n in order if keep[n]]), by_month(ray0), by_month(ray1),
                       float(base_h.mean()), float(after_h.mean()), chosen,
                       float((hidden & ~grid.by_building).mean()), len(pts), notes,
                       float(grid.by_building.mean()), int(built), measure="access", want=want,
                       weather=(weather.said if weather is not None else "a clear sky"),
-                      surface=str(s.get("AccessSurface")), protected=spared,
+                      surface=str(s.get("AccessSurface")), protected=spared, steps=steps,
                       # (the energy of a mean day, as hours of full sun, 1 kW/m2: with the trees cut, and unshaded)
                       peak_hours=(float(ray1.sum()) / npts / nm * STEP_H / 1000.0,
                                   float(wgt.sum()) / npts / nm * STEP_H / 1000.0))  # fmt: skip
@@ -1684,6 +1727,31 @@ def _work_out(project, el, sid) -> Result:
                   float((base_h >= want - 1e-9).mean()), float((after_h >= want - 1e-9).mean()), chosen,
                   float((hidden & ~grid.by_building).mean()), len(pts), notes,
                   float(grid.by_building.mean()), int(built), protected=spared)  # fmt: skip
+
+
+def _steps(share_of, taken, trees, keep_off, nt) -> dict:
+    """What each step of solar access (`clearing.STEPS`) would cut: the trees taken one by one as the clearing's
+    own share takes them (the one that takes the most first; never one protected, or off the property when those
+    are kept), and where each step's share is reached. {percent: {"cut": [keys], "share": the share then}}; a step
+    that can't be reached has every tree that takes anything, and the share that gives."""
+    from . import clearing
+
+    mask = np.zeros(nt, bool)
+    order, shares = [], [share_of(mask)]
+    top = max(clearing.STEPS) / 100.0
+    for n in np.argsort(-taken):
+        if shares[-1] >= top - 1e-9:
+            break
+        if taken[n] <= 0 or (trees[n].off and keep_off) or trees[n].kept:
+            continue
+        mask[n] = True
+        order.append(trees[n].key)
+        shares.append(share_of(mask))
+    out = {}
+    for pct in clearing.STEPS:
+        k = next((i for i, v in enumerate(shares) if v >= pct / 100.0 - 1e-9), len(shares) - 1)
+        out[pct] = {"cut": order[:k], "share": round(float(shares[k]), 4)}
+    return out
 
 
 def keep(project, el, res: Result) -> None:
@@ -1710,6 +1778,8 @@ def keep(project, el, res: Result) -> None:
                     after={str(k): round(v, 4) for k, v in res.after.items()})  # fmt: skip
         for row, h in zip(found, res.taken):
             row["hours"] = round(float(h), 5)
+        if res.steps:  # (0.105.45)
+            said["steps"] = {str(k): v for k, v in res.steps.items()}
     from .clearing import above, asks
 
     project.set_pset(el, PSET, {"Found": json.dumps(found), "Cut": json.dumps(res.cut), "Said": json.dumps(said),

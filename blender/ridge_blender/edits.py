@@ -50,6 +50,13 @@ def _same_handles(a, b, atol=1e-4) -> bool:
     return len(ra) == len(rb) and all(np.allclose(x, y, atol=atol) for x, y in zip(ra, rb))
 
 
+def _world_of(obj):
+    """An object's world matrix, right for one switched off in the view too (`view.world_of`, 0.105.45)."""
+    from . import view
+
+    return view.world_of(obj)
+
+
 class EditsMixin:
     """Applies Ridge-tree changes to the IFC (mixed into RidgeBlenderSession)."""
 
@@ -84,6 +91,9 @@ class EditsMixin:
         from . import plan_view
 
         counts["plans reshaped"] = plan_view.pending(self)  # (0.72.0)
+        from . import note_view
+
+        counts["dimensions and leaders moved"] = note_view.pending(self)  # (0.105.45)
         from . import work_area
 
         counts["work areas reshaped"] = work_area.pending(self)  # (0.79.0)
@@ -91,8 +101,9 @@ class EditsMixin:
 
     def _diff(self) -> dict:
         """Compare the Ridge tree with what was loaded from the IFC."""
-        from . import section_solid
+        from . import section_solid, view
 
+        view.settle_switched_off()  # (0.105.45: what is switched off has the world matrix its settings say)
         section_solid.carry_moves()  # (0.105.39: an object moved by its cut copy is where it was put)
         bpy.context.view_layer.update()  # world matrices must be current before comparing
         out = {
@@ -205,7 +216,7 @@ class EditsMixin:
         space (Bezier splines by their control points)."""
         out = []
         sc, oh = self.scale, self.project.origin[2]
-        mw = np.array(obj.matrix_world)
+        mw = np.array(_world_of(obj))
         for sp in obj.data.splines:
             if sp.type == "BEZIER":
                 co = np.array([tuple(q.co) for q in sp.bezier_points], float)
@@ -228,7 +239,7 @@ class EditsMixin:
         point), None for a poly spline."""
         out = []
         sc = self.scale
-        rot = np.array(obj.matrix_world)[:3, :3]
+        rot = np.array(_world_of(obj))[:3, :3]
         for sp in obj.data.splines:
             n = len(sp.bezier_points) if sp.type == "BEZIER" else len(sp.points)
             if n < 2:
@@ -383,6 +394,9 @@ class EditsMixin:
         from . import plan_view
 
         plan_view.take_edits(self)  # (0.72.0: a plan's outline reshaped in the view)
+        from . import note_view
+
+        note_view.take_edits(self)  # (0.105.45: a dimension's or a leader's line moved in the view)
         from . import pond_view
 
         pond_view.take_edits(self)  # (0.99.0: a pond's likewise)

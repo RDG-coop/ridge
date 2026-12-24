@@ -2142,9 +2142,15 @@ FIELDS["Clearing"] = (
           "this computer, never in the project", depends="Kind=solar&Measure=access&Weather=nrel"),
     # 0.105.40 (Fen 261223: "under can there be a 'Secondary' Carrot, that has those same five features... and they
     # dont impact the clearing or the solar banana, but they draw a separate second preview line"): looked at only
-    Field("ShowSecondary", "Show its line", "bool", "Draw the sun's path for these months and hours as a second "
-          "line, beside the clearing's own. Looked at only: nothing is cleared by it, and the solar banana stays "
-          "the clearing's", depends="Kind=solar", group=SECONDARY_GROUP),
+    # 0.105.45 (Fen 261223: "the line that I was looking for was the one on the ground, not the solar banana ...
+    # Might as well keep the banana as a separate toggle since its already built")
+    Field("ShowSecondary", "Show its line on the ground", "bool", "Draw, on the ground, the limit of what would be "
+          "cleared were the sun wanted these months and hours instead: a second line beside the clearing's own "
+          "limit, in purple. Worked out at Refresh. Looked at only: nothing is cleared by it",
+          depends="Kind=solar", group=SECONDARY_GROUP),
+    Field("ShowSecondaryBanana", "Show its banana's lines", "bool", "Draw the sun's path for these months and hours "
+          "as a second set of lines in the sky, in purple. Looked at only: the solar banana stays the clearing's",
+          depends="Kind=solar", group=SECONDARY_GROUP),
     Field("SecFromMonth", "From", "choice", "The Secondary line's first month", choices=_MONTH_CHOICES,
           depends="Kind=solar", group=SECONDARY_GROUP),
     Field("SecToMonth", "To", "choice", "The Secondary line's last month (to before from: over the new year)",
@@ -2163,6 +2169,11 @@ FIELDS["Clearing"] = (
     # 0.105.21 (Fen 261222: "checkboxes to toggle each one of these on and off individually ... next to each other
     # just above the solar banana checkbox")
     # (0.105.23, Fen 261222: "the 'trees limit' toggles have no actual information": one row, each box named)
+    # 0.105.45 (Fen 261223: "that gradation in preview rail lines of different colors")
+    Field("ShowSteps", "Limits: Steps of solar access", "bool", "A line on the ground for each of 100, 90, 80 and "
+          "70% solar access: the limit of what would be cut to reach it, each in its own color (red, orange, yellow, "
+          "green) and labeled. Worked out at Refresh, with the same trees in the same order as the clearing's own. "
+          "Looked at only: what is cut is what Solar access wanted asks", depends="Kind=solar&Measure=access"),
     Field("ShowTreeLimit", "Limits: Trees", "bool", "The limit of clearing round the trees it cuts (orange), drawn "
           "or not", depends="Kind=solar"),
     Field("ShowCloudLimit", "Limits: Point cloud", "bool", "The limit of clearing round the points it takes out of "
@@ -2172,7 +2183,9 @@ FIELDS["Clearing"] = (
           "from the clearing. Blender: the sun's whole path down to the clearing as a see-through shape, from every "
           "side of its outline (a tree whose crown is in it is cut), with an arc a month and a line an hour. QGIS: "
           "the same flat on the map: a line a month, a line an hour, and one line round all of it. Solar time: noon "
-          "is the sun due south, up to about an hour from the clock's", depends="Kind=solar"),
+          "is the sun due south, up to about an hour from the clock's. Measured by solar access it is the whole "
+          "day's, and Blender draws it strong where the sun gives the clearing the most energy and faint where it "
+          "gives little (early, late, low in winter)", depends="Kind=solar"),
     # 0.105.19 (Fen 261222: "trees that land in it should be cut"; those off the property never were, until now)
     Field("KeepOff", "Keep trees off the property", "bool", "On: trees in the sun's way that stand outside the "
           "property line are left (and listed). Off: every tree in the sun's path is cut, whoever's it is",
@@ -2388,6 +2401,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "Placed": clearing.placed(el),
         "Elevation": (clearing.plane_of(el) or (0.0, 0.0, 0.0))[2] if clearing.placed(el) == "float" else 0.0,
         "ShowTreeLimit": clearing.limits_shown(el)["trees"],
+        "ShowSteps": clearing.steps_shown(el),
         "ShowCloudLimit": clearing.limits_shown(el)["cloud"],
         "SunMap": which,
         "SunMapCut": "after" if after else "before",
@@ -2396,6 +2410,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         "SunMapOver": clearing.sun_map_over(el),
         # (0.105.40: the Secondary sun: its own months and hours, looked at only)
         "ShowSecondary": clearing.secondary_shown(el),
+        "ShowSecondaryBanana": clearing.secondary_banana_shown(el),
         **{clearing.SEC + k: val for k, val in clearing.secondary_settings(el).items()},
         **clearing.energy_settings(el),  # (0.105.43: its measure, and what its energy is reckoned with)
         "NrelKey": sunenergy.nrel_key(),

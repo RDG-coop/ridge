@@ -31,21 +31,31 @@ COLOUR = (1.0, 0.72, 0.1, 1.0)
 SIZE = "ridge_label_size"  # (0.105.20: its labels' size, times the others')
 
 
-def _banana_material(hexed: str = "#FFD126"):
+# how strongly a part of the banana is drawn by the share of the sun's energy that comes from there (0.105.45): four
+# steps, the faintest for the least
+ENERGY_ALPHA = {1: 0.05, 2: 0.13, 3: 0.24, 4: 0.38}
+
+
+def _energy_level(e) -> int:
+    return int(min(max(np.ceil(float(e) * 4.0 - 1e-9), 1), 4))
+
+
+def _banana_material(hexed: str = "#FFD126", level: int = 0):
     """See-through: the banana's own (0.105.18), in a month's color (0.105.20, Fen 261222: "gradiate from Yellow for
     the summer solstice to blue for the winter solstice ... maybe just month by month"); one a color, shared."""
-    name = f"Ridge solar banana {hexed.upper()}"
+    name = f"Ridge solar banana {hexed.upper()}" + (f" energy {level}" if level else "")
     mat = bpy.data.materials.get(name)
     if mat is not None:
         return mat
+    alpha = ENERGY_ALPHA.get(level, 0.22)
     rgb = tuple(int(hexed.lstrip("#")[k : k + 2], 16) / 255.0 for k in (0, 2, 4))
     mat = bpy.data.materials.new(name)
-    mat.diffuse_color = (*rgb, 0.22)  # (Solid view shows this one)
+    mat.diffuse_color = (*rgb, alpha)  # (Solid view shows this one)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     if bsdf is not None:
         bsdf.inputs["Base Color"].default_value = (*rgb, 1.0)
-        bsdf.inputs["Alpha"].default_value = 0.22
+        bsdf.inputs["Alpha"].default_value = alpha
         bsdf.inputs["Roughness"].default_value = 1.0
     if hasattr(mat, "blend_method"):
         mat.blend_method = "BLEND"
@@ -91,7 +101,7 @@ def build(session) -> int:
         key = soil_view._key(verts, faces, surf["months"])
         obj = soil_view._mesh_object(session, name, BANANA, verts, [], faces, col, key, COLOUR, el.GlobalId,
                                      meshes.pop(el.GlobalId, None))  # fmt: skip
-        _colour_by_month(obj, surf["months"], b["colours"])
+        _colour_by_month(obj, surf["months"], b["colours"], surf.get("energy"))
         obj.hide_select, obj.hide_render = True, True
         polylines = [a["points"] for a in b["arcs"]] + [h["points"] for h in b["hours"]] + b["rays"]
         tag = {KIND: BANANA_LINES, GUID: el.GlobalId}
@@ -128,7 +138,7 @@ def _build_secondary(session, parent) -> int:
     found = []
     if parent is not None:
         found = [el for el in clearing.all_clearings(project) if clearing.kind_of(el) == clearing.KIND_SOLAR
-                 and clearing.secondary_shown(el) and session.clearings.shown(el)]  # fmt: skip
+                 and clearing.secondary_banana_shown(el) and session.clearings.shown(el)]  # fmt: skip
     col = view.sub_collection("clearings", "Clearings", parent) if found else None
     n = 0
     for el in found:
@@ -150,12 +160,17 @@ def _build_secondary(session, parent) -> int:
     return n
 
 
-def _colour_by_month(obj, months, colours) -> None:
+def _colour_by_month(obj, months, colours, energy=None) -> None:
     """Each triangle its month's material (0.105.20): one slot a month there is, each a shared material of its color;
-    nothing written when it is so already."""
+    nothing written when it is so already. energy (0.105.45, a clearing measured by solar access): each triangle's
+    share of the most energy the sun gives from anywhere, 0 to 1: drawn stronger the more it is."""
     me = obj.data
+    if energy is not None and len(energy) == len(months):
+        months = [(m, _energy_level(e)) for m, e in zip(months, energy, strict=True)]
+    else:
+        months = [(m, 0) for m in months]
     order = sorted(set(months))
-    mats = [_banana_material(colours[m] if m in colours else colours[str(m)]) for m in order]
+    mats = [_banana_material(colours[m] if m in colours else colours[str(m)], lv) for m, lv in order]
     if [m.name for m in me.materials] != [m.name for m in mats]:
         me.materials.clear()
         for m in mats:

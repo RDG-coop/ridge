@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.44 | 23 Dec 2026 (261223) | covers Ridge 0.105.44
+Regenerative Design Group | v0.105.45 | 23 Dec 2026 (261223) | covers Ridge 0.105.45
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.44, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.45, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1843,6 +1843,31 @@ shown or one that phase builds on (`phases.start_chain`) is not drawn in either 
 with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
 taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
 from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
+
+**0.105.45** (Fen 261223, testing 0.105.44). **Where an object is, in Blender** (`view.world_of`,
+`view.settle_switched_off`): Blender works out `matrix_world` only for what is shown; an object switched off in
+the viewport (a cut's original, a row whose eye is off) has none after its .blend is opened again or after Undo.
+What reads an edit reads `world_of` (the object's own place, turn and size, and its parent's); the world matrices
+of everything switched off are put back when a .blend is opened, after Undo and Redo, before edits are read
+(`EditsMixin._diff`) and before a cut is made. A cut copy keeps its own place, turn and size as it was put
+(`section_solid.AT`, a `matrix_basis`), and is moved by hand only when those change (`_same_place`); what is found
+while Blender draws is carried when it no longer does (`_carry_later`). **Esc**: `ridge.focus_clear` is in the
+Window keymap (`KEYMAP_OF`, `SPACE_OF`) and tells every sidebar to draw (`ui.redraw_panels`); QGIS has one
+application-wide Esc (`dock.all_key`, `_escape`, `_esc_update`), on while a section is alone or click for options
+is on. **QGIS's draw order** (`layers.lines_on_top`): layers not Ridge's that lie under all of Ridge's in the panel
+are last in the order. **A plan's cut** (`plans.cut_lines`, `_areas`): the closed lines a part is cut in become
+areas by even-odd, each given as its outline and its holes; `styles.PLAN_FILL` fills between them. **Dimensions'
+and leaders' lines** (`annotate.Placed.handle`, `annotate.reshaped`, `annotateservice.reshape`; Blender
+`note_view.py`): the points an app gives a line to be moved by lie on what is drawn; `reshaped` says what each
+moved point changes; Blender's line is a mesh of edges, its points as drawn kept on it (`DRAWN`), read back and
+taken at Refresh (`take_edits`), drawn again when its edit is taken or cannot be (`AGAIN`). A leader's text begins
+at `lx`, `ly` from its elbow. **Solar** (`clearing.secondary_limit`, `secondary_asks`, `secondary_stale`;
+`solarclearing.secondary_limit_now`; `clearingservice._secondary_limit`): the Secondary's limit is worked out at
+Refresh for what the clearing and the Secondary ask (`SecFor`) and kept (`SecLimit`). The steps of solar access
+(`clearing.STEPS`, `step_limits`; `solarclearing._steps`) are one pass of the clearing's own choosing, stopped at
+each share, kept in what it said (`Said["steps"]`); each is a limit of its own kind of line. The banana's shape
+carries each triangle's share of the most energy (`SunPath.surface(weights)`, "energy"), drawn in four strengths
+(`solar_view.ENERGY_ALPHA`).
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

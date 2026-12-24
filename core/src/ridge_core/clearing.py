@@ -139,8 +139,47 @@ def secondary_settings(el) -> dict:
 
 
 def secondary_shown(el) -> bool:
-    """Whether a solar clearing's Secondary line is drawn."""
+    """Whether a solar clearing's Secondary line on the ground is drawn (`secondary_limit`). 0.105.45 (Fen 261223:
+    "the line that I was looking for was the one on the ground, not the solar banana. Just a second rail preview
+    type line on the ground showing the second option. Might as well keep the banana as a separate toggle"): until
+    then this switched the Secondary's banana lines, which now have a switch of their own."""
     return bool((cached_pset(el, PSET) or {}).get("ShowSecondary"))
+
+
+def secondary_banana_shown(el) -> bool:
+    """Whether the Secondary sun's banana lines are drawn (0.105.45: a switch of their own)."""
+    return bool((cached_pset(el, PSET) or {}).get("ShowSecondaryBanana"))
+
+
+def secondary_asks(el) -> str:
+    """What the Secondary's line on the ground was worked out for: what the clearing asks, and the Secondary's own
+    months and hours. Kept with the line (`SecFor`), so Refresh knows when to work it out again."""
+    import hashlib
+
+    said = (asks(el), sorted(secondary_settings(el).items()))
+    return hashlib.sha1(json.dumps(said, default=str).encode()).hexdigest()[:16]
+
+
+def secondary_limit(project, el):
+    """The Secondary sun's limit of clearing: the line round the clearing and the trees it would cut were its sun
+    the Secondary's, as last worked out at Refresh (None: not shown, not worked out yet, or it would cut nothing
+    outside the clearing). Looked at only: nothing is cleared by it."""
+    if kind_of(el) != KIND_SOLAR or not secondary_shown(el):
+        return None
+    wkt = (cached_pset(el, PSET) or {}).get("SecLimit")
+    if not wkt:
+        return None
+    try:
+        g = shapely.from_wkt(str(wkt))
+    except shapely.errors.ShapelyError:
+        return None
+    return g if g.geom_type == "Polygon" and not g.is_empty else None
+
+
+def secondary_stale(el) -> bool:
+    """Whether the Secondary's line must be worked out (again): shown, and worked out for other settings or never."""
+    return (kind_of(el) == KIND_SOLAR and secondary_shown(el)
+            and str((cached_pset(el, PSET) or {}).get("SecFor") or "") != secondary_asks(el))  # fmt: skip
 
 
 def solar_asked(el, secondary: bool = False) -> dict:
@@ -150,6 +189,8 @@ def solar_asked(el, secondary: bool = False) -> dict:
     s = solar_settings(el)
     if secondary:
         s = {**s, **secondary_settings(el)}
+        for k in ("Measure", "AccessTarget", "AccessSurface", "Weather"):
+            s.pop(k, None)  # (the Secondary is in hours of sun, whatever the clearing's own measure)
     by = s.pop("SunBy", "hours")
     if s.get("Measure") == "access" and not secondary:
         # (0.105.43: energy is counted over every hour the sun is up: each weighs what it gives)
@@ -445,6 +486,12 @@ def limit(project, el):
                 continue
         if xy is not None:
             pts.append((float(xy[0]), float(xy[1])))
+    return limit_round(project, el, pts)
+
+
+def limit_round(project, el, pts):
+    """One line round a clearing and the trees at pts [(x, y)] (see `limit`), or None when it holds no more than
+    the clearing itself."""
     if not pts:
         return None
     poly = outline(el)
@@ -474,6 +521,10 @@ def limits(project, el) -> list:
     lim = limit(project, el) if shown["trees"] else None
     if lim is not None:
         out.append(("trees", "Limit of clearing: trees", lim))
+    second = secondary_limit(project, el)  # (0.105.45: what the Secondary sun would clear, drawn only)
+    if second is not None:
+        out.append(("second", "Secondary: limit of clearing", second))
+    out += [(f"step:{pct}", f"Solar access {pct}%", g) for pct, g in step_limits(project, el)]
     wkt = (cached_pset(el, PSET) or {}).get("CloudLimit") if kind_of(el) == KIND_SOLAR and shown["cloud"] else None
     if wkt:
         try:
@@ -532,6 +583,51 @@ def limits_shown(el) -> dict:
     on unless switched off. Display only."""
     p = cached_pset(el, PSET) or {}
     return {"trees": p.get("ShowTreeLimit") is not False, "cloud": p.get("ShowCloudLimit") is not False}
+
+
+# 0.105.45 (Fen 261223, a clearing measured by solar access: "Would it be possible to preview the trees by every
+# 10%, shading say the tree that it would take to get 100%, 90%, 80%, 70%? Or maybe showing that gradation in
+# preview rail lines of different colors?"): the limit of what would be cut for each of these shares of the sun's
+# energy, worked out with the clearing (solarclearing: the same trees in the same order, stopped at each share)
+# and drawn as a line each. Looked at only: what is cut is what the clearing's own share asks.
+STEPS = (100, 90, 80, 70)
+
+
+def steps_shown(el) -> bool:
+    """Whether a solar clearing measured by solar access draws its steps' lines."""
+    return bool(kind_of(el) == KIND_SOLAR and (cached_pset(el, PSET) or {}).get("ShowSteps"))
+
+
+def steps_kept(el) -> dict:
+    """{percent: {"cut": [tree keys], "share": the share reached}} as last worked out ({}: not worked out)."""
+    try:
+        said = json.loads((cached_pset(el, PSET) or {}).get("Said") or "{}")
+    except ValueError:
+        return {}
+    got = said.get("steps") if isinstance(said, dict) else None
+    return {int(k): v for k, v in got.items()} if isinstance(got, dict) else {}
+
+
+def step_limits(project, el) -> list:
+    """[(percent, Polygon)]: the limit of clearing each step of solar access would have, the highest first; none
+    for a step that cuts nothing outside the clearing, and none when the steps are not shown."""
+    if not steps_shown(el):
+        return []
+    kept_ = steps_kept(el)
+    if not kept_:
+        return []
+    try:
+        found = json.loads((cached_pset(el, PSET) or {}).get("Found") or "[]")
+    except ValueError:
+        found = []
+    at = {f.get("key"): f.get("xy") for f in found if isinstance(f, dict)}
+    out = []
+    for pct in sorted(kept_, reverse=True):
+        pts = [(float(at[k][0]), float(at[k][1])) for k in kept_[pct].get("cut", ()) if at.get(k) is not None]
+        g = limit_round(project, el, pts)
+        if g is not None:
+            out.append((pct, g))
+    return out
 
 
 def banana_shown(el) -> bool:
@@ -1108,7 +1204,8 @@ def elements(project, sid) -> list:
 
 COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight",
           "Reach", "Cut", "SunBy", "SecFromMonth", "SecToMonth", "SecSunHours", "SecFromHour", "SecToHour",
-          "SecSunBy", "ShowSecondary", "Measure", "AccessTarget", "AccessSurface", "Weather",
+          "SecSunBy", "ShowSecondary", "ShowSecondaryBanana", "SecLimit", "SecFor", "ShowSteps",
+          "Measure", "AccessTarget", "AccessSurface", "Weather",
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
           "ShowBanana",
           "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff",

@@ -65,7 +65,17 @@ OWN = {"hardscape": (_hardscape_rows, _remove_hardscape), "point_clouds": (_clou
 
 def drawn_now() -> dict:
     """{object's name: (its list's key, the item's id)} for every object there now that stands for an item."""
-    from . import cad_view, display, hardscape_view, plan_view, pond_view, scan_view, section_view, work_area
+    from . import (
+        cad_view,
+        display,
+        hardscape_view,
+        note_view,
+        plan_view,
+        pond_view,
+        scan_view,
+        section_view,
+        work_area,
+    )
 
     out = {}
     cad = {}  # (a linked drawing's objects: in its own collection, which says whose they are)
@@ -89,6 +99,8 @@ def drawn_now() -> dict:
             out[o.name] = ("sections", str(o[GUID]))
         elif kind == plan_view.PLAN_OUTLINE and o.get(plan_view.PLAN):
             out[o.name] = ("plans", str(o[plan_view.PLAN]))
+        elif kind == note_view.NOTE_LINE and o.get(GUID):  # (0.105.45: a dimension's or a leader's line)
+            out[o.name] = (note_view.LIST_OF.get(str(o.get(note_view.NOTE_KIND)), "dimensions"), str(o[GUID]))
         elif kind == pond_view.POND_OUTLINE and o.get(pond_view.POND):
             out[o.name] = ("ponds", str(o[pond_view.POND]))
         elif kind == work_area.OUTLINE and o.get(work_area.AREA):

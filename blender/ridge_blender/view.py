@@ -78,6 +78,57 @@ def collection(role: str):
     return None
 
 
+# 0.105.45 (Fen 261223, a section on, the .blend opened again: "It just reproduced tons of copies of the building all
+# over ... it seems to be doing something almost the same as when the trees were all stacked up ... make sure its
+# fixed for all objects"). Blender works out an object's world matrix only while the object is shown: one switched
+# off in the viewport (what a section's cut slices: its original; a row whose eye is off) comes back from a .blend
+# opened again, and from Undo, with a world matrix of nothing at all (its place, turn and size are kept). Whatever
+# read `matrix_world` of one then read it as standing on the project's origin: 51 buildings "moved" there, and
+# moved at the next Refresh. The trees were read from their own settings in 0.105.35 (`edits.plant_where`); this is
+# the same for every object.
+
+
+def world_of(obj):
+    """An object's world matrix from its own place, turn and size (and its parent's): what `matrix_world` is while
+    the object is shown, and right when it is not. Nothing is written."""
+    m = obj.matrix_basis
+    if obj.parent is not None:
+        return world_of(obj.parent) @ obj.matrix_parent_inverse @ m
+    return m.copy()
+
+
+def switched_off(obj) -> bool:
+    """Whether Blender leaves an object's world matrix alone: switched off in the viewport, or in a collection
+    that is."""
+    return bool(obj.hide_viewport or any(c.hide_viewport for c in obj.users_collection))
+
+
+def settle_switched_off() -> int:
+    """Every object switched off in the viewport given the world matrix its place, turn and size say (see above):
+    after a .blend is opened, after Undo and Redo, before edits are read and before a cut is made. Returns how many
+    were wrong. Where Blender allows nothing to be written (while it draws), nothing is, and 0 is returned: what
+    reads an edit there reads through `world_of`."""
+    n = 0
+    try:
+        for o in bpy.data.objects:
+            if not switched_off(o):
+                continue
+            want = world_of(o)
+            have = o.matrix_world
+            if any(abs(a - b) > 1e-6 * max(1.0, abs(a)) for ra, rb in zip(want, have, strict=True)
+                   for a, b in zip(ra, rb, strict=True)):  # fmt: skip
+                o.matrix_world = want
+                n += 1
+    except AttributeError:  # (Blender is drawing: nothing may be written)
+        return 0
+    if n:
+        from .ridge_core import log as ridge_log
+
+        ridge_log.note(f"{n} object(s) switched off in the view had no place worked out by Blender: put back from "
+                       "their own settings")  # fmt: skip
+    return n
+
+
 def role_of(col) -> str | None:
     return col.get(ROLE) if col is not None else None
 

@@ -91,7 +91,7 @@ def test_a_solar_clearings_secondary_sun_is_drawn_in_its_own_color(session):  # 
     s.load_clearings()
     own = sorted((f["kind"], f["label"], f["colour"]) for f in s.layer("solar_banana").getFeatures())
     assert own and not any(k.startswith("second_") for k, _l, _c in own)
-    s.kept_set_option("clearing", guid, "ShowSecondary", True)
+    s.kept_set_option("clearing", guid, "ShowSecondaryBanana", True)
     s.kept_set_option("clearing", guid, "SecFromMonth", "6")
     s.kept_set_option("clearing", guid, "SecToMonth", "7")
     s.load_clearings()

@@ -1396,6 +1396,17 @@ def style_seams(layer):
 style_seams.version = 1
 
 
+# what a plan's cut fills (0.105.45): a closed line, its inside; a line and the lines inside it (its holes: the
+# rooms inside a ring of walls built as one part), its inside less theirs; an open line, nothing
+PLAN_FILL = (
+    "with_variable('g', $geometry, "
+    "if(num_geometries(@g) > 1, "
+    "difference(make_polygon(geometry_n(@g, 1)), collect_geometries(array_foreach("
+    "generate_series(2, num_geometries(@g)), make_polygon(geometry_n(@g, @element))))), "
+    "if(is_closed(@g), make_polygon(geometry_n(@g, 1)), NULL)))"
+)
+
+
 def style_plan_cut(layer):
     """The plan's cut (0.71.0): what it passes through, by what it is: buildings black, hardscape dark grey, the
     ground's line at that height brown. 0.105.39 (Fen 261223: "the floor plan of the architects provided building
@@ -1416,9 +1427,7 @@ def style_plan_cut(layer):
     for kind, colour, width, fill, label in looks:
         sym = QgsLineSymbol.createSimple({"line_color": colour, "line_width": width})
         if fill:
-            gen = QgsGeometryGeneratorSymbolLayer.create(
-                {"geometryModifier": "if(is_closed($geometry), make_polygon($geometry), NULL)"}
-            )
+            gen = QgsGeometryGeneratorSymbolLayer.create({"geometryModifier": PLAN_FILL})
             try:
                 gen.setSymbolType(Qgis.SymbolType.Fill)
             except AttributeError:  # (QGIS 3.34)
@@ -1431,7 +1440,7 @@ def style_plan_cut(layer):
     layer.setRenderer(QgsCategorizedSymbolRenderer("kind", cats))
 
 
-style_plan_cut.version = 2
+style_plan_cut.version = 3
 
 
 def style_panel_lines(layer):
@@ -1603,8 +1612,12 @@ def style_clearings(layer):
 
 style_clearings.version = 2
 
-CLEARING_LIMITS = (("Limit of clearing: trees", "clearing_limit"),
-                   ("Limit of clearing: point cloud", "clearing_limit_cloud"))  # fmt: skip
+CLEARING_LIMITS = (
+    ("Limit of clearing: trees", "clearing_limit"),
+    ("Limit of clearing: point cloud", "clearing_limit_cloud"),
+    ("Secondary: limit of clearing", "solar_secondary_limit"),
+    *[(f"Solar access {pct}%", f"access_step_{pct}") for pct in (100, 90, 80, 70)],  # (0.105.45: its steps)
+)  # fmt: skip  (0.105.45: the Secondary's)
 
 
 def style_clearing_limits(layer):
@@ -1622,7 +1635,7 @@ def style_clearing_limits(layer):
     layer.setLabelsEnabled(True)
 
 
-style_clearing_limits.version = 2
+style_clearing_limits.version = 4
 
 
 def weigh_clearing_limits(layer, project) -> None:

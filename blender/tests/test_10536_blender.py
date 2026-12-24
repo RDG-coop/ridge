@@ -57,8 +57,8 @@ def test_dimensions_and_leaders_are_drawn_over_the_view_and_follow_their_switche
     s.kept_remove("dimensions", guid)
     lists._app("dimensions").after_remove("dimensions", guid)
     assert lists.items("dimensions") == [] and len(labels.note_marks()[2]) == 1
-    # nothing of it is an object, and nothing is pending
-    assert not [o for o in bpy.data.objects if "imension" in o.name or "eader" in o.name]
+    # nothing of it is an object but its line (0.105.45: to be clicked and moved), and nothing is pending
+    assert [o.name for o in bpy.data.objects if "imension" in o.name or "eader" in o.name] == ["Leader 1 line"]
     assert not s.pending_edits()
     # saved and opened again: still there
     assert bpy.ops.ridge.save() == {"FINISHED"}

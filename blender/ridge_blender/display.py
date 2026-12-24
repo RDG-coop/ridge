@@ -761,6 +761,15 @@ class DisplayMixin:
                     fills[kind].append(np.array([(x * sc, y * sc, z) for x, y in ln], float))
                 texts[kind].append((m.text, (m.text_at[0] * sc, m.text_at[1] * sc, z), m.angle, m.align, m.size * sc))
         self.note_lines, self.note_fills, self.note_texts = lines, fills, texts
+        try:  # (0.105.45: each one's line in the view, to be clicked and moved)
+            from . import note_view
+
+            note_view.sync(self)
+        except AttributeError as ridge_error:
+            if "not allowed" not in str(ridge_error):  # (asked while Blender draws: made at the next drawing)
+                ridge_log.caught(ridge_error, "the dimensions' and leaders' lines")
+        except Exception as ridge_error:  # never silently: logged, the rest still drawn
+            ridge_log.caught(ridge_error, "the dimensions' and leaders' lines")
 
     def build_stations(self, tcol=None) -> list:
         """Each Alignment's stations (0.10.0; Fen 261122), as QGIS draws them: ticks every 25 ft
@@ -1592,7 +1601,8 @@ def _clearing_outlines(session) -> int:
                 np.asarray(shapely.segmentize(g.exterior, step).coords)[:, :2] for g in shapely.get_parts(lim)
             ]  # fmt: skip (0.105.25: a ring each where trees stand apart)
             lo = linestyle.lines(session, f"{label} {el.Name or ''}".strip(),
-                                 "clearing_limit" if kind == "trees" else "clearing_limit_cloud", col,
+                                 _limit_line(kind),
+                                 col,
                                  polylines=rings, old=limits.pop((el.GlobalId, kind), None), ground=grade,
                                  tag={KIND: CLEARING_LIMIT, GUID: el.GlobalId, "ridge_limit": kind})  # fmt: skip
             if lo is not None:
@@ -1600,6 +1610,14 @@ def _clearing_outlines(session) -> int:
     for obj in [*have.values(), *limits.values(), *styled.values()]:
         soil_view._remove(obj)
     return n
+
+
+def _limit_line(kind: str) -> str:
+    """The kind of line a solar clearing's limit is drawn as (Interface › Lines): the trees', the point cloud's,
+    its Secondary sun's and each step of solar access (0.105.45)."""
+    if kind.startswith("step:"):
+        return "access_step_" + kind[len("step:") :]
+    return {"trees": "clearing_limit", "second": "solar_secondary_limit"}.get(kind, "clearing_limit_cloud")
 
 
 def clearing_object(ident):

@@ -155,6 +155,13 @@ def switched(key):
             except Exception as e:  # never silently
                 ridge_log.caught(e, "switching all clearing")
         if key in ("labels", "dimensions", "leaders"):  # (0.56: drawn over the view, not objects: redrawn)
+            if key != "labels":  # (0.105.45: their lines in the view go and come with them)
+                try:
+                    from . import note_view
+
+                    note_view.show()
+                except Exception as e:  # never silently
+                    ridge_log.caught(e, "showing the dimensions' and leaders' lines")
             for win in getattr(ctx.window_manager, "windows", ()) if ctx is not None else ():
                 for area in win.screen.areas:
                     if area.type == "VIEW_3D":

@@ -370,6 +370,20 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_alone()
         return True
 
+    def _escape(self):
+        """Esc, wherever the keyboard is (0.105.45): click for options ended, and every section shown again."""
+        if getattr(self, "hud_btn", None) is not None and self.hud_btn.isChecked():
+            self.set_hud(False)
+        self.show_all_sections()
+        self._esc_update()
+
+    def _esc_update(self):
+        """Esc is Ridge's only while it has something to end: a section shown alone, or click for options."""
+        key = getattr(self, "all_key", None)
+        if key is not None:
+            hud = getattr(self, "hud_btn", None)
+            key.setEnabled(getattr(self, "_alone", None) is not None or bool(hud is not None and hud.isChecked()))
+
     def show_all_sections(self):
         """Every section of the tab again."""
         if getattr(self, "_alone", None) is None:
@@ -388,9 +402,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         for k, box in getattr(self, "sections", {}).items():
             if not panel.section(k).parent:
                 box.setVisible(panel.tab_of(k) == tab and alone in (None, k))
-        for w in (getattr(self, "all_btn", None), getattr(self, "all_key", None)):
-            if w is not None:
-                (w.setVisible if hasattr(w, "setVisible") else w.setEnabled)(alone is not None)
+        if getattr(self, "all_btn", None) is not None:
+            self.all_btn.setVisible(alone is not None)
+        self._esc_update()
 
     def show_alone_for(self, target) -> bool:
         """What a click for options picked: picked in its list, its section alone in the panel (0.105.40, Fen
@@ -699,10 +713,16 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             from qgis.PyQt.QtWidgets import QShortcut as _Key
         from qgis.PyQt.QtGui import QKeySequence as _Seq
 
-        self.all_key = _Key(_Seq(Qt.Key.Key_Escape), self)
-        self.all_key.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        self.all_key.activated.connect(self.show_all_sections)
-        self.all_key.setEnabled(False)  # (only while a section is shown alone: Esc is QGIS's own otherwise)
+        # 0.105.45 (Fen 261223: Esc "seems to only wok when the mouse is over the viewport, not when the mouse is over
+        # the panel. It should work in both apps no matter where the mouse/cursor is, quickly and immediately"): one
+        # Esc for all of QGIS's window, whatever has the keyboard (0.105.40's was the panel's alone, and heard only
+        # while the panel had it). On only while a section is shown alone or click for options is on (`_esc_update`):
+        # Esc is QGIS's own otherwise
+        win = self.iface.mainWindow() if self.iface is not None and hasattr(self.iface, "mainWindow") else None
+        self.all_key = _Key(_Seq(Qt.Key.Key_Escape), win if win is not None else self)
+        self.all_key.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        self.all_key.activated.connect(self._escape)
+        self.all_key.setEnabled(False)
         from . import panel_qt as _pq
 
         _pq.LIB_HOOK[0] = self.go_lib
@@ -6512,11 +6532,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if project is None or getattr(self, "_hud_defaulted", None) is project:
             return
         self._hud_defaulted = project
-        if not self.hud_btn.isChecked():
-            try:
-                self.set_hud(True, quiet=True)
-            except Exception as e:  # never silently
-                ridge_log.caught(e, "turning the HUD on")
+        # 0.105.45 (Fen 261223: "when QGIS starts, it over starts with the '?' instead of the cursor, and hitting
+        # escape doesnt get rid of it"): no longer switched on when a project opens (0.79.0 did, as he asked then:
+        # the map then started on a tool that is not QGIS's own). It is on when its button or its key says so
 
     def set_hud(self, on: bool, quiet: bool = False):
         """The HUD on (its map tool in use) or off (the tool before it back)."""
@@ -6550,6 +6568,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self.hud_btn.blockSignals(True)
         self.hud_btn.setChecked(on)
         self.hud_btn.blockSignals(False)
+        self._esc_update()  # (0.105.45: Esc ends it, wherever the keyboard is)
 
     def _step_when_idle(self):
         """A step of Undo is marked once the action that is bringing the panel up to date has finished (back in

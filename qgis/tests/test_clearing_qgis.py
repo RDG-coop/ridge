@@ -126,10 +126,11 @@ def test_a_solar_clearings_lines_on_the_map(session):  # noqa: F811
     def widths():
         return [c.symbol().symbolLayer(0).strokeWidth() for c in limits.renderer().categories()]
 
-    assert widths() == [1.75, 1.75]
+    # (0.105.45: and the Secondary's limit and the four steps of solar access, each a kind of line of its own)
+    assert widths() == [1.75, 1.75, 1.75, 1.25, 1.25, 1.25, 1.25]
     linework.set_weight(s.project, "clearing_limit_cloud", "mm", 0.8)
     s.load_clearings()
-    assert widths() == [1.75, 0.8]
+    assert widths()[:2] == [1.75, 0.8]
     # (0.105.25: the trees' limit is a ring round the clearing and one round each cut tree standing apart: a feature
     # each, of the one label)
     assert sorted({f["label"] for f in limits.getFeatures()}) == ["Limit of clearing: point cloud",

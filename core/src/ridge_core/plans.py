@@ -200,8 +200,12 @@ def triangles_of(faces) -> np.ndarray:
 
 
 def cut_lines(project, sid, p, session=None) -> list:
-    """What the plan's level passes through, inside its outline: [(kind, shapely LineString, local)], kind "ground"
-    (the terrain's line at that height), "building", "hardscape" or "wall"."""
+    """What the plan's level passes through, inside its outline: [(kind, shapely geometry, local)], kind "ground"
+    (the terrain's line at that height), "building" or "hardscape". The geometry is a LineString, or (0.105.45) a
+    MultiLineString: one area a part is cut through, its outline first and then the holes in it (a ring of walls
+    built as one part has the rooms as its hole; a slab, its stair opening). Fen 261223: "In QGIS, turning on the
+    plan no longer shows the floor plan of the building": what is cut through is filled since 0.105.39, and every
+    closed line was filled by itself, so a part cut as a ring was filled across its hole, over the rooms."""
     from . import fromscan, structures, terrain
 
     if p is None or p["geom"] is None:
@@ -237,12 +241,39 @@ def cut_lines(project, sid, p, session=None) -> list:
         from .newcontours import joined
 
         segs3 = np.concatenate([segs, np.zeros((len(segs), 2, 1))], axis=2)
+        closed = []
         for g in joined(segs3):
             g = shapely.force_2d(g).intersection(inner)
             for piece in shapely.get_parts(g):
                 if piece.geom_type == "LineString" and piece.length > 1e-6:
-                    lines.append((kind, piece))
+                    if kind != "ground" and piece.is_closed and len(piece.coords) >= 4:
+                        closed.append(piece)
+                    else:
+                        lines.append((kind, piece))
+        lines += [(kind, g) for g in _areas(closed)]
     return lines
+
+
+def _areas(closed) -> list:
+    """The closed lines one part is cut in, as the areas they bound: a line inside another is a hole in it (and one
+    inside a hole an area again). Each area a LineString (no hole) or a MultiLineString (its outline, then its
+    holes); a line that bounds nothing is given back as it is."""
+    if len(closed) < 2:
+        return list(closed)
+    area, loose = None, []
+    for ln in closed:
+        poly = shapely.Polygon(ln)
+        if not poly.is_valid or poly.area <= 0:
+            loose.append(ln)
+            continue
+        area = poly if area is None else area.symmetric_difference(poly)
+    out = list(loose)
+    for poly in shapely.get_parts(area) if area is not None else ():
+        if poly.geom_type != "Polygon" or poly.is_empty:
+            continue
+        rings = [shapely.LineString(poly.exterior.coords), *[shapely.LineString(r.coords) for r in poly.interiors]]
+        out.append(rings[0] if len(rings) == 1 else shapely.MultiLineString(rings))
+    return out
 
 
 def said(project, p) -> list[str]:

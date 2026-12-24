@@ -85,6 +85,19 @@ class AnnotateService:
             n.set(**values)
         self.session.ifc_dirty = True
 
+    def reshape(self, guid, was, now, tol=None) -> bool:
+        """Its line moved by hand in the view (0.105.45; `annotate.reshaped`): was, now: its handle as drawn and as
+        it is. Returns whether anything changed."""
+        from . import annotate
+
+        n = annotate.Note.get(self.project, guid)
+        values = annotate.reshaped(self.project, self.session.sid, n, was, now, tol)
+        if not values:
+            return False
+        n.set(**values)
+        self.session.ifc_dirty = True
+        return True
+
     KEYS = {"DimStyle": "style", "DimOffset": "offset", "DimUnits": "units", "DimDecimals": "decimals",
             "NoteSize": "size", "DimEnds": "ends", "LeaderEnds": "ends", "DimText": "text",
             "LeaderText": "text"}  # fmt: skip
