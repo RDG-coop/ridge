@@ -6512,11 +6512,27 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         if project is None or getattr(self, "_hud_defaulted", None) is project:
             return
         self._hud_defaulted = project
-        if not self.hud_btn.isChecked():
+        # 0.105.45 (Fen 261224: "when QGIS starts, it over starts with the '?' instead of the cursor, and hitting
+        # escape doesnt get rid of it"): no longer switched on when a project opens (0.79.0 did, as he asked then:
+        # the map then started on a tool that is not QGIS's own). It is on when its button or its key says so
+
+    def _hud_escape(self, on: bool) -> None:
+        """Esc ends click for options wherever the keyboard is (0.105.45, Fen 261224: "hitting escape doesnt get rid
+        of it"): the tool heard a key only while the map had the keyboard, which it has not until it is clicked.
+        A shortcut of QGIS's window, alive only while click for options is on."""
+        key = getattr(self, "_hud_key", None)
+        if key is None and on and self.iface is not None and hasattr(self.iface, "mainWindow"):
             try:
-                self.set_hud(True, quiet=True)
-            except Exception as e:  # never silently
-                ridge_log.caught(e, "turning the HUD on")
+                from qgis.PyQt.QtGui import QShortcut as _Key  # Qt 6
+            except ImportError:
+                from qgis.PyQt.QtWidgets import QShortcut as _Key
+            from qgis.PyQt.QtGui import QKeySequence as _Seq
+
+            key = self._hud_key = _Key(_Seq(Qt.Key.Key_Escape), self.iface.mainWindow())
+            key.setContext(Qt.ShortcutContext.ApplicationShortcut)
+            key.activated.connect(lambda: self.set_hud(False))
+        if key is not None:
+            key.setEnabled(bool(on))
 
     def set_hud(self, on: bool, quiet: bool = False):
         """The HUD on (its map tool in use) or off (the tool before it back)."""
@@ -6535,6 +6551,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             if canvas.mapTool() is not self.hud_tool:
                 self._tool_before_hud = canvas.mapTool()
                 canvas.setMapTool(self.hud_tool)
+            self._hud_escape(True)
             if not quiet:
                 self.result("INFO", "HUD on: click something Ridge drew for its settings (Esc closes the box)")
         else:
@@ -6547,6 +6564,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                         pass
             if self.hud_tool is not None:
                 self.hud_tool.box.hide()
+            self._hud_escape(False)
         self.hud_btn.blockSignals(True)
         self.hud_btn.setChecked(on)
         self.hud_btn.blockSignals(False)

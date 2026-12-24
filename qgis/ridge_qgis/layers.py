@@ -628,6 +628,15 @@ class LayersMixin:
             lyr for role in self.LINES_ON_TOP for lyr in [self.layer(role)] if lyr is not None and lyr.id() in ids
         ]
         rest = [lyr for lyr in tree if lyr not in mask and lyr not in lines]
+        # 0.105.45 (Fen 261224, an aerial photo added under everything in the Layers panel: "for some reason all of
+        # ridge draws below it, even with the ortho being at the bottom ... Id like to be able to work over the
+        # ortho"): a layer that is not Ridge's and lies under all of Ridge's in the panel was taken with the
+        # terrain's layers, and went wherever Terrain is in the draw order (over the plants and the contours, when
+        # Terrain was moved up). What the person put under Ridge is drawn under all of Ridge, whatever that order
+        ridges = [k for k, lyr in enumerate(tree) if str(lyr.customProperty(ROLE) or "")]
+        last = max(ridges) if ridges else -1
+        beneath_all = [lyr for k, lyr in enumerate(tree) if k > last and lyr in rest]
+        rest = [lyr for lyr in rest if lyr not in beneath_all]
         # 0.45 (Fen 261210: "context layers (QGIS and CAD) should always show beneath IFC elements"): those kept
         # beneath the design go just above Ridge's terrain (or last), whatever their place in the panel
         from .ridge_core import beneath
@@ -664,7 +673,7 @@ class LayersMixin:
             of[kind] = [lyr for lyr in upper if draworder.kind_of_role(role_of(lyr)) == kind]
         other = [lyr for lyr in upper if not any(lyr in of[k] for k in ("planting", "objects", "structures"))]
         ranked = [lyr for kind in reversed(draworder.order(self.project)) for lyr in of[kind]]
-        order = mask + above + lines + other + ranked
+        order = mask + above + lines + other + ranked + beneath_all
         if not lines and not under and not paving and not above and not contours:
             return
         if not root.hasCustomLayerOrder() or [x.id() for x in root.customLayerOrder()] != [x.id() for x in order]:
