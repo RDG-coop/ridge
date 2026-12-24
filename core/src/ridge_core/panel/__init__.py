@@ -312,6 +312,7 @@ EDIT_LISTS = ("operations", "sections", "spots", "work_areas")
 # (None: the list has none in that app); the tips are the hover texts.
 LIST_TOOLS = {
     "habitat": {"add": None, "open": None},  # 0.47: its rows are worked out
+    "draw_order": {"add": None, "open": None},  # 0.105.48: Ridge's own kinds, moved only
     "spots": {"add": "Add a spot elevation: a point you click, or on the vertex or station selected", "open": None},
     "dimensions": {
         "add": "Add a dimension: click its first point, its second, then where its line goes",
@@ -600,6 +601,7 @@ LIST_HEADERS = {
     "plans": "Cut at",
     "textures": "Downloaded",
     "vehicles": "",
+    "draw_order": "",  # 0.105.48
     "ponds": "Water at",  # 0.95.0: its level, once worked out
     "wind_studies": "Season",  # 0.103.0
     "seasons": "Shown",
@@ -5156,7 +5158,8 @@ ABOUT = {
     "lines": "Every kind of line Ridge draws and how heavy it is, for this project.",
     "draw_order": "What is drawn over what, the top of the list over everything below it. QGIS draws its layers in "
     "this order. Blender, where what stands in front hides what is behind, leaves out a contour that lies inside "
-    "what is over the contours (a building). A context layer ticked Always show above is in front of all of it.",
+    "what is over the contours (a building). A context layer ticked Always show above is in front of all of it. "
+    "Move a row with the arrows. In QGIS, Follow the Layers panel leaves the order to the Layers panel instead.",
 }
 
 

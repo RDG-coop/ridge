@@ -11,6 +11,8 @@ LABELS = {
     "replace_dem": "Replace DEM…",  # 0.105.25 (Fen 261222: "can we refresh with a new DEM")
     "update_plugin": "Update…",  # 0.105.24 (Fen 261222: updates "right in Ridge")
     "check_updates": "Check for updates",
+    "draw_order_follow": "Follow the Layers panel (QGIS)",
+    "clearing_labels": "Labels",
     "soils_show_all": "Show soils",  # 0.40: Soils' switch inside its own section (QGIS)
     "lib_assembly": "Edit…",  # 0.40: the pencil beside an Assembly pulldown: to the Lib tab, that one selected
     "lib_back": "Back",  # 0.40: from the Lib tab to where the pencil was
@@ -460,8 +462,11 @@ PLANT_STATUS_TIP = (
 )
 
 TIPS = {
-    "draw_order_up": "Draw this over the one above it in the list",
-    "draw_order_down": "Draw this under the one below it in the list",
+    "clearing_labels": "The clearings' labels in the view: a solar banana's months and hours. Off, none of them "
+    "is drawn; the lines stay. The project's, in both apps",
+    "draw_order_follow": "QGIS draws in the order of its Layers panel, as it does without Ridge: drag layers there "
+    "to say what is over what. Ridge no longer puts its layers in the draw order below (the list is greyed), nor "
+    "its grading lines and the work area's mask on top. Kept with this QGIS project",
     "replace_dem": "Another survey of the same ground in place of the project's DEM (a newer one, or the same one "
     "made again on another grid): Ridge says what it covers and how far its heights are from the ground now, then "
     "rebuilds the starting terrain from it and regrades every phase. The design is not changed. Locate DEM… is for "

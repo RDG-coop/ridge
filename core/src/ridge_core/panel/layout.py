@@ -125,7 +125,8 @@ SECTIONS = (
     Section(
         "draw_order",
         "Draw order",
-        ("about:draw_order", "slot:draw_order"),
+        # (0.105.48: the standard list; QGIS's own switch to let its Layers panel's order be the draw order)
+        ("about:draw_order", "slot:draw_order_follow", "draw_order"),
         hint="What is drawn over what: the top of the list is drawn over everything below it.",
         parent="interface",
     ),
@@ -355,7 +356,7 @@ SECTIONS = (
     Section(
         "clearing",
         "Clearing",
-        ("clearing",),
+        ("slot:clearing_labels", "clearing"),  # (0.105.48: Labels, over the list)
         hint="An outline at a phase: the plants of the types chosen whose trunk is inside are removed from that "
         "phase on, and the point clouds' vegetation inside is not drawn.",
     ),

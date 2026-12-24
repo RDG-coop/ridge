@@ -1461,13 +1461,11 @@ class RIDGE_OT_locate_dem(bpy.types.Operator):
             return _fail(self, e)
 
 
-class RIDGE_OT_draw_order_move(bpy.types.Operator):
-    """Move this up or down the draw order: the top of the list is drawn over everything below it"""
+class RIDGE_OT_clearing_labels(bpy.types.Operator):
+    """The clearings' labels in the view (a solar banana's months and hours): drawn or not"""
 
-    bl_idname = "ridge.draw_order_move"
-    bl_label = "Move in the draw order"
-    kind: StringProperty()
-    up: bpy.props.BoolProperty(default=True)
+    bl_idname = "ridge.clearing_labels"
+    bl_label = "Clearing labels"
 
     @classmethod
     def poll(cls, ctx):
@@ -1476,13 +1474,13 @@ class RIDGE_OT_draw_order_move(bpy.types.Operator):
     def execute(self, ctx):
         from . import ui
 
-        try:
-            if SESSION.move_draw_order(self.kind, self.up):
-                SESSION.build_view()  # (what hides the contours follows the order)
-            ui.changed()
-            return {"FINISHED"}
-        except (ValueError, KeyError) as e:
-            return _fail(self, e)
+        SESSION.clearings.set_labels_shown(not SESSION.clearings.labels_shown())
+        ui.changed()
+        ui.redraw_panels(ctx)
+        for area in getattr(ctx.screen, "areas", ()) or ():  # (the labels are drawn over the view: drawn again)
+            if area.type == "VIEW_3D":
+                area.tag_redraw()
+        return {"FINISHED"}
 
 
 class RIDGE_OT_raster(bpy.types.Operator):
@@ -1978,7 +1976,7 @@ CLASSES = [
     RIDGE_OT_use_dem_anyway,
     RIDGE_OT_update_plugin,
     RIDGE_OT_replace_dem,
-    RIDGE_OT_draw_order_move,
+    RIDGE_OT_clearing_labels,
     RIDGE_OT_raster,
     RIDGE_OT_raster_add,
     RIDGE_OT_collect_sources,

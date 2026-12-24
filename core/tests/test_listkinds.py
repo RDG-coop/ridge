@@ -19,7 +19,7 @@ def s():
 
 
 def test_the_standard_lists_are_the_ones_expected():
-    assert KEYS == ["analyses", "buildings", "cad", "clearing", "dimensions", "habitat", "leaders", "materials",
+    assert KEYS == ["analyses", "buildings", "cad", "clearing", "dimensions", "draw_order", "habitat", "leaders", "materials",
                     "plans", "ponds", "seasons", "sections", "slope_breaks", "soils", "spots", "textures",
                     "vehicles", "wind_studies", "work_areas", "xsections"]  # fmt: skip
     assert all(listkinds.get(k).key == k for k in KEYS) and listkinds.get("operations") is None

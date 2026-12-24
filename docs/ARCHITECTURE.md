@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.47 | 24 Dec 2026 (261224) | covers Ridge 0.105.47
+Regenerative Design Group | v0.105.48 | 24 Dec 2026 (261224) | covers Ridge 0.105.48
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.47, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.48, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1883,6 +1883,16 @@ Display only; Blender does not use it.
 reads what is gone (only when it draws for the iteration and phase it last drew for, `session.view_of`), and
 after drawing removes those objects again, and the cut's copies of them: the session's record of what it drew
 still names them, so the deletion is counted and applied at Refresh as it would have been.
+
+**0.105.48** (Fen 261224). **The draw order** (`draworder.py`) has a seventh kind, Point clouds, over Terrain
+(QGIS: the layers whose role begins "survey:", `kind_of_role`; they were of no kind, over everything), and is a
+standard list (`listkinds.DrawOrder`, key "draw_order": `moves`, not renamable, no + and no bin; a row up the
+list is `draworder.move(+1)`), drawn by both apps as every list is. In QGIS **Follow the Layers panel**
+(`layers.follows_layers_panel`, kept with the QGIS project) makes `lines_on_top` set no custom layer order at
+all. **Clearing's Labels** (`clearing.labels_shown`, Ridge_Project.ClearingLabelsOff; `session.clearings`): off,
+Blender's `solar_view.labels_to_draw` gives none and QGIS's banana layer is not labelled. **Diagnostics**:
+`refresh._step` says each of Refresh's steps after the terrain before it starts and times it; `log.HANG_S` is
+30 seconds.
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets

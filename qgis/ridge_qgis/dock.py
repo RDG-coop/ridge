@@ -2791,6 +2791,15 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     self.lists["habitat"] = RidgeList(_Habitat(self), checks=False, move=False, add=False,
                                                       remove=False, key="habitat")  # fmt: skip
                     bl.addWidget(self.lists["habitat"])
+                elif row == "slot:clearing_labels":
+                    # 0.105.48 (Fen 261224: "a toggle for clearing labels ... at the top of the clearing panel")
+                    chk = QCheckBox(panel.LABELS["clearing_labels"])
+                    chk.setObjectName("ridge_clearing_labels")
+                    chk.setToolTip(panel.TIPS["clearing_labels"])
+                    chk.setChecked(True)
+                    chk.toggled.connect(self.set_clearing_labels)
+                    self.clearing_labels = chk
+                    bl.addWidget(chk)
                 elif row == "clearing":  # 0.31 (Fen 261205): areas cleared at a phase
                     # (0.105.17: its arrows, the order they clear in; each row's eye)
                     self.lists["clearing"] = RidgeList(_Clearings(self), checks=True, move=True, key="clearing")
@@ -3240,11 +3249,19 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                     chk.setChecked(updates.enabled())
                     chk.toggled.connect(lambda on: (updates.set_enabled(bool(on)), self.show_update()))
                     bl.addWidget(chk)
-                elif row == "slot:draw_order":  # 0.105.26 (Fen 261222): the major elements' draw order
-                    self.draw_order_box = QWidget()
-                    self.draw_order_box.setObjectName("ridge_draw_order")
-                    QVBoxLayout(self.draw_order_box).setContentsMargins(0, 0, 0, 0)
-                    bl.addWidget(self.draw_order_box)
+                elif row == "slot:draw_order_follow":
+                    # 0.105.48 (Fen 261224: "in QGIS, could there be a toggle to just have the QGIS layer order
+                    # drive the draw order"): kept with the QGIS project
+                    chk = QCheckBox(panel.LABELS["draw_order_follow"])
+                    chk.setObjectName("ridge_draw_order_follow")
+                    chk.setToolTip(panel.TIPS["draw_order_follow"])
+                    chk.toggled.connect(self.set_draw_order_follow)
+                    self.draw_order_follow = chk
+                    bl.addWidget(chk)
+                elif row == "draw_order":  # 0.105.26 (Fen 261222); 0.105.48: the standard list, its arrows only
+                    self.lists["draw_order"] = RidgeList(_DrawOrder(self), add=False, remove=False, checks=False,
+                                                         move=True, key="draw_order")  # fmt: skip
+                    bl.addWidget(self.lists["draw_order"])
                 elif row == "slot:settings":
                     bl.addWidget(self.settings_box)
                 elif row in ("slot:line_style", "slot:section_cut_plants", "slot:section_fill_plants"):
@@ -5214,6 +5231,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_precision()
         self.show_update()  # (0.105.24)
         self.show_draw_order()  # (0.105.26)
+        self.show_clearing_labels()  # (0.105.48)
         self.show_rasters()  # (0.105.28)
         text, dem_missing = s.dem_status()  # the same words as in Blender
         self.dem_info.setText(text)
@@ -6980,47 +6998,58 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self.log(f"{n} raster pictures made again")
         return n
 
-    def show_draw_order(self):
-        """Interface › Draw order (0.105.26): a row a kind, the top first, each with its up and down."""
-        from qgis.PyQt.QtWidgets import QToolButton
-
-        from .ridge_core import panel
-
-        box = getattr(self, "draw_order_box", None)
+    def show_clearing_labels(self):
+        """Clearing's Labels as the project has it (0.105.48), and the banana's layer labelled or not."""
+        chk = getattr(self, "clearing_labels", None)
         s = self.session
-        if box is None:
+        if chk is None or not (s and s.project):
             return
-        lay = box.layout()
-        while lay.count():
-            w = lay.takeAt(0).widget()
-            if w is not None:
-                w.deleteLater()
-        rows = s.draw_order_rows() if s and s.project else []
-        for k, (key, label) in enumerate(rows):
-            line = QWidget()
-            line.setObjectName(f"ridge_draw_order_{key}")
-            hl = QHBoxLayout(line)
-            hl.setContentsMargins(0, 0, 0, 0)
-            hl.addWidget(QLabel(label), 1)
-            for up, text, tip in ((True, "▲", "draw_order_up"), (False, "▼", "draw_order_down")):
-                b = QToolButton()
-                b.setText(text)
-                b.setToolTip(panel.TIPS[tip])
-                b.setEnabled(k > 0 if up else k < len(rows) - 1)
-                b.clicked.connect(partial(self.move_draw_order, key, up))
-                hl.addWidget(b)
-            lay.addWidget(line)
+        on = s.clearings.labels_shown()
+        chk.blockSignals(True)
+        chk.setChecked(on)
+        chk.blockSignals(False)
+        s.clearing_labels_now()
 
-    def move_draw_order(self, kind, up, *_a):
+    def set_clearing_labels(self, on, *_a):
         s = self.session
         if not (s and s.project):
-            return
+            return None
         try:
-            if s.move_draw_order(kind, up):
-                s.lines_on_top()  # (the layers in the new order)
+            s.clearings.set_labels_shown(bool(on))
+            s.clearing_labels_now()
+        except Exception as e:
+            return self._report(e)
+        self._update_status()
+        return None
+
+    def show_draw_order(self):
+        """Interface › Draw order: QGIS's own switch as the QGIS project keeps it, and the list greyed while the
+        Layers panel's order is followed (0.105.48)."""
+        from .layers import follows_layers_panel
+
+        chk = getattr(self, "draw_order_follow", None)
+        if chk is None:
+            return
+        on = follows_layers_panel()
+        chk.blockSignals(True)
+        chk.setChecked(on)
+        chk.blockSignals(False)
+        lst = self.lists.get("draw_order")
+        if lst is not None:
+            lst.setEnabled(not on)
+
+    def set_draw_order_follow(self, on, *_a):
+        from .layers import set_follows_layers_panel
+
+        set_follows_layers_panel(bool(on))
+        s = self.session
+        try:
+            if s and s.project:
+                s.lines_on_top()
         except Exception as e:
             return self._report(e)
         self.show_draw_order()
+        self.result("INFO", "QGIS draws in its Layers panel's order" if on else "Ridge's draw order is back")
         return None
 
     def _dem_name(self) -> str:
@@ -7247,6 +7276,7 @@ from .list_providers import (  # noqa: E402, F401 (0.105.11: the lists, their ow
     _Conflicts,
     _Context,
     _Dimensions,
+    _DrawOrder,
     _feature_name,
     _ForestMix,
     _Habitat,

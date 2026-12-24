@@ -5,6 +5,11 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
+- **Built: 0.105.48** (branch `build/0.105.48`): point clouds are a kind in the draw order, over the terrain and
+  under the hardscape; the draw order is a standard list; QGIS can leave the order to its Layers panel;
+  Clearing has a Labels checkbox. **Asked for, next:** polygons that hide parts of a point cloud. **Open:** a
+  92 second hang saving in QGIS (Fen 261224): not found; Refresh's late steps and a save's are now said one by
+  one in the diagnostics file, and a hang is written after 30 seconds. **Not seen:** a real QGIS or Blender window, a Mac.
 - **Built: 0.105.47** (branch `build/0.105.47`): in Blender what is deleted by hand stays out of the view, and
   waits for Refresh, when the view is drawn again first (it came back and was never removed). **Not seen:** a
   real Blender window (held by a test without one), a Mac.

@@ -396,12 +396,13 @@ def test_contours_are_not_drawn_inside_what_the_draw_order_puts_over_them(opened
     assert inside() == 0
     assert [k for k, _l in s.draw_order_rows()][0] == "structures"
     for _ in range(3):  # (Contours up over Plants, Objects and Structures)
-        assert bpy.ops.ridge.draw_order_move(kind="contours", up=True) == {"FINISHED"}
+        lists.select("draw_order", "contours")
+        assert bpy.ops.ridge.list_move(key="draw_order", step=-1) == {"FINISHED"}
     assert draworder.order(s.project)[-1] == "contours" and display._contours_hidden_under(s) == (None, "")
     assert inside() > 0
     assert hasattr(bpy.types, ui.panel_id("RIDGE_PT_draw_order"))
     for _ in range(3):
-        bpy.ops.ridge.draw_order_move(kind="contours", up=False)
+        assert bpy.ops.ridge.list_move(key="draw_order", step=1) == {"FINISHED"}
     assert draworder.order(s.project) == list(draworder.DEFAULT)
 
 

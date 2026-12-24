@@ -581,10 +581,11 @@ def test_context_is_drawn_beneath_the_design_unless_unticked(session):  # noqa: 
     cont, plants_at, paving = place("contours:"), place("plants"), place("hardscape")
     assert cont and plants_at and max(plants_at) < min(cont)  # (plants drawn over the contours: listed before them)
     assert not paving or max(cont) < min(paving)  # (and the contours over the hardscape)
-    assert d.findChild(type(d.draw_order_box), "ridge_draw_order_contours") is not None
-    d.move_draw_order("contours", True)
+    # (0.105.48: the standard list, its arrows)
+    assert "contours" in [it.id for it in d.lists["draw_order"].provider.items()]
+    d.lists["draw_order"].provider.move("contours", -1)
     assert draworder.over(s.project, "contours", "planting") and max(place("contours:")) < min(place("plants"))
-    d.move_draw_order("contours", False)
+    d.lists["draw_order"].provider.move("contours", 1)
     assert draworder.order(s.project) == list(draworder.DEFAULT)
 
 

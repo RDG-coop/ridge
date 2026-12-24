@@ -2165,6 +2165,8 @@ def test_lists_have_headers_and_the_same_buttons(session):
             want -= {"up", "down"}
         if lst.key == "habitat":  # (0.47: worked out, not drawn: nothing to remove or order)
             want -= {"remove", "up", "down"}
+        if lst.key == "draw_order":  # (0.105.48: Ridge's own kinds: moved, never removed)
+            want -= {"remove"}
         if hasattr(lst.provider, "set_shown"):  # show all / none on lists with eyes (Fen 261125)
             want.add("show_all")
         from ridge_qgis.panel_qt import EDIT_ROLES
