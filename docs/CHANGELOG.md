@@ -4,6 +4,37 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.43: a solar clearing measured by the sun's energy (solar access), with the site's weather
+Fen 261223: "Can you do some research on how solar panels measure optimum placement, Does it have to do with hours
+per day, or do different hours have a higher rating? Say, for example, noon is the highest rating, 11 a.m. less, 10
+a.m. less ... I'm trying to quantify how much sun is actually needed and what the trade-offs are for less hours";
+then "a pull down before the options with the way it's done now, and then also your alternative versions ... real
+weather for the site would be great. Can you hook it up to NREL's data? ... giving clear sky model as the default";
+"make sure that the options as they exist now are available by default".
+
+- **Measure**, a pulldown before a solar clearing's months. **Hours of sun** is the default and is exactly what it
+  was: nothing about an existing clearing changes. **Solar access** puts its own settings in place of the hours:
+  the share of the sun's direct energy that reaches the clearing (the solar trade's measure; installers ask for 75
+  to 80 %). An hour near noon counts for much more than one near sunrise: the beam comes through less air and
+  strikes the surface more squarely. On a level surface in June at 42 N, the six hours round noon hold about
+  two thirds of the day's energy.
+- **Solar access wanted** (percent). Trees are cut, the one that takes the most energy first, only until the
+  clearing as a whole has that share: a tree that shades it early or late may stand. (Hours of sun cuts every
+  tree in the sun's path, as before.) Each tree's row says what it costs in percent of the energy.
+- **Falling on**: the clearing's own plane (a roof's faces, or the ground's slope: panels lying in it), level
+  ground (a garden), or a surface that always faces the sun.
+- **Sky**: a clear sky (the default; needs nothing), the site's weather from **NASA POWER** (its last three years,
+  hour by hour; no key), or the site's typical year from **NREL** (a free key of your own, typed once and kept on
+  your computer, never in the project). Get the site's weather fetches it once and keeps it beside the project's
+  other cached files; what is asked of either is the site's latitude and longitude rounded to a hundredth of a
+  degree, nothing else. On a computer that has not fetched it, a clear sky is used, and said.
+- **What it says**: solar access now and with the trees cut, against what was wanted; month by month; what it
+  was reckoned on and with; and the same as peak sun hours a day (the trade's unit).
+- Only the sun's beam is counted (a tree takes the beam; the sky's diffuse light is much the same with it or
+  without): said in the panel. The hours-of-sun map is still in hours.
+- NREL's service was found at a newer address than its older documents give: Ridge tries the newer, then the
+  older.
+
 ## 0.105.42: a scanned building as one shell; standard assemblies; a raster from a GeoTIFF, with opacity
 Fen 261223.
 

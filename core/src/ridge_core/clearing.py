@@ -71,6 +71,39 @@ SECONDARY_DEFAULTS = {"FromMonth": 5, "ToMonth": 9, "SunHours": 6.0, "FromHour":
 SEC = "Sec"  # (its settings' names: the primary's with this before them)
 
 
+# 0.105.43 (Fen 261223: "how much sun is actually needed and what the trade-offs are for less hours ... a sliding
+# scale of what hours are available when and at what season"; "a pull down before the options with the way it's done
+# now, and then also your alternative versions"; "make sure that the options as they exist now are available by
+# default"): how a solar clearing measures its sun. "hours": hours of direct sun, as it always did (the default).
+# "access": solar access, the share of the sun's energy that reaches it (`sunenergy`): an hour near noon counts for
+# more than one near sunrise, by the beam's strength and the angle it strikes the surface at.
+MEASURES = (("hours", "Hours of sun"), ("access", "Solar access (the sun's energy)"))
+ACCESS_DEFAULTS = {"AccessTarget": 80.0, "AccessSurface": "plane", "Weather": "clear"}
+
+
+def measure_of(el) -> str:
+    if isinstance(el, _Held):
+        return str(el.solar.get("Measure") or "hours")
+    m = str((cached_pset(el, PSET) or {}).get("Measure") or "hours")
+    return m if m in dict(MEASURES) else "hours"
+
+
+def energy_settings(el) -> dict:
+    """A solar clearing's energy settings, whichever way it measures: {Measure, AccessTarget (percent),
+    AccessSurface, Weather}."""
+    from . import sunenergy
+
+    p = {} if isinstance(el, _Held) else (cached_pset(el, PSET) or {})
+    surface = str(p.get("AccessSurface") or ACCESS_DEFAULTS["AccessSurface"])
+    weather = str(p.get("Weather") or ACCESS_DEFAULTS["Weather"])
+    return {
+        "Measure": measure_of(el),
+        "AccessTarget": min(max(_num(p.get("AccessTarget"), ACCESS_DEFAULTS["AccessTarget"]), 0.0), 100.0),
+        "AccessSurface": surface if surface in dict(sunenergy.SURFACES) else ACCESS_DEFAULTS["AccessSurface"],
+        "Weather": weather if weather in dict(sunenergy.WEATHERS) else ACCESS_DEFAULTS["Weather"],
+    }
+
+
 def _sun_by(p: dict, prefix: str = "") -> str:
     """How a clearing's sun is asked for: as kept, or (a file from before 0.105.40, which read both at once) the
     one that was deciding it: the hours, when those hours round noon lie inside the window."""
@@ -118,7 +151,10 @@ def solar_asked(el, secondary: bool = False) -> dict:
     if secondary:
         s = {**s, **secondary_settings(el)}
     by = s.pop("SunBy", "hours")
-    if by == "window":
+    if s.get("Measure") == "access" and not secondary:
+        # (0.105.43: energy is counted over every hour the sun is up: each weighs what it gives)
+        s["FromHour"], s["ToHour"], s["SunHours"] = 0.0, 24.0, 24.0
+    elif by == "window":
         w = window_of(s)
         s["SunHours"] = 24.0 if w is None else float(w[1] - w[0])
     else:
@@ -208,6 +244,8 @@ def solar_settings(el) -> dict:
     if p.get("Reach") not in (None, ""):
         out["Reach"] = max(float(p["Reach"]), 0.0)
     out["SunBy"] = _sun_by(p)  # (0.105.40: by hours a day, or by a window)
+    if measure_of(el) == "access":  # (0.105.43: only when it measures energy, so one that counts hours asks what
+        out.update(energy_settings(el))  # it always did and is not worked out again for nothing)
     return out
 
 
@@ -290,6 +328,17 @@ def set_solar(project, el, key: str, value) -> None:
         value = str(value)
         if value not in dict(SUN_BY):
             raise ClearingError(f"The sun is asked for {' or '.join(v for _k, v in SUN_BY)}, not {value!r}")
+    elif name in ("Measure", "AccessSurface", "Weather"):  # (0.105.43)
+        from . import sunenergy
+
+        value = str(value)
+        allowed = {"Measure": MEASURES, "AccessSurface": sunenergy.SURFACES, "Weather": sunenergy.WEATHERS}[name]
+        if value not in dict(allowed):
+            raise ClearingError(f"{name} is one of {', '.join(k for k, _v in allowed)}, not {value!r}")
+    elif name == "AccessTarget":
+        value = float(value)
+        if not 0 <= value <= 100:
+            raise ClearingError("Solar access is a percentage, 0 to 100")
     elif key in ("FromMonth", "ToMonth"):
         value = int(value)
         if not 1 <= value <= 12:
@@ -1059,7 +1108,7 @@ def elements(project, sid) -> list:
 
 COPIED = ("Phase", "Types", "Kind", "FromMonth", "ToMonth", "SunHours", "FromHour", "ToHour", "TreeHeight",
           "Reach", "Cut", "SunBy", "SecFromMonth", "SecToMonth", "SecSunHours", "SecFromHour", "SecToHour",
-          "SecSunBy", "ShowSecondary",
+          "SecSunBy", "ShowSecondary", "Measure", "AccessTarget", "AccessSurface", "Weather",
           "Found", "Said", "WorkedFor", "WorkedAbove", "CloudLimit", "CloudTrees", "CloudFor", "Keep", "ShowTrees",
           "ShowBanana",
           "ShowCrowns", "SunMap", "SunMapCut", "SunMapHow", "SunMapOver", "KeepOff",

@@ -2043,6 +2043,13 @@ _MONTH_CHOICES = tuple((str(i + 1), m) for i, m in enumerate(
 CLEARED_GROUP = "Trees cleared"
 CLEARING_ADVANCED = "Advanced (Clearing)"  # (0.105.20)
 SECONDARY_GROUP = "Secondary"  # (0.105.40: a solar clearing's second sun, looked at only)
+# (0.105.43: how a solar clearing measures its sun, and what its energy is reckoned with; `clearing.MEASURES`,
+# `sunenergy.SURFACES`, `sunenergy.WEATHERS`, said here as the panel loads before them: a test holds them equal)
+MEASURES = (("hours", "Hours of sun"), ("access", "Solar access (the sun's energy)"))
+ACCESS_SURFACES = (("plane", "Its own plane (a roof's faces, or the ground's slope)"), ("flat", "Level ground"),
+                   ("sun", "Facing the sun (all of the beam)"))  # fmt: skip
+WEATHERS = (("clear", "Clear sky"), ("nasa", "The site's weather (NASA POWER)"),
+            ("nrel", "The site's typical year (NREL; needs a key)"))  # fmt: skip
 # (0.105.40: how a solar clearing's sun is asked for; `clearing.SUN_BY`, said here as the panel loads before it)
 SUN_BY = (("hours", "Hours a day (round noon)"), ("window", "From an hour to an hour"))
 # 0.105.23 (Fen 261222: "have a carrot menu at the bottom with its legend and what the colors mean, and important
@@ -2092,6 +2099,13 @@ FIELDS["Clearing"] = (
                    ("faces", "From selected faces (Blender)")), depends="Kind=solar"),
     Field("Elevation", "Elevation", "float", "The height it floats at (the project's own heights)", min=-100000.0,
           max=100000.0, step=1.0, decimals=2, unit="L", depends="Kind=solar&Placed=float"),
+    # 0.105.43 (Fen 261223: "a pull down before the options with the way it's done now, and then also your
+    # alternative versions"; "the options as they exist now are available by default. And the pilldown can replace
+    # the options as we have had them with the alternate options")
+    Field("Measure", "Measure", "choice", "How the sun wanted is measured. Hours of sun: so many hours of direct "
+          "sun a day, each hour the same (as it always was; for plants). Solar access: the share of the sun's "
+          "energy that reaches it, an hour near noon counting for more than one near sunrise (for solar panels: "
+          "installers ask for 75 to 80%)", choices=MEASURES, depends="Kind=solar"),
     Field("FromMonth", "From", "choice", "The first month the sun is wanted there", choices=_MONTH_CHOICES,
           depends="Kind=solar"),
     Field("ToMonth", "To", "choice", "The last month the sun is wanted there (to before from: over the new year)",
@@ -2100,16 +2114,32 @@ FIELDS["Clearing"] = (
     # separate options that need a toggle between them? If so, can you add that?"): one or the other
     Field("SunBy", "Sun by", "choice", "How the sun wanted is said: so many hours a day, taken round solar noon "
           "(when the sun is highest), or from one hour of the day to another", choices=SUN_BY,
-          depends="Kind=solar"),
+          depends="Kind=solar&Measure=hours"),
     Field("SunHours", "Hours of sun", "float", "The hours of direct sun a day wanted there, on average over those "
           "months, over all of it; taken round solar noon (6 h: 9 to 3)", min=0.0, max=24.0, step=0.5,
-          decimals=1, unit="h a day", depends="Kind=solar&SunBy=hours"),
+          decimals=1, unit="h a day", depends="Kind=solar&Measure=hours&SunBy=hours"),
     # 0.105.15 (Fen 261222: "an option for a time of day window")
     Field("FromHour", "Sun from", "float", "The sun is wanted from this hour of the day (0: from sunrise). Solar "
           "time: 12 is the sun due south, up to about an hour from the clock's", min=0.0, max=24.0, step=0.5,
-          decimals=1, unit="h", depends="Kind=solar&SunBy=window"),
+          decimals=1, unit="h", depends="Kind=solar&Measure=hours&SunBy=window"),
     Field("ToHour", "Sun to", "float", "The sun is wanted to this hour of the day (24: to sunset). Solar time",
-          min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar&SunBy=window"),
+          min=0.0, max=24.0, step=0.5, decimals=1, unit="h", depends="Kind=solar&Measure=hours&SunBy=window"),
+    # 0.105.43: measured as solar access
+    Field("AccessTarget", "Solar access wanted", "float", "The share of the sun's direct energy that should reach "
+          "it over those months, the clearing as a whole. Trees are cut, the one that takes the most first, until "
+          "it has that much; a tree that shades it only early or late may stand", min=0.0, max=100.0, step=5.0,
+          decimals=0, unit="%", depends="Kind=solar&Measure=access"),
+    Field("AccessSurface", "Falling on", "choice", "The surface the energy is reckoned on: the clearing's own "
+          "plane (a roof's faces, or the ground's slope: for panels that lie in it), level ground (a garden), or a "
+          "surface that always faces the sun (all of the beam)", choices=ACCESS_SURFACES,
+          depends="Kind=solar&Measure=access"),
+    Field("Weather", "Sky", "choice", "What sky the energy is reckoned under. Clear sky: no clouds, from the sun's "
+          "height alone (needs nothing). The site's weather: its real mean beam by month and hour, so a month of "
+          "afternoon cloud counts for less; fetched once (Get the site's weather) from NASA POWER, or from NREL's "
+          "typical year with a free key of your own. What is asked of them is the site's latitude and longitude, "
+          "rounded to a hundredth of a degree", choices=WEATHERS, depends="Kind=solar&Measure=access"),
+    Field("NrelKey", "NREL key", "str", "Your own key for NREL's data (free: developer.nlr.gov/signup). Kept on "
+          "this computer, never in the project", depends="Kind=solar&Measure=access&Weather=nrel"),
     # 0.105.40 (Fen 261223: "under can there be a 'Secondary' Carrot, that has those same five features... and they
     # dont impact the clearing or the solar banana, but they draw a separate second preview line"): looked at only
     Field("ShowSecondary", "Show its line", "bool", "Draw the sun's path for these months and hours as a second "
@@ -2340,7 +2370,7 @@ def _solar_options(project, el, v, fields) -> OptionsView:
     """A solar clearing (0.93.0): its months and hours, what it found, and Work out again (0.105.15: worked out by
     itself when what it asks changes; its trees counted, and listed under Trees cleared when asked). Fen 261217:
     trees off the property are said (cut too, unless Keep trees off the property)."""
-    from .. import clearing, solarclearing
+    from .. import clearing, solarclearing, sunenergy
 
     s = clearing.solar_settings(el)
     which, after = clearing.sun_map_of(el)
@@ -2362,11 +2392,16 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         # (0.105.40: the Secondary sun: its own months and hours, looked at only)
         "ShowSecondary": clearing.secondary_shown(el),
         **{clearing.SEC + k: val for k, val in clearing.secondary_settings(el).items()},
+        **clearing.energy_settings(el),  # (0.105.43: its measure, and what its energy is reckoned with)
+        "NrelKey": sunenergy.nrel_key(),
     }
     s["BananaSummer"], s["BananaWinter"] = s.pop("Summer"), s.pop("Winter")
     s["LabelSize"] = round(float(s["LabelSize"]) * 100.0)  # (0.105.23: shown as a percentage)
     v.fields += [(f, str(s[f.key]) if f.type == "choice" else s[f.key]) for f in fields]
     v.lines = solarclearing.lines(project, el)
+    if s["Measure"] == "access" and s["Weather"] != sunenergy.CLEAR:  # (0.105.43: the site's weather, fetched once)
+        v.lines.append(sunenergy.weather_said(project, s["Weather"]))
+        v.buttons.append(("solar_weather", "Get the site's weather"))
     if clearing.placed(el) == "faces":  # (0.105.22: the faces given by the button, in Blender)
         v.buttons.append(("clearing_faces", "Use selected faces"))
         if clearing.plane_of(el) is None:
@@ -2383,10 +2418,12 @@ def _solar_options(project, el, v, fields) -> OptionsView:
         v.lines.append(f"{len(found)} tree{'s' if len(found) != 1 else ''} in the way; {len(cut)} cut"
                        + (f" ({off} stand off the property, {gone} of them cut)" if off else ""))  # fmt: skip
     rows = []
+    by_energy = solarclearing.said_measure(el) == "access"  # (0.105.43: what each takes, as it was worked out)
     for t in found:  # (the most hours first)
         away = " (off the property)" if t.get("off") else " (never cut: its own mark)" if t.get("never") else ""
         word = "Cut" if t["key"] in cut else "Kept"
-        rows.append((f"solar_cut:{t['key']}", f"{word}: {t['name']}, {t['hours']:.1f} h a day{away}"))
+        takes = f"{t['hours'] * 100:.1f}% of its energy" if by_energy else f"{t['hours']:.1f} h a day"
+        rows.append((f"solar_cut:{t['key']}", f"{word}: {t['name']}, {takes}{away}"))
     v.fields += _cleared_fields(el, rows)
     return v
 

@@ -1146,6 +1146,13 @@ class Result:
     notes: list = field(default_factory=list)
     behind_buildings: float = 0.0  # (0.105.17) the share the buildings hide (never cut)
     buildings: int = 0  # how many buildings stand near enough to count
+    # 0.105.43: measured as solar access: `taken`, `before`, `after` and the shares are shares of the energy (0 to
+    # 1), `want` the share wanted, and what the energy was reckoned with
+    measure: str = "hours"
+    want: float = 0.0
+    weather: str = ""
+    surface: str = ""
+    peak_hours: tuple = (0.0, 0.0)  # peak sun hours a day (kWh/m2 of beam): with the trees cut, with no shade at all
 
 
 class _Grid:
@@ -1516,7 +1523,7 @@ def _work_out(project, el, sid) -> Result:
     months = months_of(s["FromMonth"], s["ToMonth"])
     lat = at[0]
     # every ray: (point, month, half hour)
-    starts, dirs, mon, asked = [], [], [], []
+    starts, dirs, mon, asked, hour = [], [], [], [], []
     win = clearing.window_of(s)
     for m in months:
         d, hrs = sun(lat, m, win)
@@ -1525,12 +1532,13 @@ def _work_out(project, el, sid) -> Result:
         starts.append(np.repeat(pts, len(d), axis=0))
         dirs.append(np.tile(d, (len(pts), 1)))
         mon.append(np.full(len(pts) * len(d), m))
+        hour.append(np.tile(hrs, len(pts)))
         # (0.105.18) which of the rays are the hours wanted, round noon: the ones a tree is cut for
         asked.append(np.tile(np.isin(hrs, wanted_sun(lat, m, win, s["SunHours"])[1]), len(pts)))
     if not starts:
         raise clearing.ClearingError("The sun is never up in those months here")
     starts, dirs, mon = np.vstack(starts), np.vstack(dirs), np.concatenate(mon)
-    asked = np.concatenate(asked)
+    asked, hour = np.concatenate(asked), np.concatenate(hour)
     point = np.concatenate([np.repeat(np.arange(len(pts)), len(sun(lat, m, win)[0])) for m in months])
     hidden, pairs = _march(grid, starts, dirs, z1)
     nt = len(trees)
@@ -1544,26 +1552,64 @@ def _work_out(project, el, sid) -> Result:
     nm = len(months)
 
     npts = len(pts)
+    # 0.105.43 (Fen 261223: "do different hours have a higher rating? Say, for example, noon is the highest rating"):
+    # measured as solar access, each look at the sun weighs the energy its beam gives the surface (`sunenergy`), and
+    # a point's value is the share of that energy that reaches it; measured as hours (the default) each weighs the
+    # same and a point's value is its hours a day, as it always was
+    access = s.get("Measure") == "access"
+    wgt = denom = None
+    if access:
+        from . import sunenergy
+
+        weather = None
+        if s.get("Weather") != sunenergy.CLEAR:
+            weather = sunenergy.kept(project, s["Weather"])
+            if weather is None:
+                notes.append("The site's weather has not been fetched on this computer: worked out with a clear "
+                             "sky (Get the site's weather, under its settings)")  # fmt: skip
+        wgt = sunenergy.energy(dirs, mon, hour, sunenergy.normal_of(s.get("AccessSurface"), path.plane), weather)
+        denom = np.bincount(point, wgt, minlength=npts)
+        if not denom.sum() > 0:
+            raise clearing.ClearingError("No direct sun falls on that surface in those months")
 
     def hours(cut_mask):
         logs = np.zeros(len(starts))
         keep = ~cut_mask[t] if nt else np.zeros(0, bool)
         if keep.any():
             logs = np.bincount(r[keep], lw[keep], minlength=len(starts))
-        sunlit = np.where(hidden, 0.0, np.exp(logs)) * STEP_H
+        through_now = np.where(hidden, 0.0, np.exp(logs))
+        if access:
+            sunlit = through_now * wgt
+            return np.bincount(point, sunlit, minlength=npts) / np.maximum(denom, 1e-9), sunlit
+        sunlit = through_now * STEP_H
         per_point = np.bincount(point, sunlit, minlength=npts)
         return per_point / nm, sunlit
 
     cut0 = np.zeros(nt, bool)
     base_h, base_ray = hours(cut0)
-    want = float(s["SunHours"])
+    want = float(s["AccessTarget"]) / 100.0 if access else float(s["SunHours"])
     taken = np.zeros(nt)
-    if nt:  # the hours each takes, alone, on average over the points
+    if nt:  # the hours each takes, alone, on average over the points (access: the share of the clearing's energy)
         gain_ray = base_ray[r] * (np.exp(-lw) - 1.0)  # (cutting it: that ray's sun divided by what it let through)
-        taken = np.bincount(t, gain_ray, minlength=nt) / nm / npts
+        taken = np.bincount(t, gain_ray, minlength=nt) / (float(denom.sum()) if access else nm * npts)
     cut = cut0.copy()
     chosen = []
-    if want > 0 and nt:
+    if access and want > 0 and nt:
+        # by energy the trees are cut one by one, the one that takes the most first, until the clearing as a whole
+        # has the access wanted: a tree that only shades it early or late may stand
+        for n in np.argsort(-taken):
+            if float(hours(cut)[0].mean()) >= want - 1e-9:
+                break
+            if taken[n] <= 0 or (trees[n].off and keep_off) or trees[n].kept:
+                continue
+            cut[n] = True
+            chosen.append(trees[n].key)
+        now = float(hours(cut)[0].mean())
+        if now < want - 1e-9:
+            notes.append(f"{want * 100:.0f}% can't be had there in those months: {now * 100:.0f}% with every "
+                         "tree that takes any of it cut (the ground, a building or a tree kept hides the "
+                         "rest)")  # fmt: skip
+    elif want > 0 and nt:
         # 0.105.19 (Fen 261222, Site E: "Any tree where the top interferes with the sun should be cut"; "trees that
         # land in [the banana] should be cut"): every tree whose crown is in the sun's path (`SunPath`, the very
         # shape drawn), or that stands in the clearing. (0.105.18 asked the cubes the hours are worked out with:
@@ -1593,6 +1639,9 @@ def _work_out(project, el, sid) -> Result:
         out = {}
         for m in months:
             sel = mon == m
+            if access:  # (the share of that month's energy that reaches the clearing)
+                out[m] = float(per_ray[sel].sum() / max(float(wgt[sel].sum()), 1e-9))
+                continue
             per_point = np.zeros(len(pts))
             np.add.at(per_point, point[sel], per_ray[sel])
             out[m] = float(per_point.mean())
@@ -1600,14 +1649,29 @@ def _work_out(project, el, sid) -> Result:
 
     _h, ray0 = hours(cut0)
     _h, ray1 = hours(cut)
-    keep = (taken > 0.01) | cut  # (a tree cut is always listed: it can be kept from its row)
+    # (a tree cut is always listed: it can be kept from its row; by energy: one that takes a thousandth or more)
+    keep = (taken > (0.001 if access else 0.01)) | cut
     order = np.argsort(-taken)
     listed = [trees[n] for n in order if keep[n]]
     # (0.105.17) what the hours-of-sun map is made from, kept for this session: each ray's sun, before and after
     _MAPS.clear()
     _MAPS[(id(project.model), el.GlobalId)] = {
         "asks": clearing.asks(el), "points": pts, "step": max(math.sqrt(poly.area / MOST_SAMPLES), 2.0 * ft),
-        "point": point, "month": mon, "before": ray0, "after": ray1, "months": list(months)}  # fmt: skip
+        "point": point, "month": mon, "months": list(months),
+        # (the map is of hours of sun whichever way it is measured: by energy a ray's share of its beam, times its
+        # half hour)
+        "before": ray0 / np.maximum(wgt, 1e-9) * STEP_H if access else ray0,
+        "after": ray1 / np.maximum(wgt, 1e-9) * STEP_H if access else ray1}  # fmt: skip
+    if access:
+        return Result(listed, np.array([taken[n] for n in order if keep[n]]), by_month(ray0), by_month(ray1),
+                      float(base_h.mean()), float(after_h.mean()), chosen,
+                      float((hidden & ~grid.by_building).mean()), len(pts), notes,
+                      float(grid.by_building.mean()), int(built), measure="access", want=want,
+                      weather=(weather.said if weather is not None else "a clear sky"),
+                      surface=str(s.get("AccessSurface")),
+                      # (the energy of a mean day, as hours of full sun, 1 kW/m2: with the trees cut, and unshaded)
+                      peak_hours=(float(ray1.sum()) / npts / nm * STEP_H / 1000.0,
+                                  float(wgt.sum()) / npts / nm * STEP_H / 1000.0))  # fmt: skip
     return Result(listed, np.array([taken[n] for n in order if keep[n]]), by_month(ray0), by_month(ray1),
                   float((base_h >= want - 1e-9).mean()), float((after_h >= want - 1e-9).mean()), chosen,
                   float((hidden & ~grid.by_building).mean()), len(pts), notes,
@@ -1629,6 +1693,13 @@ def keep(project, el, res: Result) -> None:
             "share_before": round(res.share_before, 3), "share_after": round(res.share_after, 3),
             "ground": round(res.behind_ground, 3), "points": res.points, "notes": res.notes,
             "buildings": round(res.behind_buildings, 3), "built": res.buildings}  # fmt: skip
+    if res.measure == "access":  # (0.105.43: shares of the energy, kept finer; and what it was reckoned with)
+        said.update(measure="access", want=round(res.want, 3), weather=res.weather, surface=res.surface,
+                    peak=[round(float(v), 2) for v in res.peak_hours],
+                    before={str(k): round(v, 4) for k, v in res.before.items()},
+                    after={str(k): round(v, 4) for k, v in res.after.items()})  # fmt: skip
+        for row, h in zip(found, res.taken):
+            row["hours"] = round(float(h), 5)
     from .clearing import above, asks
 
     project.set_pset(el, PSET, {"Found": json.dumps(found), "Cut": json.dumps(res.cut), "Said": json.dumps(said),
@@ -1646,6 +1717,17 @@ def cannot(project, el, why: str | None) -> None:
         _CANT[key] = str(why)
     else:
         _CANT.pop(key, None)
+
+
+def said_measure(el) -> str:
+    """How a solar clearing was measured when it was last worked out: "hours" or "access" (0.105.43)."""
+    from .clearing import PSET
+    from .pset_cache import cached_pset
+
+    try:
+        return str(json.loads((cached_pset(el, PSET) or {}).get("Said") or "{}").get("measure") or "hours")
+    except ValueError:
+        return "hours"
 
 
 def lines(project, el) -> list:
@@ -1681,13 +1763,29 @@ def lines(project, el) -> list:
     if stale(el):  # (0.105.15: worked out at Refresh, never while it is being changed)
         out.append("Changed since its trees were worked out: Refresh works them out again (what follows is from "
                    "before)")  # fmt: skip
-    out.append(f"Has the hours over {said.get('share_before', 0) * 100:.0f}% of it now, "
-               f"{said.get('share_after', 0) * 100:.0f}% with the trees cut")  # fmt: skip
     before, after = said.get("before") or {}, said.get("after") or {}
-    for k in before:
-        out.append(
-            f"{MONTHS[int(k) - 1]}: {before[k]:.1f} h a day now, {after.get(k, before[k]):.1f} h with the trees cut"
-        )
+    if said.get("measure") == "access":  # (0.105.43: the share of the sun's energy that reaches it)
+        from . import sunenergy
+
+        on = dict(sunenergy.SURFACES).get(said.get("surface"), "its own plane")
+        out.append(f"Solar access {said.get('share_before', 0) * 100:.0f}% now, "
+                   f"{said.get('share_after', 0) * 100:.0f}% with the trees cut ({said.get('want', 0) * 100:.0f}% "
+                   "wanted): the share of the sun's direct energy that reaches it")  # fmt: skip
+        out.append(f"Reckoned on {on[0].lower() + on[1:]}, with {said.get('weather') or 'a clear sky'}; the beam "
+                   "only (the sky's diffuse light is much the same with a tree or without)")  # fmt: skip
+        peak = said.get("peak") or []
+        if len(peak) == 2 and peak[1] > 0:  # (what the percentage is of, in the trade's own unit)
+            out.append(f"{peak[0]:.1f} peak sun hours a day with the trees cut, of {peak[1]:.1f} with no shade at "
+                       "all (a peak sun hour: an hour of full sun, 1 kW a square metre)")  # fmt: skip
+        for k in before:
+            out.append(f"{MONTHS[int(k) - 1]}: {before[k] * 100:.0f}% now, "
+                       f"{after.get(k, before[k]) * 100:.0f}% with the trees cut")  # fmt: skip
+    else:
+        out.append(f"Has the hours over {said.get('share_before', 0) * 100:.0f}% of it now, "
+                   f"{said.get('share_after', 0) * 100:.0f}% with the trees cut")  # fmt: skip
+        for k in before:
+            out.append(f"{MONTHS[int(k) - 1]}: {before[k]:.1f} h a day now, "
+                       f"{after.get(k, before[k]):.1f} h with the trees cut")  # fmt: skip
     if said.get("ground", 0) > 0.02:
         out.append(f"The ground itself hides the sun {said['ground'] * 100:.0f}% of the time: no cutting helps there")
     if said.get("buildings", 0) > 0.005:  # (0.105.17)

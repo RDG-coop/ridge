@@ -5,7 +5,13 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.42** (branch `build/0.105.42`): a building brought in Light is one clean shell; Ridge's standard
+- **Built: 0.105.43** (branch `build/0.105.43`): a solar clearing's Measure: Hours of sun (the default, as it
+  was) or Solar access (the sun's energy: a clear sky, or the site's weather from NASA POWER or NREL; on its own
+  plane, level ground or facing the sun). **For Fen to try and say:** which of these are worth keeping; whether a
+  garden wants its own figure (a plant's light is counted in other units than a panel's); whether the map should
+  show percent. **Not done:** the sky's diffuse light; a panel tilted otherwise than the clearing's plane; the
+  energy lost to a building's shade is counted, never cut.
+- 0.105.42 (branch `build/0.105.42`): a building brought in Light is one clean shell; Ridge's standard
   assemblies (paving, walls, planting) given to every project; a raster draped from its own GeoTIFF in Blender,
   and each raster's opacity. **Next:** 0.105.43 (a solar clearing measured by energy: a pulldown that puts solar
   access, clear sky or the site's weather, in place of the options as they are, which stay the default).

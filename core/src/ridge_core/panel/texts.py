@@ -1036,6 +1036,11 @@ TIPS = {
     "its map position puts it, moved and turned as one, its layers shown or hidden here",
     "habitat_work_out": "Work the habitat pattern out again for the iteration shown (after the design has changed)",
     "habitat_effect": "Woodland and interior with and without this clearing, and which of Forman's changes it is",
+    # (0.105.43: a solar clearing measured by energy, under the site's own weather)
+    "solar_weather": "Fetch the site's weather for this clearing's Sky (NASA POWER, or NREL with your key): its mean "
+    "direct sun by month and hour, kept on this computer beside the project's other cached files. Only the site's "
+    "latitude and longitude, rounded to a hundredth of a degree, are sent. A few seconds; Refresh then works the "
+    "clearing out with it",
     "clearing_faces": "Take the faces selected in Blender's view (one or more of a roof's, in Edit Mode or marked "
     "selected) as this clearing: what they cover seen from above, on their plane; their building is not its shade",
     "solar_work_out": "Follow the sun over the clearing, month by month, and cut every tree whose crown "

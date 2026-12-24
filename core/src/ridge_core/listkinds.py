@@ -757,6 +757,8 @@ class Clearings(KeptList):
 
         if action == "solar_work_out":
             return s.clearings.work_out_solar(ident)
+        if action == "solar_weather":  # (0.105.43: the site's weather, for a clearing measured by energy)
+            return s.clearings.fetch_weather(ident)
         if action.startswith("solar_cut:"):
             on = s.clearings.solar_cut(ident, panel.solar_cut_key(action))
             return "Cut from its phase on" if on else "Kept"
