@@ -38,7 +38,9 @@ Also asked, not in this build: an Edit button beside each list's bin ("I cant se
   removals must never be read as the person's; its drawing is held out of the view meanwhile), and what was
   dragged out of Ridge's tree (Refresh asks what to do with it).
 - **Never from a view not drawn whole, never inside a Refresh.** The second was found by the test: an object
-  added by Refresh was read as new again by the drawing inside that Refresh, and added twice.
+  added by Refresh was read as new again by the drawing inside that Refresh, and added twice. QGIS alike: its
+  layers still show an edit just applied until they are drawn again (`_edits_applied`); the full suite found a
+  TIN's break applied twice when an iteration was made straight after.
 - **The terrain is not graded again by a redraw**: an Area moved is in the project at once; its grading is
   Refresh's, as before.
 - This changes 0.105.39's and 0.105.47's "nothing is applied before Refresh" for all but the two above.

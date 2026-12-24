@@ -148,6 +148,10 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
 
         if self.project is None:
             return False
+        if getattr(self, "_edits_applied", False):
+            # (edits were applied and the layers not drawn from the project since: they still show what was
+            # applied, and it would be read as waiting and applied twice. Found by the suite: a TIN's break)
+            return False
         waiting = self.pending_edits()
         if not _any(waiting):
             return False
