@@ -232,7 +232,9 @@ def test_a_lists_bin_follows_the_same_rule(site, tmp_path):  # noqa: F811
     )
     n = len(fromscan.buildings(p))
     s.structures.remove_building(barn.GlobalId)
-    assert fromscan.demolished_in(p, barn) == last and len(fromscan.buildings(p)) == n  # (demolished, not removed)
+    # (a building's own Demolished in names the last phase it stands in: the first, gone from the later one)
+    assert fromscan.demolished_in(p, barn) == first and len(fromscan.buildings(p)) == n  # (not removed)
+    assert fromscan.standing(p, barn, first) and not fromscan.standing(p, barn, last)
     s.sid = b_first
     guid = pad.GlobalId
     s.hardscape.remove_hardscape(guid)

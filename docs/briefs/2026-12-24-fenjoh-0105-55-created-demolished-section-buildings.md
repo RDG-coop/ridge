@@ -52,11 +52,17 @@ And the building doesnt show up at all. Could you give this one more round".
 - Added: `core/tests/test_10555.py`, `qgis/tests/test_10555_qgis.py`, `blender/tests/test_10555_blender.py`.
 - Made on a copy of a real project and looked at as a PDF: a scanned building seen beyond the line, stand-in
   trees.
-- Full runs: core, QGIS and Blender (the results in the pull request).
+- Full runs: core, QGIS and Blender (the results in the pull request). The first full run failed four older
+  tests of a building removed in a later phase (they expected it out of the project): brought to the rule.
 - **Not tested**: real windows; a Mac; a linked architect's model in a section; each list's three options
   one by one in both apps (hardscape in both; the others through the core).
 
 ## Open
+
+- **A question for Fen: a structure's Demolished in.** It keeps its 0.105.30 meaning (the last phase it is
+  drawn in), so it reads one phase earlier than a hardscape's for the same thing. Changing it to read alike
+  would change what every saved project's buildings say; the full runs showed the tests that hold the old
+  meaning, and it was put back. Convert the saved value, or leave the two as they are?
 
 - Demolished rows listed, greyed, in the phases they are gone from.
 - Entourage objects' deletion by hand in Blender follows `edits.delete` (so the rule): not looked at.

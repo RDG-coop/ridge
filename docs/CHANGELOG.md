@@ -29,6 +29,11 @@ in, the Demolished in would always default to 'Never'"; "Re plants, their status
 - **A demolished hardscape's ground** (Fen: "Put it back"; `earthworks._hardscape_rows`): the terrain under a
   hardscape is the finished grade all along (only its dig-out was counted), so what goes back in is that volume,
   counted as fill in the phase it is demolished in.
+- **A structure's own Demolished in is not the same** and was left as it is: since 0.105.30 it names the phase
+  that takes the building down, "drawn in that phase, gone after it", and projects are saved with it. A building
+  deleted in a later phase is gone from that phase and stands before it, as the rule says: the phase kept is
+  the one before. So for the same thing a hardscape reads "Demolished in: Proposed" and a building "Demolished
+  in: Existing". Making them read alike means changing what saved projects say: Fen's to decide.
 - A demolished thing's row is not in the lists of the phases it is gone from: it is brought back from a phase
   it still stands in (Demolished in: Never).
 

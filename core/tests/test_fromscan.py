@@ -199,6 +199,13 @@ def test_the_panel_brings_in_and_lists_and_demolishes(site, tmp_path):
     assert s.structures.buildings_to_draw() == []
     s.structures.set_building_option(it.id, "BuildingDemolished", panel.KEEP_BUILDING)
     assert s.structures.building_items()[0].info == "—"
+    # (0.105.55: removed while a later phase than the one it was built in is shown, it is demolished in that phase,
+    # not taken out of the project; removed in the phase it was built in, it is gone)
+    s.structures.remove_building(it.id)
+    assert s.structures.building_items()[0].info == phases.phases(site)[0]["name"]  # (it stands in the first)
+    assert s.structures.buildings_to_draw() == []  # (and is gone from this one)
+    s.structures.set_building_option(it.id, "BuildingDemolished", panel.KEEP_BUILDING)
+    s.sid = phases.base_of(site, first)
     s.structures.remove_building(it.id)
     assert s.structures.building_items() == []
 

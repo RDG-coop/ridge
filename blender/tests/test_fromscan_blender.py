@@ -56,7 +56,13 @@ def test_trees_and_buildings_from_the_point_cloud_plugin(opened, tmp_path):  # n
     assert len(parts()) == 2
     lists.select("buildings", it.id)
     assert bpy.ops.ridge.list_remove(key="buildings") == {"FINISHED"}
-    assert parts() == [] and lists.items("buildings") == []
+    # (0.105.55: removed in a phase after the one it was built in, it is demolished there: not drawn, its row
+    # saying so; in the phase it was built in it is gone from the project)
+    assert parts() == []
+    if phases.phase_of_state(s.project, s.sid) != first:
+        assert len(lists.items("buildings")) == 1
+    else:
+        assert lists.items("buildings") == []
 
 
 def test_in_bonsai_mode_bonsai_draws_the_buildings(tmp_path):

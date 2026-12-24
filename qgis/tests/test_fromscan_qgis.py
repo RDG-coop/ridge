@@ -47,7 +47,13 @@ def test_trees_and_buildings_from_the_point_cloud_plugin(session, tmp_path, monk
     assert s.layer("buildings").featureCount() == 1
     monkeypatch.setattr(panel_qt, "ask", lambda *a: True)
     lst.provider.remove(it.id)
-    assert lst.provider.items() == [] and s.layer("buildings").featureCount() == 0
+    # (0.105.55: removed in a phase after the one it was built in, it is demolished there: not drawn, still the
+    # earlier phase's, its row saying so; in the phase it was built in it is gone from the project)
+    if pid != first:
+        assert s.layer("buildings").featureCount() == 0
+        assert [x.info for x in lst.provider.items()] == [phases.phases(s.project)[0]["name"]]  # (it stands there)
+    else:
+        assert lst.provider.items() == [] and s.layer("buildings").featureCount() == 0
 
 
 def test_section_views_main_switch_hides_the_section_lines(session):  # noqa: F811

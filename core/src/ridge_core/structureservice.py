@@ -182,7 +182,9 @@ class StructureService:
         built = fromscan.built_in(self.project, b) or (order[0] if order else "")
         later = pid in order and built in order and order.index(pid) > order.index(built)
         if later and states.is_base(self.project, self.session.sid):
-            fromscan.set_demolished(self.project, b, pid)
+            # (a building's own Demolished in, there since 0.105.30, names the last phase it still stands in: "drawn
+            # in that phase, gone after it". Gone from the phase shown, it is the phase before this one)
+            fromscan.set_demolished(self.project, b, order[order.index(pid) - 1])
             self.session.ifc_dirty = True
             return
         # (0.105.24, the design-state audit: removed in an iteration, it is removed there only)

@@ -452,9 +452,16 @@ def test_what_stands_for_a_lists_item_deleted_by_hand_removes_the_item_at_refres
         ]
         # Refresh: the building and the clearing are out of the project, and out of their lists
         assert bpy.ops.ridge.refresh() == {"FINISHED"}
-        assert fromscan.scanned(s.project, "building") == []
+        # (0.105.55: in a phase after the one it was built in, the building is demolished there, not taken out)
+        from ridge_blender.ridge_core import phases as _phases
+
+        if s.phase_id() != _phases.phases(s.project)[0]["id"]:
+            assert fromscan.demolished_in(s.project, b) == _phases.phases(s.project)[0]["id"]  # (it stands there)
+            assert not [bb for bb, _parts in s.structures.buildings_to_draw() if bb.GlobalId == b.GlobalId]
+        else:
+            assert fromscan.scanned(s.project, "building") == []
+            assert b.GlobalId not in [i.id for i in lists.items("buildings")]
         assert cl not in [r.id for r in s.clearings.clearing_items()]
-        assert b.GlobalId not in [i.id for i in lists.items("buildings")]
         assert not s.pending_edits() and deleted_view.deleted(s) == []
     finally:
         SESSION.close()
