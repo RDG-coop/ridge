@@ -1153,6 +1153,8 @@ class Result:
     weather: str = ""
     surface: str = ""
     peak_hours: tuple = (0.0, 0.0)  # peak sun hours a day (kWh/m2 of beam): with the trees cut, with no shade at all
+    # 0.105.44: (the protected trees in the sun's way, what keeping them costs: hours a day, or a share of the energy)
+    protected: tuple = (0, 0.0)
 
 
 class _Grid:
@@ -1634,6 +1636,12 @@ def _work_out(project, el, sid) -> Result:
             notes.append("The hours wanted can't all be had there in those months with every tree in the sun's way "
                          "cut: the ground, a building or a tree kept hides the rest")  # fmt: skip
     after_h, _ray = hours(cut)
+    # 0.105.44 (Fen 261222: "how many hours of sun keeping it costs"): the protected trees in the sun's way, and
+    # what the clearing would gain were they cut with the rest
+    guarded = np.array([bool(tr.kept) and taken[n] > 0 for n, tr in enumerate(trees)], bool) if nt else cut0
+    spared = (0, 0.0)
+    if nt and guarded.any():
+        spared = (int(guarded.sum()), max(float(hours(cut | guarded)[0].mean()) - float(after_h.mean()), 0.0))
 
     def by_month(per_ray):
         out = {}
@@ -1668,14 +1676,14 @@ def _work_out(project, el, sid) -> Result:
                       float((hidden & ~grid.by_building).mean()), len(pts), notes,
                       float(grid.by_building.mean()), int(built), measure="access", want=want,
                       weather=(weather.said if weather is not None else "a clear sky"),
-                      surface=str(s.get("AccessSurface")),
+                      surface=str(s.get("AccessSurface")), protected=spared,
                       # (the energy of a mean day, as hours of full sun, 1 kW/m2: with the trees cut, and unshaded)
                       peak_hours=(float(ray1.sum()) / npts / nm * STEP_H / 1000.0,
                                   float(wgt.sum()) / npts / nm * STEP_H / 1000.0))  # fmt: skip
     return Result(listed, np.array([taken[n] for n in order if keep[n]]), by_month(ray0), by_month(ray1),
                   float((base_h >= want - 1e-9).mean()), float((after_h >= want - 1e-9).mean()), chosen,
                   float((hidden & ~grid.by_building).mean()), len(pts), notes,
-                  float(grid.by_building.mean()), int(built))  # fmt: skip
+                  float(grid.by_building.mean()), int(built), protected=spared)  # fmt: skip
 
 
 def keep(project, el, res: Result) -> None:
@@ -1693,6 +1701,8 @@ def keep(project, el, res: Result) -> None:
             "share_before": round(res.share_before, 3), "share_after": round(res.share_after, 3),
             "ground": round(res.behind_ground, 3), "points": res.points, "notes": res.notes,
             "buildings": round(res.behind_buildings, 3), "built": res.buildings}  # fmt: skip
+    if res.protected[0]:
+        said["protected"] = [int(res.protected[0]), round(float(res.protected[1]), 4)]
     if res.measure == "access":  # (0.105.43: shares of the energy, kept finer; and what it was reckoned with)
         said.update(measure="access", want=round(res.want, 3), weather=res.weather, surface=res.surface,
                     peak=[round(float(v), 2) for v in res.peak_hours],
@@ -1786,6 +1796,15 @@ def lines(project, el) -> list:
         for k in before:
             out.append(f"{MONTHS[int(k) - 1]}: {before[k]:.1f} h a day now, "
                        f"{after.get(k, before[k]):.1f} h with the trees cut")  # fmt: skip
+    guard = said.get("protected") or []
+    if len(guard) == 2 and guard[0]:  # (0.105.44: what its protected trees cost)
+        n = int(guard[0])
+        cost = (f"{guard[1] * 100:.1f}% of its energy" if said.get("measure") == "access"
+                else f"{guard[1]:.1f} h of sun a day")  # fmt: skip
+        if n == 1:
+            out.append(f"1 protected tree stands in the sun's way and is kept: keeping it costs {cost}")
+        else:
+            out.append(f"{n} protected trees stand in the sun's way and are kept: keeping them costs {cost}")
     if said.get("ground", 0) > 0.02:
         out.append(f"The ground itself hides the sun {said['ground'] * 100:.0f}% of the time: no cutting helps there")
     if said.get("buildings", 0) > 0.005:  # (0.105.17)

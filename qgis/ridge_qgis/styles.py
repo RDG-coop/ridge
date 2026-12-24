@@ -1129,6 +1129,115 @@ def _dash(sl, width):
         return None
 
 
+def _line_parts(sym) -> list:
+    """A line symbol as the lines it is drawn with, bottom first: [(rgba, width in mm, dashes in mm or None)]. A
+    simple line as it is; marks set along a line, or hash strokes, as dots of the mark's size at their spacing
+    (0.105.44: as near as a line can say it). Layers of other kinds, and ones switched off, are left out."""
+    out = []
+    if sym is None or sym.type() not in (Qgis.SymbolType.Line, Qgis.SymbolType.Fill):
+        return out
+    opacity = float(sym.opacity())
+
+    def rgba(c):
+        return (round(c.redF(), 4), round(c.greenF(), 4), round(c.blueF(), 4), round(c.alphaF() * opacity, 4))
+
+    for k in range(sym.symbolLayerCount()):
+        sl = sym.symbolLayer(k)
+        if sl is None or not sl.enabled():
+            continue
+        try:
+            kind = sl.layerType()
+            if kind == "SimpleFill":  # (an outline's layer: Blender draws a polygon's outline; its stroke)
+                name = sl.strokeStyle().name if hasattr(sl.strokeStyle(), "name") else str(sl.strokeStyle())
+                if str(name).split(".")[-1] == "NoPen":
+                    continue
+                width = _in_mm(float(sl.strokeWidth()), sl.strokeWidthUnit())
+                pattern = PEN_DASHES.get(str(name).split(".")[-1])
+                w = max(float(width or 0.26), 0.1)
+                out.append((rgba(sl.strokeColor()), width, tuple(v * w for v in pattern) if pattern else None))
+            elif kind == "SimpleLine":
+                name = sl.penStyle().name if hasattr(sl.penStyle(), "name") else str(sl.penStyle())
+                if str(name).split(".")[-1] == "NoPen":
+                    continue
+                width = _in_mm(float(sl.width()), sl.widthUnit())
+                out.append((rgba(sl.color()), width, _dash(sl, width)))
+            elif kind in ("MarkerLine", "HashLine"):
+                sub = sl.subSymbol()
+                gap = _in_mm(float(sl.interval()), sl.intervalUnit())
+                if kind == "MarkerLine":
+                    # (the marks' own symbol, or its first layer: some QGIS builds hand the symbol back untyped)
+                    mark = sub if hasattr(sub, "size") else sub.symbolLayer(0)
+                    size = _in_mm(float(mark.size()), mark.sizeUnit())
+                    across = size
+                else:
+                    size = _in_mm(
+                        float(sub.width()), sub.symbolLayer(0).widthUnit() if sub.symbolLayerCount() else None
+                    )
+                    across = _in_mm(float(sl.hashLength()), sl.hashLengthUnit())
+                size, across = max(float(size), 0.1), max(float(across), 0.1)
+                out.append((rgba(sub.color()), across, (size, max(float(gap) - size, size))))
+        except Exception as e:  # (an unusual symbol layer: left out, said)
+            from .ridge_core import log
+
+            log.caught(e, "reading a line symbol's layer for Blender")
+    return out
+
+
+def feature_looks(role, layer):
+    """A line layer's looks by class, for Blender (0.105.44, Fen 261223: context "line styles ... dont seem to come
+    in looking right in Blender"): ([LayerStyle] a part of a class each, {feature's ridge_guid: its class}). A
+    layer of one plain line has neither: its own look says it all (`layer_style`). One symbol of several lines (a
+    cased road) is one class every feature has; categories and rules are a class each, the features by the legend
+    entry they are drawn with."""
+    from qgis.core import QgsRenderContext
+
+    from .ridge_core.layerstyles import LayerStyle, part_role
+
+    r = layer.renderer() if hasattr(layer, "renderer") else None
+    if r is None or layer.geometryType() not in (Qgis.GeometryType.Line, Qgis.GeometryType.Polygon):
+        return [], {}
+    single = r.type() == "singleSymbol"
+    try:
+        # (the legend's entries are kept while their symbols are read, and each symbol copied: one held after its
+        # entry has gone is a crash)
+        items = [] if single else list(r.legendSymbolItems())
+        classes = (
+            [("", r.symbol().clone())]
+            if single
+            else [(it.ruleKey(), it.symbol().clone()) for it in items if it.symbol() is not None]
+        )
+    except Exception:  # (a renderer with no legend: the layer's own look)
+        return [], {}
+    looks, index = [], {}
+    for n, (key, sym) in enumerate(classes):
+        parts = _line_parts(sym)
+        if single and len(parts) <= 1:
+            return [], {}  # (one plain line, or nothing Ridge can say: the layer's own look, as before)
+        if not parts:
+            continue
+        index[key] = str(n)
+        looks += [LayerStyle(part_role(role, str(n), i), None, rgba, width, dash)
+                  for i, (rgba, width, dash) in enumerate(parts)]  # fmt: skip
+    by = {}
+    if single:
+        by = {str(f["ridge_guid"]): "0" for f in layer.getFeatures()} if looks else {}
+        return looks, by
+    from qgis.core import QgsExpressionContextUtils
+
+    ctx = QgsRenderContext()
+    ctx.expressionContext().appendScopes(QgsExpressionContextUtils.globalProjectLayerScopes(layer))
+    r.startRender(ctx, layer.fields())
+    try:
+        for f in layer.getFeatures():
+            ctx.expressionContext().setFeature(f)
+            hit = next((k for k in r.legendKeysForFeature(f, ctx) if k in index), None)
+            if hit is not None:
+                by[str(f["ridge_guid"])] = index[hit]
+    finally:
+        r.stopRender(ctx)
+    return looks, by
+
+
 def category_styles(prefix, layer):
     """One LayerStyle per category of a categorized layer (a linked drawing's layers, 0.19):
     role prefix + the category's value."""

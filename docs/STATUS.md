@@ -5,7 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.43** (branch `build/0.105.43`): a solar clearing's Measure: Hours of sun (the default, as it
+- **Built: 0.105.44** (branch `build/0.105.44`): deleted by hand in Blender now covers hardscape, point clouds and
+  linked CAD drawings; a context layer's categories, cased lines and marker lines drawn in Blender; protected
+  trees (no clearing cuts one, its cost said, marked in both apps). **Held for now (Fen 261223):** the solar
+  follow-ups, dimension follow-ups, parking, a vehicle turning template, an Area's wall that changes along its
+  edge.
+- 0.105.43 (branch `build/0.105.43`): a solar clearing's Measure: Hours of sun (the default, as it
   was) or Solar access (the sun's energy: a clear sky, or the site's weather from NASA POWER or NREL; on its own
   plane, level ground or facing the sun). **For Fen to try and say:** which of these are worth keeping; whether a
   garden wants its own figure (a plant's light is counted in other units than a panel's); whether the map should

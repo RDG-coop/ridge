@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.43 | 23 Dec 2026 (261223) | covers Ridge 0.105.43
+Regenerative Design Group | v0.105.44 | 23 Dec 2026 (261223) | covers Ridge 0.105.44
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.43, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.44, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1843,6 +1843,29 @@ shown or one that phase builds on (`phases.start_chain`) is not drawn in either 
 with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
 taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
 from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
+
+**0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
+(`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets
+go of it; its file stays) and a linked CAD drawing (its objects are in its own collection, `cad:<id>`: gone when
+none is left; one layer or piece deleted alone is drawn again). `take` now notes what is drawn afresh instead of
+forgetting it: after a Refresh that drew nothing again nothing was noted, and a deletion made straight after was
+never seen. Dimensions, leaders and spot elevations are drawn over the view and have no object. **A context
+layer's looks by class** (`layerstyles.class_parts`, `feature_look`, `set_feature_looks`, `drop_parts`;
+`Ridge_Source.Look`): a layer had one look, its first symbol's. QGIS's `styles.feature_looks` reads, for a line
+or outline layer, each legend entry's symbol as the lines it is drawn with, bottom first (`_line_parts`: a simple
+line, a fill's stroke, marks or hashes along a line as dots at their spacing), and which entry each feature is
+drawn with (`legendKeysForFeature`); `reconcile.store_layer_styles` keeps the parts as the styles
+"<layer>#<class>~<part>", each feature's class with it, and takes out parts no class has any more. A single
+symbol of one plain line has no classes: as before. Blender's `display._context_objects` groups a layer's
+features by class and draws an object a part; a wider line under a narrower one (a road's casing under its
+fill) as the two bands that show either side of it (`_bands`: lines drawn one on another come out in an order
+that changes with the view); a look set for the layer in Blender is still the layer's own. **Protected trees** (`clearing.protected`,
+`protected_plants`): a plant's Never cut (0.105.17) is asked in `clearing.removals` and its batch form, where
+every clearing's removals are worked out, so no clearing of either kind removes it, whatever a list of cuts
+says; an Area clearing's lines and rows say Protected; a solar clearing's result carries what keeping its
+protected trees costs (`Result.protected`: the gain were they cut with the rest, in hours a day or a share of
+the energy). Marked in both apps: a ring on the ground in Blender (`solar_view.build_protected`, the lines' kind
+"protected_tree"), a gold disc in QGIS (`layers._load_protected`, the layer "Protected trees").
 
 **0.105.43** (Fen 261223). **A solar clearing measured by the sun's energy** (`sunenergy.py`;
 `Ridge_Clearing.Measure`, `AccessTarget`, `AccessSurface`, `Weather`). Hours of sun counts every half hour of

@@ -19,6 +19,12 @@ then and gone when the pending edits are counted was not taken away by Ridge.
 
 What only a picture is (the terrain, contours, stations, a building's label) is not here: drawn again when the
 view is.
+
+0.105.44 (Fen 261223: "Can you build all the items in the 'asked for by you but not built yet'"): three more kinds
+whose lists are their own (`OWN`): a **hardscape** (its layers are an object each: it is deleted when none of them
+is left), a **point cloud** (the project lets go of the cloud; its file is where it was) and a **linked CAD
+drawing** (when no object of the drawing is left; one of its layers deleted alone comes back at the next drawing).
+Dimensions, leaders and spot elevations have no object to delete: they are drawn over the view.
 """
 
 from __future__ import annotations
@@ -31,16 +37,55 @@ GUID = "ridge_guid"
 KIND = "ridge_kind"
 
 
+def _hardscape_rows(session) -> set:
+    return {str(r.id) for r in session.hardscape.hardscape_items()}
+
+
+def _cloud_rows(session) -> set:
+    from .ridge_core import pointclouds
+
+    return {el.GlobalId for el in pointclouds.point_clouds(session.project, session.sid)}
+
+
+def _remove_hardscape(session, ident):
+    session.hardscape.remove_hardscape(ident)
+    return "its hardscape removed"
+
+
+def _remove_cloud(session, ident):
+    from .ridge_core import edits
+
+    edits.delete(session.project, session.project.model.by_guid(ident), session.sid)
+    return "the project let go of the point cloud (its file is where it was)"
+
+
+# the lists that are their own (not the standard list): {key: (the ids of its rows now, how one is removed)}
+OWN = {"hardscape": (_hardscape_rows, _remove_hardscape), "point_clouds": (_cloud_rows, _remove_cloud)}
+
+
 def drawn_now() -> dict:
     """{object's name: (its list's key, the item's id)} for every object there now that stands for an item."""
-    from . import display, plan_view, pond_view, scan_view, section_view, work_area
+    from . import cad_view, display, hardscape_view, plan_view, pond_view, scan_view, section_view, work_area
 
     out = {}
+    cad = {}  # (a linked drawing's objects: in its own collection, which says whose they are)
+    for col in bpy.data.collections:
+        role = str(col.get("ridge_role") or "")
+        if role.startswith("cad:"):
+            for o in col.objects:
+                cad[o.name] = role[len("cad:") :]
     for o in bpy.data.objects:
         kind = o.get(KIND)
+        if o.name in cad and kind == cad_view.KIND:  # (0.105.44)
+            out[o.name] = ("cad", cad[o.name])
+            continue
         if not kind:
             continue
-        if kind == section_view.SECTION and o.get(GUID):
+        if kind == hardscape_view.HS and o.get(GUID):  # (0.105.44: each of its layers; gone when all are)
+            out[o.name] = ("hardscape", str(o[GUID]))
+        elif kind == "pointcloud" and o.get(GUID):  # (0.105.44)
+            out[o.name] = ("point_clouds", str(o[GUID]))
+        elif kind == section_view.SECTION and o.get(GUID):
             out[o.name] = ("sections", str(o[GUID]))
         elif kind == plan_view.PLAN_OUTLINE and o.get(plan_view.PLAN):
             out[o.name] = ("plans", str(o[plan_view.PLAN]))
@@ -78,11 +123,12 @@ def deleted(session) -> list:
             continue
         if key not in rows:
             try:
-                rows[key] = {str(r.id) for r in session.kept_items(key)}
+                rows[key] = OWN[key][0](session) if key in OWN else {str(r.id) for r in session.kept_items(key)}
             except Exception as e:  # never silently; that list's are left alone
                 ridge_log.caught(e, f"reading the {key} list for what was deleted in the view")
                 rows[key] = set()
-        if ident in rows[key] and (key, ident, name) not in out:
+        # (one item once, however many objects stood for it: a hardscape's layers, a drawing's pieces)
+        if ident in rows[key] and not any((k, i) == (key, ident) for k, i, _n in out):
             out.append((key, ident, name))
     return out
 
@@ -97,12 +143,14 @@ def take(session) -> int:
     n = 0
     for key, ident, name in deleted(session):
         try:
-            said = session.kept_remove(key, ident)
+            said = OWN[key][1](session, ident) if key in OWN else session.kept_remove(key, ident)
             ridge_log.note(f"Deleted in the view: {name}" + (f" ({said})" if isinstance(said, str) and said else ""))
             n += 1
         except Exception as e:  # never silently
             ridge_log.caught(e, f"removing {name}, deleted in the view")
     if n:
         session.ifc_dirty = True
-    session.drawn_items = {}
+    # (0.105.44: noted afresh, not forgotten: a Refresh with nothing to draw again left nothing noted, and what was
+    # deleted by hand straight after it was never seen)
+    note(session)
     return n

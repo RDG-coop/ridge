@@ -4,6 +4,32 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.44: deleted by hand, three more kinds; QGIS line styles in Blender; protected trees
+Fen 261223: "Can you build all the items in the 'asked for by you but not built yet'? Except no need for opacity
+control in QGIS, that's native and already available there."
+
+- **Deleted by hand in Blender, removed at Refresh** (0.105.39 did sections, plans, ponds, work areas, clearings
+  and a scanned building): now also a **hardscape** (when none of its layers' objects is left), a **point cloud**
+  (the project lets go of it; its file stays where it is) and a **linked CAD drawing** (when none of its objects is
+  left). One layer of a hardscape, or one piece of a drawing, deleted alone comes back at the next drawing.
+  Dimensions, leaders and spot elevations have nothing in the Outliner to delete: they are drawn over the view.
+  Also fixed: straight after a Refresh that changed nothing, a deletion by hand was not noticed.
+- **QGIS line styles in Blender** ("When context is imported with QGIS line styles ... They dont seem to come in
+  looking right in Blender"). Blender drew a context layer with its first symbol only. Now:
+  - a layer styled by **categories or rules** is drawn class by class, each in its own color, width and dashes;
+  - a symbol made of **several lines** (a road's casing under its fill) is drawn as all of them: the fill, with
+    the casing as a band along each side;
+  - **marks or hash strokes along a line** are drawn as dots of their size at their spacing;
+  - polygon layers' outlines are read the same way.
+  The looks are kept when QGIS saves, as before. A look set for the layer in Blender is still that layer's own.
+  Not carried: fills, labels, markers at points.
+- **Protected trees** ("a tree no clearing ever cuts, even worked out again; how many hours of sun keeping it
+  costs; easy to spot in both apps ... We're using this to save oaks that are hundreds of years old"). A plant's
+  Never cut is now **Protected (never cut)**, and holds for every clearing: an Area clearing leaves it standing
+  (it used to remove it), and so does a solar clearing whatever its list of cuts says. A solar clearing says what
+  keeping its protected trees costs, in hours of sun a day or, measured by energy, in percent. Each protected
+  tree has a gold ring round it in Blender and a gold disc under it in QGIS (the layer Protected trees).
+
 ## 0.105.43: a solar clearing measured by the sun's energy (solar access), with the site's weather
 Fen 261223: "Can you do some research on how solar panels measure optimum placement, Does it have to do with hours
 per day, or do different hours have a higher rating? Say, for example, noon is the highest rating, 11 a.m. less, 10

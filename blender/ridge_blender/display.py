@@ -460,6 +460,7 @@ class DisplayMixin:
             solar_view.build(self)
             solar_view.build_sun_maps(self)  # (0.105.17)
             solar_view.build_crowns(self)
+            solar_view.build_protected(self)  # (0.105.44: a ring round each protected tree)
         except Exception as e:  # never silently
             ridge_log.caught(e, "drawing the solar banana")
         try:  # (0.105.23) the Clearing section's switch as the file has it for this design state
@@ -2739,14 +2740,35 @@ def _point_cloud_object(name, xyz, rgb, obj=None, radius_scale=1.0):
     return obj
 
 
+PART_FT = 0.25  # a line of a symbol above the one under it (feet): less, and the two flicker where they overlap
+
+
+def _bands(lines, off: float) -> list:
+    """Each line as the two lines `off` either side of it (in plan; a closed one stays closed): [(n, 2)]."""
+    import shapely
+
+    out = []
+    for pts in lines:
+        xy = np.asarray(pts, float)[:, :2]
+        if len(xy) < 2:
+            continue
+        line = shapely.LineString(xy)
+        for d in (off, -off):
+            got = shapely.offset_curve(line, d, join_style="mitre", mitre_limit=3.0)
+            out += [np.asarray(g.coords, float) for g in shapely.get_parts(got) if g.geom_type == "LineString"
+                    and len(g.coords) >= 2]  # fmt: skip
+    return out
+
+
 def _context_objects(project, sid, scale, only=None, session=None):
     """GIS context's outlines (display only; authored in QGIS): one line object per context layer, like one layer
     in QGIS (RDG report 0.6.6: a layer of 20 features showed as 20 objects), drawn by the linework hub (0.33, Fen
     261206: they went "under and over the surface", set on the ground only at their corners, as it was when they
     came in): draped on the ground this state shows, point by point, and lifted off it; cut to the section; in
-    their layer's color, weight and dashes."""
+    their layer's color, weight and dashes; 0.105.44: a layer QGIS draws by classes, or with symbols of several
+    lines, an object for each line of each class."""
     from . import linestyle
-    from .ridge_core import layerstyles
+    from .ridge_core import layerstyles, linework
     from .ridge_core.sampling import GradeSampler
 
     if session is None:
@@ -2762,10 +2784,11 @@ def _context_objects(project, sid, scale, only=None, session=None):
         name = src.get("Layer") or "Context"
         if only is not None and name != only:
             continue
+        look = str(src.get(layerstyles.LOOK) or "")  # (0.105.44: the class QGIS draws it as; "": the layer's own)
         for curve in body[0].Items[0].Elements:
             pts = np.array(curve.Points.CoordList, float)
             idx = curve.Segments[0].wrappedValue if curve.Segments else list(range(1, len(pts) + 1))
-            layers.setdefault(name, []).append(pts[np.array(idx) - 1])
+            layers.setdefault((name, look), []).append(pts[np.array(idx) - 1])
     if not layers:
         return []
     grade = GradeSampler(project, sid)
@@ -2773,26 +2796,56 @@ def _context_objects(project, sid, scale, only=None, session=None):
 
     shape = [None, False]  # (the design's cover, worked out once, when a layer is kept beneath it: 0.45)
     out = []
-    for name, lines in layers.items():
+    lift = linework.lift(project)
+    ft = 0.3048 / project.length_unit.metres
+    drawn = {}  # {layer: the looks drawn of it}
+    for (name, look), lines in layers.items():
         ground = grade.sample
         if beneath.below(project, f"context:{name}"):
             if not shape[1]:
                 shape[:] = [beneath.cover(project, sid), True]
             ground = beneath.ground_beneath(project, sid, grade.sample, shape[0])
-        st, _own = layerstyles.line_look(project, f"context:{name}")
-        rgba = tuple(st.line) if st is not None and st.line is not None else None
-        weight = float(st.width_mm) if st is not None and st.width_mm else None
-        dash = tuple(st.dash) if st is not None and st.dash else ()
-        tag = {"ridge_kind": "context", "ridge_layer": name}
-        old = next((o for o in bpy.data.objects if o.get(KIND) == "context" and o.get("ridge_layer") == name), None)
         role = f"context:{name}"
-        obj = linestyle.lines(session, name, "context", None, polylines=lines, rgba=rgba, weight=weight,
-                              ground=ground, dash=dash, tag=tag, old=old, wide=True,
-                              every=beneath.resample(project, role))  # fmt: skip
-        if obj is not None:
-            # (0.105.23, Fen 261222: "always show above ... it would show through all the trees")
-            obj.show_in_front = beneath.above(project, role)
-            out.append(obj)
+        st, own = layerstyles.line_look(project, role)
+        # 0.105.44 (Fen 261223: context "line styles ... dont seem to come in looking right in Blender"): a feature
+        # drawn in QGIS by a category or a rule, or with a symbol of several lines (a cased road) or of marks along
+        # it, is drawn here as its class's lines, the lowest first, each a hair above the one under it. A look set
+        # for the layer here in Blender is the layer's, whatever QGIS has
+        parts = [] if own else layerstyles.class_parts(project, role, look)
+        widest = max([float(q.width_mm or 0.0) for q in parts] or [0.0]) or None
+        per_mm = float(getattr(bpy.context.scene, "ridge_line_scale", 0.5))
+        for k, part in enumerate(parts or [st]):
+            key = f"{look}~{k}" if parts else ""
+            rgba = tuple(part.line) if part is not None and part.line is not None else None
+            weight = float(part.width_mm) if part is not None and part.width_mm else None
+            mine = lines
+            above = float(parts[k + 1].width_mm or 0.0) if parts and k + 1 < len(parts) else 0.0
+            if weight and 0.0 < above < weight:
+                # a wider line under a narrower one (a road's casing under its fill) is drawn as the two bands that
+                # show either side of it: lines drawn one on another come out in an order that changes with the
+                # view (seen in a real window: the fill showed in patches), bands side by side do not
+                mine = _bands(lines, (weight + above) / 4.0 * per_mm)
+                weight = (weight - above) / 2.0
+            dash = tuple(part.dash) if part is not None and part.dash else ()
+            tag = {"ridge_kind": "context", "ridge_layer": name, "ridge_look": key}
+            old = next((o for o in bpy.data.objects if o.get(KIND) == "context" and o.get("ridge_layer") == name
+                        and str(o.get("ridge_look") or "") == key), None)  # fmt: skip
+            # (each part on the widest part's ground, the upper ones two lifts above the one under: seen in a real
+            # window, a fill a hair above its casing showed only in patches)
+            over = (lambda xy, g=ground, dz=k * max(2.0 * lift, PART_FT * ft): g(xy) + dz) if k else ground
+            title = name if not parts else f"{name} · {look}" + (f".{k}" if len(parts) > 1 else "")
+            obj = linestyle.lines(session, title, "context", None, polylines=mine, rgba=rgba, weight=weight,
+                                  ground=over, dash=dash, tag=tag, old=old, wide=True,
+                                  every=beneath.resample(project, role),
+                                  drape_weight=widest if parts else None)  # fmt: skip
+            if obj is not None:
+                # (0.105.23, Fen 261222: "always show above ... it would show through all the trees")
+                obj.show_in_front = beneath.above(project, role)
+                out.append(obj)
+                drawn.setdefault(name, set()).add(key)
+    for o in [o for o in bpy.data.objects if o.get(KIND) == "context" and o.get("ridge_layer") in drawn
+              and str(o.get("ridge_look") or "") not in drawn[o.get("ridge_layer")]]:  # fmt: skip
+        linestyle.remove(o)  # (a class no feature has any more, or a layer back to one look)
     return out
 
 

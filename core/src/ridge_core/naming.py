@@ -63,6 +63,7 @@ class Names:
         "soil_exposed": "Soil: cuts by horizon",  # display only (0.27): the cut ground, by the horizon it lies in
         "clearings": "Clearings",  # display only (0.31): each clearing's outline
         "solar_crowns": "Trees as the sun sees them",  # display only (0.105.17): crowns, cut and kept
+        "protected_trees": "Protected trees",  # display only (0.105.44): a ring round each plant marked Never cut
         "solar_sun": "Hours of sun",  # display only (0.105.17): a solar clearing's hours-of-sun map, squares
         "solar_banana": "Solar banana",  # display only (0.105.15): the sun's path flat on the map, a solar clearing's
         "clearing_limits": "Limit of clearing",  # display only (0.105.15): round a solar clearing and its cut trees
