@@ -325,6 +325,177 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             nxt = nxt.nextInFocusChain()
         return None
 
+    def _install_sections_menu(self):
+        """Ridge's sections in a numbered menu by the mouse (Fen 261203: "Could we do one in QGIS too?"). No key of
+        its own since 0.105.30 (it was Ctrl+Alt+R): the pop-up menu lists the sections under their tabs; this one is
+        still in the Ridge menu's Help."""
+
+    def sections_menu(self, at=None):
+        """The numbered menu of sections at the mouse; typing a number or clicking opens that section."""
+        from qgis.PyQt.QtGui import QCursor
+        from qgis.PyQt.QtWidgets import QMenu
+
+        from .ridge_core import panel
+
+        menu = QMenu(self)
+        for n, sec in enumerate(
+            [s for s in panel.sections_for("qgis") if not s.parent and s.key in self.sections], 1
+        ):
+            act = menu.addAction(f"&{n}  {sec.title}" if n < 10 else f"{n}  {sec.title}")
+            act.triggered.connect(lambda _on=False, k=sec.key: self.show_alone(k))
+        self._sections_menu = menu
+        if at is not False:
+            menu.popup(at or QCursor.pos())
+        return menu
+
+    def search(self, text=None):
+        """The search's list (0.91.0): what panel.search finds, under the box; nothing typed, no list."""
+        from .ridge_core import panel
+
+        text = self.search_edit.text() if text is None else text
+        self._found = panel.search(text, "qgis", most=12)
+        self.search_list.clear()
+        for f in self._found:
+            self.search_list.addItem(f"{f.text}   —   {f.where}")
+            self.search_list.item(self.search_list.count() - 1).setToolTip(f.tip or f.where)
+        if text.strip() and not self._found:
+            self.search_list.addItem("Nothing found")
+        self.search_list.setVisible(bool(text.strip()))
+        rows = max(min(self.search_list.count(), 8), 1)
+        self.search_list.setFixedHeight(rows * (self.search_list.sizeHintForRow(0) or 18) + 6)
+        return self._found
+
+    def go_to_found(self, n):
+        """Go to what the search found: its tab and caret open, scrolled to it, the setting marked a moment."""
+        if not 0 <= n < len(self._found):
+            return None
+        from .ridge_core import panel
+
+        f = self._found[n]
+        sec = panel.section(f.section)
+        top = sec
+        while top.parent:
+            top = panel.section(top.parent)
+        self.show_alone(top.key)  # (0.105.40: alone in the panel, as Blender shows it)
+        if top.key != sec.key and sec.key in self.sections:
+            self.sections[sec.key].setCollapsed(False)
+        box = self.sections.get(sec.key)
+        target = box
+        if box is not None and f.row:
+            from qgis.PyQt.QtWidgets import QWidget
+
+            for w in box.findChildren(QWidget):
+                said = (w.toolTip() or "") + "|" + (getattr(w, "text", lambda: "")() if hasattr(w, "text") else "")
+                if (f.tip and f.tip[:40] in said) or (f.text and f.text in said):
+                    target = w
+                    break
+        if target is not None:
+            w = target.parentWidget()
+            while w is not None and not hasattr(w, "ensureWidgetVisible"):
+                w = w.parentWidget()
+            if w is not None:
+                w.ensureWidgetVisible(target)
+            self._mark(target)
+        self.search_list.hide()
+        return target
+
+    def _mark(self, w):
+        """A setting found by the search, marked for a moment."""
+        from qgis.PyQt.QtCore import QTimer
+
+        before = w.styleSheet()
+        w.setStyleSheet(before + "; background-color: rgba(255, 200, 0, 90);")
+        QTimer.singleShot(1500, lambda: w.setStyleSheet(before))
+
+    def show_alone(self, key):
+        """The panel on this section's tab with this section alone, open (0.105.40, Fen 261223, of Blender's way: "it
+        shows only that panel in the NPanel, with the 'all sections' button ... would it be possible to use that same
+        feature in QGIS?"): what the search, the pop-up menu and a click for options go to. All sections, Esc, or a
+        click on a tab shows the rest again. Returns whether there is such a section here."""
+        if key not in self.sections:
+            return False
+        self._alone = key
+        self.open_section(key)
+        self._show_alone()
+        return True
+
+    def _escape(self):
+        """Esc, wherever the keyboard is (0.105.45): click for options ended, and every section shown again."""
+        if getattr(self, "hud_btn", None) is not None and self.hud_btn.isChecked():
+            self.set_hud(False)
+        self.show_all_sections()
+        self._esc_update()
+
+    def _esc_update(self):
+        """Esc is Ridge's only while it has something to end: a section shown alone, or click for options."""
+        key = getattr(self, "all_key", None)
+        if key is not None:
+            hud = getattr(self, "hud_btn", None)
+            key.setEnabled(getattr(self, "_alone", None) is not None or bool(hud is not None and hud.isChecked()))
+
+    def show_all_sections(self):
+        """Every section of the tab again."""
+        if getattr(self, "_alone", None) is None:
+            return
+        self._alone = None
+        self.show_tab()
+
+    def _show_alone(self):
+        """The sections of the tab shown as `_alone` says, and the All sections button with them."""
+        from .ridge_core import panel
+
+        alone = getattr(self, "_alone", None)
+        if alone is not None and panel.tab_of(alone) != self.tab():
+            alone = self._alone = None  # (another tab was picked: all of its sections)
+        tab = self.tab()
+        for k, box in getattr(self, "sections", {}).items():
+            if not panel.section(k).parent:
+                box.setVisible(panel.tab_of(k) == tab and alone in (None, k))
+        if getattr(self, "all_btn", None) is not None:
+            self.all_btn.setVisible(alone is not None)
+        self._esc_update()
+
+    def show_alone_for(self, target) -> bool:
+        """What a click for options picked: picked in its list, its section alone in the panel (0.105.40, Fen
+        261223: "in QGIS the click for options mode does a pop up, would prefer it do what blender does, isolated
+        it in the side panel"). False: it has no section or list here (a station, a vertex), and the small box by
+        the cursor is shown as before."""
+        from qgis.PyQt import sip
+
+        from .ridge_core import hud
+
+        key = hud.SECTION_OF.get(target.key)
+        lst = self.lists.get(target.key)
+        if target.key == "stations" or key is None or lst is None or sip.isdeleted(lst):
+            return False
+        if not self.show_alone(key):
+            return False
+        try:
+            lst.refresh()
+            lst.select_id(target.ident)
+        except Exception as e:  # never silently: the section is shown, the row said
+            self._report(e)
+        return True
+
+    def open_section(self, key):
+        """Show the panel with this section open (the others closed), scrolled to it."""
+        if self.iface is not None:  # (docked in QGIS's window: never shown as a window of its own)
+            self.show()
+            self.raise_()
+        box = self.sections.get(key)
+        if box is None:
+            return
+        from .ridge_core import panel
+
+        self.show_tab(panel.tab_of(key))  # (0.40: its tab first)
+        box.setCollapsed(False)
+        self._accordion(key, False)
+        w = box.parentWidget()
+        while w is not None and not hasattr(w, "ensureWidgetVisible"):
+            w = w.parentWidget()
+        if w is not None:
+            w.ensureWidgetVisible(box)
+
     def toggle_editing(self, layer=None):
         """Editing on (with the vertex tool) or off (the edits kept, as Blender keeps them) for the
         current layer, if it is one of Ridge's editable layers. Returns whether it is editing now."""
