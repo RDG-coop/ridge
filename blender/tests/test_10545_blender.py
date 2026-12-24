@@ -4,7 +4,7 @@ import shutil
 
 import bpy
 import numpy as np
-from test_blender import FIXTURE, addon  # noqa: F401 (the fixtures)
+from test_blender import FIXTURE, addon, opened  # noqa: F401 (the fixtures)
 
 
 def test_a_cut_copy_nobody_touched_never_moves_its_original(addon, tmp_path):  # noqa: F811
@@ -226,3 +226,59 @@ def test_a_dimension_and_a_leader_each_have_a_line_that_is_moved_and_taken(addon
         assert not annotate.Note.all(s.project, annotate.LEADER) and len(note_view._objects()) == 1
     finally:
         SESSION.close()
+
+
+def test_the_secondary_and_the_steps_are_lines_on_the_ground_and_the_banana_is_drawn_by_energy(opened):  # noqa: F811
+    """Fen 261224: "the line that I was looking for was the one on the ground, not the solar banana"; "that
+    gradation in preview rail lines of different colors"; and the banana of a clearing measured by solar access
+    drawn by where the energy comes from."""
+    import json
+
+    import shapely
+
+    from ridge_blender import display, linestyle, lists, solar_view
+    from ridge_blender.ridge_core import clearing, plants, states
+    from ridge_blender.ridge_core.sampling import GradeSampler
+
+    s = opened
+    if s.project.site_latlon() is None:
+        s.project.set_site_latlon(42.4, -72.6)
+    p = s.project
+    g = GradeSampler(p, states.BASE)
+    oak = plants.add_species(p, "Quercus alba", "White oak", 60.0, 30.0)
+    plants.set_plant_type(p, oak, "Tree")
+    for x, y in ((10.0, -22.0), (-25.0, 5.0), (45.0, 5.0), (10.0, -55.0), (-30.0, -30.0), (50.0, -30.0)):
+        el_ = plants.place_plant(p, oak, x, y, g)
+        p.set_pset(el_, "Ridge_Plant", {"Status": "Existing", "OwnValues": json.dumps({"PlantedAge": 90})})
+    guid = s.clearings.add_clearing(shapely.box(0, 0, 20, 20), "Garden")
+    s.build_view()
+    lists.sync_list("clearing")
+    lists.select("clearing", guid)
+    for k, v in (("Kind", "solar"), ("Measure", "access"), ("AccessSurface", "flat"), ("AccessTarget", 80.0),
+                 ("ShowBanana", True), ("ShowSteps", True), ("ShowSecondary", True)):  # fmt: skip
+        lists.set_option("clearing", guid, k, v)
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    el = p.model.by_guid(lists.current("clearing"))
+    limits = {o.get("ridge_limit"): o for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING_LIMIT
+              and o.get("ridge_guid") == el.GlobalId}  # fmt: skip
+    want = {k for k, _l, _g in clearing.limits(p, el)}
+    assert set(limits) == want and "second" in want and any(k.startswith("step:") for k in want)
+    assert limits["second"].get(linestyle.LINE_KIND) == "solar_secondary_limit"
+    for k, o in limits.items():
+        if k.startswith("step:"):
+            assert o.get(linestyle.LINE_KIND) == "access_step_" + k[5:] and o.show_in_front
+    # the banana: more than one strength of its months' colors
+    (banana,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    levels = {m.name.rsplit(" ", 1)[-1] for m in banana.data.materials if " energy " in m.name}
+    assert len(levels) >= 3
+    alphas = sorted({round(m.diffuse_color[3], 2) for m in banana.data.materials})
+    assert alphas[0] < 0.1 < alphas[-1]
+    # by hours again: one strength, as it was
+    lists.set_option("clearing", guid, "Measure", "hours")
+    (banana,) = [o for o in bpy.data.objects if o.get("ridge_kind") == solar_view.BANANA]
+    assert not [m for m in banana.data.materials if " energy " in m.name]
+    # a Refresh that changes nothing draws none of the lines again
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    names = {o.name: o.data.name for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING_LIMIT}
+    assert bpy.ops.ridge.refresh() == {"FINISHED"}
+    assert {o.name: o.data.name for o in bpy.data.objects if o.get("ridge_kind") == display.CLEARING_LIMIT} == names

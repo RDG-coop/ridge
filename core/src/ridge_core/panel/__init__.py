@@ -2183,7 +2183,9 @@ FIELDS["Clearing"] = (
           "from the clearing. Blender: the sun's whole path down to the clearing as a see-through shape, from every "
           "side of its outline (a tree whose crown is in it is cut), with an arc a month and a line an hour. QGIS: "
           "the same flat on the map: a line a month, a line an hour, and one line round all of it. Solar time: noon "
-          "is the sun due south, up to about an hour from the clock's", depends="Kind=solar"),
+          "is the sun due south, up to about an hour from the clock's. Measured by solar access it is the whole "
+          "day's, and Blender draws it strong where the sun gives the clearing the most energy and faint where it "
+          "gives little (early, late, low in winter)", depends="Kind=solar"),
     # 0.105.19 (Fen 261222: "trees that land in it should be cut"; those off the property never were, until now)
     Field("KeepOff", "Keep trees off the property", "bool", "On: trees in the sun's way that stand outside the "
           "property line are left (and listed). Off: every tree in the sun's path is cut, whoever's it is",

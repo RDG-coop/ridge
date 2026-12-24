@@ -360,7 +360,7 @@ class SunPath:
         k = int(round(i / PATH_BETWEEN))
         return self.months[min(max(k, 0), len(self.months) - 1)]
 
-    def surface(self) -> dict:
+    def surface(self, weights=None) -> dict:
         """The path as a shape to draw (0.105.23, Fen 261222: "It almost seems like it should have the boundary on the
         ground, and the arc of the banana at the outside, and loft between the two boundaries ... Right now the
         geometry is oddly formed and crossing itself. And still has those weird fins"): {"points", "tris", "months",
@@ -371,7 +371,10 @@ class SunPath:
         their convex hull (`_hull`), less its floor. A hull has no fins and cannot cross itself, whatever the
         outline's shape. It is a picture of the path: an outline with a notch is wrapped as though it had none, and
         what is cut is still every ray from the outline itself (`holds`, `catches`). Each triangle has its month.
-        (0.105.20 to 0.105.22 drew the exact outside of the swept outline: it folded and stood fins.)"""
+        (0.105.20 to 0.105.22 drew the exact outside of the swept outline: it folded and stood fins.)
+
+        weights (0.105.45): how much each of the sun's directions counts, 0 to 1, as `dirs` is laid out: each
+        triangle then has its "energy" too, the mean over its corners on the dome."""
         empty = {"points": [], "tris": [], "months": [], "ground": 0}
         if not self.dirs.size:
             return empty
@@ -392,8 +395,13 @@ class SunPath:
         mean = np.where(tris >= g, of_row[row], np.nan)
         months = [self.months[int(np.argmin(np.abs(of_month - np.nanmean(r))))] for r in mean]
         used, inv = np.unique(tris, return_inverse=True)
-        return {"points": pts[used].tolist(), "tris": inv.reshape(-1, 3).tolist(), "months": months,
-                "ground": int((used < g).sum())}  # fmt: skip
+        out = {"points": pts[used].tolist(), "tris": inv.reshape(-1, 3).tolist(), "months": months,
+               "ground": int((used < g).sum())}  # fmt: skip
+        if weights is not None:
+            w = np.asarray(weights, float).reshape(-1)
+            of = np.where(tris >= g, w[np.clip(tris - g, 0, len(w) - 1)], np.nan)
+            out["energy"] = [round(float(v), 3) for v in np.nanmean(of, axis=1)]
+        return out
 
     def _between(self, xy) -> tuple:
         """(lowest, highest) height a ray to the clearing passes over each point; nan where none does."""
@@ -767,6 +775,22 @@ def banana(project, el, ground=None, secondary: bool = False) -> dict:
         out["arcs"].append({"month": m, "name": SHORT_MONTHS[m - 1], "hours": hours.tolist(),
                             "points": cap[k * PATH_BETWEEN].tolist()})  # fmt: skip
         noon_alt[m] = float(sun_at(at[0], m, [12.0])[1][0])
+    if s.get("Measure") == "access" and not secondary:
+        # 0.105.45 (Fen 261224, a clearing measured by solar access, whose banana is the whole day's: "that would be
+        # amazing, it helps visualize whats going on in this different setting"): each part of the shape says how
+        # much of the sun's energy comes to the clearing from there, 1 where it is most (`surface`'s "energy"): the
+        # apps draw it strong there and faint where the sun gives little (early, late, low in winter)
+        from . import sunenergy
+
+        weather = None if s.get("Weather") == sunenergy.CLEAR else sunenergy.kept(project, s.get("Weather"))
+        normal = sunenergy.normal_of(s.get("AccessSurface"), path.plane)
+        w = np.zeros((rows, cols))
+        for i in range(rows):
+            m = path.month_of_row(i)
+            a, b = spans[m]
+            w[i] = sunenergy.energy(d[i], np.full(cols, m), np.linspace(a, b, cols), normal, weather)
+        if w.max() > 0:
+            out["surface"] = path.surface(w / w.max())
     for h in range(1, 24):
         pts, ms = [], []
         for m in path.months:

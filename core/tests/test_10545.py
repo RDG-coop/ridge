@@ -188,3 +188,32 @@ def test_the_steps_of_solar_access_are_a_line_each(flat):  # noqa: F811
     f = next(f for f, _v in panel.clearing_options(p, guid).fields if f.key == "ShowSteps")
     assert f.depends == "Kind=solar&Measure=access"
     assert linework.kind(p, "solar_secondary_limit").mm == linework.kind(p, "clearing_limit").mm
+
+
+def test_the_banana_of_a_clearing_measured_by_solar_access_says_where_the_energy_comes_from(flat):  # noqa: F811
+    """Fen 261224 (solar access at 80%: "the clearing shrinks considerably, and the solar banana gets bigger"; then,
+    of drawing it by energy: "that would be amazing, it helps visualize whats going on in this different setting").
+    Measured by solar access the banana is the whole day's, though what is cut is the trees that take the most
+    energy: each part of its shape says how much of the sun's energy comes from there."""
+    import numpy as np
+    from test_grading import _session
+
+    from ridge_core import solarclearing
+
+    p = flat
+    _site(p)
+    s = _session(p)
+    guid, el = _solar(p, s)
+    assert "energy" not in solarclearing.banana(p, el)["surface"]  # (by hours: as it was)
+    s.kept_set_option("clearing", guid, "Measure", "access")
+    s.kept_set_option("clearing", guid, "AccessSurface", "flat")
+    b = solarclearing.banana(p, el)
+    surf = b["surface"]
+    e = np.array(surf["energy"])
+    assert len(e) == len(surf["tris"]) == len(surf["months"]) and e.min() >= 0.0 and e.max() <= 1.0
+    assert e.max() > 0.8 and e.min() < 0.3  # (strong somewhere, faint somewhere)
+    # strongest high in the sky, faintest low: the triangles' mean height against their energy
+    pts, tris = np.array(surf["points"]), np.array(surf["tris"])
+    height = pts[tris][:, :, 2].mean(axis=1)
+    assert height[e > 0.75].mean() > height[e < 0.25].mean()
+    assert "energy" not in solarclearing.banana(p, el, secondary=True)["surface"]
