@@ -4,6 +4,33 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.51: an edit made by hand is never put back by a redraw, and belongs to the iteration it was made in
+Fen 261224: "could you take a deep look at how the iterations works, and test all the different systems to make
+sure its really resilient? I really need to be able to rely on it. It seems like sometimes theres an issue when I
+move something, and if I dont refresh, itll revert the move. Or sometimes refreshing seems to reset the move."
+
+- **Blender: a move reverted without a Refresh, and Refresh then did nothing.** Every drawing of the view (the
+  season or the year, an eye, a switch, an option) puts each object where the project has it. A plant, an
+  entourage object or an Area moved since the last Refresh went back, and Refresh had nothing left to apply:
+  held by a test (all three back where they were). What was edited by hand is now applied before the view is
+  drawn again (`session.keep_edits`, `edits.EditsMixin.keep_edits`: moves, reshapes, what was added or deleted,
+  Areas and Alignments, a building's parts, section lines, plans, work areas, dimensions and leaders). Never
+  from a view that was not drawn whole, and never inside a Refresh (an object just added was read as new once
+  more, and added twice: found by the test). The terrain is graded again, and plants put on it, at Refresh as
+  before. A row of a list whose drawing was deleted by hand is still removed at Refresh, its drawing held out of
+  the view until then; what was dragged out of Ridge's tree still waits for Refresh, which asks.
+- **Iterations: an edit not refreshed yet belongs to the iteration it was made in.** In Blender another
+  iteration could not be shown ("Refresh before switching iteration"); in QGIS it was refused in the panel, and
+  an iteration made with an edit waiting took the edit along into the new one, the one it was made in never
+  having it. `HostSession.set_state`, `new_state` and `promote` now apply what waits first, to the iteration
+  shown; QGIS's panel does so before switching iteration or phase, and says so.
+- **Looked at, as they were**: in QGIS a move of every editable kind (plants, objects, Areas, Alignments,
+  buildings, clearings, context) in an iteration, then Refresh, the other iteration shown and this one again, a
+  second move; and with the layers loaded again, the panel refreshed, the layer's own edits saved, Save, and
+  other lists' options changed between the move and the Refresh: the move stayed in the layer, was applied to
+  that iteration alone, and a paving followed its Area there.
+- **Not in this build**: the Edit button on every list (asked 261224): the next.
+
 ## 0.105.50: iterations: a roof's clearing and its building; buildings by iteration in QGIS; the latitude; Arial
 Fen 261224, a project of three iterations (Site E), its building and its roof's clearing in another place in each.
 

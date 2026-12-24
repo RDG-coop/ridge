@@ -379,6 +379,12 @@ class RidgeBlenderSession(HostSession, DisplayMixin, EditsMixin):
     def has_pending_edits(self) -> bool:
         return bool(self.pending_edits())
 
+    def keep_edits(self) -> bool:
+        """(The session's own comes first of its parts: this one is the app's, `EditsMixin.keep_edits`.)"""
+        from .edits import EditsMixin
+
+        return EditsMixin.keep_edits(self)
+
     # ------------------------------------------------------------------ view
 
     @ridge_log.hang_watched("Refresh")

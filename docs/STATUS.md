@@ -5,12 +5,15 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
+- **Built: 0.105.51** (branch `build/0.105.51`): an edit made by hand is applied before the view is drawn again
+  in Blender (a move went back, and Refresh then did nothing), and before another iteration is shown or made in
+  both apps (it was refused, or went into the new iteration). **Asked for, next (Fen 261224):** an Edit button
+  on every list. **Not seen:** real windows, a Mac. **Not looked at in Blender one by one:** a TIN's inputs, a
+  pond's and a planting area's outline.
 - **Built: 0.105.50** (branch `build/0.105.50`): a roof's clearing in an iteration finds its building again (it
   was its own shade, and cleared everything); QGIS draws a building where the iteration shown has it, and saves
   the open project's own latitude and longitude; labels in Arial. **Open:** the iterations' own hardscape was
-  not in the file sent (not found why). **Asked for, next (Fen 261224):** an Edit button on every list; a deep
-  look at iterations (a move that reverts without a Refresh, or is reset by one). **Not seen:** real windows, a
-  Mac.
+  not in the file sent (not found why). **Not seen:** real windows, a Mac.
 - **Built: 0.105.49** (branch `build/0.105.49`): areas of a point cloud hidden by outlines kept with it, drawn
   or from the selected shape, in both apps. **Not tested:** PDAL's own run of the filter in QGIS (no PDAL on the
   build computer: the pipeline is checked, as the clearings' is); real windows; a Mac.

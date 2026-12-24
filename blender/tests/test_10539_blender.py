@@ -372,8 +372,6 @@ def test_a_copy_of_a_buildings_part_is_a_part_of_its_own(tmp_path):
         copy.matrix_world = Matrix.Translation((0.0, 14.0 * s.scale, 0.0)) @ copy.matrix_world
         assert copy["ridge_guid"] == orig["ridge_guid"] and scan_view.is_copy(copy) and not scan_view.is_copy(orig)
         assert s.pending_edits().get("buildings moved") == 1  # (said as a change waiting, not the original moved)
-        s.build_view()  # (a redraw before Refresh: neither is removed, neither is taken for the other)
-        assert orig.name in bpy.data.objects and copy.name in bpy.data.objects
         # added to the structure: a part of its own; the original is where it was, and is still itself
         for o in bpy.context.selected_objects:
             o.select_set(False)
@@ -392,6 +390,10 @@ def test_a_copy_of_a_buildings_part_is_a_part_of_its_own(tmp_path):
         for col in orig.users_collection:
             col.objects.link(again)
         again.matrix_world = Matrix.Translation((20.0 * s.scale, 0.0, 0.0)) @ again.matrix_world
+        # (0.105.51: a redraw before Refresh applies it, as Refresh does: a part of its own, neither removed nor
+        # taken for the other)
+        s.build_view()
+        assert len(fromscan.shapes(p, b)) == 3 and not scan_view.copies() and not s.pending_edits()
         assert bpy.ops.ridge.refresh() == {"FINISHED"}
         assert len(fromscan.shapes(p, b)) == 3 and not scan_view.copies() and not s.pending_edits()
         assert fromscan.footprint(p, b).geom_type == "MultiPolygon" and len(fromscan.footprint(p, b).geoms) == 3

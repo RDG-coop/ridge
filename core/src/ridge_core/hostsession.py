@@ -1578,6 +1578,14 @@ class HostSession(
         which switching state would lose. (QGIS asks the person in its panel instead.)"""
         return False
 
+    def keep_edits(self) -> bool:
+        """What was edited by hand in the app and not applied yet, applied now to the iteration shown, before it
+        would be lost (0.105.51, Fen 261224: "sometimes theres an issue when I move something, and if I dont
+        refresh, itll revert the move. Or sometimes refreshing seems to reset the move"): called before another
+        iteration or phase is shown and, in Blender, before the view is drawn again. Each app's own (here: nothing
+        waits). Returns whether anything was applied."""
+        return False
+
     # ------------------------------------------------------------------ design states
 
     def state_name(self, sid=None) -> str:
@@ -1586,8 +1594,10 @@ class HostSession(
         return next((s["name"] for s in self.state_list(all_phases=True) if s["id"] == sid), "?")
 
     def set_state(self, sid) -> None:
-        """Show another state (refused while the app has edits Refresh hasn't applied)."""
-        if self.has_pending_edits():
+        """Show another state. What was edited and not applied yet is applied first, to the state it was made in
+        (0.105.51: it was refused, or lost); refused only if edits are still waiting after that."""
+        # (what it applied is still read as waiting until the view is drawn again, which `show` does below)
+        if not self.keep_edits() and self.has_pending_edits():
             raise RuntimeError("Refresh (or discard your edits) before switching iteration")
         self.sid = sid
         self.show()
@@ -1597,6 +1607,7 @@ class HostSession(
         panel.EMPTY_STATE: an [Empty] iteration of this phase (Fen 261201)."""
         from . import panel
 
+        self.keep_edits()  # (0.105.51: what waits belongs to the iteration shown now, and the new one copies it)
         self.ifc_dirty = True
         if parent == panel.EMPTY_STATE:
             base = states.base_of_state(self.project, self.sid)
@@ -1613,6 +1624,7 @@ class HostSession(
         touch its layers back on the main thread)."""
         from .refresh import refresh
 
+        self.keep_edits()  # (0.105.51)
         sid = sid or self.sid
         self.ifc_dirty = True
         base = states.base_of_state(self.project, sid)

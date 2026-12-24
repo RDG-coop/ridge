@@ -4536,8 +4536,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         pid = self.phase_combo.itemData(index)
         if not s or pid == s.phase_id():
             return
-        if s.pending_edits():
-            QMessageBox.information(self, "Ridge", "Refresh or Save your edits before switching phase.")
+        if not self._keep_edits_before("phase"):
             for combo in (self.phase_combo, self.phase_combo_general):
                 combo.setCurrentIndex(combo.findData(s.phase_id()))
             return
@@ -6452,8 +6451,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         sid = self.state_combo.itemData(index)
         if not self.session or sid == self.session.sid:
             return
-        if self.session.pending_edits():
-            QMessageBox.information(self, "Ridge", "Save or discard your edits before switching iteration.")
+        if not self._keep_edits_before("iteration"):
             for combo in (self.state_combo, self.state_combo_general):
                 combo.setCurrentIndex(combo.findData(self.session.sid))
             return
@@ -6464,6 +6462,20 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             s.prepared = s.prepare_display(progress)
 
         self._run("Switching iteration", work, done=lambda _: s.load_layers(), success=f"Showing {s.state_name(sid)}")
+
+    def _keep_edits_before(self, what) -> bool:
+        """Edits in the layers that Refresh has not applied, applied to the iteration shown before another phase
+        or iteration is (0.105.51, Fen 261224: "if I dont refresh, itll revert the move"; it was refused: "Save or
+        discard your edits before switching iteration"). False when they could not be: the switch is not made, and
+        why is said."""
+        s = self.session
+        try:
+            if s.keep_edits():
+                self.result("INFO", f"Your edits were applied to {s.state_name()} before switching {what}")
+            return True
+        except Exception as e:
+            self._report(e)
+            return False
 
     def new_state(self):
         """Create an iteration."""

@@ -41,7 +41,14 @@ class DisplayMixin:
     def build_view(self):
         """Show the active state in the Ridge: <project> tree, updating objects in place. (Drawing
         changes nothing in the model, so each state's terrain is resolved once: terrain.viewing.)"""
-        held = self._deleted_by_hand()  # (0.105.47: what was deleted by hand and waits for Refresh)
+        # 0.105.51 (Fen 261224: "if I dont refresh, itll revert the move"): what was edited by hand since the view was
+        # last drawn is applied before it is drawn again, never put back (0.105.47 kept only deletions, and only out
+        # of the view). Not when another iteration or phase is now shown: `set_state` has applied it already
+        held = ()
+        if getattr(self, "view_of", None) == (self.sid, self.phase_id()) and not getattr(self, "view_incomplete", 0):
+            # (never from a view that was not drawn whole: it is no record of what the person did)
+            self.keep_edits()
+            held = self._deleted_by_hand()  # (a list's item deleted in the view: its row is removed at Refresh)
         self.building_view = True  # (what follows the scene's changes waits: the view is being made)
         # 0.90.0 (Fen 261217: "Edits not refreshed: 80 added" after the view stopped part way): until a view is drawn
         # whole, what Ridge drew and has not taken back yet is not told from what was added: none of it is added
@@ -52,6 +59,7 @@ class DisplayMixin:
             self.view_incomplete = False
         finally:
             self.building_view = False
+        self.applied_undrawn = False  # (0.105.51: drawn from the project as it is: edits are read again)
         self.view_drawn()  # (what it was drawn from: a Refresh that changes nothing leaves it alone)
         view.entourage_labels(bool(getattr(bpy.context.scene, "ridge_objects_labels", False)))  # (0.58.0)
         from . import deleted_view
@@ -62,51 +70,26 @@ class DisplayMixin:
         return out
 
     def _deleted_by_hand(self) -> tuple:
-        """(the ids of the elements, [(list's key, item's id)]) whose object was deleted by hand since the view was
-        last drawn, in the iteration and phase it was drawn for. 0.105.47 (Fen 261224: "When I have an item in
-        entourage, and in Blender delete it from the Collections, it still shows in Ridge ... make sure all items
-        that are deleted in Blender or QGIS interface are deleted from Ridge too"; it "stayed after Refresh"): a
-        deletion by hand waits for Refresh, and anything that drew the view again before it (the season, an eye, a
-        switch) drew the object again and the deletion was forgotten."""
+        """[(list's key, item's id)] of the lists' items whose drawing was deleted by hand since the view was last
+        drawn (0.105.47; 0.105.51: these alone are held: every other edit by hand is applied before the view is
+        drawn again, `keep_edits`). Never in the way of the drawing."""
         from . import deleted_view
 
         try:
-            if getattr(self, "project", None) is None or getattr(self, "view_of", None) != (
-                self.sid,
-                self.phase_id(),
-            ):
-                return (), (), ()
-            objs = bpy.data.objects
-            gone = [g for g, name in self.mapping.items() if objs.get(name) is None or objs[name].get(GUID) != g]
-            # (one still in the file under another name, moved out of the tree, is not deleted)
-            there = view.objects_by_guid()
-            lines = []  # (an Area's or an Alignment's object: each its own, known by its id)
-            for role in ("areas", "linears"):
-                ids = {o.get(GUID) for o in self._line_objects(role)}
-                lines += [
-                    (role, g) for g, _pts in self.loaded.get(f"bundle:{role}", {}).get("lines", []) if g not in ids
-                ]
-            items = tuple((k, i) for k, i, _n in deleted_view.deleted(self))
-            return tuple(g for g in gone if g not in there), items, tuple(lines)
-        except Exception as e:  # never silently, never in the way of the drawing
+            return tuple((k, i) for k, i, _n in deleted_view.deleted(self))
+        except Exception as e:  # never silently
             ridge_log.caught(e, "reading what was deleted by hand before the view is drawn again")
-            return (), (), ()
+            return ()
 
     def _keep_deleted(self, held) -> None:
-        """What was deleted by hand before this drawing is taken out of the view again (and its cut's copies): it
-        is still an edit waiting, counted as one and removed from the project at Refresh."""
+        """What stands for a list's item that was deleted by hand before this drawing is taken out of the view
+        again (and its cut's copies): its row still waits, and is removed at Refresh."""
         from . import deleted_view, section_solid
 
-        guids, items, lines = held
-        if not guids and not items and not lines:
+        if not held:
             return
         try:
-            names = [self.mapping[g] for g in guids if g in self.mapping]
-            for role, g in lines:
-                name = self.loaded.get(f"bundle:{role}", {}).get("objects", {}).get(g)
-                names += [name] if name else []
-            if items:
-                names += [n for n, item in deleted_view.drawn_now().items() if item in items]
+            names = [n for n, item in deleted_view.drawn_now().items() if item in held]
             for o in list(bpy.data.objects):
                 if o.get(KIND) == section_solid.COPY and o.get(section_solid.SOURCE) in names:
                     bpy.data.objects.remove(o, do_unlink=True)
@@ -114,8 +97,6 @@ class DisplayMixin:
                 o = bpy.data.objects.get(name)
                 if o is not None:
                     bpy.data.objects.remove(o, do_unlink=True)
-            if names:
-                ridge_log.note(f"{len(names)} object(s) deleted in the view not drawn again: removed at Refresh")
         except Exception as e:  # never silently
             ridge_log.caught(e, "keeping out of the view what was deleted by hand")
 

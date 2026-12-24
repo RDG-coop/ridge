@@ -26,11 +26,6 @@ def test_a_view_not_drawn_whole_reads_nothing_as_added(opened, monkeypatch):  # 
     from ridge_blender import display, view
 
     s = opened
-    plants = view.collection("group:entourage")
-    me = bpy.data.meshes.new("stray")
-    me.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
-    obj = bpy.data.objects.new("stray", me)
-    plants.objects.link(obj)
     del display
 
     def broken(self):
@@ -42,6 +37,13 @@ def test_a_view_not_drawn_whole_reads_nothing_as_added(opened, monkeypatch):  # 
     except KeyError:
         pass
     assert s.view_incomplete
+    # (0.105.51: made now, after the drawing stopped: what is edited by hand is applied before a drawing, but never
+    # from a view that was not drawn whole)
+    plants = view.collection("group:entourage")
+    me = bpy.data.meshes.new("stray")
+    me.from_pydata([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [], [(0, 1, 2)])
+    obj = bpy.data.objects.new("stray", me)
+    plants.objects.link(obj)
     assert not s.pending_edits().get("added")
     monkeypatch.undo()
     s.build_view()
