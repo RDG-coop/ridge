@@ -771,6 +771,52 @@ def _building_points(project, building: str, sid=None):
     return np.vstack(pts) if pts else None
 
 
+def building_under(project, el, sid=None) -> str:
+    """The building whose own points the corners of a clearing's faces are, in a design state ("" for none): the
+    one it was taken from, found again. 0.105.50 (Site E, Fen 261224: in two iterations "the 'clearing area' is
+    also acting very strangely ... its huge"): their copies of a roof's clearing had no building (taken from faces
+    whose object did not say whose it was, or copied before 0.105.31), so the building under the clearing was its
+    shade, more than half of the year's sun, and every tree in reach was cut for a share that could not be had."""
+    from . import structures
+
+    faces, _ref = faces_of(el)
+    if not faces:
+        return ""
+    corners = np.vstack([np.asarray(f, float).reshape(-1, 3) for f in faces])
+    lo, hi = corners.min(axis=0) - FACE_NEAR, corners.max(axis=0) + FACE_NEAR
+    for b in structures.buildings(project, sid):
+        try:
+            pts = _building_points(project, b.GlobalId, sid)
+        except Exception as e:  # noqa: BLE001 (said: that building is not it)
+            from . import log
+
+            log.caught(e, f"looking for the building under a clearing ({b.Name})")
+            continue
+        if pts is None or not len(pts):
+            continue
+        near = pts[np.all((pts >= lo) & (pts <= hi), axis=1)]  # (only its points where the faces are)
+        if not len(near):
+            continue
+        d = np.linalg.norm(near[None, :, :] - corners[:, None, :], axis=2).min(axis=1)
+        if np.all(d <= FACE_NEAR):
+            return str(b.GlobalId)
+    return ""
+
+
+def adopt_building(project, el, building: str, sid=None) -> None:
+    """A clearing taken from faces given the building they belong to (found by `building_under`): never its own
+    shade, and followed from now on. Worked out again at the next Refresh."""
+    import json
+
+    ref = _building_points(project, building, sid)
+    project._set_pset(el, PSET, {
+        "OnBuilding": str(building),
+        "FaceRef": json.dumps(np.round(ref, 4).tolist()) if ref is not None and len(ref) <= FACE_REF_MOST else None,
+        "WorkedFor": "",
+    })  # fmt: skip
+    _CACHE.clear()
+
+
 def faces_of(el):
     """(the faces a clearing was taken from, the building's points then), each None when not kept (one taken before
     0.105.30, or a building of too many points)."""

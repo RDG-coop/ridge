@@ -2659,7 +2659,9 @@ class LayersMixin:
         def features(lyr):
             out = []
             for b, parts in found:
-                fp = fromscan.footprint(self.project, b)
+                # (0.105.50, Site E, Fen 261224: "when I ... change the iterations, in QGIS only the clearing
+                # moves": the outline was always Base's)
+                fp = fromscan.footprint(self.project, b, self.sid)
                 if fp is None or fp.is_empty:
                     continue
                 g = self.project.geom_to_map(fp)

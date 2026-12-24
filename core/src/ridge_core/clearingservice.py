@@ -261,6 +261,17 @@ class ClearingService:
         for el in list(clearing.all_clearings(p)):
             if clearing.placed(el) != "faces" or not states.visible(p, el, sid):
                 continue
+            if not clearing.on_building(el):
+                # 0.105.50 (Site E, Fen 261224): one with no building: the one its faces are of, found again
+                found = clearing.building_under(p, el, sid)
+                if found:
+                    clearing.adopt_building(p, el, found, sid)
+                    self.session.ifc_dirty = True
+                    self.clearings_pending = True
+                    from . import log
+
+                    log.note(f"The clearing “{el.Name}” lies on a building it did not know of: found again, no "
+                             "longer its own shade; worked out again")  # fmt: skip
             faces, note = clearing.follow_faces(p, el, sid)
             if faces is not None:
                 own = self._own(el.GlobalId)
