@@ -712,17 +712,14 @@ def tree_filter(ids) -> str:
     return " OR ".join(keep)
 
 
-def _sized(project, el, vals) -> None:
+def _sized(project, el, vals, kept=None) -> None:
     """A scanned tree given the scan's height and width, as its size at the first phase (0.105.53). The Mature
-    height and spread an older Ridge gave it as its own are taken off first: its species' are what it grows to."""
+    height and spread an older Ridge gave it as its own go: its species' are what it grows to. kept: the phases'
+    dates and the species' values, read once for all the trees of a bringing-in (0.105.54: each tree read them
+    again, and wrote itself four times: 1,500 trees took two thirds longer)."""
     from . import plantbrowser
 
-    for old in ("MatureHeight", "MatureSpread"):
-        if old in plantbrowser.own_values(el):
-            plantbrowser.set_plant_value(project, el, old, "")
-    for key in ("HeightNow", "WidthNow"):  # (the height first: the width is kept in proportion to its growth)
-        if vals.get(key):
-            plantbrowser.set_plant_value(project, el, key, vals[key])
+    plantbrowser.set_sizes_now(project, el, vals.get("HeightNow"), vals.get("WidthNow"), kept)
 
 
 def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_confidence=None,
@@ -734,6 +731,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
     from .sampling import GradeSampler
 
     _check_crs(project, run)
+    kept = {}  # (what sizing each tree needs of the project, read once: `_sized`)
     k = run.unit_m / project.length_unit.metres  # the file's lengths in project units
     st = settings(project)
     words = "the outline"  # (one given)
@@ -852,7 +850,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
         else:
             pending.append((tid, x, y, z, vals, extra, conf))  # (placed together below)
             continue
-        _sized(project, el, vals)
+        _sized(project, el, vals, kept)
         _stamp(project, el, "tree", run, tid, conf, _tree_now(project, el), extra)
         if conf is not None and conf < CHECK_BELOW:
             out.to_check += 1
@@ -863,7 +861,7 @@ def bring_in_trees(project, run, grade=None, within=None, min_height=None, min_c
         for n, (el, (tid, _x, _y, _z, vals, extra, conf)) in enumerate(zip(made, pending, strict=True)):
             if progress and n % 200 == 0:
                 progress(0.8 + 0.2 * n / len(pending))
-            _sized(project, el, vals)
+            _sized(project, el, vals, kept)
             _stamp(project, el, "tree", run, tid, conf, _tree_now(project, el), extra)
             if conf is not None and conf < CHECK_BELOW:
                 out.to_check += 1

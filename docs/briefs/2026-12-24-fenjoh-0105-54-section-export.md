@@ -26,6 +26,11 @@ selector for the PDF too? Say all the Arch and Ansi paper sizes?"
   existing"; `core/src/ridge_core/hostsession.py` `phase_field`, `set_phase_of`, `PHASE_KEY`;
   `hardscapeservice.py` `hardscape_options`, `set_hardscape_option`).
 
+- **Scanned trees sized in one step** (`core/src/ridge_core/plantbrowser.py` `set_sizes_now`, `_size_now`;
+  `plantlife.py` `prepare(kinds=)`; `fromscan.py` `_sized`): 0.105.53 had made bringing in a scan two thirds
+  slower, and GitHub's run of `test_thousands_of_scanned_trees_come_in_quickly` failed on this pull request
+  (18.3 s against 15 s). Measured here: 3.7 s on 0.105.52, 6.1 s on 0.105.53, 3.9 s now.
+
 ## Decisions
 
 - **The sheet's own size, not a 17 x 11 page scaled**: a scale asked for is true on the sheet; text keeps its

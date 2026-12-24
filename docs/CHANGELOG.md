@@ -33,6 +33,11 @@ Proposed that was supposed to be existing. Is there a way to change that now?"
 - As they were: a plant by its status (Existing: the first phase, 0.105.53), a clearing by its Phase, a
   building by Built in. Not yet: an entourage object, an Area or an Alignment (an operation is its phase's).
 
+- **Bringing in a scan's trees was two thirds slower from 0.105.53** (1,500 made-up trees: 3.7 s on 0.105.52,
+  6.1 s on 0.105.53; GitHub's own run of the speed test went over its limit). Sizing each tree at the first
+  phase read the phases' dates and its species' values again for every tree, and wrote each tree four times.
+  Read once for the whole scan and written once a tree (`plantbrowser.set_sizes_now`, `fromscan._sized`): 3.9 s.
+
 Not tested: real windows (the Save dialog, the file browser, the PDF opening); a Mac; the DXF opened in CAD.
 
 ## 0.105.53: grading faster, Edit on more lists, Tab, an existing tree's size, models linked from Ridge Files
