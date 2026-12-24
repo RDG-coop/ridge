@@ -1566,12 +1566,16 @@ class LayersMixin:
             out = []
             for kind, ln in lines:
                 f = QgsFeature(lyr.fields())
-                f.setGeometry(geom_from_wkb(shapely.to_wkb(self.project.geom_to_map(ln))))
-                f.setAttributes([kind])
+                parts = list(shapely.get_parts(self.project.geom_to_map(ln)))
+                f.setGeometry(geom_from_wkb(shapely.to_wkb(shapely.MultiLineString(parts))))
+                f.setAttributes([kind, len(parts)])
                 out.append(f)
             return out
 
-        lyr = self._sync_vector("plan_cut", "LineString", Names.layer("plan_cut"), [make_field("kind", "str")], feats,
+        # (0.105.45: a MultiLineString layer: an area cut through with holes in it is its outline and theirs. The
+        # second field is there so a layer of the old kind, of single lines, is made again)
+        lyr = self._sync_vector("plan_cut", "MultiLineString", Names.layer("plan_cut"),
+                                [make_field("kind", "str"), make_field("rings", "int")], feats,
                                 styles.style_plan_cut, "group:terrain")  # fmt: skip
         self.loaded.pop("plan_cut", None)
         lyr.setReadOnly(True)

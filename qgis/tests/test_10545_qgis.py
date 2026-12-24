@@ -75,3 +75,58 @@ def test_click_for_options_is_off_at_start_and_esc_ends_it(session):  # noqa: F8
     finally:
         d.set_hud(False)
         d.iface = None
+
+
+def test_a_part_cut_as_a_ring_is_filled_round_its_rooms_not_over_them(session):  # noqa: F811
+    """Fen 261224: "In QGIS, turning on the plan no longer shows the floor plan of the building". What a plan cuts
+    through is filled since 0.105.39, each closed line by itself: a ring of walls built as one part (a scanned
+    building's walls, a foundation, a slab with an opening) is cut as two closed lines, its outside and its inside,
+    and both were filled: the rooms under a dark slab. The inside line is a hole."""
+    import numpy as np
+    from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextUtils
+    from test_session import CX, CY
+
+    from ridge_qgis import styles
+    from ridge_qgis.ridge_core import plans, structures
+    from ridge_qgis.ridge_core.sampling import GradeSampler
+
+    s = session
+    d = _panel(s)
+    d.refresh_ui()
+    p = s.project
+    cx, cy = p.local_points(np.array([[CX, CY, 0.0]]))[0, :2]
+    z0 = float(GradeSampler(p, s.sid).sample(np.array([[cx, cy]]))[0])
+    house = structures.new_building(p, "House")
+    # the walls round a room 20 by 14, half a foot thick, as ONE part: a ring
+    x0, y0, x1, y1, t, lo, hi = cx - 10, cy - 7, cx + 10, cy + 7, 0.5, z0 - 1, z0 + 9
+    ring = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    inner = [(x0 + t, y0 + t), (x1 - t, y0 + t), (x1 - t, y1 - t), (x0 + t, y1 - t)]
+    verts = [(x, y, z) for z in (lo, hi) for x, y in (*ring, *inner)]
+    faces = []
+    for k in range(4):
+        n = (k + 1) % 4
+        faces += [[k, n, 8 + n, 8 + k], [4 + n, 4 + k, 12 + k, 12 + n]]  # (the outside, the inside)
+        faces += [[k, 4 + k, 4 + n, n], [8 + k, 8 + n, 12 + n, 12 + k]]  # (the bottom, the top)
+    structures.make_part(p, house, "WALL", "Walls", np.array(verts, float), faces)
+    s.load_layers()
+    corners = [p.to_map_xy(cx - 30, cy - 20), p.to_map_xy(cx + 30, cy - 20), p.to_map_xy(cx + 30, cy + 20),
+               p.to_map_xy(cx - 30, cy + 20)]  # fmt: skip
+    ident = d._kept_drawn("plans", "plan_draw", corners)
+    d.lists["plans"].provider.set_option(ident, "Elevation", float(p.origin[2] + z0 + 4.0))
+    # the core: one area, its outline and its hole
+    (g,) = [g for kind, g in plans.cut_lines(p, s.sid, plans.active(p), s) if kind == "building"]
+    assert g.geom_type == "MultiLineString" and len(g.geoms) == 2
+    assert g.geoms[0].length > g.geoms[1].length  # (the outline first)
+    # the layer: one feature of two lines, filled between them only
+    cut = s.layer("plan_cut")
+    (f,) = [f for f in cut.getFeatures() if f["kind"] == "building"]
+    assert f["rings"] == 2 and len(f.geometry().asMultiPolyline()) == 2
+    ctx = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(cut))
+    ctx.setFeature(f)
+    e = QgsExpression(styles.PLAN_FILL)
+    filled = e.evaluate(ctx)
+    assert not e.hasEvalError(), e.evalErrorString()
+    walls = 20.0 * 14.0 - 19.0 * 13.0
+    assert abs(filled.area() - walls) < 0.5  # (the walls: not the 280 of the whole house)
+    kept = cut.renderer().categories()
+    assert {c.value(): c.symbol() for c in kept}["building"].symbolLayer(0).layerType() == "GeometryGenerator"
