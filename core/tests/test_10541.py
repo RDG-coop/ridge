@@ -153,3 +153,50 @@ def test_the_graded_ground_has_the_areas_wall_in_it_and_its_rails_are_drawn(flat
     r = rails.Rails.of(d, before.sample, spacing=2.0 * 1.0)
     lines = r.lines()
     assert lines and any(len(v) for v in lines.values())
+
+
+def test_an_area_builds_a_curb_and_a_shoulder_round_its_edge_too(flat):  # noqa: F811
+    """Every kind of piece, as on an Alignment: a 6 in curb then a 2 ft shoulder falling 4 %, then the slopes."""
+    from test_grading import _session
+
+    from ridge_core import grading, profiles, regrade, xsections
+    from ridge_core.sampling import GradeSampler
+
+    p = flat
+    s = _session(p)
+    area = grading.add_area(p, np.array([[20, 20], [40, 20], [40, 35], [20, 35]], float), 1.0, sid=s.sid)
+    r = xsections.recipe(p, profiles.get(p, grading.params(area)["Profile"]) or profiles.preset("Daylight 1:3", p))
+    r.base_width = 0.0
+    r.pieces += [
+        dict(xsections.new_piece("curb", p), side="both"),
+        dict(xsections.new_piece("shoulder", p), side="both"),
+    ]
+    profiles.save(p, xsections.profile_of(p, "Curbed", r))
+    grading.edit(p, area, s.sid, Profile="Curbed", ZMode="plane", Elevation=1.0)
+    area = grading.elements(p, grading.AREA, sid=s.sid)[0]
+    ground = GradeSampler(p, s.sid)
+    d = grading.Design(p, area, ground.sample)
+    g0 = float(ground.sample(np.array([[30.0, 27.0]]))[0])
+    assert d.region.area == pytest.approx((20 + 2 * 2.5) * (15 + 2 * 2.5), rel=1e-3)  # (0.5 ft curb + 2 ft shoulder)
+
+    def z(dd):
+        q = np.array([[40.0 + dd, 27.0]], float)
+        return float(d.grade(q, ground.sample(q))[0]) - g0
+
+    assert z(-0.5) == pytest.approx(1.0) and z(0.25) == pytest.approx(1.5, abs=0.01)  # (on the curb: 6 in up)
+    assert z(1.5) == pytest.approx(1.5 - 0.04 * 1.0, abs=0.01)  # (a foot onto the shoulder: 4 % down)
+    assert z(2.5 + 1.5) == pytest.approx(1.42 - 0.5, abs=0.02)  # (then the 1:3 fill slope from its edge)
+    lines = d.section_lines(2.0)
+    assert len(lines) >= 3  # (the Area's own edge, the curb's face and top: lines the mesh breaks on)
+    # written, and a second Refresh with nothing changed writes nothing
+    from ridge_core import terrain
+
+    regrade.regrade(p)
+
+    def written():
+        return {k: (e.id(), terrain.read_surface(e).points.tobytes())
+                for k, e in terrain.terrain_view(p, s.sid, "FINISHED").items()}  # fmt: skip
+
+    once = written()
+    regrade.regrade(p)
+    assert once and written() == once

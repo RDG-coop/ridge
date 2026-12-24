@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.40 | 23 Dec 2026 (261223) | covers Ridge 0.105.40
+Regenerative Design Group | v0.105.41 | 23 Dec 2026 (261223) | covers Ridge 0.105.41
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.40, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.41, 23 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1843,6 +1843,23 @@ shown or one that phase builds on (`phases.start_chain`) is not drawn in either 
 with it and its entry stayed, so the next `_refresh_ui` called `refresh` on a deleted Qt object. The entry is
 taken out when that form goes; `dock.live_lists()` gives the lists that are still widgets (and drops the rest
 from the roll) and is what every loop over them uses; `RidgeList.refresh` on a deleted list does nothing.
+
+**0.105.41** (Fen 261223). **An Area builds its cross-section's pieces.** Until now an Area took its
+cross-section's cut and fill slopes and nothing else; a retaining wall, a curb, a shoulder or a swale in it was
+built along an Alignment only. `grading.Design._edge_pieces` gives an Area what an Alignment has: its base edge
+(the outline grown by its bench) is taken as a line that closes on itself, `ring`, counter-clockwise so that the
+outside is its right, started in the middle of its longest side so that its two ends meet in a straight line;
+the cross-section's points beyond its base edge are that line's right side, `edge`, a `sections.Sections` with
+one entry. From there the Alignment's own code does the work: `sections.region` grows the base by the pieces
+(`region`; `core` is the Area itself), `sections.locate` and `Sections.cross` give a point in the band its
+height above the edge (`Design.base_z`: the Area's own height at the nearest place on its edge, plus the
+pieces'), a wall in Cut and fill steps down only where the ground beyond is lower (`_wall_signer`, as 0.45),
+`sections.lines` sets out each piece's line (`section_lines`, with the Area's own edge), and the tile's mesh
+takes them as break lines (`rails.exact_tile`, which read them for an Alignment alone). The side slopes start at
+the grown base's edge, unchanged. `retaining.walls` builds the wall's solid from the same ring (its side is
+`retaining.AREA_SIDE`, "edge"), `rows` lists it in Hardscape, `all_walls` draws it. A paving that follows an Area
+takes `core`: it stops at the wall. The 0.105.39 note that an Area does not build its pieces is replaced by one
+saying what it builds (`area_pieces_built`).
 
 **0.105.40** (Fen 261223). **Iterations.** Design states are called iterations in every text the person reads
 (the panel's labels and hover texts, messages, the Manual made from them, the emergency export's README) and in

@@ -5,7 +5,12 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (23 Dec 2026)
 
-- **Built: 0.105.40** (branch `build/0.105.40`): design states named Iterations; one section shown alone in both
+- **Built: 0.105.41** (branch `build/0.105.41`): an Area builds its cross-section's pieces round its edge (a
+  retaining wall, a curb, a shoulder, a swale), its wall a solid and a row of Hardscape. **Next:** 0.105.42 (a
+  scanned building as one clean shell; assemblies and materials shipped with Ridge; a raster from a GeoTIFF),
+  0.105.43 (a solar clearing measured by energy). **Not measured:** on a real site (no project of Fen's has an
+  Area with a walled cross-section here); the wall bench is for the Retaining Wall operation and was not run.
+- 0.105.40 (branch `build/0.105.40`): design states named Iterations; one section shown alone in both
   apps (search, pop-up menu, click for options; Esc or All sections for the rest); a solar clearing's sun by
   hours or by a window, and a Secondary sun drawn only; UTF-8 everywhere (the first Windows run); the QGIS test
   failing since 0.105.19 fixed. **Next:** 0.105.41 (an Area builds its cross-section's retaining wall), 0.105.42
