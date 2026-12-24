@@ -149,3 +149,80 @@ def test_an_object_switched_off_keeps_no_world_matrix_in_a_blend_and_ridge_puts_
         bpy.data.objects.remove(back)
         bpy.data.objects.remove(o)
         bpy.data.meshes.remove(me)
+
+
+def test_a_dimension_and_a_leader_each_have_a_line_that_is_moved_and_taken(addon, tmp_path):  # noqa: F811
+    """Fen 261224: "It would be great if dimensions were based on an actual line that shows up in blender, and that
+    can be TAB edited to change its location and size after the dimension is created ... Similarly for leaders ...
+    move the arrow head and the text location independently ... the arrow head tip, the elbow ... and the text
+    location independently"."""
+    from ridge_blender import note_view
+    from ridge_blender.ridge_core import annotate
+    from ridge_blender.session import SESSION
+
+    ifc = tmp_path / "site.ifc"
+    shutil.copyfile(FIXTURE, ifc)
+    SESSION.open_standalone(str(ifc))
+    s = SESSION
+    try:
+        sc = s.scale
+        dim = s.annotations.add_dimension([(10.0, 10.0), (50.0, 10.0), (30.0, 16.0)], tol=0.0)
+        lead = s.annotations.add_leader([(20.0, -20.0), (30.0, -10.0)], tol=0.0, text="Oak")
+        assert bpy.ops.ridge.refresh() == {"FINISHED"}
+        by = {o[note_view.GUID]: o for o in note_view._objects()}
+        assert set(by) == {dim, lead} and not s.pending_edits()
+        d, q = by[dim], by[lead]
+        assert len(d.data.vertices) == 4 and len(d.data.edges) == 3 and len(q.data.vertices) == 3
+        (m,) = s.annotations.marks(annotate.DIMENSION)
+        got = np.array([tuple(v.co)[:2] for v in d.data.vertices]) / sc
+        assert np.allclose(got, np.array(m.handle), atol=1e-4)  # (on the lines drawn: nothing new is seen)
+        # a Refresh that changes nothing draws neither again
+        names = (d.name, d.data.name)
+        assert bpy.ops.ridge.refresh() == {"FINISHED"}
+        assert note_view.sync(s) == 0 and (by[dim].name, by[dim].data.name) == names
+        # its second point pulled 10 further, as in Edit Mode: waiting for Refresh, then taken
+        d.data.vertices[3].co.x += 10.0 * sc
+        assert s.pending_edits().get("dimensions and leaders moved") == 1
+        assert bpy.ops.ridge.refresh() == {"FINISHED"} and not s.pending_edits()
+        (m,) = s.annotations.marks(annotate.DIMENSION)
+        assert abs(m.value - 50.0) < 1e-3
+        got = np.array([tuple(v.co)[:2] for v in d.data.vertices]) / sc
+        assert np.allclose(got, np.array(m.handle), atol=1e-4)  # (its line drawn again as the dimension now is)
+        # the whole line moved (G in Object Mode): the dimension goes with it
+        d.location.y += 5.0 * sc
+        assert bpy.ops.ridge.refresh() == {"FINISHED"} and not s.pending_edits()
+        (m,) = s.annotations.marks(annotate.DIMENSION)
+        assert abs(m.handle[0][1] - 15.0) < 1e-3 and abs(m.value - 50.0) < 1e-3
+        # the leader: its text moved alone, then its tip alone
+        (k,) = s.annotations.marks(annotate.LEADER)
+        q.data.vertices[2].co.x, q.data.vertices[2].co.y = 5.0 * sc, 0.0
+        assert bpy.ops.ridge.refresh() == {"FINISHED"}
+        (k2,) = s.annotations.marks(annotate.LEADER)
+        assert np.allclose(k2.handle[:2], k.handle[:2], atol=1e-3) and np.allclose(
+            k2.handle[2], (5.0, 0.0), atol=1e-3
+        )
+        assert k2.align == "right"
+        q.data.vertices[0].co.x += 3.0 * sc
+        assert bpy.ops.ridge.refresh() == {"FINISHED"} and not s.pending_edits()
+        (k3,) = s.annotations.marks(annotate.LEADER)
+        assert np.allclose(k3.handle[0], (23.0, -20.0), atol=1e-3) and np.allclose(
+            k3.handle[1:], k2.handle[1:], atol=1e-3
+        )
+        # a point deleted from a line: said, and the line drawn again as it was
+        import bmesh
+
+        bm = bmesh.new()
+        bm.from_mesh(q.data)
+        bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.verts[1]], context="VERTS")
+        bm.to_mesh(q.data)
+        bm.free()
+        assert bpy.ops.ridge.refresh() == {"FINISHED"}
+        assert len(q.data.vertices) == 3 and not s.pending_edits()
+        # its line deleted by hand: the leader is removed at Refresh
+        bpy.data.objects.remove(q, do_unlink=True)
+        assert s.pending_edits().get("deleted in the view") == 1
+        assert bpy.ops.ridge.refresh() == {"FINISHED"}
+        assert not annotate.Note.all(s.project, annotate.LEADER) and len(note_view._objects()) == 1
+    finally:
+        SESSION.close()

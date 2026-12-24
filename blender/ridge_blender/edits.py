@@ -91,6 +91,9 @@ class EditsMixin:
         from . import plan_view
 
         counts["plans reshaped"] = plan_view.pending(self)  # (0.72.0)
+        from . import note_view
+
+        counts["dimensions and leaders moved"] = note_view.pending(self)  # (0.105.45)
         from . import work_area
 
         counts["work areas reshaped"] = work_area.pending(self)  # (0.79.0)
@@ -391,6 +394,9 @@ class EditsMixin:
         from . import plan_view
 
         plan_view.take_edits(self)  # (0.72.0: a plan's outline reshaped in the view)
+        from . import note_view
+
+        note_view.take_edits(self)  # (0.105.45: a dimension's or a leader's line moved in the view)
         from . import pond_view
 
         pond_view.take_edits(self)  # (0.99.0: a pond's likewise)

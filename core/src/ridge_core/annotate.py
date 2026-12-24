@@ -71,7 +71,8 @@ DEFAULTS = {
         "ends": ARROW,
         "text": "",
     },  # fmt: skip
-    LEADER: {"a": POINT, "dx": 0.0, "dy": 0.0, "text": "", "size": None, "ends": ARROW},
+    # (0.105.45: lx, ly: where its text begins, from its elbow; None: a short landing beside the elbow, as before)
+    LEADER: {"a": POINT, "dx": 0.0, "dy": 0.0, "lx": None, "ly": None, "text": "", "size": None, "ends": ARROW},
 }
 
 
@@ -102,6 +103,10 @@ class Placed:
     problem: str = ""
     what: str = ""  # what its points are on, in words
     value: float | None = None  # a dimension's distance, the project's units
+    # 0.105.45 (Fen 261224: "an actual line that shows up in blender, and that can be TAB edited"): the points an
+    # app gives a line to be moved by, local, ON the lines drawn: a dimension's first point, the two ends of its
+    # dimension line, its second point; a leader's tip, its elbow, where its text begins (`reshaped`)
+    handle: list = field(default_factory=list)
 
 
 class Note:
@@ -412,7 +417,8 @@ def dimension_lines(a, b, prm) -> dict:
     nx, ny = -math.sin(angle), math.cos(angle)
     mid = ((p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0)
     text_at = (mid[0] + nx * 0.35 * size, mid[1] + ny * 0.35 * size)
-    return {"lines": lines, "filled": filled, "text_at": text_at, "angle": angle, "value": value, "ends": (p1, p2)}
+    return {"lines": lines, "filled": filled, "text_at": text_at, "angle": angle, "value": value, "ends": (p1, p2),
+            "handle": [(ax, ay), p1, p2, (bx, by)]}  # fmt: skip
 
 
 def leader_lines(tip, prm) -> dict:
@@ -422,13 +428,20 @@ def leader_lines(tip, prm) -> dict:
     elbow = (float(tip[0]) + dx, float(tip[1]) + dy)
     side = 1.0 if dx >= 0 else -1.0
     land = (elbow[0] + side * size, elbow[1])
+    lx, ly = prm.get("lx"), prm.get("ly")
+    if lx is not None and ly is not None and math.hypot(float(lx), float(ly)) > 1e-9:
+        # (0.105.45, Fen 261224: "move the arrow head and the text location independently ... the elbow where the
+        # arrow line meets the leader and the text location"): its text begins where it was put, from the elbow
+        land = (elbow[0] + float(lx), elbow[1] + float(ly))
+        side = 1.0 if (float(lx) > 1e-9 or (abs(float(lx)) <= 1e-9 and dx >= 0)) else -1.0
     lines, filled = [[tuple(tip), elbow, land]] if math.hypot(dx, dy) > 1e-9 else [[elbow, land]], []
     if math.hypot(dx, dy) > 1e-9:
         ln, fl = _end(prm["ends"], (float(tip[0]), float(tip[1])), _unit(dx, dy), size)
         lines += ln
         filled += fl
     text_at = (land[0] + side * 0.4 * size, land[1])
-    return {"lines": lines, "filled": filled, "text_at": text_at, "align": "left" if side > 0 else "right"}
+    return {"lines": lines, "filled": filled, "text_at": text_at, "align": "left" if side > 0 else "right",
+            "handle": [(float(tip[0]), float(tip[1])), elbow, land]}  # fmt: skip
 
 
 def dimension_text(project, prm, value) -> str:
@@ -476,12 +489,55 @@ def place(project, sid, kind, notes=None, grade=None) -> list[Placed]:
             d = dimension_lines(pts[0], pts[1], prm)
             got.lines, got.filled, got.text_at, got.angle = d["lines"], d["filled"], d["text_at"], d["angle"]
             got.value = d["value"]
+            got.handle = [tuple(q) for q in d["handle"]]
             got.text = dimension_text(project, prm, d["value"])
         else:
             d = leader_lines(pts[0], prm)
             got.lines, got.filled, got.text_at, got.align = d["lines"], d["filled"], d["text_at"], d["align"]
+            got.handle = [tuple(q) for q in d["handle"]]
             got.text = str(prm.get("text") or "").strip() or n.name
         out.append(got)
+    return out
+
+
+def reshaped(project, sid, note, was, now, tol=None, eps=None) -> dict:
+    """A dimension's or a leader's line moved by hand (0.105.45): `was` its handle as drawn (`Placed.handle`),
+    `now` the same points where they were put. Returns the settings to set ({} when nothing moved). A point it
+    measures or points at that was moved snaps to the design as a click does (`snap`), and is free where it is near
+    nothing; one not moved keeps what it is tied to. A dimension: either end of its dimension line moved puts the
+    line through it (its offset). A leader: its elbow and where its text begins stay where they are on the ground
+    whichever of the three is moved."""
+    eps = 1e-4 * _ft(project) if eps is None else eps
+    was = [(float(p[0]), float(p[1])) for p in was]
+    now = [(float(p[0]), float(p[1])) for p in now]
+    if len(was) != len(now):
+        raise ValueError("Its line has lost or gained a point: undo that, or place it again")
+    moved = [math.hypot(n[0] - w[0], n[1] - w[1]) > eps for w, n in zip(was, now, strict=True)]
+    if not any(moved):
+        return {}
+    prm = note.params
+    out = {}
+    if note.kind == DIMENSION:
+        if len(now) != 4:
+            raise ValueError("A dimension's line has four points")
+        for key, k in (("a", 0), ("b", 3)):
+            if moved[k]:
+                out[key] = snap(project, sid, now[k], tol)
+        a = (out["a"]["x"], out["a"]["y"]) if "a" in out else now[0]
+        b = (out["b"]["x"], out["b"]["y"]) if "b" in out else now[3]
+        if math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-9:
+            raise ValueError("Its two points are on one spot")
+        through = now[1] if moved[1] else now[2] if moved[2] else None
+        if through is not None:
+            out["offset"] = offset_from(a, b, through, prm["style"])
+        return out
+    if len(now) != 3:
+        raise ValueError("A leader's line has three points")
+    tip = now[0]
+    if moved[0]:
+        out["a"] = snap(project, sid, now[0], tol)
+        tip = (out["a"]["x"], out["a"]["y"])
+    out.update(dx=now[1][0] - tip[0], dy=now[1][1] - tip[1], lx=now[2][0] - now[1][0], ly=now[2][1] - now[1][1])
     return out
 
 

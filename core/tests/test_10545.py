@@ -71,3 +71,64 @@ def plants_at(p, plant):
     from ridge_core import states
 
     return states.position(p, plant, states.BASE)
+
+
+def test_a_dimensions_and_a_leaders_line_moved_by_hand(flat):  # noqa: F811
+    """Fen 261224: "It would be great if dimensions were based on an actual line that shows up in blender, and that
+    can be TAB edited to change its location and size after the dimension is created ... Similarly for leaders,
+    they need to be able to be clickable and move the arrow head and the text location independently ... the arrow
+    head tip, the elbow where the arrow line meets the leader and the text location independently". The core's
+    part: the points of that line, on the lines drawn, and what moving each one changes."""
+    import pytest
+    from test_grading import _session
+
+    from ridge_core import annotate
+
+    p = flat
+    s = _session(p)
+    ft = annotate._ft(p)
+    # a dimension from (100, 100) to (140, 100), its line 6 above
+    guid = s.annotations.add_dimension([(100.0, 100.0), (140.0, 100.0), (120.0, 106.0)], tol=0.0)
+    (m,) = s.annotations.marks(annotate.DIMENSION)
+    assert m.handle == [(100.0, 100.0), (100.0, 106.0), (140.0, 106.0), (140.0, 100.0)]
+    assert m.lines[0] == [m.handle[1], m.handle[2]]  # (on the dimension line itself: nothing new is seen)
+    assert not s.annotations.reshape(guid, m.handle, list(m.handle))  # (nothing moved: nothing changed)
+    # its second point pulled out to 150: 50 long
+    now = list(m.handle)
+    now[3] = (150.0, 100.0)
+    assert s.annotations.reshape(guid, m.handle, now, tol=0.0)
+    (m,) = s.annotations.marks(annotate.DIMENSION)
+    assert m.value == pytest.approx(50.0) and m.handle[2] == pytest.approx((150.0, 106.0))
+    # an end of its dimension line pulled to 12 above: its offset
+    now = list(m.handle)
+    now[1] = (100.0, 112.0)
+    assert s.annotations.reshape(guid, m.handle, now, tol=0.0)
+    (m,) = s.annotations.marks(annotate.DIMENSION)
+    assert m.handle[1] == pytest.approx((100.0, 112.0)) and m.handle[2] == pytest.approx((150.0, 112.0))
+    assert m.value == pytest.approx(50.0)
+    with pytest.raises(ValueError, match="one spot"):
+        s.annotations.reshape(guid, m.handle, [m.handle[0], m.handle[1], m.handle[2], m.handle[0]], tol=0.0)
+    with pytest.raises(ValueError, match="lost or gained"):
+        s.annotations.reshape(guid, m.handle, m.handle[:3], tol=0.0)
+    # a leader: its tip, its elbow, where its text begins (a short landing beside the elbow until it is moved)
+    lead = s.annotations.add_leader([(200.0, 100.0), (210.0, 110.0)], tol=0.0, text="Oak")
+    (q,) = s.annotations.marks(annotate.LEADER)
+    size = annotate.default_size(p)
+    assert q.handle == [(200.0, 100.0), (210.0, 110.0), (210.0 + size, 110.0)] and q.lines[0] == q.handle
+    assert q.align == "left" and size == pytest.approx(annotate.TEXT_FT * ft)
+    # the text moved alone: the tip and the elbow stay
+    now = [q.handle[0], q.handle[1], (190.0, 125.0)]
+    assert s.annotations.reshape(lead, q.handle, now, tol=0.0)
+    (q,) = s.annotations.marks(annotate.LEADER)
+    assert q.handle == [pytest.approx(h) for h in now]
+    assert q.align == "right" and q.text_at[0] < 190.0 and q.text_at[1] == pytest.approx(125.0)
+    # the tip moved alone: the elbow and the text stay where they are on the ground
+    now = [(205.0, 90.0), q.handle[1], q.handle[2]]
+    assert s.annotations.reshape(lead, q.handle, now, tol=0.0)
+    (q,) = s.annotations.marks(annotate.LEADER)
+    assert q.handle == [pytest.approx(h) for h in now]
+    # the elbow moved alone
+    now = [q.handle[0], (215.0, 105.0), q.handle[2]]
+    assert s.annotations.reshape(lead, q.handle, now, tol=0.0)
+    (q,) = s.annotations.marks(annotate.LEADER)
+    assert q.handle == [pytest.approx(h) for h in now] and q.text == "Oak"
