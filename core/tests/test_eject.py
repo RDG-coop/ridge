@@ -141,4 +141,4 @@ def test_it_runs_on_its_own_from_the_command_line(proj, tmp_path):
         [sys.executable, "-m", "ridge_core.eject", str(proj.path), str(out)], capture_output=True, text=True, env=env
     )
     assert run.returncode == 0, run.stderr
-    assert "3 states" in run.stdout and (out / "Proposed - Base" / "qgis" / "areas.geojson").exists()
+    assert "3 iterations" in run.stdout and (out / "Proposed - Base" / "qgis" / "areas.geojson").exists()

@@ -1088,7 +1088,7 @@ def test_exports_carets_and_labels_checkbox_in_qgis(session):  # noqa: F811
     assert not d.sections["general"].isAncestorOf(dxf)
     # Phases and Design states: each list under a caret of its own in General, closed at first (0.105.31, Fen
     # 261223: "closed by default when you open the general panel"; open until then)
-    for key, title in (("phases", "Phases"), ("states", "Design states")):
+    for key, title in (("phases", "Phases"), ("states", "Iterations")):  # (0.105.40: their name)
         caret = d.findChild(QgsCollapsibleGroupBox, f"ridge_general_{key}")
         assert caret.title() == title and caret.isCollapsed()
         assert caret.isAncestorOf(d.lists[key]) and d.sections["general"].isAncestorOf(caret)

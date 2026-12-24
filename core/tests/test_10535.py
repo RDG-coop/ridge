@@ -49,7 +49,7 @@ def test_one_part_of_a_building_is_taken_out_and_the_rest_stays(flat):  # noqa: 
     it = states.create_state(p, "Iteration 1", parent=s.sid)
     s.set_state(it)
     said = s.structures.remove_parts(b.GlobalId, [two.GlobalId])
-    assert "in this design state" in said and s.ifc_dirty
+    assert "in this iteration" in said and s.ifc_dirty
     assert {q["guid"] for q in fromscan.shapes(p, b, it)} == {one.GlobalId}
     assert {q["guid"] for q in fromscan.shapes(p, b, states.BASE)} == {one.GlobalId, two.GlobalId}
     assert fromscan.building_lines(p, b)[0].startswith("2 objects")  # (the Base's line)

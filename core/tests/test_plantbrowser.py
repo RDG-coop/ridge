@@ -241,7 +241,7 @@ def test_a_plant_has_its_own_planted_size_and_date(site):
     assert s.plants.plant_action(one, "clear:PlantedDate") == "Its species' value again"
     assert plantlife.planted_on(s.project, els[0])[0] != datetime.date(2029, 5, 1)
     # the bin: one plant
-    assert s.plants.remove_plant_kind_question(one) == "Remove this plant in this state?"
+    assert s.plants.remove_plant_kind_question(one) == "Remove this plant in this iteration?"
     assert s.plants.remove_plant_kind(one) == "1 plant removed"
     assert len(s.plants.plants_of_type(t["oak"].GlobalId)) == 2
     assert "Pick a species" in s.plants.remove_plant_kind("type:Tree")

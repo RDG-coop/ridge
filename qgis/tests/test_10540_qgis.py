@@ -112,3 +112,34 @@ def test_a_solar_clearings_secondary_sun_is_drawn_in_its_own_color(session):  # 
 
     titles = [b.title() for b in d.findChildren(QgsCollapsibleGroupBox)]
     assert "Secondary" in titles
+
+
+def test_what_ridge_hid_in_a_closed_section_is_shown_once_it_is_open(session):  # noqa: F811
+    """0.105.40's own fix, found by the suite: something added to a closed section is hidden (so it is not drawn
+    over the title), and must be there when the section is open, however it was opened: by the person, or by
+    Ridge with the section's signals held."""
+    from qgis.gui import QgsCollapsibleGroupBox
+    from qgis.PyQt.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
+
+    from ridge_qgis.panel_qt import add_to_box
+
+    outer = QWidget()
+    QVBoxLayout(outer).addWidget(box := QgsCollapsibleGroupBox("Balance"))
+    lay = QVBoxLayout(box)
+    box.setCollapsed(True)
+    outer.show()
+    QApplication.processEvents()
+    for how in ("person", "held"):
+        hint = QLabel("Pick one")
+        add_to_box(lay, hint)
+        QApplication.processEvents()
+        assert not hint.isVisible()
+        if how == "held":
+            box.blockSignals(True)
+        box.setCollapsed(False)
+        box.blockSignals(False)
+        QApplication.processEvents()
+        assert hint.isVisible(), how
+        box.setCollapsed(True)
+        QApplication.processEvents()
+        assert not hint.isVisible(), how

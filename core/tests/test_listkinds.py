@@ -74,4 +74,4 @@ def test_every_section_says_whether_it_follows_the_design_state():
     ):
         assert panel.STATE_SCOPE[key][0] == panel.BY_STATE
     text = helpdocs.manual("blender")
-    assert "Design states: what follows them" in text and "<td>Structures</td><td>By design state</td>" in text
+    assert "Iterations: what follows them" in text and "<td>Structures</td><td>By iteration</td>" in text

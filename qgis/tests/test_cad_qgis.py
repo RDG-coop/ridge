@@ -357,7 +357,7 @@ def test_the_plants_bin_removes_a_plant(session, monkeypatch):  # noqa: F811
     monkeypatch.setattr(QMessageBox, "question",
                         lambda *a, **k: asked.append(a[2]) or QMessageBox.StandardButton.Yes)  # fmt: skip
     lst._remove()
-    assert asked == ["Remove Acer rubrum and its 3 plants in this state?"]
+    assert asked == ["Remove Acer rubrum and its 3 plants in this iteration?"]
     assert guid not in {it.id for it in lst.provider.items()}
     assert not [p for p in plants.plants(s.project) if (p.Name or "").startswith("Acer rubrum")]
     assert "3 plants removed, and the plant from the list" in d.logview.toPlainText()
