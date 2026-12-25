@@ -535,6 +535,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             self.result("INFO", f"Stopped editing {lyr.name()} (your changes are kept: Refresh to apply them)")
             return False
         lyr.startEditing()  # (0.105.53: the vertex tool is no longer switched on)
+        from . import layers as _layers
+
+        _layers.show_for_editing(lyr)  # (0.105.57: one that is out of sight unless edited)
         self.result("INFO", f"Editing {lyr.name()}: Tab on the map again to stop")
         return True
 

@@ -5,7 +5,10 @@ version is in `docs/CHANGELOG.md`.
 
 ## Now (24 Dec 2026)
 
-- **Built: 0.105.56** (branch `build/0.105.56`): a point cloud's hidden areas are a list (Hide Areas), added by
+- **Built: 0.105.57** (branch `build/0.105.57`): in a section a building hides the trees behind it; QGIS's
+  hidden-areas layer is out of sight unless it is being edited. Fen is away from 25 Dec 2026: held here; what
+  was asked for and not built is under "Asked for, not built" below.
+- **Before it: 0.105.56** (branch `build/0.105.56`): a point cloud's hidden areas are a list (Hide Areas), added by
   drawing or from a polygon, removed one by one, reshaped in QGIS's own layer or from Blender's Edit. Fen is
   away from 25 Dec 2026: held here; what was asked for and not built is under "Asked for, not built" below.
 - **Before it: 0.105.55** (branch `build/0.105.55`): Name, Created in and Demolished in first in the options of
@@ -210,9 +213,9 @@ version is in `docs/CHANGELOG.md`.
 - **Where the work stands, for whoever takes it up next**: `docs/briefs/2026-12-22-claude-handoff-0.105.19.md`.
 - **File format 3.** Versions are bumped only by the maintainers, at a build.
 
-## Asked for, not built (kept at 0.105.56, 24 Dec 2026, for Fen's return)
+## Asked for, not built (kept at 0.105.57, 24 Dec 2026, for Fen's return)
 
-Asked for or raised in the builds 0.105.45 to 0.105.56 and left. Each is a build's worth or less.
+Asked for or raised in the builds 0.105.45 to 0.105.57 and left. Each is a build's worth or less.
 
 - **Soil units and test pits edited in QGIS**: their layers are locked; nothing applies an edit of them.
 - **A line hardscape (a path with a width) reshaped in QGIS**: only an Area hardscape with its own outline is.
