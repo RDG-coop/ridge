@@ -1711,6 +1711,9 @@ def edit_feature(session, roles, guid):
         if lyr.readOnly():
             return _say_edit(f"“{lyr.name()}” can't be edited here")
         lyr.startEditing()
+        from . import layers as _layers
+
+        _layers.show_for_editing(lyr)  # (0.105.57: one that is out of sight unless edited: seen while it is)
         try:
             from qgis.utils import iface
 

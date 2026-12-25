@@ -49,13 +49,24 @@ def test_a_point_clouds_hidden_areas_are_a_list_and_are_edited_in_their_layer(se
     assert all(r.info for r in rows)  # (how large each is)
     lyr = s.layer("cloud_hidden")
     assert lyr is not None and not lyr.readOnly() and lyr.featureCount() == 2
+    # 0.105.57 (Fen 261224: "should default to not visibile in QGIS layers, and should only be made visible if
+    # editing"): out of sight until its Edit is pressed; hidden again once Refresh has taken the edits
+    from qgis.core import QgsProject
+
+    from ridge_qgis import panel_qt
+
+    def seen():
+        return QgsProject.instance().layerTreeRoot().findLayer(s.layer("cloud_hidden").id()).itemVisibilityChecked()
+
+    assert not seen()
+    assert panel_qt.edit_feature(s, ("cloud_hidden",), f"{guid}:1") is lyr and lyr.isEditable() and seen()
     # reshaped in its layer: that area's outline, at Refresh
     f = next(q for q in lyr.getFeatures() if q["ridge_guid"] == f"{guid}:1")
     g = f.geometry()
     g.translate(20.0, 0.0)
-    lyr.startEditing()
     lyr.changeGeometry(f.id(), g)
     s.refresh()
+    assert not seen()  # (its edits taken: out of sight again)
     a, b = pointclouds.hidden_areas(el)
     assert [round(v, 3) for v in a.bounds] == [-2.0, -2.0, 2.0, 2.0]  # (the other as it was)
     assert round(b.bounds[0], 3) == 26.0 and round(b.area, 3) == 9.0

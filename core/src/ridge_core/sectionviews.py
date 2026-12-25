@@ -624,22 +624,27 @@ def page(project, c: Cut, subtitle: str = "", unit: str = "ft"):
             if kind == "hardscape":
                 labels.append(((h["d0"] + h["d1"]) / 2.0, float(np.nanmax(c.z[inside])), h["name"]))
 
-    # the buildings beyond the line (0.105.55): what is seen of each, the farthest palest, under the plants
+    # The buildings and the plants beyond the line, the farthest first and palest, each over what stands behind it.
+    # 0.105.57 (Fen 261224: "the buildings cut are seethrough, the section should ideally see the back walls of the
+    # building, not be transparent and see the trees behind"): one order for both, by how far beyond the line each
+    # is nearest. Every building was drawn first, under every plant, so a tree behind a building, or behind the
+    # far walls of one the line cuts, showed through it.
     far = max([b["behind"] for b in c.buildings] + [1.0])
-    for b in c.buildings:
+    reach = float(prm["depth"]) if float(prm["depth"]) > 0 else max((p["behind"] for p in c.plants), default=1.0)
+
+    def draw_building(b):
         near = 1.0 - min(b["behind"] / far, 1.0)
         for ring in b["seen"]:
             pg.polyline([(X(s), Y(z)) for s, z in ring], stroke=_hex((0.60 - 0.25 * near,) * 3), width=0.7,
                         fill=_hex((0.97 - 0.05 * near,) * 3))  # fmt: skip
-    # the plants within its depth: the farthest palest
-    reach = float(prm["depth"]) if float(prm["depth"]) > 0 else max((p["behind"] for p in c.plants), default=1.0)
-    for p in c.plants:
+
+    def draw_plant(p):
         near = 1.0 - min(p["behind"] / max(reach, 1e-6), 1.0)
         green = _hex((0.62 - 0.30 * near, 0.74 - 0.22 * near, 0.56 - 0.30 * near))
         cx, foot = X(p["d"]), Y(p["z"])
         ring = p.get("profile")
         if ring is None or len(ring) < 3:
-            continue
+            return
         # 0.30 (Fen 261205): each species' own outline from the side (its model's, kept in the IFC; a plain
         # one for its type until it has a model). Profile: a line drawing; Textured: filled with its green
         pts = [(cx + float(x) * hs, foot - float(z) * vs) for x, z in ring]
@@ -649,6 +654,14 @@ def page(project, c: Cut, subtitle: str = "", unit: str = "ft"):
         else:
             pale = _hex((1.0 - 0.10 * near, 1.0 - 0.10 * near, 1.0 - 0.10 * near))
             pg.polyline(pts, stroke=_hex((0.55 - 0.40 * near,) * 3), width=0.5 + 0.5 * near, fill=pale)
+
+    # (at one distance a building is drawn after a plant: a tree at a wall is behind it)
+    for _behind, _k, draw, what in sorted(
+        [(-b["behind"], 1, draw_building, b) for b in c.buildings]
+        + [(-p["behind"], 0, draw_plant, p) for p in c.plants],
+        key=lambda q: (q[0], q[1]),
+    ):
+        draw(what)
 
     # the two terrains, over everything
     for zz, dash, colour, wd in ((c.z_before, "4,3", GREY, 1.0), (c.z, None, INK, 1.4)):

@@ -87,6 +87,22 @@ def _role_key(role: str) -> str:
 FOLLOW_ENTRY = "draw_order_follow_layers"
 
 
+SHOWN_ONLY_EDITING = ("cloud_hidden",)  # roles whose layer is out of sight unless it is being edited (0.105.57)
+
+
+def show_layer(lyr, on: bool) -> None:
+    """A layer's tick in the Layers panel (whether it is drawn on the map)."""
+    node = QgsProject.instance().layerTreeRoot().findLayer(lyr.id()) if lyr is not None else None
+    if node is not None and node.itemVisibilityChecked() != bool(on):
+        node.setItemVisibilityChecked(bool(on))
+
+
+def show_for_editing(lyr) -> None:
+    """A layer that is out of sight unless edited, shown as its editing starts (`SHOWN_ONLY_EDITING`)."""
+    if lyr is not None and lyr.customProperty(ROLE) in SHOWN_ONLY_EDITING:
+        show_layer(lyr, True)
+
+
 def follows_layers_panel() -> bool:
     """Whether QGIS draws in its Layers panel's order, not Ridge's draw order (0.105.48; kept with the QGIS
     project)."""
@@ -2331,6 +2347,10 @@ class LayersMixin:
         lyr = self._sync_vector("cloud_hidden", "MultiPolygon", Names.layer("cloud_hidden"), fields, feats,
                                 styles.style_cloud_hidden, group)  # fmt: skip
         lyr.setReadOnly(False)
+        # 0.105.57 (Fen 261224: "The point cloud hidden areas polygons should default to not visibile in QGIS
+        # layers, and should only be made visible if editing"): out of sight whenever it is drawn, unless it is
+        # in editing; the list's Edit shows it (`show_for_editing`), and Refresh, taking its edits, hides it again
+        show_layer(lyr, lyr.isEditable())
         return {"cloud_hidden"}
 
     def _cleared(self, path, el):

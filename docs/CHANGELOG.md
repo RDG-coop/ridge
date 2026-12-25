@@ -4,6 +4,22 @@ What changed in each version of Ridge, **newest first**, with what Fen reported 
 add a version's section when it is built; the GitHub release notes are written from it in plain language.
 How Ridge works now is in `docs/ARCHITECTURE.md`; why, in `docs/DECISIONS.md`.
 
+## 0.105.57: a building in a section hides what is behind it; the hidden areas' layer is out of sight unless edited
+Fen 261224: "In the sections, the buildings cut are seethrough, the section should ideally see the back walls of
+the building, not be transparent and see the trees behind." "The point cloud hidden areas polygons should default
+to not visibile in QGIS layers, and should only be made visible if editing."
+
+- **A section's drawing order** (`sectionviews.page`): every building was drawn first and every plant over them,
+  so a tree behind a building, or behind the far walls of one the line cuts, showed through it. Buildings and
+  plants are drawn in one order, by how far beyond the line each is nearest, the farthest first; at one
+  distance the building after the plant. A building the line cuts is nearest of all: it is drawn last, its far
+  walls over the trees behind it. Looked at on a copy of the project the report came from.
+- **QGIS's "Hidden areas (point clouds)" layer** (`layers.load_cloud_hidden`, `show_layer`, `show_for_editing`,
+  `SHOWN_ONLY_EDITING`): unticked whenever it is drawn and not in editing. The list's Edit (and Tab, which
+  goes the same way) ticks it as editing starts; Refresh, taking its edits, unticks it again.
+
+Not tested: real windows; a Mac.
+
 ## 0.105.56: a point cloud's hidden areas are a list, each one removed and reshaped by itself
 Fen 261224: "For point clouds, can you expand the hide features. Can this be under a carrot menu 'Hide Areas', and
 have this be a list with our standard list functions that you can add and subtract items from either by drawing,

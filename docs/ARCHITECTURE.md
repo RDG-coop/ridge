@@ -1,6 +1,6 @@
 # Ridge Architecture Framework
 
-Regenerative Design Group | v0.105.56 | 24 Dec 2026 (261224) | covers Ridge 0.105.56
+Regenerative Design Group | v0.105.57 | 24 Dec 2026 (261224) | covers Ridge 0.105.57
 
 *On the name: a ridge is a fundamental landform and grading feature, and R-D-G are its consonants
 in order, R(i)D(G)e, after Regenerative Design Group.*
@@ -26,7 +26,7 @@ QGIS (plan, GIS, drafting) and Blender (3D, grading, visualisation) are two edit
 model, readable by any IFC software. Ridge builds on **IfcOpenShell** and **Bonsai** and adds
 landscape-specific capability where none exists.
 
-Where it stands (0.105.56, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
+Where it stands (0.105.57, 24 Dec 2026): one IFC file holds terrain, grading, plants, hardscape, structures,
 soils, GIS context, surveys, point clouds, **phases** and **iterations**. The source DEM stays the terrain truth;
 the IFC carries a light, verified view of it in **accuracy zones**, meshed as Terrain Precision says. Each phase's
 terrain is a **starting terrain plus an ordered list of operations** (TIN surveys, Areas, Alignments with
@@ -1990,6 +1990,12 @@ them in one editable layer (`load_cloud_hidden`) and applies its edits at Refres
 outline object for a row when its Edit is pressed (`cloud_hide_view.outline_object`), and `take_edits`, called
 with the other edits made by hand, takes a reshaped one and removes the area of one deleted; after a removal
 every outline is taken away (`take_away`), since they are named by number.
+
+**0.105.57** (Fen 261224). `sectionviews.page` draws a cut's buildings and plants from one list sorted by
+`behind` (the nearest part's distance beyond the line), the farthest first, a building after a plant at one
+distance: a painter's order, which is enough for a building to cover what is beyond it. QGIS's layers whose
+role is in `layers.SHOWN_ONLY_EDITING` are unticked by their loader unless `isEditable()`, and ticked by
+`show_for_editing` where Ridge starts editing a layer (`panel_qt.edit_feature`, `dock.toggle_editing`).
 
 **0.105.44** (Fen 261223, three things asked for and not yet built). **Deleted by hand, three more kinds**
 (`deleted_view.OWN`): a hardscape (an object a layer: gone when none is left), a point cloud (the project lets
