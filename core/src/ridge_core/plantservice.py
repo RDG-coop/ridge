@@ -827,6 +827,62 @@ class PlantService:
         self.session.ifc_dirty = True
         return f"Hidden: {n} area{'s' if n != 1 else ''} of this point cloud (its file is as it was)"
 
+    # 0.105.56 (Fen 261224: "can you expand the hide features. Can this be under a carrot menu 'Hide Areas', and
+    # have this be a list with our standard list functions that you can add and subtract items from either by
+    # drawing, or by selecting a polygon. And they should be editable"): a point cloud's hidden areas as rows.
+    # A row's id is "<the cloud's id>:<its number from 0>": the areas have no ids of their own (one outline each,
+    # kept together on the cloud).
+
+    def cloud_hidden_items(self, guid) -> list:
+        from . import hardscape, panel, pointclouds
+
+        el = self.session._element(guid)
+        if el is None:
+            return []
+        # (its size in square feet or meters: a hidden area is a roof or a car, not acres)
+        unit = "ft" if abs(hardscape._ft(self.project) - 1.0) < 0.01 else "m"
+        return [panel.Item(f"{guid}:{k}", f"Area {k + 1}", info=f"{q.area:,.0f} sq {unit}", kind="cloud_hidden")
+                for k, q in enumerate(pointclouds.hidden_areas(el))]  # fmt: skip
+
+    def _cloud_hidden(self, ident):
+        guid, _sep, k = str(ident).rpartition(":")
+        el = self.session._element(guid)
+        if el is None or not k.isdigit():
+            raise ValueError("That hidden area is not there any more")
+        return el, int(k)
+
+    def cloud_hidden_outline(self, ident):
+        """A hidden area's outline (a local Polygon), or None when it is not there any more."""
+        from . import pointclouds
+
+        try:
+            el, k = self._cloud_hidden(ident)
+        except ValueError:
+            return None
+        polys = pointclouds.hidden_areas(el)
+        return polys[k] if k < len(polys) else None
+
+    def remove_cloud_hidden(self, ident) -> str:
+        """One hidden area shown again (its row's bin). Returns what to say; the app draws the cloud again."""
+        from . import pointclouds
+
+        el, k = self._cloud_hidden(ident)
+        left = pointclouds.remove_hidden(self.project, el, k)
+        self.session.ifc_dirty = True
+        return f"That area is shown again; {left} still hidden" if left else "That area is shown again: none hidden"
+
+    def reshape_cloud_hidden(self, ident, outline) -> bool:
+        """A hidden area takes the outline it was reshaped to. Returns whether it changed."""
+        from . import pointclouds
+
+        el, k = self._cloud_hidden(ident)
+        polys = pointclouds.hidden_areas(el)
+        if k < len(polys) and outline is not None and polys[k].equals_exact(outline, 1e-6):
+            return False
+        pointclouds.set_hidden(self.project, el, k, outline)
+        self.session.ifc_dirty = True
+        return True
+
     def show_cloud_areas(self, guid, every: bool = True) -> str:
         """The area hidden last, or every one, shown again (0.105.49). Returns what to say."""
         from . import pointclouds

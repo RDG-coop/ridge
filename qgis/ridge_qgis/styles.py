@@ -1655,6 +1655,20 @@ def _line_rgb(key) -> str:
     return ",".join(str(int(round(c * 255))) for c in linework.KINDS[key].rgb)
 
 
+def style_cloud_hidden(layer):
+    """A point cloud's hidden areas (0.105.56): a dashed grey outline over a faint fill, each with its name."""
+    layer.renderer().setSymbol(QgsFillSymbol.createSimple(
+        {"color": "120,120,120,35", "outline_color": "90,90,90,255", "outline_width": "0.5", "outline_style": "dash"}
+    ))  # fmt: skip
+    pal = QgsPalLayerSettings()
+    pal.fieldName = "name"
+    layer.setLabeling(QgsVectorLayerSimpleLabeling(pal))
+    layer.setLabelsEnabled(True)
+
+
+style_cloud_hidden.version = 1
+
+
 def style_clearings(layer):
     """Clearings (0.31): no fill, an outline in its kind of line's color (0.105.19: solid, its weight Interface ›
     Lines'), each labeled with its name."""

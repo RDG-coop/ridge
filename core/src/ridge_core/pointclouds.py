@@ -534,6 +534,33 @@ def hide_area(project, el, outline) -> int:
     return len(polys)
 
 
+def remove_hidden(project, el, k: int) -> int:
+    """The k-th hidden area (from 0) shown again (0.105.56: Hide Areas is a list, each one removed from it).
+    Returns how many are left; a ValueError when there is no such one."""
+    polys = hidden_areas(el)
+    if not 0 <= int(k) < len(polys):
+        raise ValueError("That hidden area is not there any more")
+    del polys[int(k)]
+    _keep_hidden(project, el, polys)
+    return len(polys)
+
+
+def set_hidden(project, el, k: int, outline) -> None:
+    """The k-th hidden area takes another outline (0.105.56: reshaped where it is drawn). One with no size is
+    refused (ValueError); several parts: the largest."""
+    import shapely
+
+    polys = hidden_areas(el)
+    if not 0 <= int(k) < len(polys):
+        raise ValueError("That hidden area is not there any more")
+    g = shapely.make_valid(shapely.force_2d(outline)) if outline is not None else None
+    parts = [] if g is None else [q for q in shapely.get_parts(g) if q.geom_type == "Polygon" and q.area > 0]
+    if not parts:
+        raise ValueError("The outline has no size: it needs three corners at least")
+    polys[int(k)] = max(parts, key=lambda q: q.area)
+    _keep_hidden(project, el, polys)
+
+
 def show_last(project, el) -> int:
     """The area hidden last shown again. Returns how many are left (ValueError when none was hidden)."""
     polys = hidden_areas(el)

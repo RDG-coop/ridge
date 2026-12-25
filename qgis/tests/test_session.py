@@ -3051,6 +3051,7 @@ STYLES = {
     "style_soil_units": (1, "0cb0022d12"), "style_test_pits": (1, "a3f66003a6"),
     "style_soil_crossings": (1, "ac6f5b8a9a"), "style_soil_exposed": (1, "988753f3e9"),
     "style_clearings": (1, "a6ebaf1bc5"), "style_buildings": (1, "4897bb9443"),
+    "style_cloud_hidden": (1, "0a79f3692d"),  # (0.105.56: a point cloud's hidden areas)
     "style_clearing_limits": (1, "28c10107db"), "style_solar_banana": (2, "edebf957a6"),  # (0.105.15; 0.105.20)
     "style_spot_elevations": (1, "49ebfa8ed6"), "style_seams": (1, "869617dc64"), "style_habitat": (2, "8857ca7ead"),
     "style_wind": (1, "4ae2033d88"), "style_notes": (1, "47a1eb34b9"),  # (0.105.36)

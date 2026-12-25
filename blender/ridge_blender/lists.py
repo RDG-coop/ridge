@@ -51,6 +51,7 @@ LISTS = (
     "context",
     "cad",  # linked CAD drawings (0.19, Fen 261201)
     "cad_layers",  # a drawing's own layers
+    "cloud_hidden",  # (0.105.56) a point cloud's hidden areas
     "conflicts",  # Working Together (0.21, Fen 261202)
     "analyses",
     "sections",  # section lines (0.26)
@@ -199,6 +200,9 @@ def items(key):
     if key == "cad_layers":
         guid = _picked_drawing()
         return SESSION.cad.cad_layer_items(guid) if guid else []
+    if key == "cloud_hidden":  # (0.105.56) the picked point cloud's hidden areas
+        guid = current("point_clouds")
+        return SESSION.plants.cloud_hidden_items(guid) if guid else []
     if key == "context":
         out = panel.context_items(p)
         for it in out:
@@ -421,6 +425,22 @@ def cloud_show(ident, every: bool) -> str:
     return said
 
 
+def cloud_hidden_remove(ident) -> str:
+    """One hidden area shown again (0.105.56: its row's bin)."""
+    from . import cloud_hide_view
+
+    said = SESSION.plants.remove_cloud_hidden(ident)
+    cloud_hide_view.take_away()  # (the rows' numbers have changed: their outlines are made again by Edit)
+    _clouds_again()
+    return said
+
+
+def _cloud_hidden_outline(ident):
+    from . import cloud_hide_view
+
+    return cloud_hide_view.outline_object(SESSION, ident)
+
+
 def _kept(key):
     """The standard list of this key (listkinds), or None: one not moved there yet (0.71.0)."""
     from .ridge_core import listkinds
@@ -505,6 +525,9 @@ class _KeptApp:
 
         pond_view.drop_gone(SESSION)  # (0.99.0: a pond's likewise)
         work_area.drop_gone(SESSION)  # (0.79.0: a work area's too)
+        from . import cloud_hide_view
+
+        cloud_hide_view.drop_gone(SESSION)  # (0.105.56: a point cloud's hidden areas' too)
         stage.update(SESSION)
 
 
@@ -2721,6 +2744,7 @@ def select_in_view(ctx, key, ident) -> None:
         obj = {"ponds": lambda: pond_view.outline_object(SESSION, ident),
                "plans": lambda: plan_view.outline_object(SESSION, ident),
                "work_areas": lambda: work_area.outline_object(SESSION, ident),
+               "cloud_hidden": lambda: _cloud_hidden_outline(ident),
                "sections": lambda: section_view.object_of(ident)}[key]()  # fmt: skip
         if obj is not None:
             _select_only(ctx, [obj])
@@ -3720,6 +3744,11 @@ def _draw_options(layout, ctx, key, basic=False, only="", subs_in=None, keys=Non
         if body is not None:
             body.use_property_split = False
             draw(body, ctx, "linked_layers", move=False, remove=False, rows=6, add_operator="")
+    if getattr(view, "sublist", "") == "cloud_hidden":  # (0.105.56) a point cloud's hidden areas, under a caret
+        header, body = box.panel("ridge_cloud_hidden", default_closed=True)
+        header.label(text=panel.LABELS["cloud_hidden"])
+        if body is not None:
+            draw(body, ctx, "cloud_hidden", add_menu="RIDGE_MT_add_cloud_hidden", move=False, rows=4)
     if getattr(view, "sublist", "") == "xsection_pieces":  # 0.34: a cross-section's pieces, outward in order
         header, body = box.panel("ridge_xsection_pieces", default_closed=False)
         header.label(text=panel.LABELS["xsection_pieces"])
@@ -3837,6 +3866,7 @@ from .list_ops import (  # noqa: E402, F401
     RIDGE_MT_add_analysis,
     RIDGE_MT_add_assembly,
     RIDGE_MT_add_building,
+    RIDGE_MT_add_cloud_hidden,
     RIDGE_MT_add_hardscape,
     RIDGE_MT_add_inside,
     RIDGE_MT_add_operation,
@@ -4064,6 +4094,7 @@ CLASSES = [
     RIDGE_OT_add_xsection,
     RIDGE_OT_add_xsection_piece,
     RIDGE_MT_add_xsection_piece,
+    RIDGE_MT_add_cloud_hidden,
     *CHOICE_MENUS,
     RIDGE_OT_plant_labels,
     RIDGE_OT_plants_live,

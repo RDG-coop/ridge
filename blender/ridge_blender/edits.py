@@ -139,6 +139,9 @@ class EditsMixin:
         from . import work_area
 
         counts["work areas reshaped"] = work_area.pending(self)  # (0.79.0)
+        from . import cloud_hide_view
+
+        counts["hidden areas changed"] = cloud_hide_view.pending(self)  # (0.105.56: a point cloud's)
         return counts if any(counts.values()) else {}
 
     def _diff(self) -> dict:
@@ -491,6 +494,10 @@ class EditsMixin:
         from . import work_area
 
         work_area.take_edits(self)  # (0.79.0: a drawn work area's outline reshaped)
+        from . import cloud_hide_view
+
+        if cloud_hide_view.take_edits(self):  # (0.105.56: a hidden area reshaped, or its outline deleted)
+            self.cloud_hidden_changed = True
         d = self._diff()
         grade = GradeSampler(p, sid)
         for obj in d["moved"]:
