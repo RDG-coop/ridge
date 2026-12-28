@@ -170,6 +170,4 @@ class ContourService:
         m = self.project.length_unit.metres
         variance = self.new_contours_variance * unit / m
         moved = self.new_contours_moved * (1.0 if self.project.length_unit.is_metric else 0.3048) / m
-        return newcontours.changed(
-            self.project, sid, start, end, self.session.compare_grid(), 1.0, variance, moved
-        )
+        return newcontours.changed(self.project, sid, start, end, self.session.compare_grid(), 1.0, variance, moved)

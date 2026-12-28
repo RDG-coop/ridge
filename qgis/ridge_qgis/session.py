@@ -429,7 +429,9 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
             return []
         enabled = set(phase_layers.enabled_phases(self.project))
         stale_sids = set(regrade.stale_states(self.project))
-        targets = [t for t in phase_layers.layout_targets(self.project) if t["key"] in enabled and t["sid"] in stale_sids]
+        targets = [
+            t for t in phase_layers.layout_targets(self.project) if t["key"] in enabled and t["sid"] in stale_sids
+        ]
         need_pids = {t["pid"] for t in targets}
         rebuilt = []
         for ph in phases.phases(self.project):

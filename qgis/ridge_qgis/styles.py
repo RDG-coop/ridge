@@ -811,6 +811,7 @@ def contour_rows(
     inside = f"intersects($geometry, geom_from_wkt('{prop_wkt}'))" if prop_wkt else None
     root = QgsRuleBasedRenderer.Rule(None)
     w = weights or {}
+
     # 0.33 (Fen 261206): with the major row off, the minor row has every contour (one continuous set); the weights
     # the project's (ridge_core.linework: the linework hub)
     def apply_rows():
@@ -1921,7 +1922,9 @@ def seed_overlay_style(layer, role: str) -> bool:
         return False
     cur = mgr.currentStyle() or base
     base_style = mgr.style(base) if base in mgr.styles() else None
-    added = mgr.addStyle(OVERLAY_STYLE, base_style) if base_style is not None else mgr.addStyleFromLayer(OVERLAY_STYLE)
+    added = (
+        mgr.addStyle(OVERLAY_STYLE, base_style) if base_style is not None else mgr.addStyleFromLayer(OVERLAY_STYLE)
+    )
     if not added:
         return False
     mgr.setCurrentStyle(OVERLAY_STYLE)

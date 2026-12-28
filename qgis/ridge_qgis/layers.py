@@ -398,7 +398,12 @@ class LayersMixin:
             # panel action that drew the layers again (some forty do) rolled it back and filled it from the IFC:
             # a plant just moved was back where it had been, the layer out of editing, and nothing said. Once
             # Refresh has applied the edits (`apply_edits`, `adopt_new_grading`) the layer is drawn from the IFC.
-            if not ro and not getattr(self, "_edits_applied", False) and role in self.loaded and any(self._diff(role)):
+            if (
+                not ro
+                and not getattr(self, "_edits_applied", False)
+                and role in self.loaded
+                and any(self._diff(role))
+            ):
                 self.__dict__.setdefault("_kept_with_edits", []).append(lyr.name())
                 return lyr
             feats = features_fn(lyr)  # (worked out before the layer is emptied)
@@ -805,7 +810,15 @@ class LayersMixin:
         ranked = [lyr for kind in reversed(draworder.order(self.project)) for lyr in of[kind]]
         ordered_phases = phase_layers.order_layers(self, phase_tree)
         order = mask + above + lines + other + ranked + ordered_phases + beneath_all
-        if not lines and not under and not paving and not above and not contours and not clouds and not ordered_phases:
+        if (
+            not lines
+            and not under
+            and not paving
+            and not above
+            and not contours
+            and not clouds
+            and not ordered_phases
+        ):
             return
         if not root.hasCustomLayerOrder() or [x.id() for x in root.customLayerOrder()] != [x.id() for x in order]:
             root.setCustomLayerOrder(order)
@@ -2790,7 +2803,9 @@ class LayersMixin:
         from .ridge_core import linework
 
         ban_lyr = self.layer("solar_banana")
-        styles.in_default_style(ban_lyr, lambda: styles.line_weight(ban_lyr, linework.kind(self.project, "solar_banana").mm))
+        styles.in_default_style(
+            ban_lyr, lambda: styles.line_weight(ban_lyr, linework.kind(self.project, "solar_banana").mm)
+        )
         self.clearing_labels_now()
         return {"solar_banana"}
 
@@ -2837,6 +2852,7 @@ class LayersMixin:
                   make_field("doors", "int")]  # fmt: skip
         lyr = self._sync_vector("buildings", "MultiPolygon", Names.layer("buildings"), fields, features,
                                 styles.style_buildings, group)  # fmt: skip
+
         # 0.91.0 (Fen 261217: "I also cant move a building in QGIS, the layer is locked"): moved or turned here, the
         # whole building moves at Refresh (reconcile._apply_building_moves); its outline's shape is the building's
         def _bld_look():

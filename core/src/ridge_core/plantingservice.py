@@ -300,7 +300,7 @@ class PlantingService:
         """[(element, plantareas.Scatter, status)] for every area shown in this state and phase
         (and [(element, message)] for any that can't be worked out). One sampler and one keep-clear
         outline for all."""
-        from . import phases, plantareas, plants
+        from . import plantareas, plants
         from .sampling import GradeSampler
 
         sid = self.session.sid if sid is None else sid

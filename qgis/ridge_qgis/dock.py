@@ -4640,7 +4640,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         from qgis.PyQt.QtWidgets import QCheckBox
 
         from . import phase_layers
-        from .ridge_core import phases, regrade
+        from .ridge_core import regrade
 
         s = self.session
         open_ = s is not None and s.project is not None
@@ -4675,9 +4675,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         for t in targets:
             key = t["key"]
             chk = self._phase_layout_checks[key]
-            base_label = (
-                f"{'  ' * t['depth']}↳ {t['state_name']}" if t["state_name"] else t["phase_name"]
-            )
+            base_label = f"{'  ' * t['depth']}↳ {t['state_name']}" if t["state_name"] else t["phase_name"]
             label = f"{base_label} (stale)" if t["sid"] in stale_sids else base_label
             chk.blockSignals(True)
             if chk.text() != label:

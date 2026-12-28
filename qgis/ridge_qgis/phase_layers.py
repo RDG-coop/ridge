@@ -134,8 +134,7 @@ def _layouts_root(project, create: bool = True) -> QgsLayerTreeGroup | None:
     found = [
         g
         for g in root.findGroups(True)
-        if g.customProperty(PHASE_ROOT_MARK)
-        and util.file_name(str(g.customProperty(PHASE_ROOT_MARK))) == name
+        if g.customProperty(PHASE_ROOT_MARK) and util.file_name(str(g.customProperty(PHASE_ROOT_MARK))) == name
     ]
     if found:
         keep = max(found, key=lambda g: len(g.findLayers()))
@@ -201,7 +200,14 @@ class PhaseView(LayersMixin):
         top = _layouts_root(self.project, create=False)
         if top is None:
             return None
-        return next((g for g in top.children() if isinstance(g, QgsLayerTreeGroup) and g.customProperty(PHASE_GROUP_MARK) == self._key), None)
+        return next(
+            (
+                g
+                for g in top.children()
+                if isinstance(g, QgsLayerTreeGroup) and g.customProperty(PHASE_GROUP_MARK) == self._key
+            ),
+            None,
+        )
 
     def _root_group(self) -> QgsLayerTreeGroup:
         top = _layouts_root(self.project, create=True)
@@ -216,8 +222,7 @@ class PhaseView(LayersMixin):
         pos = sum(
             1
             for c in top.children()
-            if isinstance(c, QgsLayerTreeGroup)
-            and c.customProperty(PHASE_GROUP_MARK) in order[:idx]
+            if isinstance(c, QgsLayerTreeGroup) and c.customProperty(PHASE_GROUP_MARK) in order[:idx]
         )
         g = top.insertGroup(pos, want)
         g.setCustomProperty(PHASE_GROUP_MARK, self._key)
@@ -306,8 +311,12 @@ class PhaseView(LayersMixin):
             from . import styles
 
             self._sync_file_layer(
-                "contours:finished", Names.layer("contours:finished"), prepared["CONTOURS_FINISHED"],
-                styles.style_contours, True, tg,
+                "contours:finished",
+                Names.layer("contours:finished"),
+                prepared["CONTOURS_FINISHED"],
+                styles.style_contours,
+                True,
+                tg,
             )
             roles.add("contours:finished")
         for key, role, style_name in (
@@ -318,7 +327,9 @@ class PhaseView(LayersMixin):
                 from . import styles
 
                 into = self._part_group("group:cutfill", tg)
-                self._sync_file_layer(role, Names.layer(role), prepared[key], getattr(styles, style_name), False, into)
+                self._sync_file_layer(
+                    role, Names.layer(role), prepared[key], getattr(styles, style_name), False, into
+                )
                 roles.add(role)
         if any(r in roles for r in self.CUTFILL_ROLES):
             self._gather(self.CUTFILL_ROLES, self._part_group("group:cutfill", tg))
@@ -414,9 +425,7 @@ def sync_phase_themes(session, enabled: list[str] | None = None) -> None:
 
     # Collect layers belonging to layout groups and active workspace
     phase_lids = {lid for key in enabled for lid in session.phase_layers.get(key, {}).values()}
-    active_phase_lids = {
-        lid for role, lid in session.layers.items() if not _is_site_wide(role)
-    }
+    active_phase_lids = {lid for role, lid in session.layers.items() if not _is_site_wide(role)}
 
     for key in enabled:
         target = by_key.get(key)
@@ -554,10 +563,7 @@ def stale_phases_in_layout(session, layout) -> list[str]:
     try:
         from qgis.core import QgsLayoutItemMap
 
-        by_theme = {
-            Names.phase_theme(t["phase_name"], state_name=t["state_name"]): t["key"]
-            for t in by_key.values()
-        }
+        by_theme = {Names.phase_theme(t["phase_name"], state_name=t["state_name"]): t["key"] for t in by_key.values()}
         stale_set = set(stale_enabled)
         found = []
         any_map = False
@@ -640,20 +646,12 @@ def _hook_designer_actions(dock, designer) -> None:
             continue
         name = (act.objectName() or "").lower()
         text = (act.text() or "").lower()
-        is_export = any(k in name or k in text for k in ("print", "exportpdf", "exportimage", "exportsvg", "export as"))
+        is_export = any(
+            k in name or k in text for k in ("print", "exportpdf", "exportimage", "exportsvg", "export as")
+        )
         if not is_export:
             continue
         act.setProperty("ridge_layout_hooked", True)
-        # Intercept triggered(bool) before QGIS's own slot runs by wrapping connected behavior via prompt flag
-        orig_triggers = []
-        try:
-            # Qt doesn't expose connected slots directly; instead attach a high-priority aboutToShow/hovered check
-            # OR intercept via an event filter / menu wrapper. For QActions, we connect a pre-check on triggered
-            # only if we can cancel, so we wrap trigger() via QAction subclassing? No: wrap toolbutton / menu!
-            pass
-        except Exception:
-            pass
-        orig_triggers.append(act)
 
     # Intercept menu/toolbar clicks via Qt event filter on the designer window so we can prompt BEFORE export starts
     win = designer.window() if hasattr(designer, "window") else None
