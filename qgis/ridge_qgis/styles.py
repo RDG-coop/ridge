@@ -98,7 +98,10 @@ class StyleBook:
     def refresh(cls, layer, fn) -> bool:
         """Restyle when Ridge's style changed since it was applied. True if restyled."""
         if cls.is_current(layer, fn):
-            in_default_style(layer, lambda: label_font(layer))  # (0.105.50: labels Arial; nothing when it is)
+            mgr = layer.styleManager() if hasattr(layer, "styleManager") else None
+            cur = mgr.currentStyle() if mgr is not None else ""
+            if not cur or cur in (DEFAULT_STYLE, QGIS_DEFAULT_STYLE):
+                label_font(layer)  # (0.105.50: labels Arial; nothing when it is)
             return False
         in_default_style(layer, lambda: cls.apply(layer, fn))
         return True

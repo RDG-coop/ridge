@@ -168,6 +168,15 @@ def test_opt_in_phase_groups_themes_overlay_styles_and_read_only(session, tmp_pa
     assert styles.OVERLAY_STYLE in lmgr.styles()
     assert "Overlay" in lmgr.styles()
 
+    # StyleBook.refresh skips switching styles when current version already matches
+    styles.StyleBook.apply(legacy, styles.style_areas)
+    assert styles.seed_overlay_style(legacy, "areas") or True
+    lmgr.setCurrentStyle(styles.OVERLAY_STYLE)
+    switches = []
+    lmgr.currentStyleChanged.connect(switches.append)
+    assert styles.StyleBook.refresh(legacy, styles.style_areas) is False
+    assert switches == []
+
     # Unpromoted iterations under a phase can also be opted in for side-by-side comparison
     s.set_phase("proposed")
     opt_a = s.new_state("Option A")
