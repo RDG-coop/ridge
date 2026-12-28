@@ -144,6 +144,20 @@ class Names:
         tail = f" [{phase}: {state}]" if phase and state else ""
         return f"Ridge: {project_name}{tail}"
 
+    PHASE_LAYOUTS_GROUP = "Layout phases"
+
+    @staticmethod
+    def phase_group(phase_name: str, stale: bool = False, state_name: str | None = None) -> str:
+        """A read-only phase (or unpromoted iteration) group in QGIS for Print Layouts."""
+        base = f"Phase: {phase_name} — {state_name}" if state_name else f"Phase: {phase_name}"
+        tail = " (stale)" if stale else ""
+        return f"{base}{tail}"
+
+    @staticmethod
+    def phase_theme(phase_name: str, state_name: str | None = None) -> str:
+        """A QGIS Map Theme created for a phase (or unpromoted iteration) layout group."""
+        return f"Ridge: {phase_name} — {state_name}" if state_name else f"Ridge: {phase_name}"
+
     @staticmethod
     def tin(name: str | None, tag: str = "") -> str:
         """A TIN's group / collection, with its id (RDG request 0.8.6: the id shown in the view)."""

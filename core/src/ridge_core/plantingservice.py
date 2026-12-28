@@ -296,26 +296,27 @@ class PlantingService:
         self.session.ifc_dirty = self.session.ifc_dirty or bool(n)
         return n
 
-    def planting_area_scatters(self):
+    def planting_area_scatters(self, sid=None):
         """[(element, plantareas.Scatter, status)] for every area shown in this state and phase
         (and [(element, message)] for any that can't be worked out). One sampler and one keep-clear
         outline for all."""
         from . import plantareas, plants
         from .sampling import GradeSampler
 
-        els = plantareas.elements(self.project, self.session.sid)
+        sid = self.session.sid if sid is None else sid
+        els = plantareas.elements(self.project, sid)
         if not els:
             return [], []
-        grade = GradeSampler(self.project, self.session.sid)
-        clear = plantareas.keep_clear(self.project, self.session.sid, grade)
-        pid = self.session.phase_id()
+        grade = GradeSampler(self.project, sid)
+        clear = plantareas.keep_clear(self.project, sid, grade)
+        pid = phases.phase_of_state(self.project, sid)
         ok, bad = [], []
         for el in els:
             status = plantareas.status_in(self.project, el, pid)
             if not plants.drawn(status):  # (0.102.0: gone in the phase of its Remove)
                 continue
             try:
-                ok.append((el, plantareas.scatter(self.project, el, self.session.sid, grade, clear), status))
+                ok.append((el, plantareas.scatter(self.project, el, sid, grade, clear), status))
             except plantareas.PlantingAreaError as e:
                 bad.append((el, str(e)))
         return ok, bad

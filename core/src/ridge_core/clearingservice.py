@@ -46,23 +46,24 @@ class ClearingService:
             guid = self.copied[guid]
         return guid
 
-    def shown(self, el) -> bool:
+    def shown(self, el, pid=None) -> bool:
         """Whether a clearing's own drawings are shown (its row's eye; 0.105.17, Fen 261222: "their eye on and off
         independently"): its outline, limits, banana, crowns and hours-of-sun map. What it clears is its switch's."""
-        return not self.session.item_hidden("clearing", el.GlobalId) and self.in_phase(el)
+        return not self.session.item_hidden("clearing", el.GlobalId) and self.in_phase(el, pid=pid)
 
-    def in_phase(self, el) -> bool:
+    def in_phase(self, el, pid=None) -> bool:
         """Whether a clearing is of the phase shown or of one that phase builds on (0.105.37, Fen 261223: "I have
         a clearing thats in the proposed phase, but when Im viewing existing, I still see it"): one of a later
         phase is not drawn (its outline, limits, banana, crowns, hours-of-sun map), as it clears nothing yet. It
         stays in the list, where its phase is set. One with no phase is every phase's."""
         from . import clearing, phases
 
-        pid = clearing.phase_of(el)
-        if not pid or self.project is None:
+        cpid = clearing.phase_of(el)
+        if not cpid or self.project is None:
             return True
         try:
-            return pid in phases.start_chain(self.project, self.session.phase_id())
+            target = self.session.phase_id() if pid is None else pid
+            return cpid in phases.start_chain(self.project, target)
         except Exception as e:  # noqa: BLE001 (a phase that can't be read: drawn, and said)
             from . import log
 
@@ -452,23 +453,26 @@ class ClearingService:
         list and limits at Refresh): nothing is worked out here."""
         return None
 
-    def sun_maps(self) -> list:
+    def sun_maps(self, sid=None, pid=None) -> list:
         """[(clearing, solarclearing.sun_map's dict)] for every solar clearing that shows its hours-of-sun map
         (0.105.17), in the season's month where that is asked. One that can't be made is said in the log."""
         import datetime
 
         from . import clearing, log, solarclearing
 
+        sid = self.session.sid if sid is None else sid
+        if pid is None and self.project is not None:
+            pid = phases.phase_of_state(self.project, sid)
         out = []
         day = int(getattr(self.session.timeline, "season_day", 172))
         month = (datetime.date(2001, 1, 1) + datetime.timedelta(days=day - 1)).month
         for el in clearing.all_clearings(self.project):
             which, after = clearing.sun_map_of(el)
-            if not which or clearing.kind_of(el) != clearing.KIND_SOLAR or not self.shown(el):
+            if not which or clearing.kind_of(el) != clearing.KIND_SOLAR or not self.shown(el, pid=pid):
                 continue
             try:
                 make = solarclearing.site_sun_map if clearing.sun_map_over(el) else solarclearing.sun_map
-                got = make(self.project, el, self.session.sid, which, after, month)
+                got = make(self.project, el, sid, which, after, month)
             except Exception as e:  # never silently
                 log.caught(e, f"the hours-of-sun map of “{el.Name}”")
                 continue

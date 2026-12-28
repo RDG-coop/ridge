@@ -215,47 +215,92 @@ class LayersMixin:
         if parent is not None:
             parent.removeChildNode(other)
 
-    def capture_styles(self):
-        """Store each Ridge layer's style and visibility in the QGIS project, so
-        they survive closing and reopening it. (State switches don't need this:
-        layers are updated in place.)"""
+    def _capture_style_entry(self, key: str, lid: str, qp, root) -> None:
         from qgis.core import QgsMapLayerStyle
 
+        lyr = qp.mapLayer(lid)
+        if lyr is None:
+            return
+        st = QgsMapLayerStyle()
+        st.readFromLayer(lyr)
+        node = root.findLayer(lid)
+        entry = {"xml": st.xmlData(), "visible": bool(node and node.itemVisibilityChecked())}
+        mgr = lyr.styleManager() if hasattr(lyr, "styleManager") else None
+        if mgr is not None and mgr.styles():
+            cur = mgr.currentStyle()
+            items = {}
+            for name in mgr.styles():
+                if name == cur:
+                    items[name] = st.xmlData()
+                else:
+                    named = mgr.style(name)
+                    if named is not None:
+                        items[name] = named.xmlData()
+            entry["styles"] = {"current": cur, "items": items}
+            qp.writeEntry("ridge", f"styles/{_role_key(key)}", json.dumps(entry["styles"]))
+        self.saved_styles[key] = entry
+        qp.writeEntry("ridge", f"style/{_role_key(key)}", st.xmlData())
+        qp.writeEntry("ridge", f"visible/{_role_key(key)}", "1" if entry["visible"] else "0")
+
+    def capture_styles(self):
+        """Store each Ridge layer's style(s) and visibility in the QGIS project, so
+        they survive closing and reopening it. (State switches don't need this:
+        layers are updated in place.)"""
         qp = QgsProject.instance()
         root = qp.layerTreeRoot()
         for role, lid in self.layers.items():
-            lyr = qp.mapLayer(lid)
-            if lyr is None:
-                continue
-            st = QgsMapLayerStyle()
-            st.readFromLayer(lyr)
-            node = root.findLayer(lid)
-            entry = {"xml": st.xmlData(), "visible": bool(node and node.itemVisibilityChecked())}
-            self.saved_styles[role] = entry
-            qp.writeEntry("ridge", f"style/{_role_key(role)}", st.xmlData())
-            qp.writeEntry("ridge", f"visible/{_role_key(role)}", "1" if entry["visible"] else "0")
+            self._capture_style_entry(role, lid, qp, root)
+        for pid, by_role in getattr(self, "phase_layers", {}).items():
+            for role, lid in by_role.items():
+                self._capture_style_entry(f"phase:{pid}:{role}", lid, qp, root)
 
-    def _restore_style(self, layer, role) -> tuple[bool, bool | None]:
-        """Apply a remembered style to a newly created layer."""
+    def _restore_style(self, layer, key) -> tuple[bool, bool | None]:
+        """Apply remembered style(s) (including multiple named styles) to a newly created layer."""
         from qgis.core import QgsMapLayerStyle
 
-        entry = self.saved_styles.get(role)
+        entry = self.saved_styles.get(key)
+        qp = QgsProject.instance()
         if entry is None:
-            qp = QgsProject.instance()
-            xml, ok = qp.readEntry("ridge", f"style/{_role_key(role)}", "")
-            if ok and xml:
-                vis, _ = qp.readEntry("ridge", f"visible/{_role_key(role)}", "1")
+            rk = _role_key(key)
+            xml, ok = qp.readEntry("ridge", f"style/{rk}", "")
+            raw_multi, ok_multi = qp.readEntry("ridge", f"styles/{rk}", "")
+            if (ok and xml) or (ok_multi and raw_multi):
+                vis, _ = qp.readEntry("ridge", f"visible/{rk}", "1")
                 entry = {"xml": xml, "visible": vis == "1"}
+                if ok_multi and raw_multi:
+                    try:
+                        entry["styles"] = json.loads(raw_multi)
+                    except ValueError:
+                        pass
         if not entry:
             return False, None
+        multi = entry.get("styles")
+        mgr = layer.styleManager() if hasattr(layer, "styleManager") else None
+        if multi and mgr is not None and multi.get("items"):
+            applied = False
+            for name, sxml in multi["items"].items():
+                st = QgsMapLayerStyle(sxml)
+                if name in mgr.styles():
+                    mgr.setCurrentStyle(name)
+                    applied = bool(st.writeToLayer(layer)) or applied
+                else:
+                    mgr.addStyle(name, st)
+                    applied = True
+            cur = multi.get("current")
+            if cur and cur in mgr.styles():
+                mgr.setCurrentStyle(cur)
+            return applied, entry["visible"]
         st = QgsMapLayerStyle(entry["xml"])
         return bool(st.writeToLayer(layer)), entry["visible"]
 
     def remove_layers(self):
         """Remove Ridge's layers and group (closing the project)."""
         qp = QgsProject.instance()
-        if self.layers:
+        if self.layers or getattr(self, "phase_layers", None):
             self.capture_styles()
+        from . import phase_layers
+
+        phase_layers.remove_all(self)
         group = None
         if self.project is not None:
             root = qp.layerTreeRoot()
@@ -270,16 +315,28 @@ class LayersMixin:
         if group is not None and not group.children():
             group.parent().removeChildNode(group)
 
+    def _role_prop(self) -> str:
+        return ROLE
+
+    def _role_value(self, role: str) -> str:
+        return role
+
+    def _style_key(self, role: str) -> str:
+        return role
+
+    def _plant_life(self, shown) -> dict:
+        return self.timeline.plant_life(shown)
+
     def layer(self, role):
         """The QGIS layer for a role, or None."""
         lid = self.layers.get(role)
         return QgsProject.instance().mapLayer(lid) if lid else None
 
-    @staticmethod
-    def layers_of_role(role) -> list:
+    def layers_of_role(self, role) -> list:
         """Every layer in the QGIS project carrying a role (one, unless a copy was left behind: a layer
         kept from an earlier session, or duplicated)."""
-        return [lyr for lyr in QgsProject.instance().mapLayers().values() if lyr.customProperty(ROLE) == role]
+        prop, val = self._role_prop(), self._role_value(role)
+        return [lyr for lyr in QgsProject.instance().mapLayers().values() if lyr.customProperty(prop) == val]
 
     def remove_role(self, role) -> int:
         """Remove every layer of a role (Fen 261203: New Contours switched off stayed on the map: a
@@ -293,10 +350,10 @@ class LayersMixin:
 
     def _add(self, layer, role, group, visible=True):
         """Add a NEW layer (first time this role appears)."""
-        applied, remembered_visible = self._restore_style(layer, role)
+        applied, remembered_visible = self._restore_style(layer, self._style_key(role))
         if remembered_visible is not None:
             visible = remembered_visible
-        layer.setCustomProperty(ROLE, role)
+        layer.setCustomProperty(self._role_prop(), self._role_value(role))
         # Ridge rebuilds these layers from the IFC: QGIS needn't warn that closing loses them
         layer.setCustomProperty("skipMemoryLayersCheck", 1)
         QgsProject.instance().addMapLayer(layer, False)
@@ -329,6 +386,7 @@ class LayersMixin:
     def _sync_vector_now(self, role, lyr, geom, name, fields, names, types, features_fn, style_fn, group):
         from qgis.core import QgsWkbTypes
 
+        ro = bool(getattr(self, "_read_only_view", False))
         if (
             lyr is not None
             and lyr.fields().names() == names
@@ -340,7 +398,12 @@ class LayersMixin:
             # panel action that drew the layers again (some forty do) rolled it back and filled it from the IFC:
             # a plant just moved was back where it had been, the layer out of editing, and nothing said. Once
             # Refresh has applied the edits (`apply_edits`, `adopt_new_grading`) the layer is drawn from the IFC.
-            if not getattr(self, "_edits_applied", False) and role in self.loaded and any(self._diff(role)):
+            if (
+                not ro
+                and not getattr(self, "_edits_applied", False)
+                and role in self.loaded
+                and any(self._diff(role))
+            ):
                 self.__dict__.setdefault("_kept_with_edits", []).append(lyr.name())
                 return lyr
             feats = features_fn(lyr)  # (worked out before the layer is emptied)
@@ -351,6 +414,9 @@ class LayersMixin:
                 # 0.60.0 (Fen 261213: "Redraw only what changed, in both apps"): the layer as it is, not emptied
                 # and filled again (its features, their ids, the selection kept; nothing repainted)
                 styles.StyleBook.refresh(lyr, style_fn)
+                if ro:
+                    lyr.setReadOnly(True)
+                    styles.seed_overlay_style(lyr, role)
                 self._remember(role, lyr)
                 self.__dict__.setdefault("_layers_kept_same", []).append(role)
                 return lyr
@@ -360,6 +426,9 @@ class LayersMixin:
             lyr.dataProvider().addFeatures(feats)
             lyr.updateExtents()
             styles.StyleBook.refresh(lyr, style_fn)  # only if Ridge's style for it changed
+            if ro:
+                lyr.setReadOnly(True)
+                styles.seed_overlay_style(lyr, role)
             lyr.triggerRepaint()
         else:
             new = self._memory(geom, name, fields)
@@ -371,12 +440,16 @@ class LayersMixin:
             styles.StyleBook.apply(lyr, style_fn)
             self._add(lyr, role, group)
             styles.StyleBook.refresh(lyr, style_fn)  # a remembered style from an older Ridge: replaced
+            if ro:
+                lyr.setReadOnly(True)
+                styles.seed_overlay_style(lyr, role)
         self._remember(role, lyr)
         return lyr
 
     def _sync_terrain(self, role, label, src, fmt, visible_default, group):
         lyr = self.layer(role)
         provider = "gdal" if fmt == "raster" else "mdal"
+        ro = bool(getattr(self, "_read_only_view", False))
         if lyr is not None and lyr.providerType() == provider:
             if lyr.name() != label:
                 lyr.setName(label)
@@ -385,19 +458,26 @@ class LayersMixin:
 
                 lyr.setDataSource(str(src), label, provider, QgsDataProvider.ProviderOptions())
                 if fmt == "raster":
-                    styles.bilinear(lyr)
+                    styles.in_default_style(lyr, lambda: styles.bilinear(lyr))
+            if ro:
+                styles.seed_overlay_style(lyr, role)
             lyr.triggerRepaint()
             return lyr
         if lyr is not None:
             QgsProject.instance().removeMapLayer(lyr.id())
         if fmt == "raster":
             lyr = QgsRasterLayer(str(src), label)
+            styles.ensure_default_style(lyr)
             styles.style_terrain_raster(lyr)
         else:
             lyr = QgsMeshLayer(str(src), label, "mdal")
+            styles.ensure_default_style(lyr)
             lyr.setCrs(QgsCoordinateReferenceSystem(f"EPSG:{self.project.epsg}"))
             styles.style_mesh(lyr)
-        return self._add(lyr, role, group, visible=visible_default)
+        lyr = self._add(lyr, role, group, visible=visible_default)
+        if ro:
+            styles.seed_overlay_style(lyr, role)
+        return lyr
 
     on_layers_changed = None  # set by the panel: e.g. refresh the map canvas
 
@@ -611,6 +691,14 @@ class LayersMixin:
             from .ridge_core import log as ridge_log
 
             ridge_log.caught(ridge_error, "drawing the work area")
+        try:  # read-only layout phase groups (opt-in per phase)
+            from . import phase_layers
+
+            phase_layers.sync_enabled(self)
+        except Exception as ridge_error:  # never silently, never in the way of the active workspace
+            from .ridge_core import log as ridge_log
+
+            ridge_log.caught(ridge_error, "drawing the layout phase groups")
         self.lines_on_top()
         self.view_drawn()  # (what the layers were drawn from: a Refresh that changes nothing leaves them)
         return out
@@ -668,10 +756,18 @@ class LayersMixin:
         # ortho"): a layer that is not Ridge's and lies under all of Ridge's in the panel was taken with the
         # terrain's layers, and went wherever Terrain is in the draw order (over the plants and the contours, when
         # Terrain was moved up). What the person put under Ridge is drawn under all of Ridge, whatever that order
-        ridges = [k for k, lyr in enumerate(tree) if str(lyr.customProperty(ROLE) or "")]
+        from . import phase_layers
+
+        ridges = [
+            k
+            for k, lyr in enumerate(tree)
+            if str(lyr.customProperty(ROLE) or "") or str(lyr.customProperty(phase_layers.PHASE_ROLE) or "")
+        ]
         last = max(ridges) if ridges else -1
         beneath_all = [lyr for k, lyr in enumerate(tree) if k > last and lyr in rest]
         rest = [lyr for lyr in rest if lyr not in beneath_all]
+        phase_tree = [lyr for lyr in rest if str(lyr.customProperty(phase_layers.PHASE_ROLE) or "")]
+        rest = [lyr for lyr in rest if lyr not in phase_tree]
         # 0.45 (Fen 261210: "context layers (QGIS and CAD) should always show beneath IFC elements"): those kept
         # beneath the design go just above Ridge's terrain (or last), whatever their place in the panel
         from .ridge_core import beneath
@@ -712,8 +808,17 @@ class LayersMixin:
             of[kind] = [lyr for lyr in upper if draworder.kind_of_role(role_of(lyr)) == kind]
         other = [lyr for lyr in upper if not any(lyr in of[k] for k in ("planting", "objects", "structures"))]
         ranked = [lyr for kind in reversed(draworder.order(self.project)) for lyr in of[kind]]
-        order = mask + above + lines + other + ranked + beneath_all
-        if not lines and not under and not paving and not above and not contours and not clouds:
+        ordered_phases = phase_layers.order_layers(self, phase_tree)
+        order = mask + above + lines + other + ranked + ordered_phases + beneath_all
+        if (
+            not lines
+            and not under
+            and not paving
+            and not above
+            and not contours
+            and not clouds
+            and not ordered_phases
+        ):
             return
         if not root.hasCustomLayerOrder() or [x.id() for x in root.customLayerOrder()] != [x.id() for x in order]:
             root.setCustomLayerOrder(order)
@@ -1012,7 +1117,7 @@ class LayersMixin:
             self.remove_role("terrain:new_contours")
             return None
         try:
-            segs, levels = self.contours.new_contours()
+            segs, levels = self.contours.new_contours(sid=self.sid)
         except Exception as e:  # never silently
             ridge_log.caught(e, "New Contours")
             raise
@@ -1067,12 +1172,15 @@ class LayersMixin:
 
         lyr = self.layer(role)
         provider = "gdal" if str(path).endswith(".tif") else "ogr"
+        ro = bool(getattr(self, "_read_only_view", False))
         if lyr is not None and lyr.providerType() == provider:
             if lyr.name() != label:
                 lyr.setName(label)
             if lyr.source() != str(path):
                 lyr.setDataSource(str(path), label, provider, QgsDataProvider.ProviderOptions())
             styles.StyleBook.refresh(lyr, style_fn)  # only if Ridge's style for it changed
+            if ro:
+                styles.seed_overlay_style(lyr, role)
             lyr.triggerRepaint()
             return lyr
         if lyr is not None:
@@ -1081,35 +1189,38 @@ class LayersMixin:
         styles.StyleBook.apply(lyr, style_fn)
         self._add(lyr, role, group, visible=visible_default)
         styles.StyleBook.refresh(lyr, style_fn)  # a remembered style from an older Ridge: replaced
+        if ro:
+            styles.seed_overlay_style(lyr, role)
         return lyr
 
-    def prepare_display(self, progress=None) -> dict:
+    def prepare_display(self, progress=None, sid=None) -> dict:
         """Worker-safe: write (or reuse cached) terrain display files for the active state:
         terrain rasters (or meshes), contours of each, and a cut/fill depth raster."""
         from . import contours, raster
 
+        sid = self.sid if sid is None else sid
         raster.begin_update()  # the graded tiles are found once per update, then shared
         out = {}
         for i, kind in enumerate(("FINISHED", "EXISTING")):
             cb = (lambda pct, i=i: progress(80 + 6 * i + pct / 20, "Preparing terrain display")) if progress else None
-            path = raster.terrain_raster_file(self.project, self.sid, kind, cb)
-            out[kind] = (path, "raster") if path else (mesh.terrain_mesh_file(self.project, self.sid, kind), "mesh")
+            path = raster.terrain_raster_file(self.project, sid, kind, cb)
+            out[kind] = (path, "raster") if path else (mesh.terrain_mesh_file(self.project, sid, kind), "mesh")
             if path:
                 if progress:
                     progress(92 + 3 * i, "Contours, " + ("Ending" if kind == "FINISHED" else "Starting"))
                 try:
                     step = contours.interval()
                     if kind == "FINISHED":  # contour only the graded area
-                        ex = raster.terrain_raster_file(self.project, self.sid, "EXISTING")
+                        ex = raster.terrain_raster_file(self.project, sid, "EXISTING")
                         base = contours.contour_file(ex, step, snap=contours_core.snap(self.project)) if ex else None
                         out["CONTOURS_FINISHED"] = contours.contour_file_tin(
                             self.project,
-                            self.sid,
+                            sid,
                             path,
                             step,
                             base,
                             smooth=True,
-                            designed=self.rails.designed_ground(),
+                            designed=self.rails.designed_ground(sid=sid),
                         )  # (0.70.0: natural ground smoothed, the design as traced)
                         continue
                     out[f"CONTOURS_{kind}"] = contours.contour_file(path, step, snap=contours_core.snap(self.project))
@@ -1117,7 +1228,7 @@ class LayersMixin:
                     self.log(f"Contours ({kind.lower()}) could not be generated: {e}")
         if progress:
             progress(97, "Cut and fill")
-        out["CUTFILL"] = raster.cut_fill_file(self.project, self.sid, self.compare_to, self.cutfill_threshold_value())
+        out["CUTFILL"] = raster.cut_fill_file(self.project, sid, self.compare_to, self.cutfill_threshold_value())
         out["CUTFILL_OUTLINE"] = raster.cut_fill_outline_file(out["CUTFILL"]) if out["CUTFILL"] else None
         if progress:
             progress(100, "Done")
@@ -1196,7 +1307,7 @@ class LayersMixin:
             as_points = {e.GlobalId for e in fromscan.scanned(p, "tree")} if self.scan.scan_plants_hidden() else set()
             shown = [el for el in plants.plants(p) if states.visible(p, el, sid) and el.GlobalId not in as_points]
             try:  # each plant's size on the timeline's date (0.18.6, Fen 261130)
-                life = self.timeline.plant_life(shown)
+                life = self._plant_life(shown)
             except Exception as e:  # never silently: drawn at its mature size
                 ridge_log.caught(e, "the plants on the timeline's date")
                 life = {}
@@ -1322,7 +1433,7 @@ class LayersMixin:
     LINEAR_FIELDS = (("id", "str"), ("name", "str"))
     TARGET_FIELDS = (("id", "str"), ("name", "str"))
 
-    def _load_grading(self, group, oe, on, oh):
+    def _load_grading(self, group, oe, on, oh, extras=True):
         """The Areas (polygons) and Alignments (lines, with their heights) of the active state."""
         p, sid = self.project, self.sid
 
@@ -1370,8 +1481,9 @@ class LayersMixin:
 
         self._sync_vector("targets", "LineString", Names.layer("targets"), fields(self.TARGET_FIELDS), target_feats,
                           styles.style_targets, group)  # fmt: skip
-        self.load_rail_preview(group, stations=False)
-        self.load_stations(group)
+        if extras:
+            self.load_rail_preview(group, stations=False)
+            self.load_stations(group)
 
     def load_rail_preview(self, group=None, edited=None, stations=True):
         """The rail preview layer (RDG request 0.8.8: on by default, a toggle): each Area's and
@@ -1434,7 +1546,7 @@ class LayersMixin:
             node = QgsProject.instance().layerTreeRoot().findLayer(lyr.id()) if lyr is not None else None
             group = node.parent() if node is not None else None
         hidden = set(getattr(self, "hidden_lines", set()) or set())
-        marks = [m for m in self.alignments.station_marks() if m["guid"] not in hidden]
+        marks = [m for m in self.alignments.station_marks(sid=self.sid) if m["guid"] not in hidden]
 
         def across(xy, u, half, right=None):
             n = np.array([-u[1], u[0]])
@@ -1596,7 +1708,7 @@ class LayersMixin:
                   make_field("material", "str"), make_field("colour", "str")]  # fmt: skip
         lyr = self._sync_vector("hardscape", "MultiPolygon", Names.layer("hardscape"), fields, feats,
                                 styles.style_hardscape, group)  # fmt: skip
-        own = any(hardscape.own_outline(e) for e in els)
+        own = any(hardscape.own_outline(e) for e in els) and not getattr(self, "_read_only_view", False)
         if not own:
             self.loaded.pop("hardscape", None)  # all worked out: never read as an edit
         lyr.setReadOnly(not own)
@@ -1684,7 +1796,7 @@ class LayersMixin:
         """Where hardscapes meet (0.46, Merge on): a thin dark line each. Display only."""
         if group is None:
             group = "group:hardscape"
-        lines = self.hardscape.seam_lines()
+        lines = self.hardscape.seam_lines(sid=self.sid)
         if not lines and self.layer("hardscape_seams") is None:
             return None
 
@@ -1740,7 +1852,7 @@ class LayersMixin:
         els = plantareas.elements(self.project, self.sid)
         if not els and self.layer("planting_areas") is None:
             return set()
-        ok, bad = self.planting.planting_area_scatters()
+        ok, bad = self.planting.planting_area_scatters(sid=self.sid)
         ok = [x for x in ok if not self.item_hidden("planting_areas", x[0].GlobalId)]  # (its eye: 0.18)
         self.planting_area_problems = bad
         levels = dict(plantareas.LEVELS)
@@ -2518,7 +2630,8 @@ class LayersMixin:
         if group is None:
             group = "group:planting"
         # (0.105.37: one of a later phase than the one shown is not drawn; it is in the list still)
-        found = [el for el in clearing.all_clearings(self.project) if self.clearings.in_phase(el)]
+        pid = self.phase_id()
+        found = [el for el in clearing.all_clearings(self.project) if self.clearings.in_phase(el, pid=pid)]
         if not found and self.layer("clearings") is None:
             return set()
 
@@ -2536,14 +2649,14 @@ class LayersMixin:
         fields = [make_field("name", "str"), make_field("ridge_guid", "str"), make_field("clears", "str")]
         lyr = self._sync_vector("clearings", "MultiPolygon", Names.layer("clearings"), fields, features,
                                 styles.style_clearings, group)  # fmt: skip
-        lyr.setReadOnly(False)
+        lyr.setReadOnly(bool(getattr(self, "_read_only_view", False)))
         from .ridge_core import linework
 
-        styles.line_weight(lyr, linework.kind(self.project, "clearing").mm)  # (0.105.19: Interface › Lines)
+        styles.in_default_style(lyr, lambda: styles.line_weight(lyr, linework.kind(self.project, "clearing").mm))
         # 0.105.15 (Fen 261222: "an outline where the solar banana 'daylights' the last bit of canopy"): each solar
         # clearing's limit of clearing; display only
         # (0.105.17: each row's eye hides what is drawn for it; its outline stays in the layer, which is edited)
-        seen = [el for el in found if self.clearings.shown(el)]
+        seen = [el for el in found if self.clearings.shown(el, pid=pid)]
         roles = {"clearings"} | self._load_solar_banana(seen, group) | self._load_sun_maps(group)
         roles |= self._load_crowns(seen, group)
         # (0.105.25: a limit can be several rings, where trees it cuts stand apart: a feature each)
@@ -2565,7 +2678,8 @@ class LayersMixin:
                           [make_field("name", "str"), make_field("ridge_guid", "str"), make_field("label", "str")],
                           limit_features,
                           styles.style_clearing_limits, group)  # fmt: skip
-        styles.weigh_clearing_limits(self.layer("clearing_limits"), self.project)
+        lim_lyr = self.layer("clearing_limits")
+        styles.in_default_style(lim_lyr, lambda: styles.weigh_clearing_limits(lim_lyr, self.project))
         return roles | {"clearing_limits"}
 
     def _load_protected(self, group) -> set:
@@ -2626,7 +2740,7 @@ class LayersMixin:
         hours (solarclearing.sun_colours: the same as Blender's). Display only."""
         from .ridge_core import solarclearing
 
-        maps = self.clearings.sun_maps()
+        maps = self.clearings.sun_maps(sid=self.sid, pid=self.phase_id())
         if not maps and self.layer("solar_sun") is None:
             return set()
 
@@ -2688,7 +2802,10 @@ class LayersMixin:
                           styles.style_solar_banana, group)  # fmt: skip
         from .ridge_core import linework
 
-        styles.line_weight(self.layer("solar_banana"), linework.kind(self.project, "solar_banana").mm)
+        ban_lyr = self.layer("solar_banana")
+        styles.in_default_style(
+            ban_lyr, lambda: styles.line_weight(ban_lyr, linework.kind(self.project, "solar_banana").mm)
+        )
         self.clearing_labels_now()
         return {"solar_banana"}
 
@@ -2710,7 +2827,7 @@ class LayersMixin:
 
         if group is None:
             group = "group:hardscape"
-        found = self.structures.buildings_to_draw()
+        found = self.structures.buildings_to_draw(sid=self.sid)
         if not found and self.layer("buildings") is None:
             return set()
 
@@ -2735,10 +2852,16 @@ class LayersMixin:
                   make_field("doors", "int")]  # fmt: skip
         lyr = self._sync_vector("buildings", "MultiPolygon", Names.layer("buildings"), fields, features,
                                 styles.style_buildings, group)  # fmt: skip
+
         # 0.91.0 (Fen 261217: "I also cant move a building in QGIS, the layer is locked"): moved or turned here, the
         # whole building moves at Refresh (reconcile._apply_building_moves); its outline's shape is the building's
-        lyr.setLabelsEnabled(bool(self.structures.structure_labels_on))  # (0.71.0: Label structures)
-        lyr.setOpacity(1.0 if self.structures.structure_outline_on else 0.0)  # (0.91.0: Show IFC outline)
+        def _bld_look():
+            lyr.setLabelsEnabled(bool(self.structures.structure_labels_on))  # (0.71.0: Label structures)
+            lyr.setOpacity(1.0 if self.structures.structure_outline_on else 0.0)  # (0.91.0: Show IFC outline)
+
+        styles.in_default_style(lyr, _bld_look)
+        if getattr(self, "_read_only_view", False):
+            lyr.setReadOnly(True)
         lyr.triggerRepaint()
         return {"buildings"}
 
@@ -2764,7 +2887,7 @@ class LayersMixin:
     )
 
     def _remember(self, role, lyr):
-        if role.startswith(self.DERIVED_ROLES):
+        if getattr(self, "_read_only_view", False) or role.startswith(self.DERIVED_ROLES):
             self.loaded.pop(role, None)
             return
         self.loaded[role] = {f.id(): self._sig(f) for f in lyr.getFeatures()}

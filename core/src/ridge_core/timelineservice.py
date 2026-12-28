@@ -132,7 +132,7 @@ class TimelineService:
         self._life = None
         self.life_count += 1
 
-    def plant_life(self, els, ids=None) -> dict:
+    def plant_life(self, els, ids=None, date=None) -> dict:
         """{GlobalId: the plant on the timeline's date and the season's day} (plantlife.at), or
         {} when the timeline is off. What the IFC says is read once (forget_life after edits).
         ids: the elements' GlobalIds when the caller has them (a slider step reads nothing from
@@ -143,8 +143,18 @@ class TimelineService:
             return {}
         cache = self.prepared_life(els, ids)
         ids = ids if ids is not None else [el.GlobalId for el in els]
-        when, day = self.timeline_date(), self.season_day
+        when = self.timeline_date() if date is None else date
+        day = self.season_day
         return {g: plantlife.at(cache[g], when, day) for g in ids if cache.get(g) is not None}
+
+    def plant_life_for_phase(self, els, pid, ids=None) -> dict:
+        """plant_life evaluated at a specific phase's own date (or timeline_date if unset)."""
+        from . import plantlife
+
+        if self.project is None or not self.timeline_on:
+            return {}
+        when = next((d for ph, _n, d in plantlife.phase_dates(self.project) if ph == pid), None)
+        return self.plant_life(els, ids=ids, date=when)
 
     def prepared_life(self, els, ids=None) -> dict:
         """{GlobalId: what the plant's life needs (plantlife.prepare), or None}, read once."""

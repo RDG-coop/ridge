@@ -21,6 +21,48 @@ from .ridge_core.linework import CONTOUR_RGB
 CONTOUR_QT = ",".join(str(round(c * 255)) for c in CONTOUR_RGB)  # (0.58.0) every contour's dark brown
 
 STYLE_TAG = "ridge/style"
+QGIS_DEFAULT_STYLE = "default"
+DEFAULT_STYLE = "Ridge Default"
+OVERLAY_STYLE = "Ridge Overlay"
+
+
+def ensure_default_style(layer) -> str:
+    """Ensure `layer` has a `Ridge Default` named style and return its name.
+
+    On a fresh single-style layer (`['default']`), renames `default` to `Ridge Default`.
+    If other styles already exist alongside `default`, adds `Ridge Default` from `default`
+    so existing user styles and Map Themes stay intact.
+    """
+    mgr = layer.styleManager() if hasattr(layer, "styleManager") else None
+    if mgr is None:
+        return DEFAULT_STYLE
+    names = mgr.styles()
+    if DEFAULT_STYLE in names:
+        return DEFAULT_STYLE
+    if names == [QGIS_DEFAULT_STYLE] and mgr.renameStyle(QGIS_DEFAULT_STYLE, DEFAULT_STYLE):
+        return DEFAULT_STYLE
+    base = mgr.style(QGIS_DEFAULT_STYLE) if QGIS_DEFAULT_STYLE in names else None
+    if base is not None and mgr.addStyle(DEFAULT_STYLE, base):
+        return DEFAULT_STYLE
+    if mgr.addStyleFromLayer(DEFAULT_STYLE):
+        return DEFAULT_STYLE
+    return mgr.currentStyle() or DEFAULT_STYLE
+
+
+def in_default_style(layer, fn):
+    """Run fn while `layer` has Ridge's default named style active, restoring any other
+    named style (e.g. 'Ridge Overlay' or a user style) afterwards so it is never overwritten."""
+    mgr = layer.styleManager() if hasattr(layer, "styleManager") else None
+    if mgr is not None:
+        target = ensure_default_style(layer)
+        cur = mgr.currentStyle()
+        if cur and cur != target and target in mgr.styles():
+            mgr.setCurrentStyle(target)
+            try:
+                return fn()
+            finally:
+                mgr.setCurrentStyle(cur)
+    return fn()
 
 
 def versioned(n: int):
@@ -43,6 +85,7 @@ class StyleBook:
 
     @classmethod
     def apply(cls, layer, fn):
+        ensure_default_style(layer)
         fn(layer)
         label_font(layer)
         layer.setCustomProperty(STYLE_TAG, cls.tag(fn))
@@ -55,9 +98,12 @@ class StyleBook:
     def refresh(cls, layer, fn) -> bool:
         """Restyle when Ridge's style changed since it was applied. True if restyled."""
         if cls.is_current(layer, fn):
-            label_font(layer)  # (0.105.50: a layer styled before the labels were Arial; nothing when it is)
+            mgr = layer.styleManager() if hasattr(layer, "styleManager") else None
+            cur = mgr.currentStyle() if mgr is not None else ""
+            if not cur or cur in (DEFAULT_STYLE, QGIS_DEFAULT_STYLE):
+                label_font(layer)  # (0.105.50: labels Arial; nothing when it is)
             return False
-        cls.apply(layer, fn)
+        in_default_style(layer, lambda: cls.apply(layer, fn))
         return True
 
 
@@ -198,37 +244,42 @@ def office_plant_symbols(layer, db, names) -> bool:
     key = f"{db}:{os.path.getmtime(db):.0f}:{','.join(names)}" if db and names and os.path.exists(db) else ""
     if (layer.customProperty(OFFICE_TAG) or "") == key and (key or StyleBook.is_current(layer, style_plants)):
         return False
-    StyleBook.apply(layer, style_plants)  # (Ridge's own: what a plant with no office symbol is drawn with)
-    if key:
-        style = QgsStyle()
-        if not style.load(str(db)):
-            ridge_log.note(f"The office's style database could not be read: {db}")
-            key = ""
-        else:
-            plain = layer.renderer().symbol()
-            cats = []
-            for name in names:
-                sym = style.symbol(name)
-                if sym is None or sym.symbolLayerCount() == 0:
-                    continue
-                parts = [sym.symbolLayer(i) for i in range(sym.symbolLayerCount())]
-                big = max((float(p.size()) for p in parts if hasattr(p, "size")), default=0.0) or 1.0
-                for p in parts:
-                    if not hasattr(p, "setSizeUnit"):
-                        continue
-                    p.setSizeUnit(Qgis.RenderUnit.MapUnits)
-                    share = float(p.size()) / big
-                    size = QgsProperty.fromExpression(f'{share:.6f} * coalesce("canopy", 0)')
-                    p.setDataDefinedProperty(symbol_property("Size"), size)
-                sym.appendSymbolLayer(plain.symbolLayer(0).clone())  # (its status: a plus, a circle, an x)
-                cats.append(QgsRendererCategory(name, sym, name))
-            if cats:
-                cats.append(QgsRendererCategory("", plain.clone(), "Ridge's own symbol"))
-                layer.setRenderer(QgsCategorizedSymbolRenderer("office_symbol", cats))
-            else:
+
+    def apply_office():
+        nonlocal key
+        StyleBook.apply(layer, style_plants)  # (Ridge's own: what a plant with no office symbol is drawn with)
+        if key:
+            style = QgsStyle()
+            if not style.load(str(db)):
+                ridge_log.note(f"The office's style database could not be read: {db}")
                 key = ""
-    layer.setCustomProperty(OFFICE_TAG, key)
-    layer.triggerRepaint()
+            else:
+                plain = layer.renderer().symbol()
+                cats = []
+                for name in names:
+                    sym = style.symbol(name)
+                    if sym is None or sym.symbolLayerCount() == 0:
+                        continue
+                    parts = [sym.symbolLayer(i) for i in range(sym.symbolLayerCount())]
+                    big = max((float(p.size()) for p in parts if hasattr(p, "size")), default=0.0) or 1.0
+                    for p in parts:
+                        if not hasattr(p, "setSizeUnit"):
+                            continue
+                        p.setSizeUnit(Qgis.RenderUnit.MapUnits)
+                        share = float(p.size()) / big
+                        size = QgsProperty.fromExpression(f'{share:.6f} * coalesce("canopy", 0)')
+                        p.setDataDefinedProperty(symbol_property("Size"), size)
+                    sym.appendSymbolLayer(plain.symbolLayer(0).clone())  # (its status: a plus, a circle, an x)
+                    cats.append(QgsRendererCategory(name, sym, name))
+                if cats:
+                    cats.append(QgsRendererCategory("", plain.clone(), "Ridge's own symbol"))
+                    layer.setRenderer(QgsCategorizedSymbolRenderer("office_symbol", cats))
+                else:
+                    key = ""
+        layer.setCustomProperty(OFFICE_TAG, key)
+        layer.triggerRepaint()
+
+    in_default_style(layer, apply_office)
     return True
 
 
@@ -760,22 +811,26 @@ def contour_rows(
     inside = f"intersects($geometry, geom_from_wkt('{prop_wkt}'))" if prop_wkt else None
     root = QgsRuleBasedRenderer.Rule(None)
     w = weights or {}
+
     # 0.33 (Fen 261206): with the major row off, the minor row has every contour (one continuous set); the weights
     # the project's (ridge_core.linework: the linework hub)
-    for name, expr, colour, width, on, outside in (
-        # (0.58.0, Fen 261213: one dark brown, the major thicker: linework.CONTOUR_RGB)
-        ("Major contours", big, CONTOUR_QT, str(w.get("contour_major", 0.4)), major, major_outside),
-        ("Minor contours", f"NOT ({big})" if major else "TRUE", CONTOUR_QT, str(w.get("contour_minor", 0.15)),
-         minor, minor_outside),
-    ):  # fmt: skip
-        if not outside and inside:
-            expr = f"({expr}) AND {inside}"
-        sym = QgsLineSymbol.createSimple({"color": colour, "width": width})
-        rule = QgsRuleBasedRenderer.Rule(sym, 0, 0, expr, name)
-        rule.setActive(bool(on))
-        root.appendChild(rule)
-    layer.setRenderer(QgsRuleBasedRenderer(root))
-    layer.triggerRepaint()
+    def apply_rows():
+        for name, expr, colour, width, on, outside in (
+            # (0.58.0, Fen 261213: one dark brown, the major thicker: linework.CONTOUR_RGB)
+            ("Major contours", big, CONTOUR_QT, str(w.get("contour_major", 0.4)), major, major_outside),
+            ("Minor contours", f"NOT ({big})" if major else "TRUE", CONTOUR_QT, str(w.get("contour_minor", 0.15)),
+             minor, minor_outside),
+        ):  # fmt: skip
+            if not outside and inside:
+                expr = f"({expr}) AND {inside}"
+            sym = QgsLineSymbol.createSimple({"color": colour, "width": width})
+            rule = QgsRuleBasedRenderer.Rule(sym, 0, 0, expr, name)
+            rule.setActive(bool(on))
+            root.appendChild(rule)
+        layer.setRenderer(QgsRuleBasedRenderer(root))
+        layer.triggerRepaint()
+
+    in_default_style(layer, apply_rows)
 
 
 def contour_labels(layer, major=True, minor=False, every=5, minor_every=1):
@@ -799,9 +854,13 @@ def contour_labels(layer, major=True, minor=False, every=5, minor_every=1):
     elif minor:
         s.fieldName = f"CASE WHEN {is_minor} AND NOT ({is_major}) THEN {text} END"
     s.isExpression = True
-    layer.setLabeling(QgsVectorLayerSimpleLabeling(s))
-    layer.setLabelsEnabled(bool(major or minor))
-    layer.triggerRepaint()
+
+    def apply_labels():
+        layer.setLabeling(QgsVectorLayerSimpleLabeling(s))
+        layer.setLabelsEnabled(bool(major or minor))
+        layer.triggerRepaint()
+
+    in_default_style(layer, apply_labels)
 
 
 @versioned(5)
@@ -1848,3 +1907,71 @@ def style_snow(layer):
     renderer.setClassificationMin(0.0)
     renderer.setClassificationMax(6.0)
     layer.setRenderer(renderer)
+
+
+def seed_overlay_style(layer, role: str) -> bool:
+    """Add a 'Ridge Overlay' named style to `layer.styleManager()` if not already present.
+
+    Leaves the active style unchanged and never overwrites user edits to 'Ridge Overlay'.
+    """
+    mgr = layer.styleManager() if hasattr(layer, "styleManager") else None
+    if mgr is None:
+        return False
+    base = ensure_default_style(layer)
+    if OVERLAY_STYLE in mgr.styles():
+        return False
+    cur = mgr.currentStyle() or base
+    base_style = mgr.style(base) if base in mgr.styles() else None
+    added = (
+        mgr.addStyle(OVERLAY_STYLE, base_style) if base_style is not None else mgr.addStyleFromLayer(OVERLAY_STYLE)
+    )
+    if not added:
+        return False
+    mgr.setCurrentStyle(OVERLAY_STYLE)
+    try:
+        from qgis.core import QgsSingleSymbolRenderer
+
+        if role.startswith("terrain:") and role not in ("terrain:cutfill_outline", "terrain:new_contours"):
+            layer.setOpacity(0.45 if role == "terrain:finished" else 0.5)
+        elif role == "contours:finished":
+            layer.setRenderer(
+                QgsSingleSymbolRenderer(
+                    QgsLineSymbol.createSimple({"color": "110,115,120", "width": "0.25", "line_style": "dash"})
+                )
+            )
+            layer.setLabelsEnabled(False)
+        elif role in ("plants", "plant_outlines", "plant_canopy", "planting_area_plants"):
+            layer.setOpacity(0.55)
+            if hasattr(layer, "setLabelsEnabled"):
+                layer.setLabelsEnabled(False)
+        elif hasattr(layer, "geometryType"):
+            gt = layer.geometryType()
+            if gt == Qgis.GeometryType.Polygon:
+                layer.setRenderer(
+                    QgsSingleSymbolRenderer(
+                        QgsFillSymbol.createSimple(
+                            {
+                                "color": "120,125,130,30",
+                                "outline_color": "95,100,105",
+                                "outline_width": "0.35",
+                                "outline_style": "dash",
+                            }
+                        )
+                    )
+                )
+                layer.setOpacity(0.75)
+                layer.setLabelsEnabled(False)
+            elif gt == Qgis.GeometryType.Line:
+                layer.setRenderer(
+                    QgsSingleSymbolRenderer(
+                        QgsLineSymbol.createSimple({"color": "105,110,115", "width": "0.3", "line_style": "dash"})
+                    )
+                )
+                layer.setOpacity(0.75)
+                layer.setLabelsEnabled(False)
+            else:
+                layer.setOpacity(0.55)
+                layer.setLabelsEnabled(False)
+    finally:
+        mgr.setCurrentStyle(cur)
+    return True

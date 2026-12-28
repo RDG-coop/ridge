@@ -145,6 +145,9 @@ LABELS = {
     "habitat_effect": "Habitat: before and after",
     "solar_work_out": "Work out again",  # 0.93.0 (Fen 261217: Solar Clearing); 0.105.15: worked out by itself
     "phases": "Phases",  # 0.45: General's list
+    "phase_layouts": "Layout views (QGIS)",
+    "phase_layouts_update": "Update layout phases",
+    "phase_layouts_rebuild": "Rebuild stale terrain",
     "states": "Iterations",  # 0.45: General's list
     "edit_phase": "Edit phase",  # (Fen 261130: its name and date)
     "delete_phase": "Delete phase",  # (Fen 261201: a trash can right of the edit icon)
@@ -503,6 +506,10 @@ TIPS = {
     "tin_downsample": "Turns the selected curves into polylines with a point every so often, so they can be breaks",
     "tin_inputs": "Adds breaks and spots to this TIN from the lines and points of layers you choose",
     "library_export": "Writes one of the office library's tables to a .csv file, to edit in a spreadsheet",
+    "phase_layouts": "Keep read-only QGIS layer groups and Map Themes for the ticked phases and iterations, so Print "
+    "Layouts can show multiple phases or options side by side or as overlays. Kept with this QGIS project",
+    "phase_layouts_update": "Sync the ticked layout groups and their Ridge Map Themes now",
+    "phase_layouts_rebuild": "Regrade any out-of-date layout phases/iterations, then sync their layout groups",
     "library_import": "Reads a .csv table back into the office library; rows with the same name are replaced",
     "library_landfx_tables": "Reads LandFX's exported tables into the office library (plant names and sizes)",
     "library_open": "Opens the office library's folder on this computer",

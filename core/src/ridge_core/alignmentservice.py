@@ -429,16 +429,17 @@ class AlignmentService:
     pending_lines = {}  # {GlobalId: (n, 3) local points} of lines being edited, not yet applied (0.44): the stations
     # follow them before Refresh, as the rail preview does; each app sets it where it gathers them
 
-    def station_marks(self, guids=None, heights=False) -> list:
+    def station_marks(self, guids=None, heights=False, sid=None) -> list:
         """What both apps draw along each Alignment shown in this state (local coordinates): its ticks
         (every 25 ft, labeled every 100 ft) and its stations, with their labels (stations.label_places).
         [{"guid", "tag", "half", "ticks": [(station, xy, dir, major)], "stations": [Station],
         "layout"}]; with heights, also "tick_z" and "station_z" (the line's height as drawn)."""
         from . import armature, grading, stations
 
+        sid = self.session.sid if sid is None else sid
         out = []
         tick, label = stations.spacing(self.project)
-        for el in grading.elements(self.project, grading.LINEAR, sid=self.sid):
+        for el in grading.elements(self.project, grading.LINEAR, sid=sid):
             if guids is not None and el.GlobalId not in guids:
                 continue
             try:
@@ -451,7 +452,7 @@ class AlignmentService:
             from . import panel
 
             try:  # with Heights: Profile, each station's grade point (its label says it)
-                panel._with_profile(self.project, el, lay, self.sid)
+                panel._with_profile(self.project, el, lay, sid)
             except Exception as e:  # never silently: logged, drawn without it
                 log.caught(e, f"station_marks profile {el.GlobalId}")
             ticks = lay.ticks(tick, label)
@@ -481,7 +482,7 @@ class AlignmentService:
             prm = grading.params(el)
             pend = (self.pending_lines or {}).get(el.GlobalId)
             drawn = (np.asarray(pend, float) if pend is not None
-                     else grading.display_points(self.project, [el], self.sid)[el.GlobalId])  # fmt: skip
+                     else grading.display_points(self.project, [el], sid)[el.GlobalId])  # fmt: skip
             if pend is not None:
                 prm = dict(prm, points=drawn)
             arm = armature.Armature(drawn, False, stations.line_settings(el, prm))  # (0.39: corners' own)

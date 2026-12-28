@@ -111,14 +111,15 @@ class ContourService:
     new_contours_variance = 1.0  # inches (cm in a metric project)
     new_contours_moved = 0.0  # feet (m in a metric project): how far a contour moved to count (0.18.7; 0.64.0: off)
 
-    def new_contours_terrains(self) -> tuple[str, str]:
+    def new_contours_terrains(self, sid=None) -> tuple[str, str]:
         from . import compare, phases
 
-        start = compare.resolve(self.project, self.session.sid, self.new_contours_start)
+        sid = self.session.sid if sid is None else sid
+        start = compare.resolve(self.project, sid, self.new_contours_start)
         end = self.new_contours_end
-        ids = {i for i, _ in compare.choices(self.project, self.session.sid)}
+        ids = {i for i, _ in compare.choices(self.project, sid)}
         if end not in ids:
-            end = phases.phase_of_state(self.project, self.session.sid)
+            end = phases.phase_of_state(self.project, sid)
         return start, end
 
     def baseline_contours(self) -> str:
@@ -154,7 +155,7 @@ class ContourService:
                 raise ValueError("How far a contour moved can't be below 0")
             self.new_contours_moved = float(moved)
 
-    def new_contours(self):
+    def new_contours(self, sid=None):
         """(segments (n, 2, 3) local, levels): the end terrain's 1 ft (or 1 m … the finest
         contour) contours where the ground moved more than the variance; none while off."""
         import numpy as np
@@ -163,11 +164,10 @@ class ContourService:
 
         if self.project is None or not self.new_contours_on:
             return np.zeros((0, 2, 3)), np.zeros(0)
-        start, end = self.new_contours_terrains()
+        sid = self.session.sid if sid is None else sid
+        start, end = self.new_contours_terrains(sid=sid)
         unit = 0.01 if self.project.length_unit.is_metric else 0.0254  # (cm or inches)
         m = self.project.length_unit.metres
         variance = self.new_contours_variance * unit / m
         moved = self.new_contours_moved * (1.0 if self.project.length_unit.is_metric else 0.3048) / m
-        return newcontours.changed(
-            self.project, self.session.sid, start, end, self.session.compare_grid(), 1.0, variance, moved
-        )
+        return newcontours.changed(self.project, sid, start, end, self.session.compare_grid(), 1.0, variance, moved)

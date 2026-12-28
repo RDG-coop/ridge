@@ -91,6 +91,7 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
         self.sid = states.BASE
         self.log = log
         self.layers: dict[str, str] = {}  # role -> layer id
+        self.phase_layers: dict[str, dict[str, str]] = {}  # pid -> {role -> layer id}
         self.loaded: dict[str, dict] = {}  # role -> {fid: (guid, wkb, attrs)}
         self.group_name = None
         self.saved_styles: dict[str, dict] = {}  # role -> {"xml": ..., "visible": bool}
@@ -398,9 +399,50 @@ class RidgeSession(ContourCompareMixin, HostSession, LayersMixin, ReconcileMixin
                 merge.close(self.project)
             except Exception as ridge_error:
                 ridge_log.caught(ridge_error, "session.forget")
-        self.project, self.layers, self.loaded, self.prepared = None, {}, {}, None
+        self.project, self.layers, self.phase_layers, self.loaded, self.prepared = None, {}, {}, {}, None
         self.drop_caches()
         self.ifc_dirty = False
+
+    def drop_caches(self) -> None:
+        super().drop_caches()
+        self.phase_layers = {}
+        self.__dict__.pop("_phase_sync_keys", None)
+
+    def sync_phase_layers(self, force: bool = False) -> list[str]:
+        """Sync read-only layout groups and Map Themes for opted-in phases."""
+        from . import phase_layers
+
+        if self.project is None:
+            return []
+        out = phase_layers.sync_enabled(self, force=force)
+        self.lines_on_top()
+        if self.on_layers_changed:
+            self.on_layers_changed()
+        return out
+
+    def rebuild_stale_layout_phases(self) -> list[str]:
+        """Regrade any out-of-date opted-in layout phases/iterations in order, then re-sync their groups."""
+        from . import phase_layers
+        from .ridge_core import phases, regrade
+
+        if self.project is None:
+            return []
+        enabled = set(phase_layers.enabled_phases(self.project))
+        stale_sids = set(regrade.stale_states(self.project))
+        targets = [
+            t for t in phase_layers.layout_targets(self.project) if t["key"] in enabled and t["sid"] in stale_sids
+        ]
+        need_pids = {t["pid"] for t in targets}
+        rebuilt = []
+        for ph in phases.phases(self.project):
+            pid = ph["id"]
+            if pid in need_pids:
+                regrade.regrade(self.project, pid)
+                rebuilt.append(pid)
+        if rebuilt:
+            self.ifc_dirty = True
+        self.sync_phase_layers(force=True)
+        return [t["key"] for t in targets]
 
     def add_point_cloud(self, path, date="", note="", phase=""):
         """Register a point cloud file as a survey in the active state."""

@@ -190,7 +190,7 @@ class HardscapeService:
         self.session.ifc_dirty = True
         self.hardscape_pending = True  # (drawn again at Refresh, as any hardscape change)
 
-    def seam_lines(self) -> list:
+    def seam_lines(self, sid=None) -> list:
         """The seams where hardscapes meet ([(n, 2) local]; none with Merge off)."""
         import numpy as np
 
@@ -198,7 +198,8 @@ class HardscapeService:
 
         if self.project is None or not seams.settings(self.project)[0]:
             return []
-        return [np.asarray(s.coords, float)[:, :2] for s in seams.seam_lines(self.project, self.session.sid)]
+        sid = self.session.sid if sid is None else sid
+        return [np.asarray(s.coords, float)[:, :2] for s in seams.seam_lines(self.project, sid)]
 
     def add_stairs_between(self, op_guid, a, b) -> str:
         """Stairs in an Alignment between two of its stations (keys a and b; 0.46). Returns their GlobalId."""
