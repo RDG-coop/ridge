@@ -44,6 +44,7 @@ SECTIONS = (
             # (0.56, Fen 261212: "can phases and design states under General have carrot menus so they can be
             # minimized?": each under a caret of its own, closed at first (0.105.31; open until then): GENERAL_CARETS)
             "phases",
+            "slot:phase_layouts",
             "states",
         ),
     ),

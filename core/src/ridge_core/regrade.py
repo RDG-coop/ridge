@@ -862,28 +862,47 @@ def regrade(project: RidgeProject, phase: str | None = None, upstream: str | Non
     return report
 
 
+def _stale_cached(project, max_age: float = 30.0) -> tuple[list[str], list[str]]:
+    import time
+
+    when, pids, sids = project.cached("stale", lambda: (time.monotonic(), *_stale_info(project)))
+    if time.monotonic() - when >= max_age:
+        project.forget("stale")
+        when, pids, sids = project.cached("stale", lambda: (time.monotonic(), *_stale_info(project)))
+    return pids, sids
+
+
 def stale(project, max_age: float = 30.0) -> list[str]:
     """Phases whose terrain is out of date (operations or starting terrain changed since
     their last refresh). Remembered for max_age seconds (panels ask on every redraw); a
     regrade, a phase change or an operation setting forgets it at once."""
-    import time
+    return list(_stale_cached(project, max_age)[0])
 
-    when, out = project.cached("stale", lambda: (time.monotonic(), _stale(project)))
-    if time.monotonic() - when >= max_age:
-        project.forget("stale")
-        when, out = project.cached("stale", lambda: (time.monotonic(), _stale(project)))
-    return list(out)
+
+def stale_states(project, max_age: float = 30.0) -> list[str]:
+    """Design state IDs (phase Bases and iterations) whose terrain is out of date."""
+    return list(_stale_cached(project, max_age)[1])
 
 
 def _stale(project) -> list[str]:
+    return _stale_info(project)[0]
+
+
+def _stale_info(project) -> tuple[list[str], list[str]]:
     stored = _stored_signatures(project)
-    out = []
+    out_pids = []
+    out_sids = []
     for p in phases.phases(project):
         existing = StartingTerrain(project, p["id"])
         sig = existing.signature()
-        if any(stored.get(sid) != _inputs_signature(project, sid, sig) for sid in _phase_order(project, p["id"])):
-            out.append(p["id"])
-    return out
+        pid_stale = False
+        for sid in _phase_order(project, p["id"]):
+            if stored.get(sid) != _inputs_signature(project, sid, sig):
+                out_sids.append(sid)
+                pid_stale = True
+        if pid_stale:
+            out_pids.append(p["id"])
+    return out_pids, out_sids
 
 
 def _stored_signatures(project) -> dict:

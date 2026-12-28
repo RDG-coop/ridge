@@ -208,7 +208,7 @@ class RailService:
     _limit_memo = None
     _designed_memo = None
 
-    def designed_ground(self):
+    def designed_ground(self, sid=None):
         """Where this phase designed the ground (newcontours.designed_ground), remembered while its tiles are
         unchanged: the contours' natural ground is smoothed outside it (0.70.0). None: everything natural."""
         from . import newcontours, phases
@@ -216,13 +216,14 @@ class RailService:
         if self.project is None:
             return None
         try:
-            pid = phases.phase_of_state(self.project, self.sid)
-            views = [newcontours.view_of(self.project, self.sid, w) for w in (f"start:{pid}", pid)]
-            key = (self.sid, pid, *sorted((k, e.id()) for v in views for k, e in v.items()))
+            sid = self.sid if sid is None else sid
+            pid = phases.phase_of_state(self.project, sid)
+            views = [newcontours.view_of(self.project, sid, w) for w in (f"start:{pid}", pid)]
+            key = (sid, pid, *sorted((k, e.id()) for v in views for k, e in v.items()))
             memo = self._designed_memo
             if isinstance(memo, tuple) and memo[0] == key:
                 return memo[1]
-            region = newcontours.designed_ground(self.project, self.sid, self.session.compare_grid())
+            region = newcontours.designed_ground(self.project, sid, self.session.compare_grid())
             self._designed_memo = (key, region)
             return region
         except Exception as ex:  # said; then every contour is drawn as traced

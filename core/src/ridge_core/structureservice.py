@@ -219,12 +219,12 @@ class StructureService:
             self.session.ifc_dirty = True
         return f"{n} part{'' if n == 1 else 's'} put back" if n else "No part of it was taken out"
 
-    def buildings_to_draw(self) -> list:
+    def buildings_to_draw(self, sid=None) -> list:
         """[(building, its shapes)] standing in this state's phase and shown: what both apps draw (0.33: every
         building, Structures)."""
         from . import fromscan, structures
 
-        pid = phases.phase_of_state(self.project, self.session.sid)
-        sid = self.session.sid  # (0.105.24: its parts as this design state has them)
+        sid = self.session.sid if sid is None else sid
+        pid = phases.phase_of_state(self.project, sid)
         return [(b, fromscan.shapes(self.project, b, sid)) for b in structures.buildings(self.project, sid)
                 if fromscan.standing(self.project, b, pid) and not structures.hidden(b)]  # fmt: skip

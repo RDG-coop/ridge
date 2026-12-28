@@ -512,7 +512,10 @@ class ProjectEventsMixin:
         if not hasattr(self, "_indicators"):
             self._indicators = {}
         root = QgsProject.instance().layerTreeRoot()
-        for _role, lid in self.session.layers.items():
+        lids = list(self.session.layers.values())
+        for by_role in getattr(self.session, "phase_layers", {}).values():
+            lids.extend(by_role.values())
+        for lid in lids:
             node = root.findLayer(lid)
             if node is None:
                 continue
@@ -544,11 +547,15 @@ class ProjectEventsMixin:
 
         def adopt_existing_layers():
             # re-link layers saved in the QGIS project so they update in place
+            from . import phase_layers
+
             s.layers = {}
+            s.phase_layers = {}
             for lyr in QgsProject.instance().mapLayers().values():
                 role = lyr.customProperty("ridge/role")
                 if role:
                     s.layers[role] = lyr.id()
+            phase_layers.adopt_existing(s)
             s.load_layers()
 
         self.offer_recovery(path)

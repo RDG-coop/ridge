@@ -138,6 +138,12 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             station_hover.install(self)
         except Exception as e:  # never silently, never in the way of the panel
             ridge_log.caught(e, "watching the map for stations")
+        try:
+            from . import phase_layers
+
+            phase_layers.install_designer_hooks(self)
+        except Exception as e:  # never silently, never in the way of the panel
+            ridge_log.caught(e, "watching print layouts for stale phases")
         try:  # 0.43: the Ridge menu in the menu bar, the map's right-click menu, the tabs by the mouse
             from . import ridge_menu
 
@@ -879,6 +885,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
             "status": self.ifc_status,
             # 0.45 (Fen 261210): Phases and Design states as lists under General; the pulldowns above the tabs stay
             "phases": self._phases_list(),
+            "slot:phase_layouts": self._phase_layouts_widget(),
             "states": self._states_list(),
             "phase": picker_row(
                 panel.LABELS["phase"],  # (Fen 261210: "Phase", then "Design state")
@@ -984,7 +991,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._found = []
         gl.setContentsMargins(6, 8, 6, 4)
         for key in panel.section("general").rows:
-            if key in ("toolbar", "status", "cad_export"):  # (on the title line: its icons, and its info icon: 0.18)
+            if key in ("toolbar", "status", "cad_export", "slot:phase_layouts"):
                 continue
             w = rows[key]
             if key in panel.GENERAL_CARETS:
@@ -1001,6 +1008,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
                 cl = QVBoxLayout(caret)
                 cl.setContentsMargins(2, 2, 2, 2)
                 cl.addWidget(w)
+                if key == "phases":
+                    cl.addWidget(rows["slot:phase_layouts"])
                 gl.addWidget(caret)
                 continue
             (gl.addLayout if isinstance(w, (QHBoxLayout, QVBoxLayout)) else gl.addWidget)(w)
@@ -2383,6 +2392,7 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._update_status()
         self._apply_ifcmerge_setting()
         self.ifcmerge_label.setText("ifcmerge: " + _ifcmerge_found())
+        self._refresh_phase_layouts()
         if not open_:
             self.project_label.setText("No Ridge project open")
             self.latlon_label.setText("")
@@ -4587,6 +4597,125 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         except Exception as e:
             return self._report(e)
         self.result("INFO", "Starting terrain changed: Refresh to rebuild this phase")
+        self.refresh_ui()
+
+    def _phase_layouts_widget(self):
+        """Controls inside General › Phases to opt phases in for read-only Print Layout groups and Map Themes."""
+        from qgis.PyQt.QtWidgets import QLabel, QPushButton
+
+        from .ridge_core import panel
+
+        box = QWidget()
+        box.setObjectName("ridge_phase_layouts")
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(2, 4, 2, 2)
+        lay.setSpacing(3)
+        head = QLabel(panel.LABELS["phase_layouts"])
+        head.setToolTip(panel.TIPS["phase_layouts"])
+        lay.addWidget(head)
+        self._phase_layout_checks_lay = QVBoxLayout()
+        self._phase_layout_checks_lay.setContentsMargins(6, 0, 0, 0)
+        self._phase_layout_checks_lay.setSpacing(2)
+        lay.addLayout(self._phase_layout_checks_lay)
+        btns = QHBoxLayout()
+        btns.setContentsMargins(0, 0, 0, 0)
+        self.phase_layouts_update_btn = QPushButton(panel.LABELS["phase_layouts_update"])
+        self.phase_layouts_update_btn.setObjectName("ridge_phase_layouts_update")
+        self.phase_layouts_update_btn.setToolTip(panel.TIPS["phase_layouts_update"])
+        self.phase_layouts_update_btn.clicked.connect(self.update_layout_phases)
+        self.phase_layouts_rebuild_btn = QPushButton(panel.LABELS["phase_layouts_rebuild"])
+        self.phase_layouts_rebuild_btn.setObjectName("ridge_phase_layouts_rebuild")
+        self.phase_layouts_rebuild_btn.setToolTip(panel.TIPS["phase_layouts_rebuild"])
+        self.phase_layouts_rebuild_btn.clicked.connect(self.rebuild_stale_layout_phases)
+        btns.addWidget(self.phase_layouts_update_btn)
+        btns.addWidget(self.phase_layouts_rebuild_btn)
+        lay.addLayout(btns)
+        self.phase_layouts_box = box
+        self._phase_layout_checks = {}
+        return box
+
+    def _refresh_phase_layouts(self):
+        if not hasattr(self, "_phase_layout_checks_lay"):
+            return
+        from qgis.PyQt.QtWidgets import QCheckBox
+
+        from . import phase_layers
+        from .ridge_core import phases, regrade
+
+        s = self.session
+        open_ = s is not None and s.project is not None
+        if not open_:
+            while self._phase_layout_checks_lay.count():
+                w = self._phase_layout_checks_lay.takeAt(0).widget()
+                if w is not None:
+                    w.deleteLater()
+            self._phase_layout_checks = {}
+            self.phase_layouts_update_btn.setEnabled(False)
+            self.phase_layouts_rebuild_btn.setEnabled(False)
+            self.phase_layouts_rebuild_btn.setVisible(False)
+            return
+        targets = phase_layers.layout_targets(s.project)
+        want_ids = [t["key"] for t in targets]
+        enabled = set(phase_layers.enabled_phases(s.project))
+        stale_sids = set(regrade.stale_states(s.project))
+        any_stale = any(t["key"] in enabled and t["sid"] in stale_sids for t in targets)
+        if list(self._phase_layout_checks) != want_ids:
+            while self._phase_layout_checks_lay.count():
+                w = self._phase_layout_checks_lay.takeAt(0).widget()
+                if w is not None:
+                    w.deleteLater()
+            self._phase_layout_checks = {}
+            for t in targets:
+                key = t["key"]
+                chk = QCheckBox()
+                chk.setObjectName(f"ridge_layout_phase_{key}")
+                chk.toggled.connect(lambda on, k=key: self._toggle_layout_phase(k, on))
+                self._phase_layout_checks_lay.addWidget(chk)
+                self._phase_layout_checks[key] = chk
+        for t in targets:
+            key = t["key"]
+            chk = self._phase_layout_checks[key]
+            base_label = (
+                f"{'  ' * t['depth']}↳ {t['state_name']}" if t["state_name"] else t["phase_name"]
+            )
+            label = f"{base_label} (stale)" if t["sid"] in stale_sids else base_label
+            chk.blockSignals(True)
+            if chk.text() != label:
+                chk.setText(label)
+            if chk.isChecked() != (key in enabled):
+                chk.setChecked(key in enabled)
+            chk.blockSignals(False)
+        self.phase_layouts_update_btn.setEnabled(bool(enabled))
+        self.phase_layouts_rebuild_btn.setVisible(any_stale)
+        self.phase_layouts_rebuild_btn.setEnabled(any_stale)
+
+    def _toggle_layout_phase(self, pid: str, on: bool):
+        s = self.session
+        if s is None or s.project is None:
+            return
+        from . import phase_layers
+
+        phase_layers.set_phase_enabled(pid, bool(on), s.project)
+        s.sync_phase_layers(force=bool(on))
+        self.refresh_ui()
+
+    def update_layout_phases(self):
+        s = self.session
+        if s is None or s.project is None:
+            return
+        done = s.sync_phase_layers(force=True)
+        self.result("INFO", f"Updated {len(done)} layout phase group(s)")
+        self.refresh_ui()
+
+    def rebuild_stale_layout_phases(self):
+        s = self.session
+        if s is None or s.project is None:
+            return
+        rebuilt = s.rebuild_stale_layout_phases()
+        if rebuilt:
+            self.result("INFO", f"Rebuilt {len(rebuilt)} stale layout phase(s) (unsaved until you Save)")
+        else:
+            self.result("INFO", "All layout phases are up to date")
         self.refresh_ui()
 
     def _switch_phase(self, pid):
