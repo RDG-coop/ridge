@@ -129,6 +129,8 @@ class HudBox(QFrame):
         self.dock.refresh_ui()
 
     def _set(self, key, value):
+        if getattr(self.dock, "_busy_now", False):
+            return
         try:
             self.target = self.dock.session.hud.hud_set(self.target, key, value)
         except Exception as e:  # said, not silent
@@ -138,6 +140,8 @@ class HudBox(QFrame):
         self.show_for(self.target)
 
     def _act(self, action):
+        if getattr(self.dock, "_busy_now", False):
+            return
         try:
             msg = self.dock.session.hud.hud_action(self.target, action)
         except Exception as e:
@@ -196,6 +200,8 @@ class HudTool(QgsMapTool):
         """Pick at map_point and show its settings (also called by the tests)."""
         if self.dock is None:  # (0.90.0: its panel went away)
             self.leave()
+            return None
+        if getattr(self.dock, "_busy_now", False):
             return None
         s = self.dock.session
         if s is None or s.project is None:

@@ -66,6 +66,14 @@ class TasksMixin:
                 self._report(e)
             finally:
                 self.refresh_ui()
+                s = getattr(self, "session", None)
+                if (
+                    s is not None
+                    and getattr(s, "project", None) is not None
+                    and getattr(getattr(s, "readout", None), "readout_on", False)
+                    and hasattr(self, "show_readout")
+                ):
+                    self.show_readout()
 
         def body(task):
             def progress(pct, text=None):
@@ -110,21 +118,39 @@ class TasksMixin:
         self.progress.setTextVisible(True)
         self.progress_label.setText(title + "  0%" if busy else "")
         open_ = self.session is not None and self.session.project is not None
-        for w in (
-            self.refresh_btn,
-            self.save_btn,
-            self.reload_btn,
-            self.phase_combo,
-            self.state_combo,
-            *[b for k, b in getattr(self, "sections", {}).items() if k != "advanced"],
+        for name in (
+            "refresh_btn",
+            "save_btn",
+            "save_as_btn",
+            "flatten_btn",
+            "close_btn",
+            "reload_btn",
+            "phase_combo",
+            "state_combo",
         ):
-            w.setEnabled(not busy and open_)
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setEnabled(not busy and open_)
+        for name in ("new_btn", "open_btn", "hud_btn"):
+            w = getattr(self, name, None)
+            if w is not None:
+                w.setEnabled(not busy)
+        if busy:
+            for name in ("undo_btn", "redo_btn"):
+                w = getattr(self, name, None)
+                if w is not None:
+                    w.setEnabled(False)
+        for k, b in getattr(self, "sections", {}).items():
+            if k != "advanced":
+                b.setEnabled(not busy and open_)
         if "advanced" in getattr(self, "sections", {}):  # Copy diagnostics even with no project (0.9.1)
             self.sections["advanced"].setEnabled(not busy)
         self.lay.parentWidget().setEnabled(True)
         self._busy_now = busy
         if busy:
             self.log(title + "…")
+        elif hasattr(self, "_show_undo"):
+            self._show_undo()
 
     def _report(self, e):
         from .ridge_core.merge import MergeConflict

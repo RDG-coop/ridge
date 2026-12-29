@@ -3848,7 +3848,7 @@ class _Plants(_Provider):
         """The one plant selected on the map picked in the list, its type and species opened (0.26,
         Fen 261204: "can selecting a plant in the viewport select it in the plant list?"). Several
         selected at once pick none: the list has one current row."""
-        if self._following or not self._ok():
+        if self._following or getattr(self.dock, "_busy_now", False) or not self._ok():
             return False
         lst = self.dock.lists.get("plants")
         guid = self.s.plants.plant_to_follow(self._selected_plants())
