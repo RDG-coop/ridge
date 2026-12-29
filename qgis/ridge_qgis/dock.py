@@ -1552,6 +1552,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def show_readout(self, *_):
         """What the HUD says now (its lines; none when it is off)."""
+        if getattr(self, "_busy_now", False):
+            return []
         s = self.session
         lines = []
         if s is not None and s.project is not None and s.readout.readout_on:
@@ -4086,6 +4088,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._plants_soon.start()
 
     def _timeline_set(self, pos=None, max_years=None, on=None, season=None, reset=False):
+        if getattr(self, "_busy_now", False):
+            return
         s = self.session
         if s is None or s.project is None:
             return
@@ -4101,6 +4105,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._plants_soon.start()
 
     def _timeline_redraw(self):
+        if getattr(self, "_busy_now", False):
+            return
         s = self.session
         if s is not None and s.project is not None:
             s.load_plants()
@@ -5472,6 +5478,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def update_badges(self):
         """Every section's info icon (0.18, Fen 261125): ridge_core.panel.section_notice."""
+        if getattr(self, "_busy_now", False):
+            return
         from .ridge_core import panel
 
         badges = getattr(self, "badges", None)
@@ -5491,6 +5499,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
     def _update_status(self):
         """The one status line and its details (ridge_core.panel.status_line, as in Blender); since
         0.18 shown by General's info icon."""
+        if getattr(self, "_busy_now", False):
+            return
         self.update_badges()
         self._update_cad_export()
         s = self.session
@@ -5548,6 +5558,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def _team_tick(self):
         """Every minute or so: still here, and what the others did (0.21)."""
+        if getattr(self, "_busy_now", False):
+            return
         s = self.session
         if s is None or s.project is None:
             return
@@ -5992,6 +6004,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def _status_action(self, action):
         """A choice offered under the status line: recover or discard unsaved work; the team's."""
+        if getattr(self, "_busy_now", False):
+            return
         from .ridge_core.hostsession import HostSession
 
         if self._team_action(action):
@@ -6076,8 +6090,10 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def _update_pending(self):
         self.watch_layer_edits()
+        if getattr(self, "_busy_now", False):
+            return
         s = self.session
-        if s and s.project and not getattr(self, "_busy_now", False):
+        if s and s.project:
             try:
                 new = s.adopt_new_grading()  # an Area or Linear just drawn: listed at once (RDG 0.8.7)
             except Exception as e:
@@ -6368,6 +6384,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def new_project(self):
         """Create a Ridge project from the New Project dialog, in the background."""
+        if getattr(self, "_busy_now", False):
+            self.log("Ridge is still busy with the previous task; try again in a moment")
+            return
         if deps.missing():
             return self.install_deps()
         from .dialogs import NewProjectDialog
@@ -6471,6 +6490,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def open_project(self, path=None):
         """Open a Ridge IFC, in the background (path: one already chosen, 0.100.0's Crop project)."""
+        if getattr(self, "_busy_now", False):
+            self.log("Ridge is still busy with the previous task; try again in a moment")
+            return
         if deps.missing():
             return self.install_deps()
         if not path:
@@ -6488,6 +6510,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def reload(self):
         """Re-read the IFC from disk, keeping layers in place."""
+        if getattr(self, "_busy_now", False):
+            self.log("Ridge is still busy with the previous task; try again in a moment")
+            return
         if self.session and self.session.pending_edits():
             if (
                 QMessageBox.question(self, "Ridge", "Reloading discards unsaved layer edits. Continue?")
@@ -6513,6 +6538,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def close_project(self):
         """Close the Ridge project and remove its layers."""
+        if getattr(self, "_busy_now", False):
+            self.log("Ridge is still busy with the previous task; try again in a moment")
+            return
         if self.hud_btn.isChecked():
             self.set_hud(False)
         if self.session:
@@ -6596,6 +6624,9 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
 
     def flatten(self):
         """Export the active state as a standalone IFC (warned first if graded terrain is Draft)."""
+        if getattr(self, "_busy_now", False):
+            self.log("Ridge is still busy with the previous task; try again in a moment")
+            return
         warn = self.session.export_warning() if self.session and self.session.project else ""
         if warn and (
             QMessageBox.question(self, "Ridge", warn + ".\n\nExport the Draft anyway?")
@@ -6725,6 +6756,8 @@ class RidgeDock(TasksMixin, ProjectEventsMixin, QDockWidget):
         self._show_undo()
 
     def _show_undo(self):
+        if getattr(self, "_busy_now", False):
+            return
         s = self.session
         for btn, back in ((getattr(self, "undo_btn", None), True), (getattr(self, "redo_btn", None), False)):
             if btn is None:
